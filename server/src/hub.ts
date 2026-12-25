@@ -1,0 +1,355 @@
+import crypto from 'node:crypto';
+import type { WebSocket } from 'ws';
+import {
+  DEX, randomSeed, validateTeam, type ClientMessage, type Format, type OnlineUser, type ServerMessage, type TeamSet,
+} from '@arena/shared';
+import { verifyToken } from './auth';
+import { Matchmaker } from './matchmaking';
+import { BattleSession, type SessionOptions, type SessionResult } from './session';
+import type { Store } from './store/types';
+
+interface Conn {
+  ws: WebSocket;
+  userId: string | null;
+  username: string | null;
+  alive: boolean;
+}
+
+export interface HubOptions {
+  store: Store;
+  secret: string;
+  /** Overrides for tests (timers). */
+  session?: Partial<Pick<SessionOptions, 'turnMs' | 'reconnectMs' | 'resumeMinMs'>>;
+  authTimeoutMs?: number;
+}
+
+const FORMATS: Format[] = ['singles', 'doubles'];
+const isFormat = (f: unknown): f is Format => FORMATS.includes(f as Format);
+
+/** Lobby, presence, matchmaking and live battles for every connected player. */
+export class Hub {
+  private conns = new Map<string, Conn>(); // userId -> current connection
+  private names = new Map<string, string>(); // userId -> username (connected or in battle)
+  private mm = new Matchmaker();
+  private battles = new Map<string, BattleSession>();
+  private userBattle = new Map<string, string>();
+  private readyTeams = new Map<string, TeamSet>(); // validated team for queue / outgoing challenge
+  private heartbeat: NodeJS.Timeout;
+  private pendingWrites = new Set<Promise<unknown>>();
+
+  constructor(private opts: HubOptions) {
+    this.heartbeat = setInterval(() => this.sweep(), 30_000);
+    this.heartbeat.unref();
+  }
+
+  close() {
+    clearInterval(this.heartbeat);
+    for (const c of this.conns.values()) c.ws.close();
+  }
+
+  /** Waits for pending storage writes (tests and shutdown). */
+  async flush() {
+    while (this.pendingWrites.size) await Promise.allSettled([...this.pendingWrites]);
+  }
+
+  onlineUsers(): OnlineUser[] {
+    return [...this.conns.values()]
+      .filter((c) => c.userId)
+      .map((c) => ({ username: c.username!, status: this.statusOf(c.userId!) }))
+      .sort((a, b) => a.username.localeCompare(b.username));
+  }
+
+  battleOf(userId: string) {
+    const id = this.userBattle.get(userId);
+    return id ? this.battles.get(id) ?? null : null;
+  }
+
+  // ---------------------------------------------------------------- connections
+
+  attach(ws: WebSocket) {
+    const conn: Conn = { ws, userId: null, username: null, alive: true };
+    const authTimer = setTimeout(() => {
+      if (!conn.userId) ws.close(4001, 'auth timeout');
+    }, this.opts.authTimeoutMs ?? 10_000);
+    ws.on('pong', () => (conn.alive = true));
+    ws.on('message', (data, isBinary) => {
+      if (isBinary) return;
+      let msg: ClientMessage;
+      try {
+        msg = JSON.parse(String(data));
+      } catch {
+        return this.send(conn, { t: 'error', message: 'Bad message' });
+      }
+      if (!msg || typeof msg !== 'object' || typeof msg.t !== 'string') return;
+      this.handle(conn, msg).catch((err) => {
+        console.error('[hub]', err);
+        this.send(conn, { t: 'error', message: 'Server error' });
+      });
+    });
+    ws.on('close', () => {
+      clearTimeout(authTimer);
+      this.onClose(conn);
+    });
+  }
+
+  private sweep() {
+    for (const c of this.conns.values()) {
+      if (!c.alive) {
+        c.ws.terminate();
+        continue;
+      }
+      c.alive = false;
+      c.ws.ping();
+    }
+  }
+
+  private send(conn: Conn, msg: ServerMessage) {
+    if (conn.ws.readyState === conn.ws.OPEN) conn.ws.send(JSON.stringify(msg));
+  }
+
+  private sendUser(userId: string, msg: ServerMessage) {
+    const c = this.conns.get(userId);
+    if (c) this.send(c, msg);
+  }
+
+  private broadcastOnline() {
+    const msg: ServerMessage = { t: 'online', users: this.onlineUsers() };
+    for (const c of this.conns.values()) this.send(c, msg);
+  }
+
+  private statusOf(userId: string): OnlineUser['status'] {
+    if (this.userBattle.has(userId)) return 'battle';
+    if (this.mm.queuedFormat(userId)) return 'queue';
+    return 'idle';
+  }
+
+  private onClose(conn: Conn) {
+    if (!conn.userId || this.conns.get(conn.userId) !== conn) return; // replaced by a newer connection
+    const userId = conn.userId;
+    this.conns.delete(userId);
+    this.readyTeams.delete(userId);
+    for (const c of this.mm.removeUser(userId)) {
+      const other = c.from === userId ? c.to : c.from;
+      this.sendUser(other, { t: 'challengeClosed', with: conn.username!, reason: 'offline' });
+    }
+    this.battleOf(userId)?.disconnect(userId);
+    this.broadcastOnline();
+  }
+
+  // ---------------------------------------------------------------- messages
+
+  private async handle(conn: Conn, msg: ClientMessage) {
+    if (msg.t === 'ping') return this.send(conn, { t: 'pong' });
+    if (msg.t === 'auth') return this.auth(conn, msg.token);
+    if (!conn.userId) return this.send(conn, { t: 'authError', message: 'Please log in' });
+    const userId = conn.userId;
+
+    switch (msg.t) {
+      case 'queue': {
+        if (!isFormat(msg.format)) return this.err(conn, 'Unknown format');
+        if (this.userBattle.has(userId)) return this.err(conn, 'You are already in a battle');
+        const team = await this.loadTeam(userId, msg.teamId);
+        if (typeof team === 'string') return this.err(conn, team);
+        this.cancelOutgoing(userId);
+        this.readyTeams.set(userId, team);
+        const pair = this.mm.enqueue(userId, msg.format, msg.teamId);
+        if (pair) {
+          const [a, b] = pair.players;
+          this.startBattle(pair.format, a.userId, b.userId);
+        } else {
+          this.send(conn, { t: 'queued', format: msg.format });
+          this.broadcastOnline();
+        }
+        return;
+      }
+      case 'unqueue': {
+        if (this.mm.dequeue(userId)) {
+          this.readyTeams.delete(userId);
+          this.send(conn, { t: 'unqueued' });
+          this.broadcastOnline();
+        }
+        return;
+      }
+      case 'challenge': {
+        if (!isFormat(msg.format)) return this.err(conn, 'Unknown format');
+        if (this.userBattle.has(userId)) return this.err(conn, 'You are already in a battle');
+        const target = this.findOnline(msg.to);
+        if (!target) return this.err(conn, `${String(msg.to)} is not online`);
+        if (target.userId === userId) return this.err(conn, 'You cannot challenge yourself');
+        if (this.userBattle.has(target.userId!)) return this.err(conn, `${target.username} is in a battle`);
+        const team = await this.loadTeam(userId, msg.teamId);
+        if (typeof team === 'string') return this.err(conn, team);
+        if (this.mm.queuedFormat(userId)) this.mm.dequeue(userId);
+        const e = this.mm.challenge(userId, target.userId!, msg.format, msg.teamId);
+        if (e) return this.err(conn, e);
+        this.readyTeams.set(userId, team);
+        this.send(conn, { t: 'challengeSent', to: target.username!, format: msg.format });
+        this.send(target, { t: 'challengeReceived', from: conn.username!, format: msg.format });
+        this.broadcastOnline();
+        return;
+      }
+      case 'cancelChallenge': {
+        this.cancelOutgoing(userId);
+        return;
+      }
+      case 'respond': {
+        const from = this.findOnline(msg.from);
+        if (!from) return this.err(conn, 'That challenge is no longer available');
+        const pending = this.mm.outgoing(from.userId!);
+        if (!pending || pending.to !== userId) return this.err(conn, 'That challenge is no longer available');
+        if (!msg.accept) {
+          this.mm.take(from.userId!, userId);
+          this.readyTeams.delete(from.userId!);
+          this.send(from, { t: 'challengeClosed', with: conn.username!, reason: 'declined' });
+          this.send(conn, { t: 'challengeClosed', with: from.username!, reason: 'declined' });
+          return;
+        }
+        if (this.userBattle.has(userId) || this.userBattle.has(from.userId!)) return this.err(conn, 'Already in a battle');
+        const team = await this.loadTeam(userId, msg.teamId);
+        if (typeof team === 'string') return this.err(conn, team);
+        const c = this.mm.take(from.userId!, userId);
+        if (!c) return this.err(conn, 'That challenge is no longer available');
+        this.readyTeams.set(userId, team);
+        this.send(from, { t: 'challengeClosed', with: conn.username!, reason: 'accepted' });
+        this.startBattle(c.format, from.userId!, userId);
+        return;
+      }
+      case 'choose': {
+        const b = this.battleOf(userId);
+        if (!b || b.id !== msg.battleId) return this.err(conn, 'Battle not found');
+        const e = b.choose(userId, msg.turn, msg.choice);
+        if (e) this.err(conn, e);
+        return;
+      }
+      case 'forfeit': {
+        const b = this.battleOf(userId);
+        if (b && b.id === msg.battleId) b.forfeit(userId);
+        return;
+      }
+      default:
+        return this.err(conn, 'Unknown message');
+    }
+  }
+
+  private err(conn: Conn, message: string) {
+    this.send(conn, { t: 'error', message });
+  }
+
+  private async auth(conn: Conn, token: string) {
+    const p = verifyToken(this.opts.secret, token);
+    const user = p ? await this.opts.store.getUser(p.uid) : null;
+    if (!user) {
+      this.send(conn, { t: 'authError', message: 'Please log in again' });
+      conn.ws.close(4001, 'bad token');
+      return;
+    }
+    const old = this.conns.get(user.id);
+    conn.userId = user.id;
+    conn.username = user.username;
+    this.conns.set(user.id, conn);
+    this.names.set(user.id, user.username);
+    if (old && old !== conn) {
+      this.send(old, { t: 'error', message: 'Signed in from another window' });
+      old.ws.close(4000, 'replaced');
+    }
+    this.send(conn, { t: 'authed', username: user.username });
+    // Resume a live battle, if any.
+    this.battleOf(user.id)?.reconnect(user.id);
+    for (const c of this.mm.incoming(user.id)) {
+      this.send(conn, { t: 'challengeReceived', from: this.names.get(c.from) ?? '?', format: c.format });
+    }
+    this.broadcastOnline();
+  }
+
+  private findOnline(username: unknown): Conn | null {
+    if (typeof username !== 'string') return null;
+    const lower = username.toLowerCase();
+    for (const c of this.conns.values()) if (c.username?.toLowerCase() === lower) return c;
+    return null;
+  }
+
+  private cancelOutgoing(userId: string) {
+    const c = this.mm.cancel(userId);
+    if (!c) return;
+    this.readyTeams.delete(userId);
+    const me = this.names.get(userId)!;
+    this.sendUser(c.to, { t: 'challengeClosed', with: me, reason: 'cancelled' });
+    this.sendUser(userId, { t: 'challengeClosed', with: this.names.get(c.to) ?? '?', reason: 'cancelled' });
+  }
+
+  /** Loads a saved team and validates it again (never trust stored or client data). */
+  private async loadTeam(userId: string, teamId: unknown): Promise<TeamSet | string> {
+    if (typeof teamId !== 'string' || teamId.length > 64) return 'Pick a team first';
+    const rec = await this.opts.store.getTeam(userId, teamId);
+    if (!rec) return 'Team not found';
+    const v = validateTeam(DEX, { name: rec.name, members: rec.members });
+    if (!v.ok) return `That team is not valid: ${v.errors[0]}`;
+    return v.team;
+  }
+
+  // ---------------------------------------------------------------- battles
+
+  private startBattle(format: Format, a: string, b: string) {
+    const teamA = this.readyTeams.get(a);
+    const teamB = this.readyTeams.get(b);
+    if (!teamA || !teamB) return;
+    for (const u of [a, b]) {
+      this.mm.dequeue(u);
+      this.readyTeams.delete(u);
+      for (const c of this.mm.removeUser(u)) {
+        const other = c.from === u ? c.to : c.from;
+        this.sendUser(other, { t: 'challengeClosed', with: this.names.get(u) ?? '?', reason: 'busy' });
+      }
+    }
+    const id = crypto.randomUUID();
+    const session = new BattleSession({
+      id,
+      format,
+      seed: randomSeed(),
+      players: [
+        { userId: a, username: this.names.get(a)!, team: teamA },
+        { userId: b, username: this.names.get(b)!, team: teamB },
+      ],
+      send: (userId, msg) => this.sendUser(userId, msg),
+      onLog: (rows) => this.write(this.opts.store.appendTurns(rows)),
+      onEnd: (r) => this.onBattleEnd(r),
+      ...this.opts.session,
+    });
+    this.battles.set(id, session);
+    this.userBattle.set(a, id);
+    this.userBattle.set(b, id);
+    session.start();
+    // A player who dropped during matchmaking starts the reconnect window right away.
+    for (const u of [a, b]) if (!this.conns.has(u)) session.disconnect(u);
+    this.broadcastOnline();
+  }
+
+  private onBattleEnd(r: SessionResult) {
+    this.battles.delete(r.battleId);
+    for (const p of r.players) {
+      if (this.userBattle.get(p.userId) === r.battleId) this.userBattle.delete(p.userId);
+      if (!this.conns.has(p.userId)) this.names.delete(p.userId);
+    }
+    this.write(this.opts.store.saveMatch({
+      id: r.battleId,
+      format: r.format,
+      players: [
+        { userId: r.players[0].userId, username: r.players[0].username },
+        { userId: r.players[1].userId, username: r.players[1].username },
+      ],
+      teams: [r.players[0].team, r.players[1].team],
+      seed: r.seed,
+      winner: r.winner,
+      reason: r.reason,
+      turns: r.turns,
+      startedAt: r.startedAt,
+      endedAt: r.endedAt,
+    }));
+    this.broadcastOnline();
+  }
+
+  private write(p: Promise<unknown>) {
+    const tracked = p.catch((err) => console.error('[store]', err)).finally(() => this.pendingWrites.delete(tracked));
+    this.pendingWrites.add(tracked);
+  }
+}

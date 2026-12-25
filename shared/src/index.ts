@@ -7,3 +7,5 @@ export * from './engine';
 export * from './validate';
 export * from './data';
 export * from './teams';
+export * from './view';
+export * from './protocol';

@@ -1,0 +1,133 @@
+import crypto from 'node:crypto';
+import express, { type NextFunction, type Request, type Response } from 'express';
+import { DEX, validateTeam, type SavedTeam } from '@arena/shared';
+import { RateLimiter, signToken, verifyToken } from './auth';
+import type { Store, TeamRecord } from './store/types';
+import type { UserService } from './users';
+
+export const MAX_TEAMS = 50;
+
+export interface ApiDeps {
+  store: Store;
+  users: UserService;
+  secret: string;
+  /** Usernames currently connected (for /api/online). */
+  online?: () => string[];
+  /** Register/login attempts per minute per client (default 10). */
+  authLimit?: number;
+}
+
+type AuthedRequest = Request & { userId?: string };
+
+function toSaved(t: TeamRecord): SavedTeam {
+  return { id: t.id, name: t.name, members: t.members, updatedAt: t.updatedAt };
+}
+
+const isId = (s: unknown): s is string => typeof s === 'string' && /^[0-9a-f-]{36}$/.test(s);
+
+export function createApi(deps: ApiDeps) {
+  const { store, users, secret } = deps;
+  const router = express.Router();
+  const authLimiter = new RateLimiter(deps.authLimit ?? 10, 60_000);
+
+  router.use(express.json({ limit: '32kb' }));
+
+  const wrap = (fn: (req: AuthedRequest, res: Response) => Promise<unknown>) => (req: Request, res: Response, next: NextFunction) => {
+    fn(req as AuthedRequest, res).catch(next);
+  };
+
+  const requireAuth = (req: AuthedRequest, res: Response, next: NextFunction) => {
+    const h = req.headers.authorization ?? '';
+    const p = verifyToken(secret, h.startsWith('Bearer ') ? h.slice(7) : '');
+    if (!p) {
+      res.status(401).json({ error: 'Please log in' });
+      return;
+    }
+    req.userId = p.uid;
+    next();
+  };
+
+  router.get('/health', (_req, res) => {
+    res.json({ ok: true });
+  });
+
+  router.post('/register', wrap(async (req, res) => {
+    if (!authLimiter.allow(`r:${req.ip}`)) return res.status(429).json({ error: 'Too many attempts, wait a minute' });
+    const r = await users.register(req.body?.username, req.body?.password);
+    if (!r.ok) return res.status(r.status).json({ error: r.error });
+    res.status(201).json({ token: signToken(secret, r.user.id), username: r.user.username });
+  }));
+
+  router.post('/login', wrap(async (req, res) => {
+    if (!authLimiter.allow(`l:${req.ip}:${String(req.body?.username).toLowerCase()}`)) {
+      return res.status(429).json({ error: 'Too many attempts, wait a minute' });
+    }
+    const user = await users.login(req.body?.username, req.body?.password);
+    if (!user) return res.status(401).json({ error: 'Wrong username or password' });
+    res.json({ token: signToken(secret, user.id), username: user.username });
+  }));
+
+  router.get('/me', requireAuth, wrap(async (req, res) => {
+    const user = await store.getUser(req.userId!);
+    if (!user) return res.status(401).json({ error: 'Please log in' });
+    res.json({ username: user.username });
+  }));
+
+  router.get('/teams', requireAuth, wrap(async (req, res) => {
+    res.json((await store.listTeams(req.userId!)).map(toSaved));
+  }));
+
+  router.post('/teams', requireAuth, wrap(async (req, res) => {
+    const v = validateTeam(DEX, req.body);
+    if (!v.ok) return res.status(400).json({ error: 'Invalid team', details: v.errors });
+    const existing = await store.listTeams(req.userId!);
+    if (existing.length >= MAX_TEAMS) return res.status(400).json({ error: `You can save up to ${MAX_TEAMS} teams` });
+    const now = Date.now();
+    const rec: TeamRecord = { id: crypto.randomUUID(), userId: req.userId!, name: v.team.name, members: v.team.members, createdAt: now, updatedAt: now };
+    await store.putTeam(rec);
+    res.status(201).json(toSaved(rec));
+  }));
+
+  router.put('/teams/:id', requireAuth, wrap(async (req, res) => {
+    const id = req.params.id;
+    if (!isId(id)) return res.status(404).json({ error: 'Team not found' });
+    const old = await store.getTeam(req.userId!, id);
+    if (!old) return res.status(404).json({ error: 'Team not found' });
+    const v = validateTeam(DEX, req.body);
+    if (!v.ok) return res.status(400).json({ error: 'Invalid team', details: v.errors });
+    const rec: TeamRecord = { ...old, name: v.team.name, members: v.team.members, updatedAt: Math.max(Date.now(), old.updatedAt + 1) };
+    await store.putTeam(rec);
+    res.json(toSaved(rec));
+  }));
+
+  router.delete('/teams/:id', requireAuth, wrap(async (req, res) => {
+    const id = req.params.id;
+    if (!isId(id) || !(await store.getTeam(req.userId!, id))) return res.status(404).json({ error: 'Team not found' });
+    await store.deleteTeam(req.userId!, id);
+    res.status(204).end();
+  }));
+
+  router.get('/matches', requireAuth, wrap(async (req, res) => {
+    const list = await store.listMatches(req.userId!, 20);
+    res.json(list.map((m) => ({
+      id: m.id, format: m.format, players: m.players.map((p) => p.username), winner: m.winner, reason: m.reason,
+      turns: m.turns, endedAt: m.endedAt, you: m.players.findIndex((p) => p.userId === req.userId),
+    })));
+  }));
+
+  router.use((_req, res) => {
+    res.status(404).json({ error: 'Not found' });
+  });
+
+  router.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    const status = (err as { status?: number }).status;
+    if (status && status >= 400 && status < 500) {
+      res.status(status).json({ error: 'Bad request' });
+      return;
+    }
+    console.error('[api]', err);
+    res.status(500).json({ error: 'Server error' });
+  });
+
+  return router;
+}

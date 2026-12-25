@@ -5,15 +5,19 @@
   "version": "0.1.0",
   "description": "Creature Arena: a private 2-player online creature battle game",
   "workspaces": [
-    "shared"
+    "shared",
+    "server"
   ],
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc -p shared --noEmit"
+    "typecheck": "tsc -p shared --noEmit && tsc -p server --noEmit"
   },
   "devDependencies": {
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
   }
 }

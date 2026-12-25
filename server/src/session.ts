@@ -1,0 +1,272 @@
+import {
+  applyTurn, autoChoice, createBattle, DEX, forfeit as engineForfeit, getRequest, RECONNECT_SECONDS, TURN_SECONDS,
+  validateChoice, viewFor, type BattleEvent, type BattlePayload, type BattleState, type Dex, type Format,
+  type ServerMessage, type SideChoice, type SideId, type TeamSet,
+} from '@arena/shared';
+import type { TurnLogRecord } from './store/types';
+
+export interface SessionPlayer {
+  userId: string;
+  username: string;
+  team: TeamSet;
+}
+
+export interface SessionResult {
+  battleId: string;
+  format: Format;
+  players: [SessionPlayer, SessionPlayer];
+  seed: number;
+  winner: SideId | null;
+  reason: string;
+  turns: number;
+  startedAt: number;
+  endedAt: number;
+}
+
+export interface SessionOptions {
+  id: string;
+  format: Format;
+  players: [SessionPlayer, SessionPlayer];
+  seed: number;
+  dex?: Dex;
+  send: (userId: string, msg: ServerMessage) => void;
+  onLog?: (rows: TurnLogRecord[]) => void;
+  onEnd?: (result: SessionResult) => void;
+  turnMs?: number;
+  reconnectMs?: number;
+  /** Minimum time a reconnecting player gets to choose. */
+  resumeMinMs?: number;
+}
+
+/** One live battle. All state stays in memory; only the log goes to storage. */
+export class BattleSession {
+  readonly id: string;
+  readonly format: Format;
+  readonly players: [SessionPlayer, SessionPlayer];
+  readonly seed: number;
+  state!: BattleState;
+  private dex: Dex;
+  private pending: [SideChoice | null, SideChoice | null] = [null, null];
+  private deadlines: [number | null, number | null] = [null, null];
+  private remaining: [number | null, number | null] = [null, null];
+  private turnTimers: [NodeJS.Timeout | null, NodeJS.Timeout | null] = [null, null];
+  private reconnectTimers: [NodeJS.Timeout | null, NodeJS.Timeout | null] = [null, null];
+  private reconnectDeadlines: [number | null, number | null] = [null, null];
+  readonly connected: [boolean, boolean] = [true, true];
+  private seq = 0;
+  private startedAt = Date.now();
+  private finished = false;
+  private turnMs: number;
+  private reconnectMs: number;
+  private resumeMinMs: number;
+
+  constructor(private opts: SessionOptions) {
+    this.id = opts.id;
+    this.format = opts.format;
+    this.players = opts.players;
+    this.seed = opts.seed;
+    this.dex = opts.dex ?? DEX;
+    this.turnMs = opts.turnMs ?? TURN_SECONDS * 1000;
+    this.reconnectMs = opts.reconnectMs ?? RECONNECT_SECONDS * 1000;
+    this.resumeMinMs = opts.resumeMinMs ?? 15_000;
+  }
+
+  get ended() {
+    return this.finished;
+  }
+
+  sideOf(userId: string): SideId | null {
+    if (this.players[0].userId === userId) return 0;
+    if (this.players[1].userId === userId) return 1;
+    return null;
+  }
+
+  start() {
+    this.startedAt = Date.now();
+    const { state, events } = createBattle(
+      this.dex, this.format, [this.players[0].team, this.players[1].team],
+      [this.players[0].username, this.players[1].username], this.seed,
+    );
+    this.state = state;
+    this.log('start', [null, null], events);
+    this.beginDecision();
+    for (const side of [0, 1] as SideId[]) this.sendTo(side, 'battle', events);
+  }
+
+  // ------------------------------------------------------------------ input
+
+  choose(userId: string, turn: unknown, choice: unknown): string | null {
+    const side = this.sideOf(userId);
+    if (side === null) return 'You are not in this battle';
+    if (this.finished) return 'The battle is over';
+    if (turn !== this.state.turn) return 'That turn is already over';
+    const req = getRequest(this.state, this.dex, side);
+    if (req.wait) return 'Nothing to choose right now';
+    if (this.pending[side]) return 'You already chose';
+    const err = validateChoice(this.state, this.dex, side, choice);
+    if (err) return err;
+    this.pending[side] = structuredClone(choice as SideChoice);
+    this.clearTurnTimer(side);
+    this.deadlines[side] = null;
+    if (!this.maybeResolve()) this.sendTo(side, 'battleUpdate', []);
+    return null;
+  }
+
+  forfeit(userId: string) {
+    const side = this.sideOf(userId);
+    if (side === null || this.finished) return;
+    const r = engineForfeit(this.state, side);
+    this.state = r.state;
+    this.log('forfeit', [null, null], r.events);
+    for (const s of [0, 1] as SideId[]) this.sendTo(s, 'battleUpdate', r.events);
+    this.finish();
+  }
+
+  disconnect(userId: string) {
+    const side = this.sideOf(userId);
+    if (side === null || this.finished || !this.connected[side]) return;
+    this.connected[side] = false;
+    // Pause this player's turn timer while they are away.
+    if (this.deadlines[side] !== null) {
+      this.remaining[side] = Math.max(0, this.deadlines[side]! - Date.now());
+      this.clearTurnTimer(side);
+      this.deadlines[side] = null;
+    }
+    this.reconnectDeadlines[side] = Date.now() + this.reconnectMs;
+    this.reconnectTimers[side] = setTimeout(() => {
+      this.reconnectTimers[side] = null;
+      if (!this.connected[side]) this.forfeit(userId);
+    }, this.reconnectMs);
+    this.notifyOpponentStatus(side);
+  }
+
+  reconnect(userId: string) {
+    const side = this.sideOf(userId);
+    if (side === null || this.finished) return;
+    if (this.reconnectTimers[side]) clearTimeout(this.reconnectTimers[side]!);
+    this.reconnectTimers[side] = null;
+    this.reconnectDeadlines[side] = null;
+    const wasAway = !this.connected[side];
+    this.connected[side] = true;
+    if (wasAway && this.remaining[side] !== null) {
+      this.startTurnTimer(side, Math.max(this.remaining[side]!, this.resumeMinMs));
+      this.remaining[side] = null;
+    }
+    this.sendTo(side, 'battle', [], true);
+    if (wasAway) this.notifyOpponentStatus(side);
+  }
+
+  // ------------------------------------------------------------------ flow
+
+  private beginDecision() {
+    this.pending = [null, null];
+    for (const side of [0, 1] as SideId[]) {
+      this.clearTurnTimer(side);
+      this.deadlines[side] = null;
+      this.remaining[side] = null;
+      if (this.state.phase === 'ended') continue;
+      const req = getRequest(this.state, this.dex, side);
+      if (req.wait) {
+        this.pending[side] = autoChoice(this.state, this.dex, side);
+        continue;
+      }
+      if (this.connected[side]) this.startTurnTimer(side, this.turnMs);
+      else this.remaining[side] = this.turnMs;
+    }
+  }
+
+  private startTurnTimer(side: SideId, ms: number) {
+    this.clearTurnTimer(side);
+    this.deadlines[side] = Date.now() + ms;
+    this.turnTimers[side] = setTimeout(() => this.onTimeout(side), ms);
+  }
+
+  private clearTurnTimer(side: SideId) {
+    if (this.turnTimers[side]) clearTimeout(this.turnTimers[side]!);
+    this.turnTimers[side] = null;
+  }
+
+  private onTimeout(side: SideId) {
+    this.turnTimers[side] = null;
+    if (this.finished || this.pending[side]) return;
+    // Time is up: the server picks a legal default for this player.
+    this.pending[side] = autoChoice(this.state, this.dex, side);
+    this.deadlines[side] = null;
+    this.maybeResolve();
+  }
+
+  /** Resolves the turn once both sides have chosen. Returns true if it resolved. */
+  private maybeResolve(): boolean {
+    if (this.finished || !this.pending[0] || !this.pending[1]) return false;
+    const choices = this.pending as [SideChoice, SideChoice];
+    const phase = this.state.phase as 'choose' | 'replace';
+    const turn = this.state.turn;
+    const r = applyTurn(this.state, this.dex, choices);
+    this.state = r.state;
+    this.log(phase, choices, r.events, turn);
+    if (this.state.phase === 'ended') {
+      for (const s of [0, 1] as SideId[]) this.sendTo(s, 'battleUpdate', r.events);
+      this.finish();
+      return true;
+    }
+    this.beginDecision();
+    for (const s of [0, 1] as SideId[]) this.sendTo(s, 'battleUpdate', r.events);
+    return true;
+  }
+
+  private finish() {
+    if (this.finished) return;
+    this.finished = true;
+    for (const side of [0, 1] as SideId[]) {
+      this.clearTurnTimer(side);
+      if (this.reconnectTimers[side]) clearTimeout(this.reconnectTimers[side]!);
+      this.reconnectTimers[side] = null;
+      this.deadlines[side] = null;
+    }
+    for (const side of [0, 1] as SideId[]) {
+      this.opts.send(this.players[side].userId, {
+        t: 'battleEnd', battleId: this.id, winner: this.state.winner, reason: this.state.endReason ?? 'faint', you: side,
+      });
+    }
+    this.opts.onEnd?.({
+      battleId: this.id, format: this.format, players: this.players, seed: this.seed, winner: this.state.winner,
+      reason: this.state.endReason ?? 'faint', turns: this.state.turn, startedAt: this.startedAt, endedAt: Date.now(),
+    });
+  }
+
+  // ------------------------------------------------------------------ output
+
+  payload(side: SideId, events: BattleEvent[]): BattlePayload {
+    const foe = side === 0 ? 1 : 0;
+    return {
+      battleId: this.id,
+      format: this.format,
+      you: side,
+      names: [this.players[0].username, this.players[1].username],
+      view: viewFor(this.state, side),
+      request: getRequest(this.state, this.dex, side),
+      events,
+      deadline: this.deadlines[side] ?? (this.remaining[side] !== null ? Date.now() + this.remaining[side]! : null),
+      chosen: !!this.pending[side] && !getRequest(this.state, this.dex, side).wait,
+      opponentConnected: this.connected[foe],
+      opponentReconnectDeadline: this.reconnectDeadlines[foe],
+    };
+  }
+
+  private sendTo(side: SideId, t: 'battle' | 'battleUpdate', events: BattleEvent[], resumed = false) {
+    const p = this.payload(side, events);
+    const msg: ServerMessage = t === 'battle' ? { t, resumed, ...p } : { t, ...p };
+    this.opts.send(this.players[side].userId, msg);
+  }
+
+  private notifyOpponentStatus(side: SideId) {
+    const foe = side === 0 ? 1 : 0;
+    this.opts.send(this.players[foe].userId, {
+      t: 'opponentStatus', battleId: this.id, connected: this.connected[side], reconnectDeadline: this.reconnectDeadlines[side],
+    });
+  }
+
+  private log(phase: TurnLogRecord['phase'], choices: [SideChoice | null, SideChoice | null], events: BattleEvent[], turn = this.state.turn) {
+    this.opts.onLog?.([{ matchId: this.id, seq: this.seq++, turn, phase, choices, events, at: Date.now() }]);
+  }
+}

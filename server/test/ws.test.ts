@@ -1,0 +1,153 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { BattlePayload, ServerMessage, SideChoice } from '@arena/shared';
+import { registerWithTeam, startServer, TestClient, type TestServer } from './helpers';
+
+let srv: TestServer;
+let clients: TestClient[] = [];
+beforeEach(async () => {
+  srv = await startServer();
+  clients = [];
+});
+afterEach(async () => {
+  for (const c of clients) c.close();
+  await srv.close();
+});
+
+async function player(name: string, seed: number) {
+  const { token, teamId } = await registerWithTeam(srv, name, seed);
+  const c = new TestClient(srv.port);
+  clients.push(c);
+  await c.login(token);
+  return { c, token, teamId };
+}
+
+/** Picks the first legal option from a request. */
+function choiceFor(p: BattlePayload): SideChoice {
+  const used = new Set<number>();
+  return p.request.slots.map((slot) => {
+    if (!slot.needed) return { type: 'pass' };
+    if (slot.forceSwitch) {
+      const to = p.request.switchTargets.find((x) => !used.has(x))!;
+      used.add(to);
+      return { type: 'switch', to };
+    }
+    const m = slot.moves.findIndex((x) => !x.disabled);
+    return { type: 'move', move: Math.max(0, m) };
+  });
+}
+
+async function playOut(a: TestClient, b: TestClient, first: [BattlePayload, BattlePayload]) {
+  const latest: [BattlePayload, BattlePayload] = first;
+  const ends: ServerMessage[] = [];
+  for (let i = 0; i < 600; i++) {
+    for (const [k, c] of [a, b].entries()) {
+      const p = latest[k];
+      if (!p.request.wait && !p.chosen && p.view.phase !== 'ended') c.send({ t: 'choose', battleId: p.battleId, turn: p.request.turn, choice: choiceFor(p) });
+    }
+    const [ua, ub] = await Promise.all([
+      a.next('battleUpdate', (m) => !m.chosen || m.view.phase === 'ended'),
+      b.next('battleUpdate', (m) => !m.chosen || m.view.phase === 'ended'),
+    ]);
+    latest[0] = ua;
+    latest[1] = ub;
+    if (ua.view.phase === 'ended') {
+      ends.push(await a.next('battleEnd'), await b.next('battleEnd'));
+      return { ends, last: latest };
+    }
+  }
+  throw new Error('battle did not finish');
+}
+
+describe('online play', () => {
+  it('rejects unauthenticated sockets', async () => {
+    const c = new TestClient(srv.port);
+    clients.push(c);
+    await c.open();
+    c.send({ t: 'queue', format: 'singles', teamId: 'x' });
+    expect((await c.next('authError')).message).toMatch(/log in/);
+    c.send({ t: 'auth', token: 'bad.token' });
+    await c.next('authError');
+  });
+
+  it('shows who is online and their status', async () => {
+    const a = await player('ann', 1);
+    await player('ben', 2);
+    const online = await a.c.next('online', (m) => m.users.length === 2);
+    expect(online.users.map((u) => u.username)).toEqual(['ann', 'ben']);
+    a.c.send({ t: 'queue', format: 'doubles', teamId: a.teamId });
+    await a.c.next('queued');
+    const o2 = await a.c.next('online', (m) => m.users.some((u) => u.status === 'queue'));
+    expect(o2.users.find((u) => u.username === 'ann')!.status).toBe('queue');
+  });
+
+  it('random match: two players in the singles queue play a full battle', async () => {
+    const a = await player('alpha', 3);
+    const b = await player('bravo', 4);
+    a.c.send({ t: 'queue', format: 'singles', teamId: a.teamId });
+    await a.c.next('queued');
+    b.c.send({ t: 'queue', format: 'singles', teamId: b.teamId });
+    const [sa, sb] = await Promise.all([a.c.next('battle'), b.c.next('battle')]);
+    expect(sa.battleId).toBe(sb.battleId);
+    expect(sa.you).not.toBe(sb.you);
+    expect(sa.view.sides[sb.you].team).toHaveLength(1); // only the opponent's lead
+    const { ends } = await playOut(a.c, b.c, [sa, sb]);
+    expect(ends.every((e) => e.t === 'battleEnd')).toBe(true);
+    await srv.hub.flush();
+    expect(srv.store.matches).toHaveLength(1);
+    expect(srv.store.matches[0].format).toBe('singles');
+    expect(srv.store.turns.length).toBeGreaterThan(2);
+    expect(srv.store.turns[0].phase).toBe('start');
+  }, 30_000);
+
+  it('challenge: accept starts a doubles battle; decline notifies', async () => {
+    const a = await player('cara', 5);
+    const b = await player('dave', 6);
+    a.c.send({ t: 'challenge', to: 'DAVE', format: 'doubles', teamId: a.teamId });
+    await a.c.next('challengeSent');
+    const inc = await b.c.next('challengeReceived');
+    expect(inc).toMatchObject({ from: 'cara', format: 'doubles' });
+    b.c.send({ t: 'respond', from: 'cara', accept: false });
+    expect((await a.c.next('challengeClosed')).reason).toBe('declined');
+
+    a.c.send({ t: 'challenge', to: 'dave', format: 'doubles', teamId: a.teamId });
+    await b.c.next('challengeReceived');
+    b.c.send({ t: 'respond', from: 'cara', accept: true, teamId: b.teamId });
+    const [sa, sb] = await Promise.all([a.c.next('battle'), b.c.next('battle')]);
+    expect(sa.format).toBe('doubles');
+    expect(sa.view.sides[sa.you].active).toEqual([0, 1]);
+    expect(sa.request.slots).toHaveLength(2);
+    const { last } = await playOut(a.c, b.c, [sa, sb]);
+    expect(last[0].view.phase).toBe('ended');
+  }, 30_000);
+
+  it('cannot queue with a team that is not yours', async () => {
+    const a = await player('erin', 7);
+    const b = await player('finn', 8);
+    a.c.send({ t: 'queue', format: 'singles', teamId: b.teamId });
+    expect((await a.c.next('error')).message).toMatch(/Team not found/);
+  });
+
+  it('reconnecting resumes the battle; forfeit ends it', async () => {
+    const a = await player('gwen', 9);
+    const b = await player('hank', 10);
+    a.c.send({ t: 'queue', format: 'singles', teamId: a.teamId });
+    await a.c.next('queued');
+    b.c.send({ t: 'queue', format: 'singles', teamId: b.teamId });
+    const [sa] = await Promise.all([a.c.next('battle'), b.c.next('battle')]);
+    b.c.close();
+    const st = await a.c.next('opponentStatus');
+    expect(st.connected).toBe(false);
+    expect(st.reconnectDeadline! - Date.now()).toBeGreaterThan(85_000);
+    const b2 = new TestClient(srv.port);
+    clients.push(b2);
+    await b2.login(b.token);
+    const resumed = await b2.next('battle');
+    expect(resumed.resumed).toBe(true);
+    expect(resumed.battleId).toBe(sa.battleId);
+    expect((await a.c.next('opponentStatus')).connected).toBe(true);
+    a.c.send({ t: 'forfeit', battleId: sa.battleId });
+    const end = await b2.next('battleEnd');
+    expect(end.winner).toBe(resumed.you);
+    expect(end.reason).toBe('forfeit');
+  }, 30_000);
+});
