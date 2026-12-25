@@ -1,0 +1,64 @@
+import type { Dex, TeamMemberSet, TeamSet } from './types';
+
+export const TEAM_SIZE = 6;
+export const MOVES_PER_CREATURE = 4;
+export const TEAM_NAME_MAX = 30;
+
+export type TeamValidation = { ok: true; team: TeamSet } | { ok: false; errors: string[] };
+
+/**
+ * Validates an untrusted team object. Returns a normalized copy (unknown fields stripped).
+ * Rules: 6 members, existing species, no repeated species, exactly 4 distinct learnable moves,
+ * an existing held item, no repeated item, and a name of 1..30 characters.
+ */
+export function validateTeam(dex: Dex, input: unknown): TeamValidation {
+  const errors: string[] = [];
+  if (!input || typeof input !== 'object') return { ok: false, errors: ['Team must be an object'] };
+  const raw = input as { name?: unknown; members?: unknown };
+  const name = typeof raw.name === 'string' ? raw.name.trim() : '';
+  if (!name) errors.push('Team name is required');
+  else if (name.length > TEAM_NAME_MAX) errors.push(`Team name must be at most ${TEAM_NAME_MAX} characters`);
+  if (!Array.isArray(raw.members)) return { ok: false, errors: [...errors, 'Team members must be a list'] };
+  if (raw.members.length !== TEAM_SIZE) errors.push(`A team needs exactly ${TEAM_SIZE} creatures`);
+
+  const seenSpecies = new Set<string>();
+  const seenItems = new Set<string>();
+  const members: TeamMemberSet[] = [];
+  raw.members.slice(0, TEAM_SIZE + 1).forEach((m: unknown, i: number) => {
+    const label = `Slot ${i + 1}`;
+    if (!m || typeof m !== 'object') {
+      errors.push(`${label}: invalid entry`);
+      return;
+    }
+    const mm = m as { species?: unknown; moves?: unknown; item?: unknown };
+    const species = typeof mm.species === 'string' ? dex.species[mm.species] : undefined;
+    if (!species || !Object.prototype.hasOwnProperty.call(dex.species, mm.species as string)) {
+      errors.push(`${label}: unknown creature`);
+      return;
+    }
+    if (seenSpecies.has(species.id)) errors.push(`${label}: ${species.name} is already on the team`);
+    seenSpecies.add(species.id);
+
+    const moves = Array.isArray(mm.moves) ? mm.moves : [];
+    if (moves.length !== MOVES_PER_CREATURE) errors.push(`${label}: ${species.name} needs exactly ${MOVES_PER_CREATURE} moves`);
+    const seenMoves = new Set<string>();
+    for (const mv of moves.slice(0, MOVES_PER_CREATURE + 1)) {
+      if (typeof mv !== 'string' || !species.learnset.includes(mv) || !dex.moves[mv]) {
+        errors.push(`${label}: ${species.name} cannot learn ${String(mv)}`);
+      } else if (seenMoves.has(mv)) {
+        errors.push(`${label}: ${dex.moves[mv].name} is listed twice`);
+      }
+      if (typeof mv === 'string') seenMoves.add(mv);
+    }
+
+    const itemId = typeof mm.item === 'string' ? mm.item : '';
+    if (!itemId || !Object.prototype.hasOwnProperty.call(dex.items, itemId)) errors.push(`${label}: unknown held item`);
+    else if (seenItems.has(itemId)) errors.push(`${label}: ${dex.items[itemId].name} is already held by another creature`);
+    seenItems.add(itemId);
+
+    members.push({ species: species.id, moves: moves.filter((x): x is string => typeof x === 'string'), item: itemId });
+  });
+
+  if (errors.length) return { ok: false, errors };
+  return { ok: true, team: { name, members } };
+}

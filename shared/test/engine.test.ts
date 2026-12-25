@@ -1,0 +1,499 @@
+import { describe, expect, it } from 'vitest';
+import {
+  applyTurn, autoChoice, createBattle, effectiveSpeed, forfeit, getRequest, validateChoice, type EngineOptions,
+} from '../src/engine';
+import { calcDamage } from '../src/damage';
+import { Rng } from '../src/rng';
+import type { BattleEvent, BattleState, Format, SideChoice, SideId, SlotChoice, TeamSet } from '../src/types';
+import { dex, team } from './fixtures';
+
+const M = (move: number, target?: number): SlotChoice => ({ type: 'move', move, target });
+const S = (to: number): SlotChoice => ({ type: 'switch', to });
+const P: SlotChoice = { type: 'pass' };
+const fixed: EngineOptions = { forceCrit: false, forceRoll: 100, forceHit: true };
+
+function start(format: Format, t0: TeamSet, t1: TeamSet, seed = 7) {
+  return createBattle(dex, format, [t0, t1], ['A', 'B'], seed).state;
+}
+function turn(state: BattleState, c0: SideChoice, c1: SideChoice, opts: EngineOptions = fixed) {
+  return applyTurn(state, dex, [c0, c1], opts);
+}
+const of = <T extends BattleEvent['t']>(events: BattleEvent[], t: T) => events.filter((e) => e.t === t) as Extract<BattleEvent, { t: T }>[];
+const active = (s: BattleState, side: SideId, slot = 0) => s.sides[side].team[s.sides[side].active[slot]!];
+
+describe('turn order', () => {
+  const moves = ['tackle', 'jab', 'guard', 'rest'];
+  it('faster creature moves first', () => {
+    const s = start('singles', team([{ species: 'sloth', moves }]), team([{ species: 'swift', moves }]));
+    const { events } = turn(s, [M(0)], [M(0)]);
+    expect(of(events, 'move').map((e) => e.pos.side)).toEqual([1, 0]);
+  });
+  it('priority beats speed', () => {
+    const s = start('singles', team([{ species: 'sloth', moves }]), team([{ species: 'swift', moves }]));
+    const { events } = turn(s, [M(1)], [M(0)]);
+    expect(of(events, 'move').map((e) => e.pos.side)).toEqual([0, 1]);
+  });
+  it('switches happen before any move, even priority moves', () => {
+    const s = start('singles', team([{ species: 'swift', moves }]), team([{ species: 'sloth', moves }]));
+    const { events } = turn(s, [M(1)], [S(1)]);
+    const order = events.filter((e) => e.t === 'switch' || e.t === 'move').map((e) => e.t);
+    expect(order).toEqual(['switch', 'move']);
+  });
+  it('speed ties are broken randomly (but deterministically per seed)', () => {
+    const firsts = new Set<number>();
+    for (let seed = 1; seed <= 40; seed++) {
+      const s = start('singles', team([{ species: 'swift', moves }]), team([{ species: 'swift', moves }]), seed);
+      const a = turn(s, [M(0)], [M(0)]);
+      const b = turn(s, [M(0)], [M(0)]);
+      expect(a.events).toEqual(b.events);
+      firsts.add(of(a.events, 'move')[0].pos.side);
+    }
+    expect(firsts).toEqual(new Set([0, 1]));
+  });
+  it('paralysis halves speed and stat stages change it', () => {
+    const s = start('singles', team(['swift']), team(['sloth']));
+    const c = active(s, 0);
+    const base = effectiveSpeed(c);
+    c.status = 'paralysis';
+    expect(effectiveSpeed(c)).toBe(Math.floor(base / 2));
+    c.status = null;
+    c.boosts.spe = 2;
+    expect(effectiveSpeed(c)).toBe(base * 2);
+  });
+  it('a speed boost changes order on the next turn', () => {
+    const ms = ['sharpen', 'tackle', 'rest', 'guard'];
+    let s = start('singles', team([{ species: 'sloth', moves: ms }]), team([{ species: 'swift', moves: ms }]));
+    active(s, 0).boosts.spe = 6; // 4x speed
+    const { events } = turn(s, [M(1)], [M(1)]);
+    expect(of(events, 'move')[0].pos.side).toBe(0);
+    s = start('singles', team([{ species: 'sloth', moves: ms }]), team([{ species: 'swift', moves: ms }]));
+  });
+});
+
+describe('doubles targeting and spread damage', () => {
+  const blaster = { species: 'blazer', moves: ['blast', 'tackle', 'wave', 'jab'] };
+  const mender = { species: 'swift', moves: ['tackle', 'mend', 'jab', 'guard'] };
+  const foes = team(['sloth', 'steelix']);
+
+  it('allOpponents hits both foes at 0.75x each', () => {
+    const s = start('doubles', team([blaster, mender]), foes);
+    const { events } = turn(s, [M(0), M(3)], [M(0, 0), M(0, 0)]);
+    const hits = of(events, 'damage').filter((e) => e.source === 'move' && e.target.side === 1);
+    // blast hits both; sloth and steelix's tackles target side 0
+    expect(hits.map((h) => h.target.slot).sort()).toEqual([0, 1]);
+    expect(hits.every((h) => h.spread)).toBe(true);
+    const user = active(s, 0, 0);
+    const target = active(s, 1, 0);
+    const expected = calcDamage({
+      attacker: { ...user, item: null }, defender: { ...target, item: null }, move: dex.moves.blast,
+      crit: false, roll: 100, spread: true, weather: null,
+    }).damage;
+    expect(hits.find((h) => h.target.slot === 0)!.amount).toBe(expected);
+  });
+
+  it('allAdjacent also hits the ally', () => {
+    const s = start('doubles', team([{ ...blaster }, mender]), foes);
+    const { events } = turn(s, [M(2), M(3)], [M(0, 0), M(0, 0)]);
+    const move = of(events, 'move').find((e) => e.move === 'wave')!;
+    expect(move.targets).toHaveLength(3);
+    expect(move.targets).toContainEqual({ side: 0, slot: 1 });
+  });
+
+  it('no spread reduction when only one target remains', () => {
+    const s = start('doubles', team([blaster, mender]), foes);
+    s.sides[1].team[1].hp = 0;
+    s.sides[1].team[1].fainted = true;
+    const { events } = turn(s, [M(0), M(3)], [M(0, 0), P]);
+    const hits = of(events, 'damage').filter((e) => e.source === 'move' && e.target.side === 1);
+    expect(hits).toHaveLength(1);
+    expect(hits[0].spread).toBe(false);
+  });
+
+  it('retargets the other opponent when the chosen target already fainted', () => {
+    const s = start('doubles', team([{ species: 'swift', moves: ['jab', 'tackle', 'guard', 'rest'] }, { species: 'sloth', moves: ['tackle', 'jab', 'guard', 'rest'] }]), foes);
+    s.sides[1].team[0].hp = 1;
+    const { events } = turn(s, [M(0, 0), M(0, 0)], [M(2), M(3)]);
+    expect(of(events, 'faint').map((e) => e.uid)).toEqual(['1-0']);
+    const slothMove = of(events, 'move').find((e) => e.uid === '0-1')!;
+    expect(slothMove.targets).toEqual([{ side: 1, slot: 1 }]);
+  });
+
+  it('single-target moves hit the chosen foe', () => {
+    const s = start('doubles', team([{ species: 'swift', moves: ['tackle', 'jab', 'guard', 'rest'] }, mender]), foes);
+    const { events } = turn(s, [M(0, 1), M(3)], [M(2), M(3)]);
+    expect(of(events, 'move').find((e) => e.uid === '0-0')!.targets).toEqual([{ side: 1, slot: 1 }]);
+  });
+
+  it('accuracy is rolled per target', () => {
+    let mixed = false;
+    for (let seed = 1; seed < 60 && !mixed; seed++) {
+      const s = start('doubles', team([blaster, mender]), foes, seed);
+      const { events } = applyTurn(s, dex, [[M(0), M(3)], [M(2), M(2)]], { forceCrit: false });
+      const blastHits = of(events, 'damage').filter((e) => e.source === 'move' && e.target.side === 1).length;
+      const misses = of(events, 'miss').length;
+      if (blastHits === 1 && misses === 1) mixed = true;
+    }
+    expect(mixed).toBe(true);
+  });
+
+  it('ally-target healing moves heal the partner', () => {
+    const s = start('doubles', team([blaster, mender]), foes);
+    active(s, 0, 0).hp = 10;
+    const { events } = turn(s, [M(3), M(1)], [M(2), M(2)]);
+    const heal = of(events, 'heal').find((e) => e.source === 'move')!;
+    expect(heal.target).toEqual({ side: 0, slot: 0 });
+    expect(heal.amount).toBe(Math.floor(active(s, 0, 0).maxHp / 2));
+  });
+
+  it('ally-target moves fail in singles', () => {
+    const s = start('singles', team([mender]), team(['sloth']));
+    const { events } = turn(s, [M(1)], [M(2)]);
+    expect(of(events, 'fail')[0].reason).toBe('no target');
+  });
+
+  it('validates doubles targets and duplicate switches', () => {
+    const s = start('doubles', team([blaster, mender]), foes);
+    expect(validateChoice(s, dex, 0, [M(1, 5), M(0)])).toMatch(/target/);
+    expect(validateChoice(s, dex, 0, [S(2), S(2)])).toMatch(/already/);
+    expect(validateChoice(s, dex, 0, [S(1), M(0)])).toMatch(/cannot switch/);
+    expect(validateChoice(s, dex, 0, [M(1, 1), S(3)])).toBeNull();
+    expect(validateChoice(s, dex, 0, [M(1, 1)])).toMatch(/Expected 2/);
+  });
+});
+
+describe('protect', () => {
+  const ms = ['tackle', 'guard', 'blast', 'rest'];
+  it('blocks a direct attack', () => {
+    const s = start('singles', team([{ species: 'swift', moves: ms }]), team([{ species: 'sloth', moves: ms }]));
+    const { events } = turn(s, [M(0)], [M(1)]);
+    expect(of(events, 'protect')).toHaveLength(1);
+    expect(of(events, 'protected')).toHaveLength(1);
+    expect(of(events, 'damage')).toHaveLength(0);
+  });
+  it('blocks only the protecting target of a spread move', () => {
+    const s = start('doubles', team([{ species: 'blazer', moves: ms }, 'swift']), team([{ species: 'sloth', moves: ms }, { species: 'steelix', moves: ms }]));
+    const { events } = turn(s, [M(2), M(2)], [M(1), M(3)]);
+    expect(of(events, 'protected').map((e) => e.target)).toEqual([{ side: 1, slot: 0 }]);
+    const hit = of(events, 'damage').filter((e) => e.source === 'move');
+    expect(hit).toHaveLength(1);
+    expect(hit[0].spread).toBe(true);
+  });
+  it('consecutive use can fail', () => {
+    let failed = false;
+    for (let seed = 1; seed < 20 && !failed; seed++) {
+      let s = start('singles', team([{ species: 'swift', moves: ms }]), team([{ species: 'sloth', moves: ms }]), seed);
+      s = turn(s, [M(1)], [M(3)]).state;
+      const r = turn(s, [M(1)], [M(3)]);
+      if (of(r.events, 'fail').length) failed = true;
+    }
+    expect(failed).toBe(true);
+  });
+});
+
+describe('PP and struggle', () => {
+  it('spends PP and disables empty moves, then struggles', () => {
+    const ms = ['onepp', 'tackle', 'guard', 'rest'];
+    let s = start('singles', team([{ species: 'boulder', moves: ms }]), team([{ species: 'boulder', moves: ms }]));
+    s = turn(s, [M(0)], [M(3)]).state;
+    const req = getRequest(s, dex, 0);
+    expect(req.slots[0].moves[0].pp).toBe(0);
+    expect(req.slots[0].moves[0].disabled).toBe(true);
+    expect(validateChoice(s, dex, 0, [M(0)])).toMatch(/cannot be used/);
+    for (const m of active(s, 0).moves) m.pp = 0;
+    expect(getRequest(s, dex, 0).slots[0].struggle).toBe(true);
+    const r = turn(s, [M(0)], [M(3)]);
+    expect(of(r.events, 'move').find((e) => e.pos.side === 0)!.move).toBe('struggle');
+    const recoil = of(r.events, 'damage').find((e) => e.source === 'struggle')!;
+    expect(recoil.amount).toBe(Math.floor(active(s, 0).maxHp / 4));
+  });
+});
+
+describe('held items', () => {
+  const ms = ['tackle', 'nuke', 'guard', 'rest'];
+  it('residual heal restores 1/16 per turn', () => {
+    const s = start('singles', team([{ species: 'boulder', moves: ms, item: 'moss' }]), team([{ species: 'sloth', moves: ms }]));
+    active(s, 0).hp = 50;
+    const { events, state } = turn(s, [M(3)], [M(2)]);
+    expect(of(events, 'item')[0].effect).toBe('heal');
+    const max = active(s, 0).maxHp;
+    // rest heals 1/2, then moss 1/16
+    expect(active(state, 0).hp).toBe(50 + Math.floor(max / 2) + Math.floor(max / 16));
+  });
+  it('choice item locks the creature into its first move until it switches', () => {
+    const s0 = start('singles', team([{ species: 'boulder', moves: ms, item: 'gauntlet' }]), team([{ species: 'steelix', moves: ms }]));
+    let s = turn(s0, [M(0)], [M(3)]).state;
+    const req = getRequest(s, dex, 0);
+    expect(req.slots[0].moves.map((m) => m.disabled)).toEqual([false, true, true, true]);
+    expect(validateChoice(s, dex, 0, [M(1)])).toMatch(/cannot be used/);
+    s = turn(s, [S(1)], [M(3)]).state;
+    s = turn(s, [S(0)], [M(3)]).state;
+    expect(getRequest(s, dex, 0).slots[0].moves.every((m) => !m.disabled)).toBe(true);
+  });
+  it('power item adds recoil of 1/10 max HP after damaging moves', () => {
+    const s = start('singles', team([{ species: 'boulder', moves: ms, item: 'core' }]), team([{ species: 'steelix', moves: ms }]));
+    const { events } = turn(s, [M(0)], [M(3)]);
+    const recoil = of(events, 'damage').find((e) => e.source === 'item')!;
+    expect(recoil.amount).toBe(Math.floor(active(s, 0).maxHp / 10));
+    expect(active(s, 0).revealed.item).toBe(false);
+  });
+  it('survival item leaves the holder at 1 HP from full, once', () => {
+    let s = start('singles', team([{ species: 'boulder', moves: ms }]), team([{ species: 'sloth', moves: ms, item: 'pin' }]));
+    const r1 = turn(s, [M(1)], [M(0)]);
+    s = r1.state;
+    expect(active(s, 1).hp).toBe(1);
+    expect(active(s, 1).item).toBeNull();
+    expect(of(r1.events, 'item')[0].effect).toBe('survive');
+    const r2 = turn(s, [M(0)], [M(2)]);
+    expect(of(r2.events, 'protect')).toHaveLength(1);
+    const r3 = turn(r2.state, [M(1)], [M(3)]);
+    expect(of(r3.events, 'faint')).toHaveLength(1);
+  });
+  it('survival item does nothing when not at full HP', () => {
+    const s = start('singles', team([{ species: 'boulder', moves: ms }]), team([{ species: 'sloth', moves: ms, item: 'pin' }]));
+    active(s, 1).hp -= 1;
+    const { events } = turn(s, [M(1)], [M(3)]);
+    expect(of(events, 'faint')).toHaveLength(1);
+  });
+  it('pinch berry heals 1/4 once when dropping below half', () => {
+    const s = start('singles', team([{ species: 'boulder', moves: ms }]), team([{ species: 'sloth', moves: ms, item: 'seed' }]));
+    const t = active(s, 1);
+    t.hp = Math.floor(t.maxHp / 2) + 5;
+    const { events, state } = turn(s, [M(0)], [M(2)].map(() => M(0)));
+    const heal = of(events, 'heal').find((e) => e.source === 'item')!;
+    expect(heal.amount).toBe(Math.floor(t.maxHp / 4));
+    expect(active(state, 1).item).toBeNull();
+    expect(active(state, 1).revealed.item).toBe(true);
+  });
+});
+
+describe('status conditions', () => {
+  it('burn: inflicted by a move, 1/16 per turn, Fire types immune', () => {
+    const ms = ['flare', 'tackle', 'guard', 'rest'];
+    const s = start('singles', team([{ species: 'swift', moves: ms }]), team([{ species: 'boulder', moves: ms }, { species: 'blazer', moves: ms }]));
+    const r = turn(s, [M(0)], [M(3)]);
+    expect(active(r.state, 1).status).toBe('burn');
+    const burn = of(r.events, 'damage').find((e) => e.source === 'burn')!;
+    expect(burn.amount).toBe(Math.floor(active(s, 1).maxHp / 16));
+    const s2 = turn(s, [M(1)], [S(1)]).state;
+    const r2 = turn(s2, [M(0)], [M(3)]);
+    expect(active(r2.state, 1).status).toBeNull();
+  });
+  it('poison: 1/8 per turn; Steel types immune', () => {
+    const ms = ['toxin', 'tackle', 'guard', 'rest'];
+    const s = start('singles', team([{ species: 'swift', moves: ms }]), team([{ species: 'boulder', moves: ms }, { species: 'steelix', moves: ms }]));
+    const r = turn(s, [M(0)], [M(2)].map(() => M(1)));
+    const psn = of(r.events, 'damage').find((e) => e.source === 'poison')!;
+    expect(psn.amount).toBe(Math.floor(active(s, 1).maxHp / 8));
+    const s2 = turn(s, [M(1)], [S(1)]).state;
+    const r2 = turn(s2, [M(0)], [M(1)]);
+    expect(of(r2.events, 'fail')[0].reason).toBe('immune');
+  });
+  it('paralysis: Electric types immune; may stop the creature', () => {
+    const ms = ['zap', 'tackle', 'guard', 'rest'];
+    const s = start('singles', team([{ species: 'swift', moves: ms }]), team([{ species: 'sparky', moves: ms }, { species: 'sloth', moves: ms }]));
+    expect(active(turn(s, [M(0)], [M(3)]).state, 1).status).toBeNull();
+    let s2 = turn(s, [M(1)], [S(1)]).state;
+    s2 = turn(s2, [M(0)], [M(3)]).state;
+    expect(active(s2, 1).status).toBe('paralysis');
+    const stopped = turn(s2, [M(1)], [M(1)], { ...fixed, forceStatusAct: false });
+    expect(of(stopped.events, 'cant')[0].reason).toBe('paralysis');
+  });
+  it('sleep: skips 1-3 turns, then wakes', () => {
+    const ms = ['lullaby', 'tackle', 'guard', 'rest'];
+    let s = start('singles', team([{ species: 'swift', moves: ms }]), team([{ species: 'boulder', moves: ms }]));
+    s = turn(s, [M(0)], [M(3)]).state;
+    const turns = active(s, 1).sleepTurns;
+    expect(turns).toBeGreaterThanOrEqual(1);
+    expect(turns).toBeLessThanOrEqual(3);
+    let skipped = 0;
+    for (let i = 0; i < 4; i++) {
+      const r = turn(s, [M(2)], [M(1)]);
+      skipped += of(r.events, 'cant').length;
+      s = r.state;
+    }
+    expect(skipped).toBe(turns);
+    expect(active(s, 1).status).toBeNull();
+  });
+  it('freeze: Ice types immune, a Fire hit thaws', () => {
+    const ms = ['chill', 'ember', 'guard', 'rest'];
+    const s = start('singles', team([{ species: 'blazer', moves: ms }]), team([{ species: 'frosty', moves: ms }, { species: 'boulder', moves: ms }]));
+    expect(active(turn(s, [M(0)], [M(3)]).state, 1).status).toBeNull();
+    let s2 = turn(s, [M(2)], [S(1)]).state;
+    s2 = turn(s2, [M(0)], [M(3)]).state;
+    expect(active(s2, 1).status).toBe('freeze');
+    const frozen = turn(s2, [M(2)], [M(1)], { ...fixed, forceStatusAct: false });
+    expect(of(frozen.events, 'cant')[0].reason).toBe('freeze');
+    const thawed = turn(frozen.state, [M(1)], [M(2)].map(() => M(3)), { ...fixed, forceStatusAct: false });
+    expect(of(thawed.events, 'cure')[0].status).toBe('freeze');
+  });
+});
+
+describe('stat stages', () => {
+  it('clamp at +6/-6', () => {
+    const ms = ['sharpen', 'snarl', 'guard', 'tackle'];
+    let s = start('singles', team([{ species: 'swift', moves: ms }]), team([{ species: 'sloth', moves: ms }]));
+    for (let i = 0; i < 4; i++) s = turn(s, [M(0)], [M(2)].map(() => M(1))).state;
+    expect(active(s, 0).boosts.atk).toBe(4); // +2 x4 = +8 minus 4 snarls = 4
+    for (let i = 0; i < 5; i++) s = turn(s, [M(0)], [M(3)]).state;
+    expect(active(s, 0).boosts.atk).toBe(6);
+  });
+  it('reset on switch', () => {
+    const ms = ['sharpen', 'snarl', 'guard', 'tackle'];
+    let s = start('singles', team([{ species: 'swift', moves: ms }]), team([{ species: 'sloth', moves: ms }]));
+    s = turn(s, [M(0)], [M(2)]).state;
+    s = turn(s, [S(1)], [M(2)]).state;
+    s = turn(s, [S(0)], [M(2)]).state;
+    expect(active(s, 0).boosts.atk).toBe(0);
+  });
+});
+
+describe('drain and recoil moves', () => {
+  it('drain heals half the damage, recoil hurts a third', () => {
+    const ms = ['leech', 'ram', 'guard', 'rest'];
+    const s = start('singles', team([{ species: 'sloth', moves: ms }]), team([{ species: 'tidal', moves: ms }]));
+    active(s, 0).hp = 20;
+    const r = turn(s, [M(0)], [M(3)]);
+    const dmg = of(r.events, 'damage').find((e) => e.source === 'move')!;
+    const heal = of(r.events, 'heal').find((e) => e.source === 'drain')!;
+    expect(heal.amount).toBe(Math.floor(dmg.amount / 2));
+    const r2 = turn(s, [M(1)], [M(3)]);
+    const hit = of(r2.events, 'damage').find((e) => e.source === 'move')!;
+    expect(of(r2.events, 'damage').find((e) => e.source === 'recoil')!.amount).toBe(Math.min(20, Math.floor(hit.amount / 3)));
+  });
+});
+
+describe('weather', () => {
+  it('heatwave boosts Fire 1.5x and lasts 5 turns', () => {
+    const ms = ['sunup', 'ember', 'guard', 'rest'];
+    let s = start('singles', team([{ species: 'blazer', moves: ms }]), team([{ species: 'steelix', moves: ms }]));
+    const before = of(turn(s, [M(1)], [M(3)]).events, 'damage')[0].amount;
+    const r = turn(s, [M(0)], [M(2)]);
+    expect(r.state.weather).toEqual({ type: 'heatwave', turns: 4 });
+    s = r.state;
+    const after = of(turn(s, [M(1)], [M(3)]).events, 'damage')[0].amount;
+    expect(after).toBeGreaterThan(before);
+    let ended = false;
+    for (let i = 0; i < 4; i++) {
+      const t = turn(s, [M(2)], [M(3)]);
+      s = t.state;
+      if (of(t.events, 'weather').some((e) => e.reason === 'end')) ended = i === 3;
+    }
+    expect(ended).toBe(true);
+    expect(s.weather).toBeNull();
+  });
+  it('duststorm chips non Rock/Ground/Steel creatures for 1/16', () => {
+    const ms = ['dust', 'tackle', 'guard', 'rest'];
+    const s = start('singles', team([{ species: 'boulder', moves: ms }]), team([{ species: 'sloth', moves: ms }]));
+    const r = turn(s, [M(0)], [M(2)]);
+    const chip = of(r.events, 'damage').filter((e) => e.source === 'weather');
+    expect(chip).toHaveLength(1);
+    expect(chip[0].target.side).toBe(1);
+    expect(chip[0].amount).toBe(Math.floor(active(s, 1).maxHp / 16));
+  });
+});
+
+describe('fainting, replacement and winning', () => {
+  const ms = ['nuke', 'tackle', 'guard', 'rest'];
+  it('asks for a replacement after a faint', () => {
+    let s = start('singles', team([{ species: 'boulder', moves: ms }]), team([{ species: 'sloth', moves: ms }]));
+    s = turn(s, [M(0)], [M(3)]).state;
+    expect(s.phase).toBe('replace');
+    expect(s.needsReplace).toEqual([[], [0]]);
+    expect(getRequest(s, dex, 0).wait).toBe(true);
+    expect(getRequest(s, dex, 1).slots[0].forceSwitch).toBe(true);
+    expect(validateChoice(s, dex, 1, [M(0)])).toMatch(/must switch/);
+    const r = turn(s, [P], [S(2)]);
+    expect(r.state.phase).toBe('choose');
+    expect(r.state.turn).toBe(2);
+    expect(r.state.sides[1].active).toEqual([2]);
+  });
+  it('a side loses when all 6 creatures faint', () => {
+    const s = start('singles', team([{ species: 'boulder', moves: ms }]), team([{ species: 'sloth', moves: ms }]));
+    for (const c of s.sides[1].team.slice(1)) { c.hp = 0; c.fainted = true; }
+    const r = turn(s, [M(0)], [M(3)]);
+    expect(r.state.phase).toBe('ended');
+    expect(r.state.winner).toBe(0);
+    expect(of(r.events, 'end')[0]).toEqual({ t: 'end', winner: 0, reason: 'faint' });
+  });
+  it('a doubles slot stays empty when no reserves remain', () => {
+    const s = start('doubles', team([{ species: 'boulder', moves: ms }, 'swift']), team([{ species: 'sloth', moves: ms }, { species: 'steelix', moves: ms }]));
+    for (const c of s.sides[1].team.slice(2)) { c.hp = 0; c.fainted = true; }
+    const r = turn(s, [M(0, 0), M(2)], [M(3), M(2)]);
+    expect(r.state.phase).toBe('choose');
+    expect(r.state.sides[1].active).toEqual([null, 1]);
+    expect(getRequest(r.state, dex, 1).slots[0].needed).toBe(false);
+  });
+  it('forfeit ends the battle', () => {
+    const s = start('singles', team(['boulder']), team(['sloth']));
+    const r = forfeit(s, 1);
+    expect(r.state.winner).toBe(0);
+    expect(r.state.endReason).toBe('forfeit');
+  });
+});
+
+// Random legal choices, used for fuzzing and replay checks.
+function randomChoice(state: BattleState, side: SideId, rng: Rng): SideChoice {
+  const req = getRequest(state, dex, side);
+  const used = new Set<number>();
+  return req.slots.map((slot): SlotChoice => {
+    if (!slot.needed) return P;
+    const free = req.switchTargets.filter((t) => !used.has(t));
+    if (slot.forceSwitch || (free.length && rng.chance(1, 8))) {
+      const to = free[rng.int(free.length)];
+      used.add(to);
+      return S(to);
+    }
+    const ok = slot.moves.filter((m) => !m.disabled);
+    if (!ok.length) return M(0);
+    return M(ok[rng.int(ok.length)].index, rng.int(state.activeCount));
+  });
+}
+
+function playRandom(format: Format, seed: number, maxTurns = 500) {
+  const pool = Object.keys(dex.moves);
+  const mk = (r: Rng): TeamSet => {
+    const ids = Object.keys(dex.species).sort(() => r.next() - 0.5).slice(0, 6);
+    const items = Object.keys(dex.items);
+    return {
+      name: 'r',
+      members: ids.map((id, i) => ({ species: id, moves: [...pool].sort(() => r.next() - 0.5).slice(0, 4), item: items[i] ?? 'none' })),
+    };
+  };
+  const r = new Rng({ rng: seed });
+  let { state, events } = createBattle(dex, format, [mk(r), mk(r)], ['A', 'B'], seed);
+  const all = [...events];
+  let steps = 0;
+  while (state.phase !== 'ended' && steps++ < maxTurns) {
+    const res = applyTurn(state, dex, [randomChoice(state, 0, r), randomChoice(state, 1, r)]);
+    state = res.state;
+    all.push(...res.events);
+  }
+  return { state, events: all };
+}
+
+describe('determinism and robustness', () => {
+  it('the same seed and choices replay identically', () => {
+    const a = playRandom('doubles', 99);
+    const b = playRandom('doubles', 99);
+    expect(a.events).toEqual(b.events);
+    expect(a.state).toEqual(b.state);
+  });
+  it('autoChoice is always legal', () => {
+    let { state } = createBattle(dex, 'doubles', [team(['boulder', 'swift']), team(['sloth', 'steelix'])], ['A', 'B'], 3);
+    for (let i = 0; i < 30 && state.phase !== 'ended'; i++) {
+      state = applyTurn(state, dex, [autoChoice(state, dex, 0), autoChoice(state, dex, 1)]).state;
+    }
+  });
+  it('random singles and doubles battles always finish without errors', () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      for (const f of ['singles', 'doubles'] as Format[]) {
+        const { state } = playRandom(f, seed);
+        expect(state.phase).toBe('ended');
+        for (const sd of state.sides) for (const c of sd.team) {
+          expect(c.hp).toBeGreaterThanOrEqual(0);
+          expect(c.hp).toBeLessThanOrEqual(c.maxHp);
+        }
+      }
+    }
+  });
+});

@@ -1,0 +1,812 @@
+// Creature Arena battle engine. Pure, deterministic given the seed and the choices.
+import { calcDamage, critOdds } from './damage';
+import { Rng } from './rng';
+import { accuracyStageMultiplier, calcStats, clampStage, LEVEL, stageMultiplier } from './stats';
+import { typeEffectiveness } from './typechart';
+import type {
+  BattleCreature, BattleEvent, BattleState, BoostStat, Boosts, DamageSource, Dex, Format, ItemData, MoveData,
+  Pos, SideChoice, SideId, SlotChoice, StatusName, TeamSet, WeatherName,
+} from './types';
+import { BOOST_STATS } from './types';
+
+export const STRUGGLE: MoveData = {
+  id: 'struggle', name: 'Struggle', type: 'Normal', category: 'physical', power: 50,
+  accuracy: true, pp: 1, priority: 0, target: 'opponent', typeless: true,
+  description: 'Used when no moves are left. The user takes 1/4 of its max HP as recoil.',
+};
+export const WEATHER_TURNS = 5;
+export const PROTECT_PRIORITY = 4;
+
+/** Test hooks. The server never passes these. */
+export interface EngineOptions {
+  forceCrit?: boolean;
+  /** Fixed damage roll 85..100. */
+  forceRoll?: number;
+  /** Skip accuracy checks (always hit). */
+  forceHit?: boolean;
+  /** Force secondary effect chances (status/boost) to succeed (true) or fail (false). */
+  forceSecondary?: boolean;
+  /** Force paralysis/freeze/sleep checks: true = creature acts, false = creature is stopped. */
+  forceStatusAct?: boolean;
+}
+
+export interface TurnResult {
+  state: BattleState;
+  events: BattleEvent[];
+}
+
+// ---------------------------------------------------------------------------
+// Creation
+
+function emptyBoosts(): Boosts {
+  return { atk: 0, def: 0, spa: 0, spd: 0, spe: 0, accuracy: 0, evasion: 0 };
+}
+
+export function buildCreature(dex: Dex, set: TeamSet['members'][number], side: SideId, index: number): BattleCreature {
+  const sp = dex.species[set.species];
+  if (!sp) throw new Error(`Unknown species ${set.species}`);
+  const stats = calcStats(sp.baseStats, LEVEL);
+  return {
+    uid: `${side}-${index}`,
+    teamIndex: index,
+    species: sp.id,
+    name: sp.name,
+    types: [...sp.types],
+    level: LEVEL,
+    stats,
+    maxHp: stats.hp,
+    hp: stats.hp,
+    moves: set.moves.map((id) => {
+      const m = dex.moves[id];
+      if (!m) throw new Error(`Unknown move ${id}`);
+      return { id, pp: m.pp, maxPp: m.pp };
+    }),
+    item: set.item,
+    originalItem: set.item,
+    status: null,
+    sleepTurns: 0,
+    boosts: emptyBoosts(),
+    choiceLock: null,
+    protectCount: 0,
+    protectedThisTurn: false,
+    fainted: false,
+    revealed: { moves: [], item: false, seen: false },
+  };
+}
+
+export function createBattle(
+  dex: Dex,
+  format: Format,
+  teams: [TeamSet, TeamSet],
+  names: [string, string],
+  seed: number,
+): TurnResult {
+  const activeCount = format === 'doubles' ? 2 : 1;
+  const sides = ([0, 1] as SideId[]).map((id) => ({
+    id,
+    name: names[id],
+    team: teams[id].members.map((m, i) => buildCreature(dex, m, id, i)),
+    active: Array.from({ length: activeCount }, (_, k) => k) as (number | null)[],
+  })) as BattleState['sides'];
+  const state: BattleState = {
+    format,
+    activeCount,
+    turn: 1,
+    phase: 'choose',
+    seed: seed >>> 0,
+    rng: seed | 0,
+    sides,
+    weather: null,
+    winner: null,
+    endReason: null,
+    needsReplace: [[], []],
+  };
+  const events: BattleEvent[] = [{ t: 'start', format }];
+  for (const side of state.sides) {
+    side.active.forEach((idx, slot) => {
+      if (idx === null) return;
+      const c = side.team[idx];
+      c.revealed.seen = true;
+      events.push(switchEvent({ side: side.id, slot }, c));
+    });
+  }
+  events.push({ t: 'turn', turn: 1 });
+  return { state, events };
+}
+
+function switchEvent(pos: Pos, c: BattleCreature): BattleEvent {
+  return { t: 'switch', pos, uid: c.uid, species: c.species, name: c.name, hp: c.hp, maxHp: c.maxHp, status: c.status };
+}
+
+// ---------------------------------------------------------------------------
+// Queries
+
+export function activeCreature(state: BattleState, pos: Pos): BattleCreature | null {
+  const idx = state.sides[pos.side].active[pos.slot];
+  if (idx === null || idx === undefined) return null;
+  const c = state.sides[pos.side].team[idx];
+  return c && !c.fainted ? c : null;
+}
+
+export function foeOf(side: SideId): SideId {
+  return side === 0 ? 1 : 0;
+}
+
+export function effectiveSpeed(c: BattleCreature): number {
+  let s = Math.floor(c.stats.spe * stageMultiplier(c.boosts.spe));
+  if (c.status === 'paralysis') s = Math.floor(s / 2);
+  return s;
+}
+
+/** Which of a creature's moves can be selected right now. */
+export function usableMoves(c: BattleCreature): boolean[] {
+  return c.moves.map((m) => m.pp > 0 && (c.choiceLock === null || c.choiceLock === m.id));
+}
+
+export function mustStruggle(c: BattleCreature): boolean {
+  return !usableMoves(c).some(Boolean);
+}
+
+function switchTargets(state: BattleState, side: SideId): number[] {
+  const s = state.sides[side];
+  return s.team.filter((c) => !c.fainted && !s.active.includes(c.teamIndex)).map((c) => c.teamIndex);
+}
+
+export interface SlotRequest {
+  slot: number;
+  teamIndex: number | null;
+  /** True when this slot needs a choice from the player. */
+  needed: boolean;
+  forceSwitch: boolean;
+  moves: { index: number; id: string; name: string; pp: number; maxPp: number; disabled: boolean; target: MoveData['target']; type: string; category: string; power: number }[];
+  struggle: boolean;
+}
+export interface SideRequest {
+  side: SideId;
+  phase: BattleState['phase'];
+  turn: number;
+  /** True when this side has nothing to choose (waiting for the opponent). */
+  wait: boolean;
+  slots: SlotRequest[];
+  switchTargets: number[];
+}
+
+export function getRequest(state: BattleState, dex: Dex, side: SideId): SideRequest {
+  const s = state.sides[side];
+  const targets = switchTargets(state, side);
+  const slots: SlotRequest[] = s.active.map((idx, slot) => {
+    const c = idx === null ? null : s.team[idx];
+    const usable = c ? usableMoves(c) : [];
+    let needed = false;
+    let forceSwitch = false;
+    if (state.phase === 'choose') needed = !!c && !c.fainted;
+    if (state.phase === 'replace') {
+      forceSwitch = state.needsReplace[side].includes(slot);
+      needed = forceSwitch;
+    }
+    return {
+      slot,
+      teamIndex: idx,
+      needed,
+      forceSwitch,
+      moves: c
+        ? c.moves.map((m, i) => {
+            const md = dex.moves[m.id];
+            return { index: i, id: m.id, name: md.name, pp: m.pp, maxPp: m.maxPp, disabled: !usable[i], target: md.target, type: md.type, category: md.category, power: md.power };
+          })
+        : [],
+      struggle: !!c && mustStruggle(c),
+    };
+  });
+  return {
+    side,
+    phase: state.phase,
+    turn: state.turn,
+    wait: state.phase === 'ended' || !slots.some((x) => x.needed),
+    slots,
+    switchTargets: targets,
+  };
+}
+
+/** Returns an error string, or null when the choice is legal. */
+export function validateChoice(state: BattleState, dex: Dex, side: SideId, choice: unknown): string | null {
+  if (state.phase === 'ended') return 'The battle is over';
+  if (!Array.isArray(choice)) return 'Choice must be an array';
+  const req = getRequest(state, dex, side);
+  if (choice.length !== req.slots.length) return `Expected ${req.slots.length} slot choices`;
+  const usedSwitch = new Set<number>();
+  for (let i = 0; i < req.slots.length; i++) {
+    const slot = req.slots[i];
+    const ch = choice[i] as SlotChoice;
+    if (!ch || typeof ch !== 'object' || typeof (ch as { type?: unknown }).type !== 'string') return `Slot ${i}: invalid choice`;
+    if (!slot.needed) {
+      if (ch.type !== 'pass') return `Slot ${i}: must pass`;
+      continue;
+    }
+    if (ch.type === 'pass') {
+      // Passing a forced switch is only allowed when nobody is left to send in (handled by needsReplace).
+      return `Slot ${i}: a choice is required`;
+    }
+    if (ch.type === 'switch') {
+      if (!Number.isInteger(ch.to) || !req.switchTargets.includes(ch.to)) return `Slot ${i}: cannot switch to that creature`;
+      if (usedSwitch.has(ch.to)) return `Slot ${i}: that creature is already switching in`;
+      usedSwitch.add(ch.to);
+      continue;
+    }
+    if (ch.type === 'move') {
+      if (slot.forceSwitch) return `Slot ${i}: you must switch`;
+      if (!Number.isInteger(ch.move)) return `Slot ${i}: invalid move`;
+      if (!slot.struggle) {
+        const m = slot.moves[ch.move];
+        if (!m) return `Slot ${i}: invalid move`;
+        if (m.disabled) return `Slot ${i}: that move cannot be used`;
+        if (m.target === 'opponent' && state.activeCount > 1) {
+          if (ch.target !== undefined && (!Number.isInteger(ch.target) || ch.target < 0 || ch.target >= state.activeCount)) {
+            return `Slot ${i}: invalid target`;
+          }
+        }
+      }
+      continue;
+    }
+    return `Slot ${i}: unknown choice type`;
+  }
+  return null;
+}
+
+/** A legal default choice (used when the turn timer runs out). */
+export function autoChoice(state: BattleState, dex: Dex, side: SideId): SideChoice {
+  const req = getRequest(state, dex, side);
+  const used = new Set<number>();
+  return req.slots.map((slot): SlotChoice => {
+    if (!slot.needed) return { type: 'pass' };
+    if (slot.forceSwitch) {
+      const to = req.switchTargets.find((t) => !used.has(t))!;
+      used.add(to);
+      return { type: 'switch', to };
+    }
+    const idx = slot.struggle ? 0 : slot.moves.findIndex((m) => !m.disabled);
+    return { type: 'move', move: idx };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Turn resolution
+
+interface Action {
+  kind: 'switch' | 'move';
+  pos: Pos;
+  uid: string;
+  choice: SlotChoice;
+  priority: number;
+  speed: number;
+  tie: number;
+}
+
+class Ctx {
+  rng: Rng;
+  constructor(public s: BattleState, public dex: Dex, public ev: BattleEvent[], public opts: EngineOptions) {
+    this.rng = new Rng(s);
+  }
+  item(c: BattleCreature): ItemData | null {
+    return c.item ? this.dex.items[c.item] ?? null : null;
+  }
+  creature(pos: Pos) {
+    return activeCreature(this.s, pos);
+  }
+  posOf(c: BattleCreature): Pos | null {
+    const side = Number(c.uid[0]) as SideId;
+    const slot = this.s.sides[side].active.indexOf(c.teamIndex);
+    return slot < 0 ? null : { side, slot };
+  }
+  activePositions(): Pos[] {
+    const out: Pos[] = [];
+    for (const side of [0, 1] as SideId[]) {
+      for (let slot = 0; slot < this.s.activeCount; slot++) if (this.creature({ side, slot })) out.push({ side, slot });
+    }
+    return out;
+  }
+  /** Active positions ordered by speed (random ties). */
+  bySpeed(): Pos[] {
+    return this.activePositions()
+      .map((p) => ({ p, spe: effectiveSpeed(this.creature(p)!), tie: this.rng.next() }))
+      .sort((a, b) => b.spe - a.spe || a.tie - b.tie)
+      .map((x) => x.p);
+  }
+  get ended() {
+    return this.s.phase === 'ended';
+  }
+}
+
+export function applyTurn(state: BattleState, dex: Dex, choices: [SideChoice, SideChoice], opts: EngineOptions = {}): TurnResult {
+  for (const side of [0, 1] as SideId[]) {
+    const err = validateChoice(state, dex, side, choices[side]);
+    if (err) throw new Error(`Invalid choice for side ${side}: ${err}`);
+  }
+  const s: BattleState = structuredClone(state);
+  const ctx = new Ctx(s, dex, [], opts);
+  if (s.phase === 'replace') {
+    resolveReplace(ctx, choices);
+  } else {
+    resolveTurn(ctx, choices);
+  }
+  return { state: s, events: ctx.ev };
+}
+
+export function forfeit(state: BattleState, side: SideId): TurnResult {
+  const s: BattleState = structuredClone(state);
+  if (s.phase === 'ended') return { state: s, events: [] };
+  const events: BattleEvent[] = [{ t: 'forfeit', side }];
+  s.phase = 'ended';
+  s.winner = foeOf(side);
+  s.endReason = 'forfeit';
+  events.push({ t: 'end', winner: s.winner, reason: 'forfeit' });
+  return { state: s, events };
+}
+
+function resolveReplace(ctx: Ctx, choices: [SideChoice, SideChoice]) {
+  const s = ctx.s;
+  for (const side of [0, 1] as SideId[]) {
+    for (const slot of s.needsReplace[side]) {
+      const ch = choices[side][slot];
+      if (ch.type === 'switch') doSwitch(ctx, { side, slot }, ch.to);
+    }
+  }
+  s.needsReplace = [[], []];
+  s.phase = 'choose';
+  s.turn++;
+  ctx.ev.push({ t: 'turn', turn: s.turn });
+}
+
+function resolveTurn(ctx: Ctx, choices: [SideChoice, SideChoice]) {
+  const s = ctx.s;
+  for (const side of s.sides) for (const c of side.team) c.protectedThisTurn = false;
+
+  const actions: Action[] = [];
+  for (const side of [0, 1] as SideId[]) {
+    choices[side].forEach((ch, slot) => {
+      const pos = { side, slot };
+      const c = ctx.creature(pos);
+      if (!c || ch.type === 'pass') return;
+      actions.push({ kind: ch.type === 'switch' ? 'switch' : 'move', pos, uid: c.uid, choice: ch, priority: 0, speed: 0, tie: 0 });
+    });
+  }
+
+  // 1. Switches first (faster creature switches first, random ties).
+  const switches = actions.filter((a) => a.kind === 'switch');
+  for (const a of switches) {
+    a.speed = effectiveSpeed(ctx.creature(a.pos)!);
+    a.tie = ctx.rng.next();
+  }
+  switches.sort((a, b) => b.speed - a.speed || a.tie - b.tie);
+  for (const a of switches) {
+    if (a.choice.type === 'switch') doSwitch(ctx, a.pos, a.choice.to);
+  }
+
+  // 2. Moves: priority, then speed, ties random.
+  const moves = actions.filter((a) => a.kind === 'move');
+  for (const a of moves) {
+    const c = ctx.creature(a.pos)!;
+    a.priority = selectedMove(ctx, c, a.choice).priority;
+    a.speed = effectiveSpeed(c);
+    a.tie = ctx.rng.next();
+  }
+  moves.sort((a, b) => b.priority - a.priority || b.speed - a.speed || a.tie - b.tie);
+  for (const a of moves) {
+    if (ctx.ended) return;
+    const c = ctx.creature(a.pos);
+    if (!c || c.uid !== a.uid) continue;
+    runMove(ctx, a.pos, c, a.choice as Extract<SlotChoice, { type: 'move' }>);
+  }
+  if (ctx.ended) return;
+
+  endOfTurn(ctx);
+  if (ctx.ended) return;
+
+  // Forced replacements.
+  let anyReplace = false;
+  for (const side of [0, 1] as SideId[]) {
+    const sd = s.sides[side];
+    let reserves = switchTargets(s, side).length;
+    const needs: number[] = [];
+    sd.active.forEach((idx, slot) => {
+      if (idx === null || !sd.team[idx].fainted) return;
+      if (reserves > 0) {
+        needs.push(slot);
+        reserves--;
+      } else {
+        sd.active[slot] = null;
+      }
+    });
+    s.needsReplace[side] = needs;
+    if (needs.length) anyReplace = true;
+  }
+  if (anyReplace) {
+    s.phase = 'replace';
+  } else {
+    s.turn++;
+    ctx.ev.push({ t: 'turn', turn: s.turn });
+  }
+}
+
+function selectedMove(ctx: Ctx, c: BattleCreature, choice: SlotChoice): MoveData {
+  if (choice.type !== 'move' || mustStruggle(c)) return STRUGGLE;
+  return ctx.dex.moves[c.moves[choice.move].id];
+}
+
+function resetVolatiles(c: BattleCreature) {
+  c.boosts = emptyBoosts();
+  c.choiceLock = null;
+  c.protectCount = 0;
+  c.protectedThisTurn = false;
+}
+
+function doSwitch(ctx: Ctx, pos: Pos, teamIndex: number) {
+  const side = ctx.s.sides[pos.side];
+  const outIdx = side.active[pos.slot];
+  if (outIdx !== null) resetVolatiles(side.team[outIdx]);
+  side.active[pos.slot] = teamIndex;
+  const c = side.team[teamIndex];
+  resetVolatiles(c);
+  c.revealed.seen = true;
+  ctx.ev.push(switchEvent(pos, c));
+}
+
+// ---------------------------------------------------------------------------
+// Moves
+
+function roll(ctx: Ctx, num: number, den: number, force: boolean | undefined): boolean {
+  if (force !== undefined) return force;
+  return ctx.rng.chance(num, den);
+}
+
+function resolveTargets(ctx: Ctx, pos: Pos, move: MoveData, choice: Extract<SlotChoice, { type: 'move' }>): Pos[] | null {
+  const foe = foeOf(pos.side);
+  const n = ctx.s.activeCount;
+  const foes: Pos[] = [];
+  for (let slot = 0; slot < n; slot++) if (ctx.creature({ side: foe, slot })) foes.push({ side: foe, slot });
+  const allyPos: Pos | null = n > 1 && ctx.creature({ side: pos.side, slot: 1 - pos.slot }) ? { side: pos.side, slot: 1 - pos.slot } : null;
+  switch (move.target) {
+    case 'self':
+      return [pos];
+    case 'field':
+      return [];
+    case 'ally':
+      return allyPos ? [allyPos] : null;
+    case 'allOpponents':
+      return foes.length ? foes : null;
+    case 'allAdjacent': {
+      const t = [...foes];
+      if (allyPos) t.push(allyPos);
+      return t.length ? t : null;
+    }
+    case 'opponent': {
+      const wanted = n > 1 && choice.target !== undefined ? choice.target : 0;
+      const hit = foes.find((f) => f.slot === wanted);
+      if (hit) return [hit];
+      // Chosen target fainted or is missing: retarget the other opponent.
+      return foes.length ? [foes[0]] : null;
+    }
+  }
+}
+
+function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotChoice, { type: 'move' }>) {
+  const { opts } = ctx;
+  // Status checks before moving.
+  if (user.status === 'sleep') {
+    if (user.sleepTurns > 0 && opts.forceStatusAct !== true) {
+      user.sleepTurns--;
+      ctx.ev.push({ t: 'cant', pos, reason: 'sleep' });
+      user.protectCount = 0;
+      return;
+    }
+    user.status = null;
+    user.sleepTurns = 0;
+    ctx.ev.push({ t: 'cure', target: pos, status: 'sleep' });
+  } else if (user.status === 'freeze') {
+    const thaw = opts.forceStatusAct ?? ctx.rng.chance(1, 5);
+    if (!thaw) {
+      ctx.ev.push({ t: 'cant', pos, reason: 'freeze' });
+      user.protectCount = 0;
+      return;
+    }
+    user.status = null;
+    ctx.ev.push({ t: 'cure', target: pos, status: 'freeze' });
+  } else if (user.status === 'paralysis') {
+    const stopped = opts.forceStatusAct === undefined ? ctx.rng.chance(1, 4) : !opts.forceStatusAct;
+    if (stopped) {
+      ctx.ev.push({ t: 'cant', pos, reason: 'paralysis' });
+      user.protectCount = 0;
+      return;
+    }
+  }
+
+  const struggling = mustStruggle(user);
+  const move = struggling ? STRUGGLE : ctx.dex.moves[user.moves[choice.move].id];
+  if (!struggling) {
+    const bm = user.moves[choice.move];
+    bm.pp = Math.max(0, bm.pp - 1);
+    if (!user.revealed.moves.includes(bm.id)) user.revealed.moves.push(bm.id);
+    const item = ctx.item(user);
+    if (item?.effect.kind === 'choiceAtk' && user.choiceLock === null) user.choiceLock = bm.id;
+  }
+
+  const targets = resolveTargets(ctx, pos, move, choice);
+  ctx.ev.push({ t: 'move', pos, uid: user.uid, move: move.id, name: move.name, targets: targets ?? [] });
+
+  if (move.protect) {
+    const ok = user.protectCount === 0 || roll(ctx, 1, Math.pow(3, user.protectCount), undefined);
+    if (ok) {
+      user.protectedThisTurn = true;
+      user.protectCount++;
+      ctx.ev.push({ t: 'protect', pos });
+    } else {
+      user.protectCount = 0;
+      ctx.ev.push({ t: 'fail', pos });
+    }
+    return;
+  }
+  user.protectCount = 0;
+
+  if (targets === null) {
+    ctx.ev.push({ t: 'fail', pos, reason: 'no target' });
+    return;
+  }
+  if (move.target === 'field') {
+    if (move.weather) setWeather(ctx, pos, move.weather);
+    return;
+  }
+
+  const damaging = move.category !== 'status';
+  const spread = damaging && targets.length > 1;
+  let totalDamage = 0;
+  let hitAny = false;
+
+  for (const tpos of targets) {
+    const target = ctx.creature(tpos);
+    if (!target) continue;
+    const isSelf = tpos.side === pos.side && tpos.slot === pos.slot;
+    if (!isSelf && target.protectedThisTurn) {
+      ctx.ev.push({ t: 'protected', target: tpos });
+      continue;
+    }
+    if (!isSelf && move.accuracy !== true && !opts.forceHit) {
+      const stage = clampStage(user.boosts.accuracy - target.boosts.evasion);
+      const acc = Math.floor(move.accuracy * accuracyStageMultiplier(stage));
+      if (ctx.rng.int(100) >= acc) {
+        ctx.ev.push({ t: 'miss', pos, target: tpos });
+        continue;
+      }
+    }
+
+    if (damaging) {
+      const eff = move.typeless ? 1 : typeEffectiveness(move.type, target.types);
+      if (eff === 0) {
+        ctx.ev.push({ t: 'immune', target: tpos });
+        continue;
+      }
+      const [cn, cd] = critOdds(move.critStage ?? 0);
+      const crit = opts.forceCrit ?? ctx.rng.chance(cn, cd);
+      const dmgRoll = opts.forceRoll ?? ctx.rng.range(85, 100);
+      const result = calcDamage({
+        attacker: { ...user, item: ctx.item(user) },
+        defender: { ...target, item: ctx.item(target) },
+        move,
+        crit,
+        roll: dmgRoll,
+        spread,
+        weather: ctx.s.weather?.type ?? null,
+      });
+      let dmg = result.damage;
+      const tItem = ctx.item(target);
+      let survived = false;
+      if (tItem?.effect.kind === 'focusSurvive' && target.hp === target.maxHp && dmg >= target.hp) {
+        dmg = target.hp - 1;
+        survived = true;
+      }
+      dmg = Math.min(dmg, target.hp);
+      target.hp -= dmg;
+      totalDamage += dmg;
+      hitAny = true;
+      ctx.ev.push({ t: 'damage', target: tpos, amount: dmg, hp: target.hp, maxHp: target.maxHp, source: 'move', crit, effectiveness: eff, spread });
+      if (survived) {
+        consumeItem(ctx, target, tpos, 'survive');
+      }
+      // A fire attack thaws a frozen target.
+      if (target.status === 'freeze' && move.type === 'Fire' && target.hp > 0) {
+        target.status = null;
+        ctx.ev.push({ t: 'cure', target: tpos, status: 'freeze' });
+      }
+      if (checkFaint(ctx, target, tpos)) continue;
+      pinchCheck(ctx, target, tpos);
+      // Secondary effects.
+      if (move.status) {
+        const ch = move.statusChance ?? 100;
+        if (roll(ctx, ch, 100, ch >= 100 ? true : opts.forceSecondary)) tryStatus(ctx, target, tpos, move.status, false);
+      }
+      if (move.boosts) {
+        const ch = move.boostChance ?? 100;
+        if (roll(ctx, ch, 100, ch >= 100 ? true : opts.forceSecondary)) applyBoosts(ctx, target, tpos, move.boosts);
+      }
+    } else {
+      hitAny = true;
+      if (move.status) tryStatus(ctx, target, tpos, move.status, true);
+      if (move.boosts) applyBoosts(ctx, target, tpos, move.boosts);
+      if (move.heal) {
+        const amount = Math.min(target.maxHp - target.hp, Math.floor(target.maxHp * move.heal));
+        if (amount > 0) {
+          target.hp += amount;
+          ctx.ev.push({ t: 'heal', target: tpos, amount, hp: target.hp, maxHp: target.maxHp, source: 'move' });
+        } else {
+          ctx.ev.push({ t: 'fail', pos: tpos, reason: 'full HP' });
+        }
+      }
+    }
+    if (ctx.ended) return;
+  }
+
+  if (ctx.ended || user.fainted) return;
+  // After-move effects on the user.
+  if (damaging && totalDamage > 0) {
+    if (move.drain) {
+      const amount = Math.min(user.maxHp - user.hp, Math.max(1, Math.floor(totalDamage * move.drain)));
+      if (amount > 0) {
+        user.hp += amount;
+        ctx.ev.push({ t: 'heal', target: pos, amount, hp: user.hp, maxHp: user.maxHp, source: 'drain' });
+      }
+    }
+    if (move.recoil) hurt(ctx, user, pos, Math.max(1, Math.floor(totalDamage * move.recoil)), 'recoil');
+  }
+  if (struggling && !user.fainted) hurt(ctx, user, pos, Math.max(1, Math.floor(user.maxHp / 4)), 'struggle');
+  if (hitAny && move.selfBoosts && !user.fainted) applyBoosts(ctx, user, pos, move.selfBoosts);
+  const uItem = ctx.item(user);
+  if (damaging && totalDamage > 0 && uItem?.effect.kind === 'powerRecoil' && !user.fainted) {
+    user.revealed.item = true;
+    const amount = Math.max(1, Math.floor(user.maxHp * uItem.effect.recoil));
+    ctx.ev.push({ t: 'item', pos, item: uItem.id, name: uItem.name, effect: 'recoil' });
+    hurt(ctx, user, pos, amount, 'item');
+  }
+}
+
+function setWeather(ctx: Ctx, pos: Pos, w: WeatherName) {
+  if (ctx.s.weather?.type === w) {
+    ctx.ev.push({ t: 'fail', pos, reason: 'weather already active' });
+    return;
+  }
+  ctx.s.weather = { type: w, turns: WEATHER_TURNS };
+  ctx.ev.push({ t: 'weather', weather: w, reason: 'start' });
+}
+
+/** Non-move damage (recoil, residual). Returns true if the creature fainted. */
+function hurt(ctx: Ctx, c: BattleCreature, pos: Pos, amount: number, source: DamageSource): boolean {
+  if (c.fainted) return true;
+  const dmg = Math.min(c.hp, amount);
+  c.hp -= dmg;
+  ctx.ev.push({ t: 'damage', target: pos, amount: dmg, hp: c.hp, maxHp: c.maxHp, source });
+  if (checkFaint(ctx, c, pos)) return true;
+  pinchCheck(ctx, c, pos);
+  return false;
+}
+
+function checkFaint(ctx: Ctx, c: BattleCreature, pos: Pos): boolean {
+  if (c.hp > 0) return false;
+  c.hp = 0;
+  c.fainted = true;
+  c.status = null;
+  ctx.ev.push({ t: 'faint', pos, uid: c.uid });
+  checkWin(ctx);
+  return true;
+}
+
+function checkWin(ctx: Ctx) {
+  const s = ctx.s;
+  const alive = s.sides.map((sd) => sd.team.some((c) => !c.fainted));
+  if (alive[0] && alive[1]) return;
+  s.phase = 'ended';
+  if (alive[0] || alive[1]) {
+    s.winner = alive[0] ? 0 : 1;
+    s.endReason = 'faint';
+  } else {
+    s.winner = null;
+    s.endReason = 'draw';
+  }
+  ctx.ev.push({ t: 'end', winner: s.winner, reason: s.endReason });
+}
+
+function consumeItem(ctx: Ctx, c: BattleCreature, pos: Pos, effect: 'survive' | 'pinchHeal') {
+  const item = ctx.item(c);
+  if (!item) return;
+  c.item = null;
+  c.revealed.item = true;
+  ctx.ev.push({ t: 'item', pos, item: item.id, name: item.name, effect });
+}
+
+function pinchCheck(ctx: Ctx, c: BattleCreature, pos: Pos) {
+  const item = ctx.item(c);
+  if (item?.effect.kind !== 'pinchHeal' || c.fainted) return;
+  if (c.hp * 2 >= c.maxHp) return;
+  const amount = Math.min(c.maxHp - c.hp, Math.floor(c.maxHp * item.effect.fraction));
+  consumeItem(ctx, c, pos, 'pinchHeal');
+  c.hp += amount;
+  ctx.ev.push({ t: 'heal', target: pos, amount, hp: c.hp, maxHp: c.maxHp, source: 'item' });
+}
+
+export function statusImmune(c: BattleCreature, status: StatusName, weather: WeatherName | null): boolean {
+  switch (status) {
+    case 'burn':
+      return c.types.includes('Fire');
+    case 'freeze':
+      return c.types.includes('Ice') || weather === 'heatwave';
+    case 'poison':
+      return c.types.includes('Poison') || c.types.includes('Steel');
+    case 'paralysis':
+      return c.types.includes('Electric');
+    case 'sleep':
+      return false;
+  }
+}
+
+function tryStatus(ctx: Ctx, c: BattleCreature, pos: Pos, status: StatusName, announceFail: boolean) {
+  if (c.fainted) return;
+  if (c.status || statusImmune(c, status, ctx.s.weather?.type ?? null)) {
+    if (announceFail) ctx.ev.push({ t: 'fail', pos, reason: c.status ? 'already has a status' : 'immune' });
+    return;
+  }
+  c.status = status;
+  if (status === 'sleep') c.sleepTurns = ctx.rng.range(1, 3);
+  ctx.ev.push({ t: 'status', target: pos, status });
+}
+
+function applyBoosts(ctx: Ctx, c: BattleCreature, pos: Pos, boosts: Partial<Boosts>) {
+  if (c.fainted) return;
+  for (const stat of BOOST_STATS) {
+    const delta = boosts[stat as BoostStat];
+    if (!delta) continue;
+    const before = c.boosts[stat];
+    c.boosts[stat] = clampStage(before + delta);
+    ctx.ev.push({ t: 'boost', target: pos, stat, amount: c.boosts[stat] - before, stage: c.boosts[stat] });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// End of turn
+
+const WEATHER_IMMUNE: Partial<Record<WeatherName, string[]>> = {
+  duststorm: ['Rock', 'Ground', 'Steel'],
+  frostfall: ['Ice'],
+};
+
+function endOfTurn(ctx: Ctx) {
+  const s = ctx.s;
+  if (s.weather) {
+    const w = s.weather.type;
+    const immune = WEATHER_IMMUNE[w];
+    if (immune) {
+      for (const pos of ctx.bySpeed()) {
+        const c = ctx.creature(pos);
+        if (!c || c.types.some((t) => immune.includes(t))) continue;
+        hurt(ctx, c, pos, Math.max(1, Math.floor(c.maxHp / 16)), 'weather');
+        if (ctx.ended) return;
+      }
+    }
+    s.weather.turns--;
+    if (s.weather.turns <= 0) {
+      s.weather = null;
+      ctx.ev.push({ t: 'weather', weather: null, reason: 'end' });
+    }
+  }
+  for (const pos of ctx.bySpeed()) {
+    const c = ctx.creature(pos);
+    if (!c) continue;
+    const item = ctx.item(c);
+    if (item?.effect.kind === 'residualHeal' && c.hp < c.maxHp) {
+      const amount = Math.min(c.maxHp - c.hp, Math.max(1, Math.floor(c.maxHp * item.effect.fraction)));
+      c.hp += amount;
+      c.revealed.item = true;
+      ctx.ev.push({ t: 'item', pos, item: item.id, name: item.name, effect: 'heal' });
+      ctx.ev.push({ t: 'heal', target: pos, amount, hp: c.hp, maxHp: c.maxHp, source: 'item' });
+    }
+    if (c.status === 'burn') hurt(ctx, c, pos, Math.max(1, Math.floor(c.maxHp / 16)), 'burn');
+    else if (c.status === 'poison') hurt(ctx, c, pos, Math.max(1, Math.floor(c.maxHp / 8)), 'poison');
+    if (ctx.ended) return;
+  }
+}
