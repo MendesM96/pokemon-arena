@@ -5,3 +5,5 @@ export * from './stats';
 export * from './damage';
 export * from './engine';
 export * from './validate';
+export * from './data';
+export * from './teams';
