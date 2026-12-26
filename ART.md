@@ -11,7 +11,9 @@ They are used in this private, non-commercial game only.
 - Front sprites are shown for the opponent's creatures; back sprites for your own.
 - Missing or broken images never break the game: the battle scene and the team builder fall back to a
   coloured placeholder with the creature's initial.
-- Re-run `npm run fetch-sprites` to refresh them. If you ever want the original generated placeholders back,
+- Re-run `npm run fetch-sprites` to refresh them. Every sprite file name also carries a content-hash
+  version (`?v=…`, generated into `client/src/sprite-hashes.ts`) so browsers pick up sprite changes
+  without manual cache clearing. If you ever want the original generated placeholders back,
   run `npm run sprites -- --force` (chunky 32×32 pixel art scaled 3×, made by `tools/make-sprites.ts`) —
   note that it also rewrites this file and overwrites the downloaded sprites.
 

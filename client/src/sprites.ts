@@ -1,4 +1,5 @@
 import { DEX, type TypeName } from '@arena/shared';
+import { SPRITE_HASHES } from './sprite-hashes';
 import { h } from './ui/h';
 
 export const TYPE_COLORS: Record<TypeName, string> = {
@@ -8,7 +9,9 @@ export const TYPE_COLORS: Record<TypeName, string> = {
 };
 
 export function spriteUrl(species: string, view: 'front' | 'back') {
-  return `/assets/creatures/${species}-${view}.png`;
+  // Cache-busting: the hash is regenerated together with the sprites (tools/write-sprite-hashes.ts),
+  // so a sprite change gets a fresh URL even though the file name stays the same.
+  return `/assets/creatures/${species}-${view}.png?v=${SPRITE_HASHES[species] ?? '0'}`;
 }
 
 export function speciesColor(species: string): string {

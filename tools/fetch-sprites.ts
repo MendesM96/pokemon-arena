@@ -10,6 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { CREATURE_LIST } from '../shared/src/index';
+import { writeSpriteHashes } from './write-sprite-hashes';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const OUT = path.join(ROOT, 'client/public/assets/creatures');
@@ -44,6 +45,8 @@ for (let i = 0; i < CREATURE_LIST.length; i++) {
   }
 }
 
+writeSpriteHashes(OUT, CREATURE_LIST);
+
 const rows = CREATURE_LIST.flatMap((sp) => (['front', 'back'] as const).map((view) => {
   const file = `client/public/assets/creatures/${sp.id}-${view}.png`;
   const dex = CREATURE_LIST.indexOf(sp) + 1;
@@ -63,7 +66,9 @@ They are used in this private, non-commercial game only.
 - Front sprites are shown for the opponent's creatures; back sprites for your own.
 - Missing or broken images never break the game: the battle scene and the team builder fall back to a
   coloured placeholder with the creature's initial.
-- Re-run \`npm run fetch-sprites\` to refresh them. If you ever want the original generated placeholders back,
+- Re-run \`npm run fetch-sprites\` to refresh them. Every sprite file name also carries a content-hash
+  version (\`?v=…\`, generated into \`client/src/sprite-hashes.ts\`) so browsers pick up sprite changes
+  without manual cache clearing. If you ever want the original generated placeholders back,
   run \`npm run sprites -- --force\` (chunky 32×32 pixel art scaled 3×, made by \`tools/make-sprites.ts\`) —
   note that it also rewrites this file and overwrites the downloaded sprites.
 

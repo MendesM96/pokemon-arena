@@ -21,7 +21,7 @@ for (const [n, p] of [['A', A], ['B', B]]) {
   await p.addInitScript(() => localStorage.setItem('arena.speed', '6'));
 }
 // Missing art must not break the game: window B never gets these sprites.
-await B.route(/\/assets\/creatures\/(charizard|blastoise)-(front|back)\.png$/, (r) => r.fulfill({ status: 404, body: '' }));
+await B.route(/\/assets\/creatures\/(charizard|blastoise)-(front|back)\.png(\?.*)?$/, (r) => r.fulfill({ status: 404, body: '' }));
 
 async function register(p, name) {
   await p.goto(base);
