@@ -8,15 +8,17 @@ The roster is the **real first-generation 151 Kanto Pokémon** with **real moves
 Flamethrower, Thunderbolt, Body Slam, Earthquake, …). Species stats, types and learnsets come from the
 public [PokeAPI](https://pokeapi.co) dataset (https://github.com/PokeAPI/pokeapi, `data/v2/csv` —
 `pokemon.csv`, `pokemon_species_names.csv`, `pokemon_types.csv`, `pokemon_stats.csv`, `moves.csv`,
-`pokemon_moves.csv`, `move_flavor_text.csv`). Sounds and the 13 held items are original to this repo; the
+`pokemon_moves.csv`, `move_flavor_text.csv`). Sounds are original to this repo; the
 battle sprites are the **official Pokémon sprites** (Nintendo / Game Freak / Creatures) fetched from
 [PokeAPI sprites](https://github.com/PokeAPI/sprites) with `npm run fetch-sprites` — fine for this private,
-non-commercial game only. The battle engine is unchanged; where a real move has a mechanic the
-engine does not implement (multi-hit, charging, one-hit KO, fixed damage, trapping, explosion, Rest,
+non-commercial game only. Two-turn mechanics are implemented for real: Solar Beam charges (and fires
+immediately in sunny weather), Hyper Beam forces a recharge turn, and Fly / Dig / Sky Attack / Razor Wind /
+Skull Bash charge for a turn; switching out or being unable to move cancels a charge. Where a real move has
+a mechanic the engine does not implement (multi-hit, one-hit KO, fixed damage, trapping, explosion, Rest,
 screens, flinch, confusion, badly-poisoned escalation), the closest existing effect is used and the
 move description says so. See the header of `shared/src/data/moves.ts` and `tools/make-kanto-data.ts`.
 
-- 151 Kanto Pokémon, 163 real moves, 13 held items, the standard 18-type chart, 4 weathers
+- 151 Kanto Pokémon, 163 real moves, 26 real held items, the standard 18-type chart, 4 weathers
   (the engine's Heatwave / Downpour / Duststorm / Frostfall are started by Sunny Day / Rain Dance /
   Sandstorm / Hail; no Gen-1 Pokémon is Dark-typed, and no Gen-1 move protects — Protect and Detect
   were added)

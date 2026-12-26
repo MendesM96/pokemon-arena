@@ -7,11 +7,12 @@
 // - Power, accuracy, PP, category (modern physical/special split), target and effect chances are the
 //   dataset's canonical current-generation values.
 // - Engine approximations (the engine implements: status, stat stages, drain, recoil, healing, weather,
-//   protect, spread, high-crit, never-miss): multi-hit, charging, one-hit-KO, fixed-damage, trapping,
-//   explosion, Rest and screen moves are approximated with the closest existing effect — each such move
-//   says so in its description. Flinch chances (Bite, Headbutt, Bone Club, Hyper Fang, Rock Slide, Stomp,
-//   Rolling Kick, Sky Attack) are not modeled; those moves are plain hits. Toxic deals regular poison
-//   (the escalating "badly poisoned" damage is not implemented).
+//   protect, spread, high-crit, never-miss, two-turn charge and recharge moves): multi-hit, one-hit-KO,
+//   fixed-damage, trapping, explosion, Rest and screen moves are approximated with the closest existing
+//   effect — each such move says so in its description. Flinch chances (Bite, Headbutt, Bone Club, Hyper
+//   Fang, Rock Slide, Stomp, Rolling Kick, Sky Attack — Sky Attack's charge itself is implemented) are
+//   not modeled; those moves are plain hits. Toxic deals regular poison (the escalating "badly poisoned"
+//   damage is not implemented).
 import type { MoveData } from '../types';
 
 type M = Omit<MoveData, 'accuracy' | 'priority' | 'pp'> & Partial<Pick<MoveData, 'accuracy' | 'priority' | 'pp'>>;
@@ -26,7 +27,7 @@ const list: M[] = [
   { id: "scratch", name: "Scratch", type: "Normal", category: "physical", power: 40, accuracy: 100, pp: 35, priority: 0, target: "opponent", description: "Hard, pointed, sharp claws rake the target to inflict damage." },
   { id: "vice-grip", name: "Vice Grip", type: "Normal", category: "physical", power: 55, accuracy: 100, pp: 30, priority: 0, target: "opponent", description: "The target is gripped and squeezed from both sides to inflict damage." },
   { id: "guillotine", name: "Guillotine", type: "Normal", category: "physical", power: 150, accuracy: 30, pp: 5, priority: 0, target: "opponent", description: "A vicious tearing attack with big pincers. The target faints instantly if this attack hits. (One-hit KO in the real games; approximated as a very strong, very inaccurate hit.)" },
-  { id: "razor-wind", name: "Razor Wind", type: "Normal", category: "special", power: 80, accuracy: 100, pp: 10, priority: 0, target: "allOpponents", description: "The user attacks with numerous blades made of wind. This move has a heightened chance of landing a critical hit, but it takes some time to carry out. (Charges for a turn in the real games; used in …" },
+  { id: "razor-wind", name: "Razor Wind", type: "Normal", category: "special", power: 80, accuracy: 100, pp: 10, priority: 0, target: "allOpponents", charge: true, description: "The user attacks with numerous blades made of wind. This move has a heightened chance of landing a critical hit, but it takes some time to carry out." },
   // raises atk of the user
   { id: "swords-dance", name: "Swords Dance", type: "Normal", category: "status", power: 0, accuracy: true, pp: 20, priority: 0, target: "self", selfBoosts: {"atk":2}, description: "The user boosts its Attack stat for a while by performing a frenetic dance." },
   { id: "cut", name: "Cut", type: "Normal", category: "physical", power: 50, accuracy: 95, pp: 30, priority: 0, target: "opponent", description: "The target is cut with a scythe or claw. It’s also one of the Pokétch’s hidden moves." },
@@ -58,7 +59,7 @@ const list: M[] = [
   // lowers accuracy of the target
   { id: "supersonic", name: "Supersonic", type: "Normal", category: "status", power: 0, accuracy: 55, pp: 20, priority: 0, target: "opponent", boosts: {"accuracy":-1}, boostChance: 100, description: "The user generates peculiar sound waves that will leave targets confused. (Causes confusion in the real games; approximated as lowering accuracy.)" },
   { id: "sonic-boom", name: "Sonic Boom", type: "Normal", category: "special", power: 20, accuracy: 90, pp: 20, priority: 0, target: "opponent", description: "The target is hit with a destructive shock wave that always inflicts 20 HP damage. (Always deals 20 HP in the real games; approximated as a normal hit.)" },
-  { id: "hyper-beam", name: "Hyper Beam", type: "Normal", category: "special", power: 150, accuracy: 90, pp: 5, priority: 0, target: "opponent", description: "The user attacks by shooting a powerful beam at targets. The recoil will leave the user unable to move for a short time. (The user must recharge in the real games; used without a recharge here.)" },
+  { id: "hyper-beam", name: "Hyper Beam", type: "Normal", category: "special", power: 150, accuracy: 90, pp: 5, priority: 0, target: "opponent", recharge: true, description: "The user attacks by shooting a powerful beam at targets. The recoil will leave the user unable to move for a short time. (The user must recharge on the next turn.)" },
   { id: "strength", name: "Strength", type: "Normal", category: "physical", power: 80, accuracy: 100, pp: 15, priority: 0, target: "opponent", description: "The target is slugged with a punch thrown at maximum power." },
   // raises spa, spd of the user
   { id: "growth", name: "Growth", type: "Normal", category: "status", power: 0, accuracy: true, pp: 20, priority: 0, target: "self", selfBoosts: {"spa":1,"spd":1}, description: "The user boosts its Attack and Sp. Atk stats for a short time by prompting its body to grow all at once. (Raises the Gen-1 Special stat (both Sp. Atk and Sp. Def); kept here.)" },
@@ -81,7 +82,7 @@ const list: M[] = [
   { id: "self-destruct", name: "Self Destruct", type: "Normal", category: "physical", power: 200, accuracy: 100, pp: 5, priority: 0, target: "allAdjacent", recoil: 1, description: "The user emits explosive force, causing damage across a wide area. The user faints after using this move. (Faints the user in the real games; approximated as full recoil.)" },
   { id: "egg-bomb", name: "Egg Bomb", type: "Normal", category: "physical", power: 100, accuracy: 75, pp: 10, priority: 0, target: "opponent", description: "A large egg is hurled at the target with maximum force to inflict damage." },
   { id: "swift", name: "Swift", type: "Normal", category: "special", power: 60, accuracy: true, pp: 20, priority: 0, target: "allOpponents", description: "The user attacks by firing star-shaped rays at targets." },
-  { id: "skull-bash", name: "Skull Bash", type: "Normal", category: "physical", power: 130, accuracy: 100, pp: 10, priority: 0, target: "opponent", description: "The user boosts its Defense stat for a short time by tucking its head in, then attacks by ramming into targets. This move takes some time to carry out. (Charges for a turn in the real games; used i…" },
+  { id: "skull-bash", name: "Skull Bash", type: "Normal", category: "physical", power: 130, accuracy: 100, pp: 10, priority: 0, target: "opponent", charge: true, description: "The user boosts its Defense stat for a short time by tucking its head in, then attacks by ramming into targets. This move takes some time to carry out." },
   { id: "spike-cannon", name: "Spike Cannon", type: "Normal", category: "physical", power: 60, accuracy: 100, pp: 15, priority: 0, target: "opponent", description: "Sharp spikes are shot at the target in rapid succession. They hit two to five times in a row. (Hits 2–5 times in the real games; used as a single hit here.)" },
   { id: "constrict", name: "Constrict", type: "Normal", category: "physical", power: 10, accuracy: 100, pp: 35, priority: 0, target: "opponent", description: "The target is attacked with long, creeping tentacles, vines, or the like. This may also lower the target’s Speed stat. (Traps the target in the real games; used as a plain hit here.)" },
   // heals 50% max HP
@@ -167,10 +168,10 @@ const list: M[] = [
   // Flying
   { id: "gust", name: "Gust", type: "Flying", category: "special", power: 40, accuracy: 100, pp: 35, priority: 0, target: "opponent", description: "The user attacks by using its wings to whip up a gust of wind to launch at targets." },
   { id: "wing-attack", name: "Wing Attack", type: "Flying", category: "physical", power: 60, accuracy: 100, pp: 35, priority: 0, target: "opponent", description: "The user attacks by spreading its imposing wings wide and slamming them into targets." },
-  { id: "fly", name: "Fly", type: "Flying", category: "physical", power: 90, accuracy: 95, pp: 15, priority: 0, target: "opponent", description: "The user attacks by disappearing high into the sky for a short time, then swooping back down. (Flies up for a turn in the real games; used in a single turn here.)" },
+  { id: "fly", name: "Fly", type: "Flying", category: "physical", power: 90, accuracy: 95, pp: 15, priority: 0, target: "opponent", charge: true, description: "The user attacks by disappearing high into the sky for a short time, then swooping back down." },
   { id: "peck", name: "Peck", type: "Flying", category: "physical", power: 35, accuracy: 100, pp: 35, priority: 0, target: "opponent", description: "The user attacks by jabbing targets with a sharply pointed beak or horn." },
   { id: "drill-peck", name: "Drill Peck", type: "Flying", category: "physical", power: 80, accuracy: 100, pp: 20, priority: 0, target: "opponent", description: "A corkscrewing attack that strikes the target with a sharp beak acting as a drill." },
-  { id: "sky-attack", name: "Sky Attack", type: "Flying", category: "physical", power: 140, accuracy: 90, pp: 5, priority: 0, target: "opponent", description: "The user attacks with a powered-up dive. This move has a heightened chance of landing a critical hit and may also make targets flinch, but it takes some time to carry out. (Charges for a turn in th…" },
+  { id: "sky-attack", name: "Sky Attack", type: "Flying", category: "physical", power: 140, accuracy: 90, pp: 5, priority: 0, target: "opponent", charge: true, description: "The user attacks with a powered-up dive. This move has a heightened chance of landing a critical hit and may also make targets flinch, but it takes some time to carry out." },
 
   // Grass
   { id: "vine-whip", name: "Vine Whip", type: "Grass", category: "physical", power: 45, accuracy: 100, pp: 25, priority: 0, target: "opponent", description: "The user attacks by striking targets with slender, whiplike vines." },
@@ -180,7 +181,7 @@ const list: M[] = [
   { id: "mega-drain", name: "Mega Drain", type: "Grass", category: "special", power: 40, accuracy: 100, pp: 15, priority: 0, target: "opponent", drain: 0.5, description: "A nutrient-draining attack. The user’s HP is restored by up to half the damage taken by the target." },
   // high crit ratio in the real games
   { id: "razor-leaf", name: "Razor Leaf", type: "Grass", category: "physical", power: 55, accuracy: 95, pp: 25, priority: 0, target: "allOpponents", critStage: 1, description: "The user attacks by launching leaves to slice up targets. This move has a heightened chance of landing a critical hit." },
-  { id: "solar-beam", name: "Solar Beam", type: "Grass", category: "special", power: 120, accuracy: 100, pp: 10, priority: 0, target: "opponent", description: "The user attacks by gathering a great deal of light and then shooting it at targets. This move takes some time to carry out. (Charges for a turn in the real games; used in a single turn here.)" },
+  { id: "solar-beam", name: "Solar Beam", type: "Grass", category: "special", power: 120, accuracy: 100, pp: 10, priority: 0, target: "opponent", charge: true, sunSkip: true, description: "The user attacks by gathering a great deal of light and then shooting it at targets. This move takes some time to carry out. (Fires immediately in sunny weather.)" },
   // paralysis
   { id: "stun-spore", name: "Stun Spore", type: "Grass", category: "status", power: 0, accuracy: 75, pp: 30, priority: 0, target: "opponent", status: "paralysis", description: "The user scatters a cloud of numbing powder that leaves targets paralyzed." },
   // sleep
@@ -194,7 +195,7 @@ const list: M[] = [
   { id: "sand-attack", name: "Sand Attack", type: "Ground", category: "status", power: 0, accuracy: 100, pp: 15, priority: 0, target: "opponent", boosts: {"accuracy":-1}, boostChance: 100, description: "Sand is hurled in the target’s face, lowering the target’s accuracy." },
   { id: "earthquake", name: "Earthquake", type: "Ground", category: "physical", power: 100, accuracy: 100, pp: 10, priority: 0, target: "allAdjacent", description: "The user attacks by setting off an earthquake that strikes a wide area." },
   { id: "fissure", name: "Fissure", type: "Ground", category: "physical", power: 150, accuracy: 30, pp: 5, priority: 0, target: "opponent", description: "The user attacks by opening up a large fissure in the ground and dropping targets in. This move takes a great deal of time to carry out. (One-hit KO in the real games; approximated as a very strong…" },
-  { id: "dig", name: "Dig", type: "Ground", category: "physical", power: 80, accuracy: 100, pp: 10, priority: 0, target: "opponent", description: "The user attacks by disappearing underground for a short time, then surfacing to strike targets. (Digs under for a turn in the real games; used in a single turn here.)" },
+  { id: "dig", name: "Dig", type: "Ground", category: "physical", power: 80, accuracy: 100, pp: 10, priority: 0, target: "opponent", charge: true, description: "The user attacks by disappearing underground for a short time, then surfacing to strike targets." },
   { id: "bone-club", name: "Bone Club", type: "Ground", category: "physical", power: 65, accuracy: 85, pp: 20, priority: 0, target: "opponent", description: "The user clubs the target with a bone. This may also make the target flinch." },
   { id: "bonemerang", name: "Bonemerang", type: "Ground", category: "physical", power: 100, accuracy: 90, pp: 10, priority: 0, target: "opponent", description: "The user attacks by throwing the bone it holds two times, one after the other. (Hits twice in the real games; used as a single hit here.)" },
 
