@@ -1,0 +1,38 @@
+# systemd unit for Creature Arena (alternative to pm2; survives reboots).
+# Install (as root), after `npm ci && npm run build` and a filled-in .env:
+#   npm run prod:stop                       # stop the pm2 copy first (same port)
+#   cp deploy/creature-arena.service /etc/systemd/system/
+#   systemctl daemon-reload
+#   systemctl enable --now creature-arena
+#   journalctl -u creature-arena -f
+[Unit]
+Description=Creature Arena game server
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+# The checkout and .env are owned by root on this box. To run as another user,
+# chown the checkout (and .env) to that user and change User/Group.
+User=root
+Group=root
+WorkingDirectory=/home/mendes/github/games/pokemon-arena
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/env node server/dist/index.js
+Restart=always
+RestartSec=3
+TimeoutStopSec=10
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

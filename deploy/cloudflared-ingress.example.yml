@@ -1,0 +1,10 @@
+# Add this rule to the `ingress:` list in /etc/cloudflared/config.yml,
+# ABOVE the final catch-all rule (e.g. `- service: http_status:404`).
+# cloudflared proxies WebSockets automatically, so /ws works over WSS.
+  - hostname: arena.mend3s.com
+    service: http://127.0.0.1:8045
+
+# Then (once) create the DNS record for the tunnel and restart cloudflared:
+#   cloudflared tunnel route dns <TUNNEL_NAME_OR_ID> arena.mend3s.com
+#   sudo systemctl restart cloudflared
+# (`cloudflared tunnel list` shows the tunnel name; it is also the `tunnel:` value in config.yml.)

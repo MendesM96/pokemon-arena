@@ -17,10 +17,17 @@
     "dev:server": "npm run dev -w server",
     "dev:client": "npm run dev -w client",
     "sprites": "tsx tools/make-sprites.ts",
-    "e2e": "node e2e/play.mjs"
+    "e2e": "node e2e/play.mjs",
+    "prod:start": "PM2_HOME=.pm2 pm2 start ecosystem.config.cjs",
+    "prod:restart": "PM2_HOME=.pm2 pm2 restart creature-arena --update-env",
+    "prod:stop": "PM2_HOME=.pm2 pm2 delete creature-arena",
+    "prod:status": "PM2_HOME=.pm2 pm2 status",
+    "prod:logs": "PM2_HOME=.pm2 pm2 logs creature-arena --lines 100",
+    "prod:kill": "PM2_HOME=.pm2 pm2 kill"
   },
   "devDependencies": {
     "playwright": "^1.66.1",
+    "pm2": "^7.1.4",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"

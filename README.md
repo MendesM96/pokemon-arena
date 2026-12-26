@@ -1,0 +1,194 @@
+# Creature Arena
+
+A private browser game for two players: build a team of 6 original creatures and duel online in
+**Singles** (1 vs 1 active) or **Doubles** (2 vs 2 active). Works with a mouse on a computer and with
+touch on phones.
+
+All creatures, names, art, sounds, moves and items are original.
+
+- 30 creatures, 109 moves, 13 held items, the standard 18-type chart, 4 weathers
+- Accounts (username + bcrypt-hashed password), saved teams (create, name, edit, delete, random)
+- Random match queue (Singles / Doubles) and direct challenges to online players
+- Server-authoritative battles: clients only send choices; the server never sends a player the
+  opponent's unrevealed moves, items or bench
+- 60 s turn timer (the server picks a legal default when it runs out), 90 s to reconnect after a disconnect
+- ClickHouse stores users, teams, finished matches and the turn-by-turn log (every match can be replayed)
+
+## Layout
+
+| Folder | What |
+| --- | --- |
+| `shared/` | Pure TypeScript: types, game data (`src/data`), battle engine, team validation, per-player views, protocol. No Phaser, no Node APIs. |
+| `server/` | Node.js + TypeScript: Express REST API (`/api`), WebSocket hub (`/ws`), matchmaking, battle sessions, stores (memory / ClickHouse). |
+| `client/` | Phaser 4 + TypeScript + Vite (from the official `template-vite-ts`, Minimal). Phaser renders the battlefield; menus are plain HTML for easy text input and touch. |
+| `tools/` | `make-sprites.ts` generates placeholder sprites and `ART.md`. |
+| `e2e/` | `play.mjs`: two browser windows (desktop mouse + phone touch) play a full match. |
+| `deploy/` | ClickHouse setup SQL, systemd unit, cloudflared ingress snippet. |
+
+## Ports (checked free on this box with `ss -ltnp`)
+
+| Port | Use |
+| --- | --- |
+| `127.0.0.1:8045` | **Production**: one Node process serves the built client, `/api` and `/ws` |
+| `127.0.0.1:2567` | Development server (`npm run dev:server`) |
+| `127.0.0.1:5174` | Development client (Vite, proxies `/api` and `/ws` to 2567) |
+| `127.0.0.1:8123` | ClickHouse HTTP (existing `clickhouse` Docker container) |
+
+Everything listens on localhost only; the public entry point is Cloudflare (HTTPS + WSS).
+
+## Setup
+
+Requirements: Node.js 20+ (tested with 24) and npm.
+
+```bash
+npm ci
+cp .env.example .env    # then fill in AUTH_SECRET and the ClickHouse password
+```
+
+`.env` is never committed. Settings:
+
+| Variable | Meaning |
+| --- | --- |
+| `HOST`, `PORT` | Where the server listens (prod: `127.0.0.1`, `8045`) |
+| `AUTH_SECRET` | 32+ random characters for signing login tokens (`openssl rand -hex 32`). Required when `NODE_ENV=production`. |
+| `STORE` | `clickhouse` (persistent) or `memory` (dev; data lost on restart) |
+| `CLICKHOUSE_URL`, `CLICKHOUSE_DB`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD` | ClickHouse connection (the dedicated `arena` user) |
+
+### ClickHouse (one time)
+
+`deploy/clickhouse-init.sql` creates the `arena` database, its four tables and an `arena` user that can only
+access `arena.*`. Run it as a ClickHouse admin with the password you put in `.env`:
+
+```bash
+PASS='<same value as CLICKHOUSE_PASSWORD in .env>'
+sed "s/{{ARENA_PASSWORD}}/$PASS/" deploy/clickhouse-init.sql | docker exec -i clickhouse clickhouse-client --multiquery
+```
+
+(Already done on this server.) Tables:
+
+- `users`, `teams`: `ReplacingMergeTree` (latest `version` wins; team deletes are tombstones with
+  `is_deleted = 1`). The server always reads them with `FINAL`.
+- `matches`, `match_turns`: append-only `MergeTree`. A match row has the seed and both teams; each turn row has
+  both players' choices and the resulting events — enough to replay any battle with the engine.
+- ClickHouse has no unique constraints: the server keeps usernames unique (case-insensitive) by serializing
+  sign-ups and checking the name before inserting.
+
+## Development
+
+```bash
+npm run dev:server        # http://127.0.0.1:2567 (in-memory store unless .env says otherwise)
+npm run dev:client        # http://127.0.0.1:5174  <- open this
+```
+
+Use `STORE=memory npm run dev:server` to develop without touching ClickHouse.
+
+## Tests
+
+```bash
+npm test                  # unit + integration tests (vitest)
+npm run typecheck
+npm run build             # client (vite) + server (esbuild bundle)
+npm run e2e -- http://127.0.0.1:8045 singles   # two browser windows play a full match
+npm run e2e -- http://127.0.0.1:8045 doubles   # (needs `npx playwright install chromium` once)
+```
+
+Test coverage: type chart (all 324 matchups, immunities, dual types), STAB, critical hits (odds, 1.5x, ignored
+stages), damage formula, turn order (switches, priority, speed, random ties), spread damage, targeting and
+retargeting, protect, PP/Struggle, statuses, weather, every held item, fainting/replacement/winning, seeded replay,
+fuzzing with hundreds of random battles, data integrity, team validation, accounts, team API, matchmaking, hidden
+information, timers and reconnects, a two-client WebSocket match, and ClickHouse (unique usernames, `FINAL`
+reads, a full match stored and replayed exactly). ClickHouse tests use throwaway `test_*` tables and are skipped
+when `.env` has no ClickHouse password.
+
+The e2e script creates real accounts (`ann_*`, `bob_*`) on the server it targets.
+
+## Deployment on this Ubuntu server
+
+```bash
+cd /home/mendes/github/games/pokemon-arena
+git pull
+npm ci
+npm run build
+npm run prod:start        # pm2 from the repo's node_modules, PM2_HOME=./.pm2
+curl http://127.0.0.1:8045/api/health   # {"ok":true}
+```
+
+Day to day: `npm run prod:restart` (after `git pull && npm ci && npm run build`), `npm run prod:status`,
+`npm run prod:logs`, `npm run prod:stop`.
+
+Keep exactly **one** server process: live battles are held in memory. Restarting the server ends live battles
+(finished matches and logs are safe in ClickHouse).
+
+### Surviving reboots (systemd)
+
+pm2 here is not registered with systemd, so it will not come back after a reboot. To make it permanent, use the
+provided unit instead of pm2 (run as root):
+
+```bash
+npm run prod:stop && npm run prod:kill
+cp deploy/creature-arena.service /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now creature-arena
+journalctl -u creature-arena -f
+```
+
+### Cloudflare (HTTPS + WSS)
+
+The game is served at `http://127.0.0.1:8045`; Cloudflare Tunnel provides HTTPS/WSS. Add this rule to the
+`ingress:` list in `/etc/cloudflared/config.yml`, **above** the final catch-all rule
+(also in `deploy/cloudflared-ingress.example.yml`):
+
+```yaml
+  - hostname: arena.mend3s.com
+    service: http://127.0.0.1:8045
+```
+
+Then create the DNS record and restart the tunnel:
+
+```bash
+cloudflared tunnel route dns <TUNNEL_NAME_OR_ID> arena.mend3s.com
+sudo systemctl restart cloudflared
+```
+
+No firewall change is needed: the server only listens on localhost and cloudflared connects outbound.
+WebSockets pass through cloudflared automatically. The client connects to `wss://<host>/ws` on HTTPS pages.
+
+## Playing
+
+1. Open the site, create an account (each player makes their own).
+2. **My teams** → **New team**: pick 6 different creatures, 4 moves each from its list, and 6 different held
+   items. Or press **Random team**. Save.
+3. In the lobby choose **Singles** or **Doubles** and a team, then **Random match** — or press **Challenge**
+   next to an online player; they accept or decline.
+4. Each turn pick a move (and a target in Doubles) or a switch for every active creature. You have 60 seconds.
+   If your connection drops, reopen the page within 90 seconds to continue.
+
+## Battle rules (summary)
+
+- Level 50, max IVs, no EVs, neutral nature; no abilities.
+- Order: switches first, then move priority, then speed (paralysis halves speed; ties are random).
+- Damage: `floor(floor((floor(2*L/5)+2) * Power * A / D) / 50) + 2`, then spread (0.75x in Doubles when a move
+  hits more than one creature), weather, critical (1/24 base, 1.5x, ignores the attacker's lowered attack and the
+  defender's raised defense), random 0.85–1.00, STAB 1.5x, type effectiveness, burn (halves physical), item.
+  Accuracy, critical hits and type effectiveness are rolled per target. If a single target faints first, the
+  move retargets the other opponent.
+- Physical moves use Attack/Defense; special moves use Sp. Atk/Sp. Def.
+- Accuracy/evasion and stat stages −6..+6, PP, Struggle when out of PP.
+- Status: burn (1/16 per turn), poison (1/8 per turn), paralysis (25% to lose the turn), sleep (1–3 turns),
+  freeze (20% thaw per turn; a Fire hit thaws). Type immunities apply (Fire can't be burned, etc.).
+- Move targets: one opponent, all opponents, all adjacent (ally included), self, ally, whole field.
+- Weathers (5 turns): Heatwave (Fire 1.5x, Water 0.5x, no freezing), Downpour (Water 1.5x, Fire 0.5x),
+  Duststorm (1/16 chip to non Rock/Ground/Steel, Rock Sp. Def 1.5x), Frostfall (1/16 chip to non-Ice, Ice Def 1.5x).
+- Held items: Moss Cloak (heal 1/16 per turn), Iron Gauntlet (Attack 1.5x, locked into one move),
+  Overdrive Core (1.3x damage, 1/10 HP recoil), Last Stand Pin (survive a KO hit from full HP at 1 HP, once),
+  Mender Berry (heal 1/4 once below half HP), and eight 1.2x type boosters.
+- A player loses when all 6 creatures faint, or on forfeit. The battle engine uses a seeded RNG.
+
+## Adding a creature
+
+1. Add an entry to `shared/src/data/creatures.ts` (id, name, types, base stats, learnset of at least 10 move ids).
+2. Add `client/public/assets/creatures/<id>-front.png` and `<id>-back.png` (96×96), or run `npm run sprites`
+   to generate placeholders. Missing images never break the game.
+3. `npm test && npm run build && npm run prod:restart`.
+
+New moves and items are also single data entries (`shared/src/data/moves.ts`, `items.ts`). See `ART.md` for the art files.
