@@ -51,11 +51,11 @@ export function isStab(move: MoveData, types: readonly TypeName[]): boolean {
 export function calcDamage(input: DamageInput): DamageResult {
   const { attacker, defender, move, crit, roll, spread, weather } = input;
   const physical = move.category === 'physical';
-  const atkStat = physical ? 'atk' : 'spa';
-  const defStat = physical ? 'def' : 'spd';
+  const atkStat = move.usesDefense ? 'def' : physical ? 'atk' : 'spa';
+  const defStat = move.hitsPhysicalDefense ? 'def' : physical ? 'def' : 'spd';
 
-  let atkStage = attacker.boosts[atkStat];
-  let defStage = defender.boosts[defStat];
+  let atkStage = move.ignoreStages ? 0 : attacker.boosts[atkStat];
+  let defStage = move.ignoreStages ? 0 : defender.boosts[defStat];
   if (crit) {
     // Crits ignore the attacker's lowered attack and the defender's raised defense.
     atkStage = Math.max(0, atkStage);
@@ -63,16 +63,16 @@ export function calcDamage(input: DamageInput): DamageResult {
   }
 
   let A = Math.floor(attacker.stats[atkStat] * stageMultiplier(atkStage));
-  if (physical && attacker.item?.effect.kind === 'choiceAtk') {
+  if (physical && atkStat === 'atk' && attacker.item?.effect.kind === 'choiceAtk') {
     A = Math.floor(A * attacker.item.effect.multiplier);
   }
-  if (!physical && attacker.item?.effect.kind === 'choiceSpa') {
+  if (!physical && atkStat === 'spa' && attacker.item?.effect.kind === 'choiceSpa') {
     A = Math.floor(A * attacker.item.effect.multiplier);
   }
   let D = Math.floor(defender.stats[defStat] * stageMultiplier(defStage));
   if (weather === 'duststorm' && !physical && defender.types.includes('Rock')) D = Math.floor(D * 1.5);
   if (weather === 'frostfall' && physical && defender.types.includes('Ice')) D = Math.floor(D * 1.5);
-  if (!physical && defender.item?.effect.kind === 'assaultVest') D = Math.floor(D * 1.5);
+  if (!physical && defStat === 'spd' && defender.item?.effect.kind === 'assaultVest') D = Math.floor(D * 1.5);
   D = Math.max(1, D);
 
   let power = move.power;

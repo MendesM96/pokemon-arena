@@ -76,6 +76,12 @@ export interface MoveData {
   sunSkip?: boolean;
   /** After use, the user must skip the next turn to recharge (Hyper Beam). */
   recharge?: boolean;
+  /** Special move that damages using the target's Defense (Psyshock). */
+  hitsPhysicalDefense?: boolean;
+  /** Physical move that attacks with the user's Defense stat (Body Press). */
+  usesDefense?: boolean;
+  /** Ignores the attacker's and defender's stat stages (Chip Away). */
+  ignoreStages?: boolean;
 }
 
 export type ItemEffect =

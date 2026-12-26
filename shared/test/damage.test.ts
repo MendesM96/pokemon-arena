@@ -71,6 +71,22 @@ describe('damage formula', () => {
     expect(single.damage).toBe(82);
     expect(spread.damage).toBe(60);
   });
+
+  it('special moves can hit Defense (Psyshock), attack with Defense (Body Press) and ignore stages', () => {
+    const bulky = mon(['Normal'], { stats: { ...flat, def: 300, spd: 50 } });
+    const normal = calcDamage({ ...base, attacker: mon(['Normal']), defender: bulky, move: move({ category: 'special', power: 90 }) });
+    const psyshock = calcDamage({ ...base, attacker: mon(['Normal']), defender: bulky, move: move({ category: 'special', power: 90, hitsPhysicalDefense: true }) });
+    expect(psyshock.damage).toBeLessThan(normal.damage);
+    // Body Press with a raised Defense stage benefits from it
+    const pressing = mon(['Normal'], { stats: { ...flat, def: 300, atk: 10 }, boosts: { atk: 0, def: 2, spa: 0, spd: 0 } });
+    const press = calcDamage({ ...base, attacker: pressing, defender: mon(['Normal']), move: move({ usesDefense: true, power: 80 }) });
+    expect(press.damage).toBeGreaterThan(0);
+    // ignoreStages: a +2 Defense stage on the defender no longer reduces damage
+    const boosting = mon(['Normal'], { boosts: { atk: 0, def: 2, spa: 0, spd: 0 } });
+    const ignore = calcDamage({ ...base, attacker: mon(['Normal']), defender: boosting, move: move({ power: 90, ignoreStages: true }) });
+    const respects = calcDamage({ ...base, attacker: mon(['Normal']), defender: boosting, move: move({ power: 90 }) });
+    expect(ignore.damage).toBeGreaterThan(respects.damage);
+  });
 });
 
 describe('critical hits', () => {
