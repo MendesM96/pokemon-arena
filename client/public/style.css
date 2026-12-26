@@ -87,3 +87,9 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
   .movebtn { min-height: 54px; padding: 6px 8px; font-size: 14px; }
   .grid2 { grid-template-columns: 1fr; }
 }
+
+.rules { margin: 8px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel2); }
+.check { display: flex; align-items: center; gap: 10px; margin: 4px 0; color: var(--text); font-size: 15px; cursor: pointer; min-height: 36px; }
+.check input { width: 22px; height: 22px; min-height: 0; flex: none; accent-color: var(--accent); }
+.tag { display: inline-block; font-size: 11px; font-weight: 800; background: var(--accent); color: #1b1b1b; border-radius: 4px; padding: 0 4px; margin-left: 4px; }
+.rulesbadge { font-size: 12px; color: var(--accent); }

@@ -25,3 +25,19 @@ export function blockedClass(id: string, rules: TeamRules | undefined): 'legenda
   if (c === 'mythical' && rules?.blockMythical) return c;
   return null;
 }
+
+/** Reads untrusted rules from a message; anything missing or malformed falls back to the defaults. */
+export function parseRules(input: unknown, fallback: TeamRules = NO_RULES): TeamRules {
+  if (!input || typeof input !== 'object') return { ...fallback };
+  const r = input as Record<string, unknown>;
+  return { blockLegendary: r.blockLegendary === true, blockMythical: r.blockMythical === true };
+}
+
+export const sameRules = (a: TeamRules, b: TeamRules) => a.blockLegendary === b.blockLegendary && a.blockMythical === b.blockMythical;
+
+export function describeRules(r: TeamRules): string {
+  if (r.blockLegendary && r.blockMythical) return 'No legendary or mythical';
+  if (r.blockLegendary) return 'No legendary';
+  if (r.blockMythical) return 'No mythical';
+  return 'All creatures allowed';
+}

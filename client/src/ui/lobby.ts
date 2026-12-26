@@ -1,4 +1,4 @@
-import { DEX, validateTeam, type Format } from '@arena/shared';
+import { DEX, describeRules, validateTeam, type Format, type SavedTeam, type TeamRules } from '@arena/shared';
 import { api } from '../net/api';
 import { spriteImg } from '../sprites';
 import type { App } from './app';
@@ -10,13 +10,38 @@ export function renderLobby(app: App) {
   const onlinePanel = h('div', { class: 'panel' });
   const matchesPanel = h('div', { class: 'panel' }, h('h3', null, 'Recent matches'), h('p', { class: 'muted small' }, 'Loading...'));
 
+  const okFor = (t: SavedTeam, rules: TeamRules) => validateTeam(DEX, t, rules).ok;
+  const selected = () => app.teams.find((t) => t.id === app.selectedTeam);
+  /** Reason the current team cannot be used under the rules, or null. */
+  const teamProblem = (rules: TeamRules) => {
+    const t = selected();
+    if (!t) return 'Build a team first.';
+    const v = validateTeam(DEX, t, rules);
+    return v.ok ? null : `"${t.name}" breaks these rules (${describeRules(rules)}): ${v.errors[0]}. Pick another team or edit it.`;
+  };
+
+  const rulesPanel = () => {
+    const locked = !!app.queued || !!app.outgoing;
+    const box = (key: keyof TeamRules, id: string, label: string, names: string) => {
+      const input = h('input', {
+        type: 'checkbox', id, checked: app.rules[key], disabled: locked,
+        onchange: () => { app.setRules({ ...app.rules, [key]: input.checked }); refresh(); },
+      });
+      return h('label', { class: 'check', for: id }, input, h('span', null, h('b', null, label), ' ', h('span', { class: 'muted small' }, names)));
+    };
+    return h('div', { class: 'rules' },
+      h('div', { class: 'muted small' }, locked ? 'Rules for this battle (cancel to change):' : 'Rules for the battle you start:'),
+      box('blockLegendary', 'rule-legendary', 'Block legendary', '(Articuno, Zapdos, Moltres)'),
+      box('blockMythical', 'rule-mythical', 'Block mythical', '(Mew, Mewtwo)'));
+  };
+
   const teamSelect = () => {
     if (!app.teams.length) {
       return h('div', { class: 'row' }, h('span', { class: 'muted' }, 'You have no teams yet.'),
         h('button', { class: 'small', onclick: () => app.show('editor') }, 'Build a team'));
     }
-    const sel = h('select', { id: 'team-select', onchange: () => app.setTeam(sel.value) },
-      app.teams.map((t) => h('option', { value: t.id, selected: t.id === app.selectedTeam }, validateTeam(DEX, t, app.rules).ok ? t.name : `${t.name} (not allowed)`)));
+    const sel = h('select', { id: 'team-select', onchange: () => (app.setTeam(sel.value), refresh()) },
+      app.teams.map((t) => h('option', { value: t.id, selected: t.id === app.selectedTeam }, okFor(t, app.rules) ? t.name : `${t.name} (not allowed)`)));
     if (!app.selectedTeam) app.setTeam(app.teams[0].id);
     const chosen = app.teams.find((t) => t.id === app.selectedTeam);
     return h('div', null,
@@ -33,27 +58,30 @@ export function renderLobby(app: App) {
   };
 
   const refresh = () => {
+    const problem = app.queued || app.outgoing ? null : teamProblem(app.rules);
     mount(battlePanel,
       h('h2', null, 'Battle'),
       h('div', { class: 'row' }, formatSeg(app.format, (f) => (app.setFormat(f), refresh()))),
+      rulesPanel(),
       teamSelect(),
+      problem ? h('p', { class: 'err small', id: 'team-problem' }, problem) : null,
       h('div', { class: 'row', style: 'margin-top:10px' },
         app.queued
-          ? [h('span', { class: 'status-queue' }, `Searching for a ${app.queued} opponent...`), h('button', { class: 'ghost', id: 'btn-unqueue', onclick: () => send({ t: 'unqueue' }) }, 'Cancel')]
-          : h('button', { id: 'btn-queue', disabled: !app.selectedTeam || !!app.outgoing, onclick: () => send({ t: 'queue', format: app.format, teamId: app.selectedTeam! }) }, 'Random match'),
+          ? [h('span', { class: 'status-queue' }, `Searching for a ${app.queued.format} opponent (${describeRules(app.queued.rules)})...`), h('button', { class: 'ghost', id: 'btn-unqueue', onclick: () => send({ t: 'unqueue' }) }, 'Cancel')]
+          : h('button', { id: 'btn-queue', disabled: !!problem || !!app.outgoing, onclick: () => send({ t: 'queue', format: app.format, teamId: app.selectedTeam!, rules: app.rules }) }, 'Random match'),
         h('button', { class: 'ghost', onclick: () => app.show('teams') }, 'My teams')),
       h('div', { class: 'row', style: 'margin-top:10px' },
         h('button', {
-          class: 'ghost', id: 'btn-bot', disabled: !app.selectedTeam || !!app.outgoing,
+          class: 'ghost', id: 'btn-bot', disabled: !!problem || !!app.outgoing,
           title: 'Play alone against the computer, which builds a random team',
-          onclick: () => send({ t: 'botMatch', format: app.format, teamId: app.selectedTeam!, level: app.botLevel }),
+          onclick: () => send({ t: 'botMatch', format: app.format, teamId: app.selectedTeam!, level: app.botLevel, rules: app.rules }),
         }, 'Play vs Bot'),
         h('div', { class: 'seg' }, (['normal', 'hard'] as const).map((l) => h('button', {
           class: l === app.botLevel ? 'on' : '', id: `bot-${l}`,
           onclick: () => { app.botLevel = l; localStorage.setItem('arena.bot', l); refresh(); },
         }, l === 'normal' ? 'Normal' : 'Hard')))),
       app.outgoing
-        ? h('p', { class: 'row' }, h('span', { class: 'status-queue' }, `Waiting for ${app.outgoing.to} to answer your ${app.outgoing.format} challenge...`),
+        ? h('p', { class: 'row' }, h('span', { class: 'status-queue' }, `Waiting for ${app.outgoing.to} to answer your ${app.outgoing.format} challenge (${describeRules(app.outgoing.rules)})...`),
             h('button', { class: 'ghost small', onclick: () => send({ t: 'cancelChallenge' }) }, 'Cancel'))
         : null,
     );
@@ -62,10 +90,11 @@ export function renderLobby(app: App) {
       ? h('div', { class: 'panel', style: 'border-color: var(--accent)' },
           h('h2', null, 'Challenges'),
           h('ul', { class: 'list' }, app.incoming.map((c) => h('li', null,
-            h('span', { class: 'grow' }, h('b', null, c.from), ` wants a ${c.format === 'doubles' ? 'Doubles' : 'Singles'} battle`),
-            h('button', { class: 'small', id: `accept-${c.from}`, disabled: !app.selectedTeam, onclick: () => send({ t: 'respond', from: c.from, accept: true, teamId: app.selectedTeam! }) }, 'Accept'),
+            h('span', { class: 'grow' }, h('b', null, c.from), ` wants a ${c.format === 'doubles' ? 'Doubles' : 'Singles'} battle`, h('div', { class: 'muted small' }, `Rules: ${describeRules(c.rules)}`),
+              teamProblem(c.rules) ? h('div', { class: 'err small' }, teamProblem(c.rules)) : null),
+            h('button', { class: 'small', id: `accept-${c.from}`, disabled: !!teamProblem(c.rules), onclick: () => send({ t: 'respond', from: c.from, accept: true, teamId: app.selectedTeam! }) }, 'Accept'),
             h('button', { class: 'ghost small', onclick: () => send({ t: 'respond', from: c.from, accept: false }) }, 'Decline')))),
-          !app.selectedTeam ? h('p', { class: 'err small' }, 'Build a team before accepting.') : h('p', { class: 'muted small' }, 'You will use the team selected above.'))
+          h('p', { class: 'muted small' }, 'You will use the team selected below.'))
       : null);
 
     const others = app.online.filter((u) => u.username !== app.username);
@@ -76,8 +105,8 @@ export function renderLobby(app: App) {
             h('span', { class: 'grow' }, h('b', null, u.username), ' ', h('span', { class: `small status-${u.status}` }, u.status === 'idle' ? 'online' : u.status === 'queue' ? 'searching' : 'in battle')),
             h('button', {
               class: 'small', id: `challenge-${u.username}`,
-              disabled: u.status === 'battle' || !app.selectedTeam || !!app.outgoing,
-              onclick: () => send({ t: 'challenge', to: u.username, format: app.format, teamId: app.selectedTeam! }),
+              disabled: u.status === 'battle' || !!problem || !!app.outgoing,
+              onclick: () => send({ t: 'challenge', to: u.username, format: app.format, teamId: app.selectedTeam!, rules: app.rules }),
             }, `Challenge (${app.format})`))))
         : h('p', { class: 'muted' }, 'Nobody else is online right now. Send the link to a friend!'));
   };

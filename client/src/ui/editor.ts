@@ -1,4 +1,4 @@
-import { blockedClass, calcStats, DEX, MOVES_PER_CREATURE, TEAM_SIZE, TYPES, validateTeam, type MoveTarget, type SavedTeam, type TeamMemberSet, type TypeName } from '@arena/shared';
+import { calcStats, DEX, MOVES_PER_CREATURE, TEAM_SIZE, TYPES, speciesClass, validateTeam, type MoveTarget, type SavedTeam, type TeamMemberSet, type TypeName } from '@arena/shared';
 import { api, ApiError } from '../net/api';
 import { spriteImg, typeBadge } from '../sprites';
 import type { App } from './app';
@@ -43,7 +43,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
   };
 
   const paintIssues = () => {
-    const v = validateTeam(DEX, { name: draft.name, members: draft.members }, app.rules);
+    const v = validateTeam(DEX, { name: draft.name, members: draft.members });
     mount(issuesEl, v.ok
       ? h('p', { class: 'ok' }, 'Team is ready to battle.')
       : h('ul', { class: 'err', style: 'margin:4px 0;padding-left:18px' }, v.errors.slice(0, 6).map((e) => h('li', null, e))));
@@ -57,15 +57,15 @@ export function renderEditor(app: App, existing?: SavedTeam) {
       const q = search.toLowerCase();
       const list = Object.values(DEX.species).filter((s) => (!q || s.name.toLowerCase().includes(q)) && (!typeFilter || s.types.includes(typeFilter)));
       mount(grid, list.length ? list.map((s) => h('button', {
-        class: `pick${m.species === s.id ? ' on' : ''}`, id: `pick-${s.id}`, disabled: used.has(s.id) || !!blockedClass(s.id, app.rules),
-        title: blockedClass(s.id, app.rules) ? `Blocked: ${blockedClass(s.id, app.rules)} creature` : used.has(s.id) ? 'Already on your team' : s.description,
+        class: `pick${m.species === s.id ? ' on' : ''}`, id: `pick-${s.id}`, disabled: used.has(s.id),
+        title: used.has(s.id) ? 'Already on your team' : speciesClass(s.id) ? `${s.description} (${speciesClass(s.id)}: can be blocked per battle)` : s.description,
         onclick: () => {
           m.species = s.id;
           m.moves = m.moves.filter((x) => s.learnset.includes(x));
           dirty = true;
           paintAll();
         },
-      }, spriteImg(s.id), h('div', null, s.name), h('div', null, s.types.map(typeBadge)))) : h('p', { class: 'muted' }, 'No match.'));
+      }, spriteImg(s.id), h('div', null, s.name, speciesClass(s.id) ? h('span', { class: 'tag' }, speciesClass(s.id) === 'legendary' ? ' L' : ' M') : null), h('div', null, s.types.map(typeBadge)))) : h('p', { class: 'muted' }, 'No match.'));
     };
     const searchInput = h('input', { placeholder: 'Search creatures', value: search, id: 'species-search', oninput: () => ((search = searchInput.value), paintGrid()) });
     const typeSel = h('select', { onchange: () => ((typeFilter = typeSel.value as TypeName | ''), paintGrid()) },

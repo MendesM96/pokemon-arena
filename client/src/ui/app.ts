@@ -1,4 +1,4 @@
-import { NO_RULES, type Format, type OnlineUser, type SavedTeam, type ServerMessage, type TeamRules } from '@arena/shared';
+import { NO_RULES, parseRules, type Format, type OnlineUser, type SavedTeam, type ServerMessage, type TeamRules } from '@arena/shared';
 import { api, ApiError, session } from '../net/api';
 import { Socket } from '../net/socket';
 import { isMuted, setMuted, sfx } from '../sound';
@@ -16,11 +16,12 @@ export class App {
   socket: Socket | null = null;
   username: string | null = null;
   teams: SavedTeam[] = [];
+  /** The lobby switches: which creature classes to block in the NEXT battle you request. */
   rules: TeamRules = NO_RULES;
   online: OnlineUser[] = [];
-  queued: Format | null = null;
-  outgoing: { to: string; format: Format } | null = null;
-  incoming: { from: string; format: Format }[] = [];
+  queued: { format: Format; rules: TeamRules } | null = null;
+  outgoing: { to: string; format: Format; rules: TeamRules } | null = null;
+  incoming: { from: string; format: Format; rules: TeamRules }[] = [];
   format: Format = (localStorage.getItem('arena.format') as Format) || 'singles';
   botLevel: 'normal' | 'hard' = localStorage.getItem('arena.bot') === 'normal' ? 'normal' : 'hard';
   selectedTeam: string | null = localStorage.getItem('arena.team');
@@ -59,11 +60,15 @@ export class App {
     }
     document.getElementById('user')!.textContent = this.username ?? '';
     document.getElementById('logout')!.hidden = false;
+    // Saved choice wins; otherwise the server's default.
+    let defaults: TeamRules = NO_RULES;
     try {
-      this.rules = (await api.config()).rules;
+      defaults = (await api.config()).rules;
     } catch {
-      this.rules = NO_RULES; // the server still enforces the real rules
+      /* keep NO_RULES */
     }
+    const saved = localStorage.getItem('arena.rules');
+    this.rules = saved ? parseRules(JSON.parse(saved), defaults) : defaults;
     await this.loadTeams();
     this.connect();
     if (this.screen === 'login') this.show('lobby');
@@ -128,6 +133,11 @@ export class App {
     }
   }
 
+  setRules(r: TeamRules) {
+    this.rules = r;
+    localStorage.setItem('arena.rules', JSON.stringify(r));
+  }
+
   setFormat(f: Format) {
     this.format = f;
     localStorage.setItem('arena.format', f);
@@ -151,18 +161,18 @@ export class App {
         this.online = m.users;
         return this.lobbyChanged();
       case 'queued':
-        this.queued = m.format;
+        this.queued = { format: m.format, rules: m.rules };
         return this.lobbyChanged();
       case 'unqueued':
         this.queued = null;
         return this.lobbyChanged();
       case 'challengeReceived':
-        if (!this.incoming.some((c) => c.from === m.from)) this.incoming.push({ from: m.from, format: m.format });
+        if (!this.incoming.some((c) => c.from === m.from)) this.incoming.push({ from: m.from, format: m.format, rules: m.rules });
         sfx.notify();
         toast(`${m.from} challenges you to ${m.format === 'doubles' ? 'Doubles' : 'Singles'}!`);
         return this.lobbyChanged();
       case 'challengeSent':
-        this.outgoing = { to: m.to, format: m.format };
+        this.outgoing = { to: m.to, format: m.format, rules: m.rules };
         this.queued = null;
         return this.lobbyChanged();
       case 'challengeClosed':

@@ -1,5 +1,6 @@
 // WebSocket messages between client and server (JSON).
 import type { SideRequest } from './engine';
+import type { TeamRules } from './data/rarity';
 import type { BattleEvent, Format, SideChoice, SideId, TeamMemberSet } from './types';
 import type { BattleView } from './view';
 
@@ -14,19 +15,21 @@ export interface OnlineUser {
 
 export type ClientMessage =
   | { t: 'auth'; token: string }
-  | { t: 'queue'; format: Format; teamId: string }
+  | { t: 'queue'; format: Format; teamId: string; rules?: TeamRules }
   | { t: 'unqueue' }
-  | { t: 'challenge'; to: string; format: Format; teamId: string }
+  | { t: 'challenge'; to: string; format: Format; teamId: string; rules?: TeamRules }
   | { t: 'cancelChallenge' }
   | { t: 'respond'; from: string; accept: boolean; teamId?: string }
   | { t: 'choose'; battleId: string; turn: number; choice: SideChoice }
   | { t: 'forfeit'; battleId: string }
-  | { t: 'botMatch'; format: Format; teamId: string; level: 'normal' | 'hard' }
+  | { t: 'botMatch'; format: Format; teamId: string; level: 'normal' | 'hard'; rules?: TeamRules }
   | { t: 'ping' };
 
 export interface BattlePayload {
   battleId: string;
   format: Format;
+  /** Which creature classes were blocked for this battle. */
+  rules: TeamRules;
   you: SideId;
   names: [string, string];
   view: BattleView;
@@ -45,10 +48,10 @@ export type ServerMessage =
   | { t: 'authed'; username: string }
   | { t: 'authError'; message: string }
   | { t: 'online'; users: OnlineUser[] }
-  | { t: 'queued'; format: Format }
+  | { t: 'queued'; format: Format; rules: TeamRules }
   | { t: 'unqueued' }
-  | { t: 'challengeReceived'; from: string; format: Format }
-  | { t: 'challengeSent'; to: string; format: Format }
+  | { t: 'challengeReceived'; from: string; format: Format; rules: TeamRules }
+  | { t: 'challengeSent'; to: string; format: Format; rules: TeamRules }
   | { t: 'challengeClosed'; with: string; reason: 'declined' | 'cancelled' | 'offline' | 'accepted' | 'busy' }
   | ({ t: 'battle'; resumed?: boolean } & BattlePayload)
   | ({ t: 'battleUpdate' } & BattlePayload)
@@ -65,7 +68,7 @@ export interface SavedTeam {
   updatedAt: number;
 }
 
-/** Server settings the client needs (GET /api/config). */
+/** Server settings the client needs (GET /api/config). `rules` are only the defaults of the lobby switches. */
 export interface PublicConfig {
-  rules: import('./data/rarity').TeamRules;
+  rules: TeamRules;
 }

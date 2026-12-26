@@ -67,7 +67,7 @@ cp .env.example .env    # then fill in AUTH_SECRET and the ClickHouse password
 | --- | --- |
 | `HOST`, `PORT` | Where the server listens (prod: `127.0.0.1`, `8045`) |
 | `AUTH_SECRET` | 32+ random characters for signing login tokens (`openssl rand -hex 32`). Required when `NODE_ENV=production`. |
-| `BLOCK_LEGENDARY`, `BLOCK_MYTHICAL` | `true` to forbid legendary (Articuno, Zapdos, Moltres) and/or mythical (Mew, Mewtwo) creatures. Default `false`. Enforced by the server when saving a team and again when queuing, challenging or playing the bot; the team builder greys them out, random teams and the bot's team skip them, and an old saved team that breaks the rules is flagged "not allowed" until edited. Restart the server after changing them. |
+| `BLOCK_LEGENDARY`, `BLOCK_MYTHICAL` | Only the **default** of the two lobby switches (`true`/`false`, default `false`). Players change the switches themselves before each battle request; see *Battle rules switches* below. |
 | `STORE` | `clickhouse` (persistent) or `memory` (dev; data lost on restart) |
 | `CLICKHOUSE_URL`, `CLICKHOUSE_DB`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD` | ClickHouse connection (the dedicated `arena` user) |
 
@@ -218,6 +218,19 @@ WebSockets pass through cloudflared automatically. The client connects to `wss:/
   engine does not implement (Rocky Helmet, Lum Berry, Focus Band, Black Sludge, Expert Belt, Wide
   Lens, Leppa/Oran berries, King's Rock, Shell Bell, ...) are not in the game.
 - A player loses when all 6 creatures faint, or on forfeit. The battle engine uses a seeded RNG.
+
+## Battle rules switches (legendary / mythical)
+
+Before every battle request the lobby has two switches: **Block legendary** (Articuno, Zapdos, Moltres) and
+**Block mythical** (Mew, Mewtwo). They apply to Random match, Challenge and Play vs Bot, and are remembered in the browser.
+
+- **Random match:** only players with the same format *and* the same switches are paired.
+- **Challenge:** the rules travel with the challenge; the other player sees them and can only accept with a team that
+  satisfies them (otherwise Accept is disabled and the reason is shown).
+- **Play vs Bot:** the bot builds its team under the same rules.
+- Teams are saved without any rule; a team is checked when a battle is requested. The lobby marks a team
+  "(not allowed)" and disables the buttons if it breaks the current switches. The server re-checks everything.
+- The active rules are shown in the battle header and recorded in the battle payload.
 
 ## Adding a creature
 

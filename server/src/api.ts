@@ -85,7 +85,7 @@ export function createApi(deps: ApiDeps) {
   }));
 
   router.post('/teams', requireAuth, wrap(async (req, res) => {
-    const v = validateTeam(DEX, req.body, rules);
+    const v = validateTeam(DEX, req.body);
     if (!v.ok) return res.status(400).json({ error: 'Invalid team', details: v.errors });
     const existing = await store.listTeams(req.userId!);
     if (existing.length >= MAX_TEAMS) return res.status(400).json({ error: `You can save up to ${MAX_TEAMS} teams` });
@@ -100,7 +100,7 @@ export function createApi(deps: ApiDeps) {
     if (!isId(id)) return res.status(404).json({ error: 'Team not found' });
     const old = await store.getTeam(req.userId!, id);
     if (!old) return res.status(404).json({ error: 'Team not found' });
-    const v = validateTeam(DEX, req.body, rules);
+    const v = validateTeam(DEX, req.body);
     if (!v.ok) return res.status(400).json({ error: 'Invalid team', details: v.errors });
     const rec: TeamRecord = { ...old, name: v.team.name, members: v.team.members, updatedAt: Math.max(Date.now(), old.updatedAt + 1) };
     await store.putTeam(rec);

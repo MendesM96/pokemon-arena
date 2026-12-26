@@ -1,7 +1,7 @@
 import {
-  applyTurn, autoChoice, createBattle, DEX, forfeit as engineForfeit, getRequest, RECONNECT_SECONDS, TURN_SECONDS,
+  applyTurn, autoChoice, NO_RULES, createBattle, DEX, forfeit as engineForfeit, getRequest, RECONNECT_SECONDS, TURN_SECONDS,
   validateChoice, viewFor, type BattleEvent, type BattlePayload, type BattleState, type Dex, type Format,
-  type ServerMessage, type SideChoice, type SideId, type TeamSet,
+  type ServerMessage, type SideChoice, type SideId, type TeamRules, type TeamSet,
 } from '@arena/shared';
 import type { TurnLogRecord } from './store/types';
 
@@ -31,6 +31,7 @@ export interface SessionBot {
 }
 
 export interface SessionOptions {
+  rules?: TeamRules;
   /** A computer-controlled side: it never times out or disconnects. */
   bot?: SessionBot;
   id: string;
@@ -269,6 +270,7 @@ export class BattleSession {
     return {
       battleId: this.id,
       format: this.format,
+      rules: this.opts.rules ?? NO_RULES,
       you: side,
       names: [this.players[0].username, this.players[1].username],
       view: viewFor(this.state, side),

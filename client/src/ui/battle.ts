@@ -1,5 +1,5 @@
 import type { Game } from 'phaser';
-import { DEX, type BattlePayload, type SideChoice, type SlotChoice, type SideId } from '@arena/shared';
+import { DEX, describeRules, type BattlePayload, type SideChoice, type SlotChoice, type SideId } from '@arena/shared';
 import StartGame, { battleScene } from '../game/main';
 import type { BattleScene } from '../game/scenes/BattleScene';
 import { sfx } from '../sound';
@@ -118,7 +118,7 @@ export class BattleController {
   private paintHeader() {
     const p = this.latest!;
     mount(this.header,
-      h('h2', { class: 'grow' }, `${p.names[p.you]} vs ${p.names[1 - p.you]}`, h('span', { class: 'muted small' }, ` · ${p.format === 'doubles' ? 'Doubles' : 'Singles'}`)),
+      h('h2', { class: 'grow' }, `${p.names[p.you]} vs ${p.names[1 - p.you]}`, h('span', { class: 'muted small' }, ` · ${p.format === 'doubles' ? 'Doubles' : 'Singles'}`), (p.rules.blockLegendary || p.rules.blockMythical) ? h('span', { class: 'rulesbadge', id: 'rules-badge' }, ` · ${describeRules(p.rules)}`) : null),
       h('button', {
         class: 'ghost small', id: 'btn-speed', title: 'Animation speed',
         onclick: (e: Event) => {

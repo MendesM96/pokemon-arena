@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type { WebSocket } from 'ws';
 import {
-  Bot, buildBotTeam, DEX, randomSeed, validateTeam, type BotLevel, type ClientMessage, type Format, type OnlineUser, type ServerMessage, type TeamRules, type TeamSet,
+  Bot, buildBotTeam, DEX, NO_RULES, parseRules, randomSeed, validateTeam, type BotLevel, type ClientMessage, type Format, type OnlineUser, type ServerMessage, type TeamRules, type TeamSet,
 } from '@arena/shared';
 import { verifyToken } from './auth';
 import { Matchmaker } from './matchmaking';
@@ -151,16 +151,17 @@ export class Hub {
       case 'queue': {
         if (!isFormat(msg.format)) return this.err(conn, 'Unknown format');
         if (this.userBattle.has(userId)) return this.err(conn, 'You are already in a battle');
-        const team = await this.loadTeam(userId, msg.teamId);
+        const rules = parseRules(msg.rules, this.opts.rules ?? NO_RULES);
+        const team = await this.loadTeam(userId, msg.teamId, rules);
         if (typeof team === 'string') return this.err(conn, team);
         this.cancelOutgoing(userId);
         this.readyTeams.set(userId, team);
-        const pair = this.mm.enqueue(userId, msg.format, msg.teamId);
+        const pair = this.mm.enqueue(userId, msg.format, msg.teamId, rules);
         if (pair) {
           const [a, b] = pair.players;
-          this.startBattle(pair.format, a.userId, b.userId);
+          this.startBattle(pair.format, a.userId, b.userId, pair.rules);
         } else {
-          this.send(conn, { t: 'queued', format: msg.format });
+          this.send(conn, { t: 'queued', format: msg.format, rules });
           this.broadcastOnline();
         }
         return;
@@ -168,10 +169,11 @@ export class Hub {
       case 'botMatch': {
         if (!isFormat(msg.format)) return this.err(conn, 'Unknown format');
         if (this.userBattle.has(userId)) return this.err(conn, 'You are already in a battle');
-        const team = await this.loadTeam(userId, msg.teamId);
+        const rules = parseRules(msg.rules, this.opts.rules ?? NO_RULES);
+        const team = await this.loadTeam(userId, msg.teamId, rules);
         if (typeof team === 'string') return this.err(conn, team);
         if (this.userBattle.has(userId)) return this.err(conn, 'You are already in a battle');
-        this.startBotBattle(userId, msg.format, team, msg.level === 'normal' ? 'normal' : 'hard');
+        this.startBotBattle(userId, msg.format, team, msg.level === 'normal' ? 'normal' : 'hard', rules);
         return;
       }
       case 'unqueue': {
@@ -189,14 +191,15 @@ export class Hub {
         if (!target) return this.err(conn, `${String(msg.to)} is not online`);
         if (target.userId === userId) return this.err(conn, 'You cannot challenge yourself');
         if (this.userBattle.has(target.userId!)) return this.err(conn, `${target.username} is in a battle`);
-        const team = await this.loadTeam(userId, msg.teamId);
+        const rules = parseRules(msg.rules, this.opts.rules ?? NO_RULES);
+        const team = await this.loadTeam(userId, msg.teamId, rules);
         if (typeof team === 'string') return this.err(conn, team);
         if (this.mm.queuedFormat(userId)) this.mm.dequeue(userId);
-        const e = this.mm.challenge(userId, target.userId!, msg.format, msg.teamId);
+        const e = this.mm.challenge(userId, target.userId!, msg.format, msg.teamId, rules);
         if (e) return this.err(conn, e);
         this.readyTeams.set(userId, team);
-        this.send(conn, { t: 'challengeSent', to: target.username!, format: msg.format });
-        this.send(target, { t: 'challengeReceived', from: conn.username!, format: msg.format });
+        this.send(conn, { t: 'challengeSent', to: target.username!, format: msg.format, rules });
+        this.send(target, { t: 'challengeReceived', from: conn.username!, format: msg.format, rules });
         this.broadcastOnline();
         return;
       }
@@ -217,13 +220,13 @@ export class Hub {
           return;
         }
         if (this.userBattle.has(userId) || this.userBattle.has(from.userId!)) return this.err(conn, 'Already in a battle');
-        const team = await this.loadTeam(userId, msg.teamId);
+        const team = await this.loadTeam(userId, msg.teamId, pending.rules);
         if (typeof team === 'string') return this.err(conn, team);
         const c = this.mm.take(from.userId!, userId);
         if (!c) return this.err(conn, 'That challenge is no longer available');
         this.readyTeams.set(userId, team);
         this.send(from, { t: 'challengeClosed', with: conn.username!, reason: 'accepted' });
-        this.startBattle(c.format, from.userId!, userId);
+        this.startBattle(c.format, from.userId!, userId, c.rules);
         return;
       }
       case 'choose': {
@@ -268,7 +271,7 @@ export class Hub {
     // Resume a live battle, if any.
     this.battleOf(user.id)?.reconnect(user.id);
     for (const c of this.mm.incoming(user.id)) {
-      this.send(conn, { t: 'challengeReceived', from: this.names.get(c.from) ?? '?', format: c.format });
+      this.send(conn, { t: 'challengeReceived', from: this.names.get(c.from) ?? '?', format: c.format, rules: c.rules });
     }
     this.broadcastOnline();
   }
@@ -290,18 +293,18 @@ export class Hub {
   }
 
   /** Loads a saved team and validates it again (never trust stored or client data). */
-  private async loadTeam(userId: string, teamId: unknown): Promise<TeamSet | string> {
+  private async loadTeam(userId: string, teamId: unknown, rules: TeamRules): Promise<TeamSet | string> {
     if (typeof teamId !== 'string' || teamId.length > 64) return 'Pick a team first';
     const rec = await this.opts.store.getTeam(userId, teamId);
     if (!rec) return 'Team not found';
-    const v = validateTeam(DEX, { name: rec.name, members: rec.members }, this.opts.rules);
+    const v = validateTeam(DEX, { name: rec.name, members: rec.members }, rules);
     if (!v.ok) return `That team is not valid: ${v.errors[0]}`;
     return v.team;
   }
 
   // ---------------------------------------------------------------- battles
 
-  private startBattle(format: Format, a: string, b: string) {
+  private startBattle(format: Format, a: string, b: string, rules: TeamRules) {
     const teamA = this.readyTeams.get(a);
     const teamB = this.readyTeams.get(b);
     if (!teamA || !teamB) return;
@@ -317,6 +320,7 @@ export class Hub {
     const session = new BattleSession({
       id,
       format,
+      rules,
       seed: randomSeed(),
       players: [
         { userId: a, username: this.names.get(a)!, team: teamA },
@@ -337,7 +341,7 @@ export class Hub {
   }
 
   /** Solo play: the player against a computer opponent with a freshly built team. */
-  private startBotBattle(userId: string, format: Format, team: TeamSet, level: BotLevel) {
+  private startBotBattle(userId: string, format: Format, team: TeamSet, level: BotLevel, rules: TeamRules) {
     this.mm.dequeue(userId);
     this.readyTeams.delete(userId);
     for (const c of this.mm.removeUser(userId)) {
@@ -345,7 +349,7 @@ export class Hub {
       this.sendUser(other, { t: 'challengeClosed', with: this.names.get(userId) ?? '?', reason: 'busy' });
     }
     const seed = randomSeed();
-    const botTeam = buildBotTeam(DEX, seed, 'Arena Bot', level, this.opts.rules);
+    const botTeam = buildBotTeam(DEX, seed, 'Arena Bot', level, rules);
     const bot = new Bot(DEX, seed ^ 0x9e3779b9, level);
     const humanSide = (seed & 1) as 0 | 1;
     const me = { userId, username: this.names.get(userId)!, team };
@@ -354,6 +358,7 @@ export class Hub {
     const session = new BattleSession({
       id,
       format,
+      rules,
       seed: randomSeed(),
       players: humanSide === 0 ? [me, them] : [them, me],
       bot: { side: humanSide === 0 ? 1 : 0, act: (state) => bot.choose(state, humanSide === 0 ? 1 : 0) },

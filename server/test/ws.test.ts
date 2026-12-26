@@ -169,27 +169,60 @@ describe('online play', () => {
     expect(srv.hub.battleOf(await userIdOf(a.token))).toBeNull();
   }, 60_000);
 
-  it('a saved team with a now-blocked creature cannot queue or play the bot', async () => {
-    const ruled = await startServer({ rules: { blockLegendary: true, blockMythical: true } });
-    try {
-      const token = (await ruled.api('POST', '/register', { username: 'oldteam', password: 'password1' })).body.token;
-      const user = (await ruled.store.getUserByName('oldteam'))!;
-      const team = randomTeam(DEX, 8, 'Old');
-      team.members[0] = { species: 'mewtwo', moves: DEX.species.mewtwo.learnset.slice(0, 4), item: team.members[0].item };
-      team.members = team.members.filter((m, i) => i === 0 || m.species !== 'mewtwo');
-      const now = Date.now();
-      await ruled.store.putTeam({ id: crypto.randomUUID(), userId: user.id, name: 'Old', members: team.members, createdAt: now, updatedAt: now });
-      const teamId = (await ruled.store.listTeams(user.id))[0].id;
-      const c = new TestClient(ruled.port);
-      await c.login(token);
-      c.send({ t: 'queue', format: 'singles', teamId });
-      expect((await c.next('error')).message).toMatch(/not valid.*not allowed/);
-      c.send({ t: 'botMatch', format: 'singles', teamId, level: 'hard' });
-      expect((await c.next('error')).message).toMatch(/not valid/);
-      c.close();
-    } finally {
-      await ruled.close();
-    }
+  it('rules are chosen per battle request and enforced on the team', async () => {
+    const token = (await srv.api('POST', '/register', { username: 'picky', password: 'password1' })).body.token;
+    const user = (await srv.store.getUserByName('picky'))!;
+    const team = randomTeam(DEX, 8, 'Old');
+    team.members[0] = { species: 'mewtwo', moves: DEX.species.mewtwo.learnset.slice(0, 4), item: team.members[0].item };
+    team.members = team.members.filter((m, i) => i === 0 || m.species !== 'mewtwo');
+    const now = Date.now();
+    await srv.store.putTeam({ id: crypto.randomUUID(), userId: user.id, name: 'Old', members: team.members, createdAt: now, updatedAt: now });
+    const teamId = (await srv.store.listTeams(user.id))[0].id;
+    const c = new TestClient(srv.port);
+    clients.push(c);
+    await c.login(token);
+    const mythBlocked = { blockLegendary: false, blockMythical: true };
+    c.send({ t: 'queue', format: 'singles', teamId, rules: mythBlocked });
+    expect((await c.next('error')).message).toMatch(/not valid.*not allowed/);
+    c.send({ t: 'botMatch', format: 'singles', teamId, level: 'hard', rules: mythBlocked });
+    expect((await c.next('error')).message).toMatch(/not valid/);
+    // The same team is fine when the player does not block mythical creatures.
+    c.send({ t: 'queue', format: 'singles', teamId, rules: { blockLegendary: true, blockMythical: false } });
+    expect((await c.next('queued')).rules).toEqual({ blockLegendary: true, blockMythical: false });
+    c.send({ t: 'unqueue' });
+    c.send({ t: 'botMatch', format: 'singles', teamId, level: 'normal' });
+    const b = await c.next('battle');
+    expect(b.rules).toEqual({ blockLegendary: false, blockMythical: false });
+    // The bot's visible lead respects rules when asked: covered by shared tests.
+  });
+
+  it('players with different rules are not paired; matching rules are', async () => {
+    const a = await player('rula', 31);
+    const b = await player('rulb', 32);
+    const c = await player('rulc', 33);
+    a.c.send({ t: 'queue', format: 'singles', teamId: a.teamId, rules: { blockLegendary: true, blockMythical: false } });
+    await a.c.next('queued');
+    b.c.send({ t: 'queue', format: 'singles', teamId: b.teamId, rules: { blockLegendary: false, blockMythical: false } });
+    await b.c.next('queued');
+    expect(a.c.inbox.some((m) => m.t === 'battle')).toBe(false);
+    expect(b.c.inbox.some((m) => m.t === 'battle')).toBe(false);
+    c.c.send({ t: 'queue', format: 'singles', teamId: c.teamId, rules: { blockLegendary: true, blockMythical: false } });
+    const [sa, sc] = await Promise.all([a.c.next('battle'), c.c.next('battle')]);
+    expect(sa.rules).toEqual({ blockLegendary: true, blockMythical: false });
+    expect(sa.battleId).toBe(sc.battleId);
+    expect(b.c.inbox.some((m) => m.t === 'battle')).toBe(false);
+  });
+
+  it('a challenge carries its rules and the accepting team must satisfy them', async () => {
+    const a = await player('chla', 34);
+    const b = await player('chlb', 35);
+    const rules = { blockLegendary: true, blockMythical: true };
+    a.c.send({ t: 'challenge', to: 'chlb', format: 'singles', teamId: a.teamId, rules });
+    expect((await a.c.next('challengeSent')).rules).toEqual(rules);
+    expect((await b.c.next('challengeReceived')).rules).toEqual(rules);
+    b.c.send({ t: 'respond', from: 'chla', accept: true, teamId: b.teamId });
+    const [sa] = await Promise.all([a.c.next('battle'), b.c.next('battle')]);
+    expect(sa.rules).toEqual(rules);
   });
 
   it('cannot queue with a team that is not yours', async () => {
