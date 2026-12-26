@@ -21,6 +21,11 @@ export interface DamageCombatant {
   boosts: { atk: number; def: number; spa: number; spd: number };
   status: string | null;
   item: ItemData | null;
+  /** Chosen ability id ('' = none); a few abilities modify damage. */
+  ability?: string;
+  /** Current and maximum HP — needed by the Blaze/Overgrow/Torrent/Swarm pinch abilities. */
+  hp?: number;
+  maxHp?: number;
 }
 
 export interface DamageInput {
@@ -63,6 +68,10 @@ export function calcDamage(input: DamageInput): DamageResult {
   }
 
   let A = Math.floor(attacker.stats[atkStat] * stageMultiplier(atkStage));
+  // Huge Power / Pure Power double the final Attack stat.
+  if (atkStat === 'atk' && (attacker.ability === 'huge-power' || attacker.ability === 'pure-power')) A = Math.floor(A * 2);
+  // Guts: x1.5 attack while statused (the burn drop is ignored).
+  if (attacker.ability === 'guts' && attacker.status) A = Math.floor(A * 1.5);
   if (physical && atkStat === 'atk' && attacker.item?.effect.kind === 'choiceAtk') {
     A = Math.floor(A * attacker.item.effect.multiplier);
   }
@@ -74,13 +83,26 @@ export function calcDamage(input: DamageInput): DamageResult {
   if (weather === 'frostfall' && physical && defender.types.includes('Ice')) D = Math.floor(D * 1.5);
   if (!physical && defStat === 'spd' && defender.item?.effect.kind === 'assaultVest') D = Math.floor(D * 1.5);
   D = Math.max(1, D);
+  const effectiveness = move.typeless ? 1 : typeEffectiveness(move.type, defender.types);
 
   let power = move.power;
   const itemEff = attacker.item?.effect;
   if (itemEff?.kind === 'typeBoost' && itemEff.type === move.type && !move.typeless) {
     power = Math.floor(power * itemEff.multiplier);
   }
-  const effectiveness = move.typeless ? 1 : typeEffectiveness(move.type, defender.types);
+  // Technician boosts moves of 60 power or less.
+  if (attacker.ability === 'technician' && power <= 60) power = Math.floor(power * 1.5);
+  // Blaze / Overgrow / Torrent / Swarm: 1.5x same-type damage below 1/3 HP.
+  const PINCH_BOOST: Record<string, TypeName> = { blaze: 'Fire', overgrow: 'Grass', torrent: 'Water', swarm: 'Bug' };
+  const pinchType = attacker.ability ? PINCH_BOOST[attacker.ability] : undefined;
+  if (pinchType === move.type && attacker.hp !== undefined && attacker.maxHp !== undefined && attacker.hp * 3 <= attacker.maxHp) {
+    power = Math.floor(power * 1.5);
+  }
+  // Thick Fat / Heatproof halve Fire (Thick Fat also Ice) damage against the defender.
+  if (!move.typeless) {
+    if (defender.ability === 'thick-fat' && (move.type === 'Fire' || move.type === 'Ice')) power = Math.floor(power * 0.5);
+    if (defender.ability === 'heatproof' && move.type === 'Fire') power = Math.floor(power * 0.5);
+  }
 
   const levelFactor = Math.floor((2 * attacker.level) / 5) + 2;
   let damage = Math.floor(Math.floor((levelFactor * power * A) / D) / 50) + 2;
@@ -96,9 +118,9 @@ export function calcDamage(input: DamageInput): DamageResult {
   if (crit) damage = Math.floor(damage * CRIT_MULTIPLIER);
   damage = Math.floor((damage * roll) / 100);
   const stab = isStab(move, attacker.types);
-  if (stab) damage = Math.floor(damage * STAB_MULTIPLIER);
+  if (stab) damage = Math.floor(damage * (attacker.ability === 'adaptability' ? 2 : STAB_MULTIPLIER));
   damage = Math.floor(damage * effectiveness);
-  if (physical && attacker.status === 'burn') damage = Math.floor(damage * 0.5);
+  if (physical && attacker.status === 'burn' && attacker.ability !== 'guts') damage = Math.floor(damage * 0.5);
   if (itemEff?.kind === 'powerRecoil') damage = Math.floor(damage * itemEff.multiplier);
 
   if (effectiveness === 0) return { damage: 0, effectiveness, stab };

@@ -33,6 +33,8 @@ export interface Species {
   baseStats: BaseStats;
   /** Move ids this creature can learn (at least 10). */
   learnset: string[];
+  /** Battle abilities this creature can choose (its real abilities, filtered to implemented ones). */
+  abilities: string[];
   description?: string;
 }
 
@@ -149,6 +151,8 @@ export interface TeamMemberSet {
   species: string;
   moves: string[];
   item: string;
+  /** Chosen ability id; empty = no ability (older teams). */
+  ability?: string;
 }
 export interface TeamSet {
   name: string;
@@ -182,6 +186,8 @@ export interface BattleCreature {
   /** Current held item; null once consumed. */
   item: string | null;
   originalItem: string;
+  /** Chosen ability ('' = none). Hidden from the opponent until it first activates. */
+  ability: string;
   status: StatusName | null;
   sleepTurns: number;
   boosts: Boosts;
@@ -193,7 +199,7 @@ export interface BattleCreature {
   /** True on the turn after Hyper Beam: the creature cannot act. */
   recharge: boolean;
   fainted: boolean;
-  revealed: { moves: string[]; item: boolean; seen: boolean };
+  revealed: { moves: string[]; item: boolean; seen: boolean; ability: boolean };
 }
 
 export interface SideState {
@@ -248,6 +254,7 @@ export type BattleEvent =
   | { t: 'boost'; target: Pos; stat: BoostStat; amount: number; stage: number }
   | { t: 'weather'; weather: WeatherName | null; reason: 'start' | 'end' }
   | { t: 'item'; pos: Pos; item: string; name: string; effect: 'heal' | 'recoil' | 'survive' | 'pinchHeal' | 'cure' | 'resist' | 'pop' | 'boost' | 'custap' | 'herb' }
+  | { t: 'ability'; pos: Pos; ability: string; name: string }
   | { t: 'faint'; pos: Pos; uid: string }
   | { t: 'forfeit'; side: SideId }
   | { t: 'end'; winner: SideId | null; reason: 'faint' | 'forfeit' | 'draw' };

@@ -31,7 +31,7 @@ export function validateTeam(dex: Dex, input: unknown, rules?: TeamRules): TeamV
       errors.push(`${label}: invalid entry`);
       return;
     }
-    const mm = m as { species?: unknown; moves?: unknown; item?: unknown };
+    const mm = m as { species?: unknown; moves?: unknown; item?: unknown; ability?: unknown };
     const species = typeof mm.species === 'string' ? dex.species[mm.species] : undefined;
     if (!species || !Object.prototype.hasOwnProperty.call(dex.species, mm.species as string)) {
       errors.push(`${label}: unknown creature`);
@@ -59,7 +59,10 @@ export function validateTeam(dex: Dex, input: unknown, rules?: TeamRules): TeamV
     else if (seenItems.has(itemId)) errors.push(`${label}: ${dex.items[itemId].name} is already held by another creature`);
     seenItems.add(itemId);
 
-    members.push({ species: species.id, moves: moves.filter((x): x is string => typeof x === 'string'), item: itemId });
+    const abilityId = typeof mm.ability === 'string' ? mm.ability : '';
+    if (abilityId && !(species.abilities ?? []).includes(abilityId)) errors.push(`${label}: ${species.name} cannot have that ability`);
+
+    members.push({ species: species.id, moves: moves.filter((x): x is string => typeof x === 'string'), item: itemId, ability: abilityId || undefined });
   });
 
   if (errors.length) return { ok: false, errors };

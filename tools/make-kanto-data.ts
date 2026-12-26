@@ -570,6 +570,110 @@ for (const id of [...include].sort((a, b) => a - b)) {
   moveList.push(move);
 }
 
+// ---------------------------------------------------------------- abilities
+// Real abilities per species (pokemon_abilities.csv), filtered to the ones the engine implements.
+// Each entry: display name + a description that states the trigger (and any simplification).
+type AbilityDef = { name: string; description: string };
+const ABILITY_DEFS: Record<string, AbilityDef> = {
+  // weather setters (on entry)
+  drizzle: { name: 'Drizzle', description: 'Summons a Downpour when this creature enters battle.' },
+  drought: { name: 'Drought', description: 'Summons a Heatwave when this creature enters battle.' },
+  'sand-stream': { name: 'Sand Stream', description: 'Summons a Duststorm when this creature enters battle.' },
+  'snow-warning': { name: 'Snow Warning', description: 'Summons a Frostfall when this creature enters battle.' },
+  // weather speed doubling
+  'swift-swim': { name: 'Swift Swim', description: 'Speed x2 while a Downpour is active.' },
+  chlorophyll: { name: 'Chlorophyll', description: 'Speed x2 while a Heatwave is active.' },
+  'sand-rush': { name: 'Sand Rush', description: 'Speed x2 while a Duststorm is active.' },
+  'slush-rush': { name: 'Slush Rush', description: 'Speed x2 while a Frostfall is active.' },
+  // immunities
+  levitate: { name: 'Levitate', description: 'Immune to Ground moves.' },
+  'flash-fire': { name: 'Flash Fire', description: 'Immune to Fire moves.' },
+  'water-absorb': { name: 'Water Absorb', description: 'Immune to Water moves and heals 1/4 of its max HP instead.' },
+  'volt-absorb': { name: 'Volt Absorb', description: 'Immune to Electric moves and heals 1/4 of its max HP instead.' },
+  'motor-drive': { name: 'Motor Drive', description: 'Immune to Electric moves; its Speed rises by one stage instead.' },
+  'lightning-rod': { name: 'Lightning Rod', description: 'Immune to Electric moves; its Sp. Attack rises by one stage instead. (Redirecting single-target Electric moves is not modeled.)' },
+  'sap-sipper': { name: 'Sap Sipper', description: 'Immune to Grass moves; its Attack rises by one stage instead.' },
+  'storm-drain': { name: 'Storm Drain', description: 'Immune to Water moves; its Sp. Attack rises by one stage instead. (Redirecting single-target Water moves is not modeled.)' },
+  'wonder-guard': { name: 'Wonder Guard', description: 'Only super-effective moves can hit this creature.' },
+  // damage modifiers
+  'huge-power': { name: 'Huge Power', description: 'Attack x2.' },
+  'pure-power': { name: 'Pure Power', description: 'Attack x2.' },
+  guts: { name: 'Guts', description: 'Attack x1.5 while the holder has any status; the burn attack drop does not apply.' },
+  adaptability: { name: 'Adaptability', description: 'Same-type attack bonus is x2 instead of x1.5.' },
+  technician: { name: 'Technician', description: 'Moves with 60 power or less deal 1.5x damage.' },
+  'thick-fat': { name: 'Thick Fat', description: 'Fire and Ice moves deal half damage to this creature.' },
+  heatproof: { name: 'Heatproof', description: 'Fire moves deal half damage to this creature (its own burn chip damage is normal).' },
+  // on entry
+  intimidate: { name: 'Intimidate', description: 'On entry, every opponent\'s Attack falls by one stage.' },
+  // hit triggers
+  sturdy: { name: 'Sturdy', description: 'If at full HP, the creature survives any single knockout hit with 1 HP. Can trigger again after being fully healed.' },
+  multiscale: { name: 'Multiscale', description: 'Damage from incoming hits is halved while the creature is at full HP.' },
+  stamina: { name: 'Stamina', description: 'Defense rises by one stage whenever the creature is hit.' },
+  'weak-armor': { name: 'Weak Armor', description: 'When hit by a physical move, Speed rises and Defense fall by one stage each.' },
+  'flame-body': { name: 'Flame Body', description: '30% chance to burn the attacker when hit by a physical move. (Contact-only in the real games; approximated as all physical hits.)' },
+  static: { name: 'Static', description: '30% chance to paralyze the attacker when hit by a physical move. (Contact-only in the real games; approximated as all physical hits.)' },
+  'poison-point': { name: 'Poison Point', description: '30% chance to poison the attacker when hit by a physical move. (Contact-only in the real games; approximated as all physical hits.)' },
+  'rough-skin': { name: 'Rough Skin', description: 'The attacker loses 1/8 of its max HP when it hits this creature. (Contact-only in the real games; approximated as all physical hits.)' },
+  // on knockout
+  moxie: { name: 'Moxie', description: 'Attack rises by one stage whenever this creature knocks another out.' },
+  // stat-drop gates
+  'hyper-cutter': { name: 'Hyper Cutter', description: 'Its Attack cannot be lowered.' },
+  'big-pecks': { name: 'Big Pecks', description: 'Its Defense cannot be lowered.' },
+  'keen-eye': { name: 'Keen Eye', description: 'Its accuracy cannot be lowered.' },
+  // status gates
+  insomnia: { name: 'Insomnia', description: 'Cannot fall asleep.' },
+  'vital-spirit': { name: 'Vital Spirit', description: 'Cannot fall asleep.' },
+  limber: { name: 'Limber', description: 'Cannot be paralyzed.' },
+  immunity: { name: 'Immunity', description: 'Cannot be poisoned.' },
+  'water-veil': { name: 'Water Veil', description: 'Cannot be burned.' },
+  'magma-armor': { name: 'Magma Armor', description: 'Cannot be frozen.' },
+  // end of turn
+  'speed-boost': { name: 'Speed Boost', description: 'Speed rises by one stage at the end of every turn.' },
+  'shed-skin': { name: 'Shed Skin', description: '30% chance to cure its own status at the end of every turn.' },
+  'poison-heal': { name: 'Poison Heal', description: 'While poisoned, it heals 1/8 of its max HP at the end of every turn instead of taking damage.' },
+  'magic-guard': { name: 'Magic Guard', description: 'The creature only takes damage from moves — burns, poison, weather, recoil and items cannot hurt it.' },
+  'rain-dish': { name: 'Rain Dish', description: 'Heals 1/16 of its max HP at the end of every turn while a Downpour is active.' },
+  'ice-body': { name: 'Ice Body', description: 'Heals 1/16 of its max HP at the end of every turn while a Frostfall is active, and takes no Frostfall chip damage.' },
+  // misc
+  'rock-head': { name: 'Rock Head', description: 'The creature takes no recoil from its own moves.' },
+  'serene-grace': { name: 'Serene Grace', description: 'Chance-based move effects have double their chance.' },
+  prankster: { name: 'Prankster', description: 'Status moves gain +1 priority.' },
+  regenerator: { name: 'Regenerator', description: 'Heals 1/3 of its max HP when it switches out.' },
+  'natural-cure': { name: 'Natural Cure', description: 'Cures its own status when it switches out.' },
+  'battle-armor': { name: 'Battle Armor', description: 'Incoming moves never land a critical hit.' },
+  'shell-armor': { name: 'Shell Armor', description: 'Incoming moves never land a critical hit.' },
+  'quick-feet': { name: 'Quick Feet', description: 'Speed x1.5 while the creature has a status (the paralysis speed drop does not apply).' },
+  // starter signature boosts
+  blaze: { name: 'Blaze', description: 'Fire moves deal 1.5x damage while the creature is below 1/3 HP.' },
+  overgrow: { name: 'Overgrow', description: 'Grass moves deal 1.5x damage while the creature is below 1/3 HP.' },
+  torrent: { name: 'Torrent', description: 'Water moves deal 1.5x damage while the creature is below 1/3 HP.' },
+  swarm: { name: 'Swarm', description: 'Bug moves deal 1.5x damage while the creature is below 1/3 HP.' },
+};
+
+const ABILITIES: Record<string, AbilityDef> = ABILITY_DEFS;
+const implementedAbility = (idf: string) => ABILITIES[idf];
+
+const abilityNames = table('ability_names.csv').filter((r) => +r.local_language_id === 9);
+const abilitiesCsv = table('abilities.csv');
+const abilitiesById = new Map(abilitiesCsv.map((r) => [+r.id, r]));
+const pokemonAbilities = table('pokemon_abilities.csv');
+const abilitiesByPokemon = new Map<number, string[]>();
+for (const r of pokemonAbilities) {
+  const pid = +r.pokemon_id;
+  if (pid < 1 || pid > 649) continue;
+  const idf = abilitiesById.get(+r.ability_id)?.identifier;
+  if (!idf || !implementedAbility(idf)) continue;
+  if (!abilitiesByPokemon.has(pid)) abilitiesByPokemon.set(pid, []);
+  abilitiesByPokemon.get(pid)!.push(idf);
+}
+// dedupe, keep dataset order (slot 1/2 then hidden, as in the CSV)
+for (const [pid, list] of abilitiesByPokemon) {
+  const seen = new Set<string>();
+  abilitiesByPokemon.set(pid, list.filter((x) => (seen.has(x) ? false : (seen.add(x), true))));
+}
+const abilityNamesById = new Map(abilityNames.map((r) => [r.ability_id, r.name]));
+const implementedAbilityCount = Object.keys(ABILITIES).length;
+
 // ---------------------------------------------------------------- build creatures
 const PAD: Record<string, string[]> = {
   // Tiny pools (Caterpie line, Magikarp, Ditto, and a few Gen 2-5 oddities like Wobbuffet,
@@ -650,6 +754,7 @@ for (const p of pokemon) {
       || (mb.category === 'status' ? 0 : mb.power - ma.power) || a.localeCompare(b);
   });
   if (learnset.length < 10) throw new Error(`${p.identifier}: learnset ${learnset.length} < 10`);
+  const abilities = abilitiesByPokemon.get(pid) ?? [];
   creatures.push({
     id: p.identifier,
     name: names.name,
@@ -657,8 +762,11 @@ for (const p of pokemon) {
     baseStats: stats,
     description: names.genus,
     learnset,
+    abilities,
   });
 }
+const noAbilities = creatures.filter((c) => c.abilities.length === 0).length;
+console.log(`abilities: ${implementedAbilityCount} implemented, ${creatures.length - noAbilities}/${creatures.length} species have a choice`);
 
 // ---------------------------------------------------------------- validations
 const weatherSet = new Set(moveList.map((m) => m.weather).filter(Boolean));
@@ -794,6 +902,7 @@ for (const c of creatures) {
     id: ${J(c.id)}, name: ${J(c.name)}, types: ${JSON.stringify(c.types)}, baseStats: s(${b.hp}, ${b.atk}, ${b.def}, ${b.spa}, ${b.spd}, ${b.spe}),
     description: ${J(c.description)},
     learnset: ${JSON.stringify(c.learnset)},
+    abilities: ${JSON.stringify(c.abilities)},
   },
 `;
 }
@@ -802,4 +911,19 @@ creaturesTs += `];
 export const CREATURES: Record<string, Species> = Object.fromEntries(CREATURE_LIST.map((c) => [c.id, c]));
 `;
 fs.writeFileSync(path.join(OUT, 'creatures.ts'), creaturesTs);
-console.log(`wrote ${path.join(OUT, 'moves.ts')} and ${path.join(OUT, 'creatures.ts')}`);
+
+const abilitiesTs = `// Battle abilities implemented by the engine, with the trigger in each description. Species can
+// only choose from their real ability list (pokemon_abilities.csv) filtered to this set.
+// Abilities whose mechanics the engine cannot express are not offered.
+export interface AbilityDef {
+  id: string;
+  name: string;
+  description: string;
+}
+
+export const ABILITIES: Record<string, AbilityDef> = Object.fromEntries(
+  (${JSON.stringify(Object.entries(ABILITIES))} as [string, { name: string; description: string }][]).map(([id, a]) => [id, { id, ...a }]),
+);
+`;
+fs.writeFileSync(path.join(OUT, 'abilities.ts'), abilitiesTs);
+console.log(`wrote ${path.join(OUT, 'moves.ts')}, ${path.join(OUT, 'creatures.ts')} and ${path.join(OUT, 'abilities.ts')}`);

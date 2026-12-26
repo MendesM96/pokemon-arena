@@ -86,6 +86,8 @@ export function describe(e: BattleEvent, ctx: NameCtx): string[] {
       if (e.effect === 'herb') return [`${who(ctx, e.pos)}'s ${n} activated!`];
       return [`${who(ctx, e.pos)} is hurt by its ${n}!`];
     }
+    case 'ability':
+      return [`${who(ctx, e.pos)}'s ${e.name} activated!`];
     case 'faint':
       return [`${who(ctx, e.pos)} fainted!`];
     case 'forfeit':

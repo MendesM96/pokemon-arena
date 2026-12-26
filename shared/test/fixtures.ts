@@ -3,8 +3,8 @@ import type { BaseStats, Dex, MoveData, Species, TeamSet, TypeName } from '../sr
 
 const stats = (hp: number, atk: number, def: number, spa: number, spd: number, spe: number): BaseStats => ({ hp, atk, def, spa, spd, spe });
 
-const sp = (id: string, types: TypeName[], base: BaseStats): Species => ({
-  id, name: id[0].toUpperCase() + id.slice(1), types: types as Species['types'], baseStats: base, learnset: [],
+const sp = (id: string, types: TypeName[], base: BaseStats, abilities: string[] = []): Species => ({
+  id, name: id[0].toUpperCase() + id.slice(1), types: types as Species['types'], baseStats: base, learnset: [], abilities,
 });
 
 export const species: Record<string, Species> = Object.fromEntries(

@@ -6,6 +6,7 @@ import { MOVES } from './moves';
 export { CREATURE_LIST, CREATURES } from './creatures';
 export { ITEMS } from './items';
 export { MOVES } from './moves';
+export { ABILITIES } from './abilities';
 
 /** The game's data set. The engine takes a Dex, so tests can use their own. */
 export const DEX: Dex = { species: CREATURES, moves: MOVES, items: ITEMS };

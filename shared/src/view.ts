@@ -18,6 +18,8 @@ export interface CreatureView {
   moves: { id: string; pp?: number; maxPp?: number }[];
   /** Held item id, or null when consumed. Undefined = unknown (opponent, not yet revealed). */
   item?: string | null;
+  /** Chosen ability; undefined = unknown (opponent, not yet revealed) or none. */
+  ability?: string;
   stats?: Record<StatName, number>;
 }
 
@@ -47,7 +49,7 @@ function own(c: BattleCreature): CreatureView {
     uid: c.uid, teamIndex: c.teamIndex, species: c.species, name: c.name, types: [...c.types], level: c.level,
     hp: c.hp, maxHp: c.maxHp, status: c.status, boosts: { ...c.boosts }, fainted: c.fainted,
     moves: c.moves.map((m) => ({ id: m.id, pp: m.pp, maxPp: m.maxPp })),
-    item: c.item, stats: { ...c.stats },
+    item: c.item, ability: c.ability || undefined, stats: { ...c.stats },
   };
 }
 
@@ -58,6 +60,7 @@ function foe(c: BattleCreature): CreatureView {
     moves: c.revealed.moves.map((id) => ({ id })),
   };
   if (c.revealed.item) v.item = c.item === null ? null : c.originalItem;
+  if (c.revealed.ability) v.ability = c.ability || undefined;
   return v;
 }
 

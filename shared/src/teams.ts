@@ -23,6 +23,13 @@ export function randomTeam(dex: Dex, seed: number, name = 'Random Team', rules?:
       species: id,
       moves: shuffle(dex.species[id].learnset, rng).slice(0, 4),
       item: items[i % items.length],
+      ability: pickAbility(dex, id, rng),
     })),
   };
+}
+
+/** A random ability from the species' list ('' when it has none). */
+function pickAbility(dex: Dex, id: string, rng: Rng): string | undefined {
+  const list = dex.species[id]?.abilities ?? [];
+  return list.length ? list[rng.int(list.length)]! : undefined;
 }

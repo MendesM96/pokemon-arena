@@ -1,4 +1,6 @@
 import { calcStats, DEX, GENERATIONS, MOVES_PER_CREATURE, TEAM_SIZE, TYPES, speciesClass, validateTeam, type MoveTarget, type SavedTeam, type TeamMemberSet, type TypeName } from '@arena/shared';
+import { ABILITIES } from '@arena/shared';
+
 import { api, ApiError } from '../net/api';
 import { spriteImg, itemIcon, typeBadge } from '../sprites';
 import type { App } from './app';
@@ -81,6 +83,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
         onclick: () => {
           m.species = s.id;
           m.moves = m.moves.filter((x) => s.learnset.includes(x));
+          if (!s.abilities.includes(m.ability ?? '')) m.ability = s.abilities[0];
           dirty = true;
           paintAll();
         },
@@ -153,6 +156,13 @@ export function renderEditor(app: App, existing?: SavedTeam) {
         h('button', { class: 'ghost small', onclick: () => { changing = !changing; paintDetailChanging(); } }, 'Change creature'),
         h('button', { class: 'ghost small', onclick: () => { draft.members[active] = empty(); dirty = true; paintAll(); } }, 'Remove')),
       h('div', { id: 'change-host' }),
+      h('h3', null, 'Ability'), sp.abilities.length
+        ? h('div', { class: 'regions' }, sp.abilities.map((a) => h('button', {
+            class: `region${m.ability === a ? ' on' : ''}`, id: `ability-${a}`,
+            title: ABILITIES[a]?.description ?? '',
+            onclick: () => { m.ability = a; dirty = true; paintAll(); },
+          }, ABILITIES[a]?.name ?? a)))
+        : h('span', { class: 'muted small' }, 'This creature has no battle ability.'),
       h('h3', null, `Moves (${m.moves.length}/${MOVES_PER_CREATURE})`), moveList,
       h('h3', { style: 'margin-top:12px' }, 'Held item'), itemTabs, itemList,
     );

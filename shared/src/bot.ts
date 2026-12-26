@@ -70,7 +70,7 @@ export function buildBotTeam(dex: Dex, seed: number, name = 'Bot Team', level: B
       if (chosen.length >= 4) break;
       if (!chosen.includes(m)) chosen.push(m);
     }
-    return { species: s.id, moves: chosen.slice(0, 4), item: '' };
+    return { species: s.id, moves: chosen.slice(0, 4), item: '', ability: s.abilities?.[0] };
   });
 
   // Items: boosters matching a creature's best attack type, durable creatures get survival/healing items.
@@ -206,7 +206,7 @@ export class Bot {
       const myHp = me.hp / me.maxHp;
       // Own speed uses the real formula (stat stages, Choice Scarf, paralysis); the foe's item is
       // unknown (hidden information), so its speed estimate ignores held items.
-      const mySpeed = effectiveSpeed(me, dex);
+      const mySpeed = effectiveSpeed(me, dex, state.weather?.type ?? null);
       const foeFaster = (f: Foe) => f.c.stats.spe * (f.c.boosts.spe >= 0 ? (2 + f.c.boosts.spe) / 2 : 2 / (2 - f.c.boosts.spe)) * (f.c.status === 'paralysis' ? 0.5 : 1) > mySpeed;
 
       let best: { score: number; choice: SlotChoice; plan?: [number, number][] } = { score: -Infinity, choice: { type: 'move', move: 0 } };
