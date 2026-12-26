@@ -1,6 +1,7 @@
 // Creature Arena battle engine. Pure, deterministic given the seed and the choices.
 import { calcDamage, critOdds } from './damage';
 import { ABILITIES } from './data/abilities';
+import { MEGAS } from './data/megas';
 import { Rng } from './rng';
 import { accuracyStageMultiplier, calcStats, clampStage, LEVEL, stageMultiplier } from './stats';
 import { typeEffectiveness } from './typechart';
@@ -108,6 +109,7 @@ export function createBattle(
     winner: null,
     endReason: null,
     needsReplace: [[], []],
+    mega: [false, false],
   };
   const events: BattleEvent[] = [{ t: 'start', format }];
   const entryCtx = { s: state, dex, ev: events, opts: {}, item: (c: BattleCreature) => (c.item ? dex.items[c.item] ?? null : null) } as unknown as Ctx;
@@ -117,8 +119,10 @@ export function createBattle(
       const c = side.team[idx];
       c.revealed.seen = true;
       events.push(switchEvent({ side: side.id, slot }, c));
+      // Mega Evolution on entry (once per side).
+      tryMega(entryCtx, { side: side.id, slot }, c);
       // Entry abilities (weather setters inline; Intimidate hits the opposing actives).
-      const w = ({ drizzle: 'downpour', drought: 'heatwave', 'sand-stream': 'duststorm', 'snow-warning': 'frostfall' } as Record<string, WeatherName>)[c.ability];
+      const w = ({ drizzle: 'downpour', drought: 'heatwave', 'sand-stream': 'duststorm', 'snow-warning': 'frostfall', 'primordial-sea': 'downpour', 'desolate-land': 'heatwave' } as Record<string, WeatherName>)[c.ability];
       if (w) {
         setWeather(entryCtx, { side: side.id, slot }, w);
         c.revealed.ability = true;
@@ -522,10 +526,30 @@ function doSwitch(ctx: Ctx, pos: Pos, teamIndex: number) {
   onEntry(ctx, pos, c);
 }
 
-/** Entry abilities: weather setters and Intimidate. */
+/** Mega Evolution / Primal Reversion: the species' stone (or orb) transforms it on entry,
+ * once per side per battle. HP stays as it is; stats, types and ability switch to the forme's. */
+function tryMega(ctx: Ctx, pos: Pos, c: BattleCreature) {
+  const item = ctx.item(c);
+  if (!item || item.effect.kind !== 'megaStone' || ctx.s.mega[pos.side]) return;
+  const mega = MEGAS[item.effect.form];
+  if (!mega || mega.base !== c.species) return;
+  ctx.s.mega[pos.side] = true;
+  c.species = mega.id;
+  c.name = mega.name;
+  c.types = [...mega.types] as typeof c.types;
+  const stats = calcStats(mega.baseStats);
+  c.stats = { hp: c.stats.hp, atk: stats.atk, def: stats.def, spa: stats.spa, spd: stats.spd, spe: stats.spe };
+  c.ability = mega.ability;
+  c.revealed.ability = false;
+  ctx.ev.push({ t: 'mega', pos, species: mega.id, name: mega.name });
+}
+
+/** Entry abilities: weather setters and Intimidate; plus Mega/Primal transformation on entry. */
 function onEntry(ctx: Ctx, pos: Pos, c: BattleCreature) {
+  tryMega(ctx, pos, c);
   const weather: Record<string, WeatherName> = {
     drizzle: 'downpour', drought: 'heatwave', 'sand-stream': 'duststorm', 'snow-warning': 'frostfall',
+    'primordial-sea': 'downpour', 'desolate-land': 'heatwave',
   };
   const w = weather[c.ability];
   if (w) {

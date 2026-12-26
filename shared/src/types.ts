@@ -129,6 +129,7 @@ export type ItemEffect =
   | { kind: 'powerHerb' }
   | { kind: 'custapBerry' }
   | { kind: 'weatherGoggles' }
+  | { kind: 'megaStone'; form: string }
   | { kind: 'typeBoost'; type: TypeName; multiplier: number };
 
 export interface ItemData {
@@ -137,7 +138,7 @@ export interface ItemData {
   description: string;
   effect: ItemEffect;
   /** Editor grouping: berries, choice, offense, defense, recovery, utility. */
-  category?: 'berries' | 'choice' | 'offense' | 'defense' | 'recovery' | 'utility';
+  category?: 'berries' | 'choice' | 'offense' | 'defense' | 'recovery' | 'utility' | 'mega';
 }
 
 export interface Dex {
@@ -224,6 +225,8 @@ export interface BattleState {
   endReason: 'faint' | 'forfeit' | 'draw' | null;
   /** Slots that must be refilled in the 'replace' phase. */
   needsReplace: [number[], number[]];
+  /** Whether each side has already Mega Evolved this battle. */
+  mega: [boolean, boolean];
 }
 
 // ---------- Choices ----------
@@ -255,6 +258,7 @@ export type BattleEvent =
   | { t: 'weather'; weather: WeatherName | null; reason: 'start' | 'end' }
   | { t: 'item'; pos: Pos; item: string; name: string; effect: 'heal' | 'recoil' | 'survive' | 'pinchHeal' | 'cure' | 'resist' | 'pop' | 'boost' | 'custap' | 'herb' }
   | { t: 'ability'; pos: Pos; ability: string; name: string }
+  | { t: 'mega'; pos: Pos; species: string; name: string }
   | { t: 'faint'; pos: Pos; uid: string }
   | { t: 'forfeit'; side: SideId }
   | { t: 'end'; winner: SideId | null; reason: 'faint' | 'forfeit' | 'draw' };

@@ -4,7 +4,7 @@
 // Usage: npm run fetch-item-icons
 import fs from 'node:fs';
 import path from 'node:path';
-import { ITEMS } from '../shared/src/index';
+import { DEX } from '../shared/src/index';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const OUT = path.join(ROOT, 'client/public/assets/items');
@@ -13,7 +13,7 @@ const BASE = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/i
 fs.mkdirSync(OUT, { recursive: true });
 let written = 0;
 const failures: string[] = [];
-for (const id of Object.keys(ITEMS)) {
+for (const id of Object.keys(DEX.items)) {
   const url = `${BASE}/${id}.png`;
   const res = await fetch(url);
   if (!res.ok) {

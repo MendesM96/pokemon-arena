@@ -1,5 +1,5 @@
 import { GameObjects, Scene, Textures } from 'phaser';
-import { CREATURE_LIST, DEX, WEATHER_NAMES, type BattleEvent, type BattlePayload, type BattleView, type Pos, type SideId, type StatusName } from '@arena/shared';
+import { CREATURE_LIST, DEX, MEGAS, WEATHER_NAMES, type BattleEvent, type BattlePayload, type BattleView, type Pos, type SideId, type StatusName } from '@arena/shared';
 import { sfx } from '../../sound';
 import { speciesColor, spriteUrl } from '../../sprites';
 import { describe, type NameCtx } from '../../text';
@@ -64,6 +64,10 @@ export class BattleScene extends Scene {
     this.load.on('loaderror', (file: { key: string }) => this.failed.add(file.key));
     for (const sp of CREATURE_LIST) {
       for (const view of ['front', 'back'] as const) this.load.image(`${sp.id}-${view}`, spriteUrl(sp.id, view));
+    }
+    // Mega formes are loaded on demand by key, so they must be preloaded too.
+    for (const mega of Object.values(MEGAS)) {
+      for (const view of ['front', 'back'] as const) this.load.image(`${mega.id}-${view}`, spriteUrl(mega.id, view));
     }
   }
 
@@ -329,6 +333,14 @@ export class BattleScene extends Scene {
         s.sprite.setAlpha(0).setScale(s.home.scale * 0.6);
         sfx.click();
         await this.tween({ targets: s.sprite, alpha: 1, scale: s.home.scale }, 300);
+        for (const l of lines) await this.say(l);
+        return;
+      }
+      case 'mega': {
+        const s = this.slot(e.pos);
+        sfx.boost();
+        await this.tween({ targets: s.sprite, alpha: 0.2, yoyo: true, repeat: 2 }, 120);
+        if (s.uid) this.setCreature(s, s.uid, e.species, e.name, s.hp, s.maxHp, s.status);
         for (const l of lines) await this.say(l);
         return;
       }

@@ -660,6 +660,9 @@ const ABILITY_DEFS: Record<string, AbilityDef> = {
   'prism-armor': { name: 'Prism Armor', description: 'Super-effective moves deal half damage to this creature.' },
   neuroforce: { name: 'Neuroforce', description: 'Super-effective moves deal 1.25x damage.' },
   'beast-boost': { name: 'Beast Boost', description: 'Its highest offensive stat rises by one stage whenever it knocks another creature out.' },
+  // Primal abilities (their full "nullifies a move type" power is simplified to the weather they set).
+  'desolate-land': { name: 'Desolate Land', description: 'Summons a Heatwave when this creature enters battle. (Its full power — evaporating Water moves — is not modeled.)' },
+  'primordial-sea': { name: 'Primordial Sea', description: 'Summons a Downpour when this creature enters battle. (Its full power — dousing Fire moves — is not modeled.)' },
 };
 
 const ABILITIES: Record<string, AbilityDef> = ABILITY_DEFS;
@@ -672,7 +675,7 @@ const pokemonAbilities = table('pokemon_abilities.csv');
 const abilitiesByPokemon = new Map<number, string[]>();
 for (const r of pokemonAbilities) {
   const pid = +r.pokemon_id;
-  if (pid < 1 || pid > 809) continue;
+  if (pid < 1 || pid > 10290) continue;
   const idf = abilitiesById.get(+r.ability_id)?.identifier;
   if (!idf || !implementedAbility(idf)) continue;
   if (!abilitiesByPokemon.has(pid)) abilitiesByPokemon.set(pid, []);
@@ -780,6 +783,70 @@ for (const p of pokemon) {
   });
 }
 const noAbilities = creatures.filter((c) => c.abilities.length === 0).length;
+// ---------------------------------------------------------------- megas
+const SPECIES_NAMES: Record<string, string> = Object.fromEntries(creatures.map((c) => [c.id, c.name]));
+// Official Mega formes (XY/ORAS, pokemon ids 10033..10090) and the two Primal reversions.
+// A creature holding its species' Mega Stone transforms on entry (once per side per battle),
+// keeping its current HP. The formes PokeAPI lists beyond id 10090 are fan-made and excluded;
+// Rayquaza needs Dragon Ascent instead of a stone and is excluded too.
+const megaForms = table('pokemon.csv').filter((r) => +r.id >= 10033 && +r.id <= 10090 && /-mega|-primal/.test(r.identifier) && +r.species_id <= 809 && r.identifier !== 'rayquaza-mega');
+const megaAbilityOf = (pid: number): string => {
+  const idfs = (abilitiesByPokemon.get(pid) ?? []).filter((a) => implementedAbility(a));
+  return idfs[0] ?? '';
+};
+const idToIdentifier = new Map(pokemon.filter((r) => +r.id <= 809).map((r) => [+r.id, r.identifier]));
+const FORM_STONE: Record<string, string> = {
+  'charizard-mega-x': 'charizardite-x', 'charizard-mega-y': 'charizardite-y',
+  'mewtwo-mega-x': 'mewtwonite-x', 'mewtwo-mega-y': 'mewtwonite-y',
+};
+const MEGA_NAME = (idf: string) => {
+  const suffix = idf.endsWith('-x') ? ' X' : idf.endsWith('-y') ? ' Y' : '';
+  return idf.includes('-primal')
+    ? ('Primal ' + titleCase(idf.replace('-primal', ' ').replace(/-/g, ' '))).trim()
+    : ('Mega ' + titleCase(idf.replace(/-mega(-[xy])?$/, '').replace(/-/g, ' ')) + suffix).trim();
+};
+const megaStats = (pid: number) => {
+  const stats = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
+  for (const r of pokemonStats.filter((r) => +r.pokemon_id === pid)) {
+    const k = statKey[r.stat_id];
+    if (k) stats[k] = +r.base_stat;
+  }
+  return stats;
+};
+const megaTypes = (pid: number) => pokemonTypes.filter((r) => +r.pokemon_id === pid).sort((a, b) => +a.slot - +b.slot).map((r) => typeNameById(+r.type_id));
+const STONE_OF: Record<string, string> = {
+  venusaur: 'venusaurite', blastoise: 'blastoisinite', alakazam: 'alakazite', gengar: 'gengarite',
+  kangaskhan: 'kangaskhanite', pinsir: 'pinsirite', gyarados: 'gyaradosite', aerodactyl: 'aerodactylite',
+  ampharos: 'ampharosite', scizor: 'scizorite', heracross: 'heracronite', houndoom: 'houndoominite',
+  tyranitar: 'tyranitarite', blaziken: 'blazikenite', gardevoir: 'gardevoirite', mawile: 'mawilite',
+  aggron: 'aggronite', medicham: 'medichamite', manectric: 'manectite', banette: 'banettite',
+  absol: 'absolite', garchomp: 'garchompite', lucario: 'lucarionite', abomasnow: 'abomasite',
+  latias: 'latiasite', latios: 'latiosite', swampert: 'swampertite', sceptile: 'sceptilite',
+  sableye: 'sablenite', altaria: 'altarianite', gallade: 'galladite', audino: 'audinite',
+  sharpedo: 'sharpedonite', slowbro: 'slowbronite', steelix: 'steelixite', pidgeot: 'pidgeotite',
+  glalie: 'glalitite', diancie: 'diancite', metagross: 'metagrossite', camerupt: 'cameruptite',
+  lopunny: 'lopunnite', salamence: 'salamencite', beedrill: 'beedrillite',
+};
+const MEGAS: { id: string; base: string; stone: string; name: string; types: string[]; baseStats: ReturnType<typeof megaStats>; ability: string }[] = [];
+for (const f of megaForms) {
+  const base = idToIdentifier.get(+f.species_id)!;
+  const stone = f.identifier.includes('-primal')
+    ? (f.identifier === 'groudon-primal' ? 'red-orb' : 'blue-orb')
+    : FORM_STONE[f.identifier] ?? STONE_OF[base] ?? `${base}-ite`;
+  MEGAS.push({
+    id: f.identifier,
+    base,
+    stone,
+    name: MEGA_NAME(f.identifier),
+    types: megaTypes(+f.id),
+    baseStats: megaStats(+f.id),
+    ability: megaAbilityOf(+f.id),
+  });
+}
+const stoneNames = new Set(MEGAS.map((m) => m.stone));
+if (MEGAS.some((m) => !stoneNames.has(m.stone))) throw new Error('mega without stone');
+void stoneNames;
+
 console.log(`abilities: ${implementedAbilityCount} implemented, ${creatures.length - noAbilities}/${creatures.length} species have a choice`);
 
 // ---------------------------------------------------------------- validations
@@ -940,4 +1007,46 @@ export const ABILITIES: Record<string, AbilityDef> = Object.fromEntries(
 );
 `;
 fs.writeFileSync(path.join(OUT, 'abilities.ts'), abilitiesTs);
-console.log(`wrote ${path.join(OUT, 'moves.ts')}, ${path.join(OUT, 'creatures.ts')} and ${path.join(OUT, 'abilities.ts')}`);
+
+const megasTs = `// Official Mega Evolutions (XY/ORAS) and the two Primal reversions, generated by
+// tools/make-kanto-data.ts from the PokeAPI CSV dump. A creature holding its species' Mega Stone
+// (or the Red/Blue Orb for Groudon/Kyogre) transforms on entry, once per side per battle, keeping
+// its current HP; the forme's ability is its first battle-implemented one.
+import type { BaseStats, ItemData, TypeName } from '../types';
+
+export interface MegaForm {
+  id: string;
+  base: string;
+  /** The held item that triggers the transformation. */
+  stone: string;
+  name: string;
+  types: TypeName[];
+  baseStats: BaseStats;
+  /** First battle-implemented ability of the forme ('' when none). */
+  ability: string;
+}
+
+type MegaEntry = MegaForm & { stoneName: string; stoneDescription: string };
+
+const list: MegaEntry[] = ${JSON.stringify(MEGAS.map((m) => ({
+  ...m,
+  stoneName: m.stone === 'red-orb' ? 'Red Orb' : m.stone === 'blue-orb' ? 'Blue Orb' : m.stone[0]!.toUpperCase() + m.stone.slice(1),
+  stoneDescription: m.stone.includes('-orb')
+    ? `Triggers the Primal Reversion of ${SPECIES_NAMES[m.base]} on entry, once per battle.`
+    : `Mega-evolves ${SPECIES_NAMES[m.base]} on entry, once per battle.`,
+})))};
+
+export const MEGAS: Record<string, MegaForm> = Object.fromEntries(list.map((m) => [m.id, m]));
+
+export const MEGA_STONES: Record<string, ItemData> = Object.fromEntries(
+  list.map((m) => [m.stone, {
+    id: m.stone,
+    name: m.stoneName,
+    description: m.stoneDescription,
+    effect: { kind: 'megaStone', form: m.id },
+    category: 'mega',
+  }]),
+);
+`;
+fs.writeFileSync(path.join(OUT, 'megas.ts'), megasTs);
+console.log(`wrote ${path.join(OUT, 'moves.ts')}, ${path.join(OUT, 'creatures.ts')}, ${path.join(OUT, 'abilities.ts')} and ${path.join(OUT, 'megas.ts')}`);

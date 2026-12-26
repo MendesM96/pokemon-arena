@@ -48,6 +48,39 @@ for (let i = 0; i < CREATURE_LIST.length; i++) {
 
 writeSpriteHashes(OUT, CREATURE_LIST);
 
+// Mega/Primal formes (PokeAPI sprite ids are the forme's own national-dex-like ids > 10000).
+import { MEGAS } from '../shared/src/index';
+import { createRequire } from 'node:module';
+void createRequire;
+const FORM_ID: Record<string, number> = {
+  'venusaur-mega': 10033, 'charizard-mega-x': 10034, 'charizard-mega-y': 10035, 'blastoise-mega': 10036,
+  'alakazam-mega': 10037, 'gengar-mega': 10038, 'kangaskhan-mega': 10039, 'pinsir-mega': 10040,
+  'gyarados-mega': 10041, 'aerodactyl-mega': 10042, 'mewtwo-mega-x': 10043, 'mewtwo-mega-y': 10044,
+  'ampharos-mega': 10045, 'scizor-mega': 10046, 'heracross-mega': 10047, 'houndoom-mega': 10048,
+  'tyranitar-mega': 10049, 'blaziken-mega': 10050, 'gardevoir-mega': 10051, 'mawile-mega': 10052,
+  'aggron-mega': 10053, 'medicham-mega': 10054, 'manectric-mega': 10055, 'banette-mega': 10056,
+  'absol-mega': 10057, 'garchomp-mega': 10058, 'lucario-mega': 10059, 'abomasnow-mega': 10060,
+  'latias-mega': 10062, 'latios-mega': 10063, 'swampert-mega': 10064, 'sceptile-mega': 10065,
+  'sableye-mega': 10066, 'altaria-mega': 10067, 'gallade-mega': 10068, 'audino-mega': 10069,
+  'sharpedo-mega': 10070, 'slowbro-mega': 10071, 'steelix-mega': 10072, 'pidgeot-mega': 10073,
+  'glalie-mega': 10074, 'diancie-mega': 10075, 'metagross-mega': 10076, 'kyogre-primal': 10077,
+  'groudon-primal': 10078, 'camerupt-mega': 10087, 'lopunny-mega': 10088, 'salamence-mega': 10089,
+  'beedrill-mega': 10090,
+};
+for (const [megaId, formId] of Object.entries(FORM_ID)) {
+  for (const view of ['front', 'back'] as const) {
+    const url = view === 'front' ? `${BASE}/${formId}.png` : `${BASE}/back/${formId}.png`;
+    const file = path.join(OUT, `${megaId}-${view}.png`);
+    const res = await fetch(url);
+    if (!res.ok) {
+      failures.push(`${megaId} (${url}): HTTP ${res.status}`);
+      continue;
+    }
+    fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+    written++;
+  }
+}
+
 const rows = CREATURE_LIST.flatMap((sp) => (['front', 'back'] as const).map((view) => {
   const file = `client/public/assets/creatures/${sp.id}-${view}.png`;
   const dex = CREATURE_LIST.indexOf(sp) + 1;

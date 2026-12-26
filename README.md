@@ -24,7 +24,12 @@ switch-outs), the closest existing effect is used and the move description says 
 of `shared/src/data/moves.ts` and `tools/make-kanto-data.ts`.
 
 - 809 Pokémon (Gen 1–7: Kanto, Johto, Hoenn, Sinnoh, Unova, Kalos, Alola), 570 real moves,
-  113 real held items/berries, 72 battle abilities, the standard 18-type chart, 4 weathers
+  162 real held items/berries (incl. 49 Mega Stones and the Red/Blue Orbs), 72 battle abilities,
+  the standard 18-type chart, 4 weathers
+- **Mega Evolution**: a creature holding its species' Mega Stone (or the Red/Blue Orb) transforms
+  into its Mega/Primal forme on entry — new stats, types and ability — once per side per battle,
+  keeping its current HP. Simplification vs the real games: it triggers on entry instead of a
+  mid-battle button press
   (the engine's Heatwave / Downpour / Duststorm / Frostfall are started by Sunny Day / Rain Dance /
   Sandstorm / Hail; no Gen-1 Pokémon is Dark-typed, and no Gen-1 move protects — Protect and Detect
   were added)

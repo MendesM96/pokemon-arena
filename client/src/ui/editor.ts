@@ -13,10 +13,10 @@ export const TARGET_LABEL: Record<MoveTarget, string> = {
 type Draft = { name: string; members: TeamMemberSet[] };
 const empty = (): TeamMemberSet => ({ species: '', moves: [], item: '' });
 /** Item picker tabs: '' = all. */
-const ITEM_TABS: { id: '' | 'berries' | 'choice' | 'offense' | 'defense' | 'recovery' | 'utility'; name: string }[] = [
+const ITEM_TABS: { id: '' | 'berries' | 'choice' | 'offense' | 'defense' | 'recovery' | 'utility' | 'mega'; name: string }[] = [
   { id: '', name: 'All' }, { id: 'berries', name: 'Berries' }, { id: 'choice', name: 'Choice' },
   { id: 'offense', name: 'Offense' }, { id: 'defense', name: 'Defense' }, { id: 'recovery', name: 'Recovery' },
-  { id: 'utility', name: 'Utility' },
+  { id: 'utility', name: 'Utility' }, { id: 'mega', name: 'Mega' },
 ];
 
 export function renderEditor(app: App, existing?: SavedTeam) {
@@ -31,7 +31,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
   /** '' = all regions; otherwise a GENERATIONS id. */
   let region = '';
   /** '' = all item tabs; otherwise an item category. */
-  let itemTab: '' | 'berries' | 'choice' | 'offense' | 'defense' | 'recovery' | 'utility' = '';
+  let itemTab: '' | 'berries' | 'choice' | 'offense' | 'defense' | 'recovery' | 'utility' | 'mega' = '';
   let dirty = false;
 
   const slotsEl = h('div', { class: 'slots' });
