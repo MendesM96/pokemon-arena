@@ -1326,7 +1326,8 @@ sound effects are synthesized at runtime with the Web Audio API (`client/src/sou
 <!-- item-icons:start -->
 ## Item icons
 
-`client/public/assets/items/<id>.png` are generated **24×24 pixel icons** by
-`tools/make-item-icons.ts` (`npm run item-icons`): one per held item, shape by item kind and colour
-by type (boosters, plates, incenses, resist berries) or a fixed palette. They are original art.
+`client/public/assets/items/<id>.png` are the **official Pokémon item sprites** (Nintendo / Game Freak /
+Creatures), fetched from the [PokeAPI sprites](https://github.com/PokeAPI/sprites) project with
+`tools/fetch-item-icons.ts` (`npm run fetch-item-icons`). Private, non-commercial use only.
+Re-run `npm run item-icons` to fall back to the original generated pixel icons.
 <!-- item-icons:end -->
