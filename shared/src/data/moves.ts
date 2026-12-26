@@ -117,6 +117,8 @@ const list: M[] = [
   // lowers spe of the target
   { id: "scary-face", name: "Scary Face", type: "Normal", category: "status", power: 0, accuracy: 100, pp: 10, priority: 0, target: "opponent", boosts: {"spe":-2}, boostChance: 100, description: "The user frightens the target with a scary face to harshly lower its Speed stat." },
   { id: "false-swipe", name: "False Swipe", type: "Normal", category: "physical", power: 40, accuracy: 100, pp: 40, priority: 0, target: "opponent", description: "The user attacks with restraint to ensure that targets are left with at least 1 HP." },
+  // heals 50% max HP
+  { id: "milk-drink", name: "Milk Drink", type: "Normal", category: "status", power: 0, accuracy: true, pp: 5, priority: 0, target: "self", heal: 0.5, description: "The user restores its own HP by up to half its max HP." },
   { id: "return", name: "Return", type: "Normal", category: "physical", power: 60, accuracy: 100, pp: 20, priority: 0, target: "opponent", description: "This full-power attack grows more powerful the more the user likes its Trainer. (Variable power in the real games; fixed here.)" },
   { id: "present", name: "Present", type: "Normal", category: "physical", power: 60, accuracy: 90, pp: 15, priority: 0, target: "opponent", description: "The user attacks by giving the target a gift with a hidden trap. The gift restores HP sometimes, however. (Variable power in the real games; fixed here.)" },
   { id: "frustration", name: "Frustration", type: "Normal", category: "physical", power: 60, accuracy: 100, pp: 20, priority: 0, target: "opponent", description: "This full-power attack grows more powerful the less the user likes its Trainer. (Variable power in the real games; fixed here.)" },
@@ -156,7 +158,9 @@ const list: M[] = [
   { id: "giga-impact", name: "Giga Impact", type: "Normal", category: "physical", power: 150, accuracy: 90, pp: 5, priority: 0, target: "opponent", recharge: true, description: "The user attacks by charging into targets using every bit of its power. The recoil will leave the user unable to move for a short time." },
   // 20% chance to lowers accuracy of the target
   { id: "rock-climb", name: "Rock Climb", type: "Normal", category: "physical", power: 90, accuracy: 85, pp: 20, priority: 0, target: "opponent", boosts: {"accuracy":-1}, boostChance: 20, description: "A charging attack that may also leave the foe confused. It’s also one of the Pokétch’s hidden moves. (Confuses in the real games; approximated as lowering accuracy.)" },
+  { id: "judgment", name: "Judgment", type: "Normal", category: "special", power: 100, accuracy: 100, pp: 10, priority: 0, target: "opponent", description: "The user releases countless shots of light at the target. This move’s type changes depending on the kind of plate held by the user." },
   { id: "double-hit", name: "Double Hit", type: "Normal", category: "physical", power: 70, accuracy: 90, pp: 10, priority: 0, target: "opponent", description: "The user attacks with two strikes dealt with a tail or the like, one after the other." },
+  { id: "crush-grip", name: "Crush Grip", type: "Normal", category: "physical", power: 60, accuracy: 100, pp: 5, priority: 0, target: "opponent", description: "The target is crushed with great force. The more HP the target has left, the greater the move’s power. (Variable power in the real games; fixed here.)" },
   { id: "round", name: "Round", type: "Normal", category: "special", power: 60, accuracy: 100, pp: 15, priority: 0, target: "opponent", description: "The user attacks the target with a song. If others use this move, they will act immediately after the initial user, and the power of their Rounds will be boosted." },
   { id: "echoed-voice", name: "Echoed Voice", type: "Normal", category: "special", power: 40, accuracy: 100, pp: 15, priority: 0, target: "opponent", description: "The user attacks the target with an echoing voice. If this move is used consecutively by any Pokémon, its power is boosted." },
   { id: "chip-away", name: "Chip Away", type: "Normal", category: "physical", power: 70, accuracy: 100, pp: 20, priority: 0, target: "opponent", ignoreStages: true, description: "Looking for an opening, the user strikes consistently. The target’s stat changes don’t affect this attack’s damage. (Ignores stat changes in the real games; implemented here.)" },
@@ -166,12 +170,23 @@ const list: M[] = [
   // raises atk, spa of the user
   { id: "work-up", name: "Work Up", type: "Normal", category: "status", power: 0, accuracy: true, pp: 30, priority: 0, target: "self", selfBoosts: {"atk":1,"spa":1}, description: "The user boosts its Attack and Sp. Atk stats for a short time by getting worked up." },
   { id: "tail-slap", name: "Tail Slap", type: "Normal", category: "physical", power: 75, accuracy: 85, pp: 10, priority: 0, target: "opponent", description: "The user attacks by striking the target with its hard tail. This move hits two to five times in a row." },
+  // recoil 25%
+  { id: "head-charge", name: "Head Charge", type: "Normal", category: "physical", power: 120, accuracy: 100, pp: 15, priority: 0, target: "opponent", recoil: 0.25, description: "The user charges its head into its target, using its powerful guard hair. This also damages the user a little." },
+  { id: "techno-blast", name: "Techno Blast", type: "Normal", category: "special", power: 120, accuracy: 100, pp: 5, priority: 0, target: "opponent", description: "The user attacks by firing a beam of light at targets. This move’s type changes depending on the kind of drive held by the user." },
+  // 10% chance to sleep
+  { id: "relic-song", name: "Relic Song", type: "Normal", category: "special", power: 75, accuracy: 100, pp: 10, priority: 0, target: "allOpponents", status: "sleep", statusChance: 10, description: "The user attacks with an ancient song that strikes the hearts of its targets as it charmingly dances out of the way of attacks. This may also make targets drowsy." },
+  // lowers atk, spa of the target
+  { id: "noble-roar", name: "Noble Roar", type: "Normal", category: "status", power: 0, accuracy: 100, pp: 30, priority: 0, target: "opponent", boosts: {"atk":-1,"spa":-1}, boostChance: 100, description: "Letting out a noble roar, the user intimidates the target and lowers the target’s Attack and Sp. Atk stats." },
+  { id: "boomburst", name: "Boomburst", type: "Normal", category: "special", power: 140, accuracy: 100, pp: 10, priority: 0, target: "allAdjacent", description: "The user attacks by unleashing the destructive power of a terrible explosive sound across a wide area." },
   // lowers atk of the target
   { id: "play-nice", name: "Play Nice", type: "Normal", category: "status", power: 0, accuracy: true, pp: 20, priority: 0, target: "opponent", boosts: {"atk":-1}, boostChance: 100, description: "The user and the target become friends, and the target loses its will to fight. This lowers the target’s Attack stat." },
   { id: "confide", name: "Confide", type: "Normal", category: "status", power: 0, accuracy: true, pp: 20, priority: 0, target: "opponent", description: "The user tells the target a secret, and the target loses its ability to concentrate. This lowers the target’s Sp. Atk stat." },
+  // lowers atk, spa of the target
+  { id: "tearful-look", name: "Tearful Look", type: "Normal", category: "status", power: 0, accuracy: true, pp: 20, priority: 0, target: "opponent", boosts: {"atk":-1,"spa":-1}, boostChance: 100, description: "The user gets teary-eyed to make the target lose its combative spirit. This lowers the target’s Attack and Sp. Atk stats." },
   { id: "terrain-pulse", name: "Terrain Pulse", type: "Normal", category: "special", power: 50, accuracy: 100, pp: 10, priority: 0, target: "opponent", description: "The user utilizes the energy of the terrain to attack. This move’s type and power change depending on the terrain at the time the move is used." },
   { id: "tera-blast", name: "Tera Blast", type: "Normal", category: "special", power: 80, accuracy: 100, pp: 10, priority: 0, target: "opponent", description: "Inflicts damage with the user’s Attack or Sp. Atk stat— whichever is higher. Super effective against Terastallized targets. This lowers the user’s Attack and Sp. Atk stats." },
   { id: "raging-bull", name: "Raging Bull", type: "Normal", category: "physical", power: 90, accuracy: 100, pp: 10, priority: 0, target: "opponent", description: "The user performs a tackle like a raging bull. This move’s type depends on the user’s form. It can also break barriers, such as Light Screen and Reflect." },
+  { id: "hyper-drill", name: "Hyper Drill", type: "Normal", category: "physical", power: 100, accuracy: 100, pp: 5, priority: 0, target: "opponent", description: "The user spins the pointed part of its body at high speed to pierce the target. This attack can hit a target using a move such as Protect or Detect." },
 
   // Fighting
   // high crit ratio in the real games
@@ -186,6 +201,7 @@ const list: M[] = [
   { id: "seismic-toss", name: "Seismic Toss", type: "Fighting", category: "physical", power: 50, accuracy: 100, pp: 20, priority: 0, target: "opponent", description: "The target is thrown using the power of gravity. It inflicts damage equal to the user’s level. (Deals damage equal to the user's level in the real games; approximated as a normal hit.)" },
   // recoil 13%
   { id: "high-jump-kick", name: "High Jump Kick", type: "Fighting", category: "physical", power: 130, accuracy: 90, pp: 10, priority: 0, target: "opponent", recoil: 0.125, description: "The target is attacked with a knee kick from a jump. If this move misses, the user takes damage instead. (Damages the user only on a miss in the real games; small recoil here.)" },
+  { id: "triple-kick", name: "Triple Kick", type: "Fighting", category: "physical", power: 30, accuracy: 90, pp: 10, priority: 0, target: "opponent", description: "A consecutive three-kick attack that becomes more powerful with each successful hit." },
   { id: "reversal", name: "Reversal", type: "Fighting", category: "physical", power: 60, accuracy: 100, pp: 15, priority: 0, target: "opponent", description: "An all-out attack that becomes more powerful the less HP the user has. (Variable power in the real games; fixed here.)" },
   { id: "mach-punch", name: "Mach Punch", type: "Fighting", category: "physical", power: 40, accuracy: 100, pp: 30, priority: 1, target: "opponent", description: "The user attacks by throwing a punch with blinding speed." },
   // protect
@@ -202,7 +218,8 @@ const list: M[] = [
   { id: "superpower", name: "Superpower", type: "Fighting", category: "physical", power: 120, accuracy: 100, pp: 5, priority: 0, target: "opponent", selfBoosts: {"atk":-1,"def":-1}, description: "The user attacks the target with great power. This also lowers the user’s Attack and Defense stats." },
   { id: "revenge", name: "Revenge", type: "Fighting", category: "physical", power: 60, accuracy: 100, pp: 10, priority: -4, target: "opponent", description: "This attack move’s power is doubled if the user has been hurt by the opponent in the same turn." },
   { id: "brick-break", name: "Brick Break", type: "Fighting", category: "physical", power: 75, accuracy: 100, pp: 15, priority: 0, target: "opponent", description: "The user attacks with a swift chop. This move can also break barriers such as Light Screen and Reflect." },
-  { id: "sky-uppercut", name: "Sky Uppercut", type: "Fighting", category: "physical", power: 85, accuracy: 90, pp: 15, priority: 0, target: "opponent", description: "The user attacks the target with an uppercut thrown skyward with force." },
+  { id: "arm-thrust", name: "Arm Thrust", type: "Fighting", category: "physical", power: 45, accuracy: 100, pp: 20, priority: 0, target: "opponent", description: "The user attacks the target with open-palmed arm thrusts. This move hits two to five times in a row." },
+  { id: "sky-uppercut", name: "Sky Uppercut", type: "Fighting", category: "physical", power: 85, accuracy: 90, pp: 15, priority: 0, target: "opponent", chargeHit: ["air"], description: "The user attacks the target with an uppercut thrown skyward with force." },
   // raises atk, def of the user
   { id: "bulk-up", name: "Bulk Up", type: "Fighting", category: "status", power: 0, accuracy: true, pp: 20, priority: 0, target: "self", selfBoosts: {"atk":1,"def":1}, description: "The user boosts its Attack and Defense stats for a short time by tensing its muscles to bulk up its body." },
   { id: "wake-up-slap", name: "Wake Up Slap", type: "Fighting", category: "physical", power: 70, accuracy: 100, pp: 10, priority: 0, target: "opponent", description: "This attack inflicts big damage on a sleeping target. This also wakes the target up, however." },
@@ -210,6 +227,8 @@ const list: M[] = [
   { id: "hammer-arm", name: "Hammer Arm", type: "Fighting", category: "physical", power: 100, accuracy: 90, pp: 10, priority: 0, target: "opponent", selfBoosts: {"spe":-1}, description: "The user swings its strong, heavy fist at the target to inflict damage. This also lowers the user’s Speed stat." },
   // raises def, spd of the user
   { id: "close-combat", name: "Close Combat", type: "Fighting", category: "physical", power: 120, accuracy: 100, pp: 5, priority: 0, target: "opponent", selfBoosts: {"def":-1,"spd":-1}, description: "The user attacks by abandoning defense and charging in close to targets. This lowers the user’s Defense and Sp. Def stats for a short time." },
+  // 30% chance to paralysis
+  { id: "force-palm", name: "Force Palm", type: "Fighting", category: "physical", power: 60, accuracy: 100, pp: 10, priority: 0, target: "opponent", status: "paralysis", statusChance: 30, description: "The target is attacked with a shock wave. This may also leave the target with paralysis." },
   { id: "aura-sphere", name: "Aura Sphere", type: "Fighting", category: "special", power: 80, accuracy: true, pp: 20, priority: 0, target: "opponent", description: "The user attacks by letting loose a pulse of aura power from within its body." },
   // drains 50% of damage dealt
   { id: "drain-punch", name: "Drain Punch", type: "Fighting", category: "physical", power: 75, accuracy: 100, pp: 10, priority: 0, target: "opponent", drain: 0.5, description: "The user attacks with an energy-draining punch. The user’s HP will be restored by a portion of the damage dealt." },
@@ -223,6 +242,8 @@ const list: M[] = [
   { id: "circle-throw", name: "Circle Throw", type: "Fighting", category: "physical", power: 60, accuracy: 90, pp: 10, priority: -6, target: "opponent", description: "The user attacks by hurling targets far away from itself. This may also lower targets’ Defense stats." },
   // recoil 100%
   { id: "final-gambit", name: "Final Gambit", type: "Fighting", category: "special", power: 80, accuracy: 100, pp: 5, priority: 0, target: "opponent", recoil: 1, description: "The user risks everything to attack the target. The user faints but inflicts damage equal to its own HP. (Deals damage equal to the user's remaining HP and faints in the real games; approximated.)" },
+  { id: "sacred-sword", name: "Sacred Sword", type: "Fighting", category: "physical", power: 90, accuracy: 100, pp: 15, priority: 0, target: "opponent", ignoreStages: true, description: "The user attacks by slicing targets with a sword. This move ignores any stat changes affecting its targets. (Ignores stat changes in the real games; implemented here.)" },
+  { id: "secret-sword", name: "Secret Sword", type: "Fighting", category: "special", power: 85, accuracy: 100, pp: 10, priority: 0, target: "opponent", hitsPhysicalDefense: true, description: "The user attacks by slashing targets with its long horn. The odd power contained in the horn deals physical damage to targets." },
   // raises atk of the user
   { id: "power-up-punch", name: "Power Up Punch", type: "Fighting", category: "physical", power: 40, accuracy: 100, pp: 20, priority: 0, target: "opponent", selfBoosts: {"atk":1}, description: "The user attacks targets with a punch that will make its own fist tougher. This boosts the user’s Attack stat for a short time." },
   { id: "body-press", name: "Body Press", type: "Fighting", category: "physical", power: 80, accuracy: 100, pp: 10, priority: 0, target: "opponent", usesDefense: true, description: "The user attacks by slamming its body into the target. The higher the user’s Defense stat, the greater the damage this move deals." },
@@ -241,12 +262,15 @@ const list: M[] = [
   { id: "fire-blast", name: "Fire Blast", type: "Fire", category: "special", power: 110, accuracy: 85, pp: 5, priority: 0, target: "opponent", status: "burn", statusChance: 10, description: "The user attacks with an intense blast of all-consuming fire. This may also leave targets with a burn." },
   // 10% chance to burn
   { id: "flame-wheel", name: "Flame Wheel", type: "Fire", category: "physical", power: 60, accuracy: 100, pp: 25, priority: 0, target: "opponent", status: "burn", statusChance: 10, description: "The user attacks by charging forward while wrapped in flames. This may also leave targets with a burn." },
+  // 50% chance to burn
+  { id: "sacred-fire", name: "Sacred Fire", type: "Fire", category: "physical", power: 100, accuracy: 95, pp: 5, priority: 0, target: "opponent", status: "burn", statusChance: 50, description: "The target is razed with a mystical fire of great intensity. This may also leave the target with a burn." },
   // starts heatwave
   { id: "sunny-day", name: "Sunny Day", type: "Fire", category: "status", power: 0, accuracy: true, pp: 5, priority: 0, target: "field", weather: "heatwave", description: "The user intensifies the sun for five turns, powering up Fire-type attacks. The sunlight also lowers the power of Water-type attacks." },
   // 10% chance to burn
   { id: "heat-wave", name: "Heat Wave", type: "Fire", category: "special", power: 95, accuracy: 90, pp: 10, priority: 0, target: "allOpponents", status: "burn", statusChance: 10, description: "The user attacks by exhaling hot breath. This may also leave targets with a burn." },
   // burn
   { id: "will-o-wisp", name: "Will O Wisp", type: "Fire", category: "status", power: 0, accuracy: 85, pp: 15, priority: 0, target: "opponent", status: "burn", description: "The user shoots a sinister flame to inflict a burn on targets." },
+  { id: "eruption", name: "Eruption", type: "Fire", category: "special", power: 150, accuracy: 100, pp: 5, priority: 0, target: "allOpponents", description: "The user attacks opposing Pokémon with explosive fury. The lower the user’s HP, the lower the move’s power." },
   // high crit ratio in the real games; 10% chance to burn
   { id: "blaze-kick", name: "Blaze Kick", type: "Fire", category: "physical", power: 85, accuracy: 90, pp: 10, priority: 0, target: "opponent", critStage: 1, status: "burn", statusChance: 10, description: "The user attacks with a kick that may also leave targets with a burn. This move has a heightened chance of landing a critical hit." },
   { id: "blast-burn", name: "Blast Burn", type: "Fire", category: "special", power: 150, accuracy: 90, pp: 5, priority: 0, target: "opponent", recharge: true, description: "The user attacks by razing targets with a fiery explosion. The recoil will leave the user unable to move for a short time." },
@@ -257,6 +281,7 @@ const list: M[] = [
   { id: "fire-fang", name: "Fire Fang", type: "Fire", category: "physical", power: 65, accuracy: 95, pp: 15, priority: 0, target: "opponent", description: "The user attacks by biting targets with flame-cloaked fangs. This may also make targets flinch or leave them with a burn." },
   // 30% chance to burn
   { id: "lava-plume", name: "Lava Plume", type: "Fire", category: "special", power: 80, accuracy: 100, pp: 15, priority: 0, target: "allAdjacent", status: "burn", statusChance: 30, description: "The user attacks by unleashing an inferno of scarlet flames across a wide area. This may also leave those hit with a burn." },
+  { id: "magma-storm", name: "Magma Storm", type: "Fire", category: "special", power: 100, accuracy: 75, pp: 5, priority: 0, target: "opponent", description: "The user whips up a fiercely burning firestorm at targets’ feet. Opponents within the storm will take continual damage." },
   { id: "flame-burst", name: "Flame Burst", type: "Fire", category: "special", power: 70, accuracy: 100, pp: 15, priority: 0, target: "opponent", description: "The user attacks the target with a bursting flame. The bursting flame damages Pokémon next to the target as well." },
   // raises spe of the user
   { id: "flame-charge", name: "Flame Charge", type: "Fire", category: "physical", power: 50, accuracy: 100, pp: 20, priority: 0, target: "opponent", selfBoosts: {"spe":1}, description: "The user attacks after cloaking itself in flame. This also increases the user’s movement speed for a short time." },
@@ -265,8 +290,19 @@ const list: M[] = [
   { id: "inferno", name: "Inferno", type: "Fire", category: "special", power: 100, accuracy: 50, pp: 5, priority: 0, target: "opponent", status: "burn", statusChance: 100, description: "The user attacks by engulfing the target in an intense fire. This leaves the target with a burn." },
   { id: "fire-pledge", name: "Fire Pledge", type: "Fire", category: "special", power: 80, accuracy: 100, pp: 10, priority: 0, target: "opponent", description: "A column of fire hits the target. When used with its grass counterpart, this move’s power is boosted and a vast sea of fire appears." },
   { id: "heat-crash", name: "Heat Crash", type: "Fire", category: "physical", power: 60, accuracy: 100, pp: 10, priority: 0, target: "opponent", description: "The user attacks by slamming its burning body into targets. The more the user outweighs the target, the greater this move’s power. (Variable power in the real games; fixed here.)" },
+  // 30% chance to burn
+  { id: "searing-shot", name: "Searing Shot", type: "Fire", category: "special", power: 100, accuracy: 100, pp: 5, priority: 0, target: "allAdjacent", status: "burn", statusChance: 30, description: "The user torches everything around it in an inferno of scarlet flames. This may also leave those it hits with a burn." },
+  // 20% chance to burn
+  { id: "blue-flare", name: "Blue Flare", type: "Fire", category: "special", power: 130, accuracy: 85, pp: 5, priority: 0, target: "opponent", status: "burn", statusChance: 20, description: "The user attacks by engulfing the target in an intense, yet beautiful, blue flame. This may also leave the target with a burn." },
+  // raises spa of the user
+  { id: "fiery-dance", name: "Fiery Dance", type: "Fire", category: "special", power: 80, accuracy: 100, pp: 10, priority: 0, target: "opponent", selfBoosts: {"spa":1}, description: "Cloaked in flames, the user attacks the target by dancing and flapping its wings. This may also boost the user’s Sp. Atk stat." },
+  // raises def, spd, spe of the user
+  { id: "v-create", name: "V Create", type: "Fire", category: "physical", power: 180, accuracy: 95, pp: 5, priority: 0, target: "opponent", selfBoosts: {"def":-1,"spd":-1,"spe":-1}, description: "With a hot flame on its forehead, the user hurls itself at its target. This lowers the user’s Defense, Sp. Def, and Speed stats." },
+  { id: "fusion-flare", name: "Fusion Flare", type: "Fire", category: "special", power: 100, accuracy: 100, pp: 5, priority: 0, target: "opponent", description: "The user brings down a giant flame. This move’s power is boosted when influenced by an enormous lightning bolt." },
   // lowers spa of the target
   { id: "mystical-fire", name: "Mystical Fire", type: "Fire", category: "special", power: 75, accuracy: 100, pp: 10, priority: 0, target: "opponent", boosts: {"spa":-1}, boostChance: 100, description: "The user attacks by breathing a special kind of searing flame. This also lowers targets’ Sp. Atk stats for a short time." },
+  // lowers def of the target
+  { id: "fire-lash", name: "Fire Lash", type: "Fire", category: "physical", power: 80, accuracy: 100, pp: 15, priority: 0, target: "opponent", boosts: {"def":-1}, boostChance: 100, description: "The user strikes the target with a burning lash. This also lowers the target’s Defense stat." },
   { id: "burn-up", name: "Burn Up", type: "Fire", category: "special", power: 130, accuracy: 100, pp: 5, priority: 0, target: "opponent", description: "To inflict massive damage, the user burns itself out. After using this move, the user will no longer be Fire type." },
   { id: "burning-jealousy", name: "Burning Jealousy", type: "Fire", category: "special", power: 70, accuracy: 100, pp: 5, priority: 0, target: "allOpponents", description: "The user attacks with energy from jealousy. This leaves all opposing Pokémon that have had their stats boosted during the turn with a burn." },
   { id: "raging-fury", name: "Raging Fury", type: "Fire", category: "physical", power: 120, accuracy: 100, pp: 10, priority: 0, target: "opponent", description: "The user rampages around spewing flames for two to three turns. The user then becomes confused." },
@@ -295,8 +331,12 @@ const list: M[] = [
   { id: "ice-fang", name: "Ice Fang", type: "Ice", category: "physical", power: 65, accuracy: 95, pp: 15, priority: 0, target: "opponent", description: "The user attacks by biting targets with cold-infused fangs. This may also make targets flinch or leave them frozen." },
   // high crit ratio in the real games
   { id: "frost-breath", name: "Frost Breath", type: "Ice", category: "special", power: 60, accuracy: 90, pp: 10, priority: 0, target: "opponent", critStage: 3, description: "The user attacks by blowing its cold breath on targets. This move always lands a critical hit." },
+  // lowers spe of the target
+  { id: "glaciate", name: "Glaciate", type: "Ice", category: "special", power: 65, accuracy: 95, pp: 10, priority: 0, target: "allOpponents", boosts: {"spe":-1}, boostChance: 100, description: "The user attacks by blowing freezing cold air at opposing Pokémon. This also lowers their Speed stats." },
   { id: "icicle-crash", name: "Icicle Crash", type: "Ice", category: "physical", power: 85, accuracy: 90, pp: 10, priority: 0, target: "opponent", description: "The user attacks by crashing large icicles down upon targets. This may also make targets flinch." },
   { id: "freeze-dry", name: "Freeze Dry", type: "Ice", category: "special", power: 70, accuracy: 100, pp: 20, priority: 0, target: "opponent", description: "The user attacks by rapidly lowering targets’ temperature. This move is super effective on Water-type Pokémon, and it may also leave targets frozen." },
+  // raises spe of the user
+  { id: "ice-hammer", name: "Ice Hammer", type: "Ice", category: "physical", power: 100, accuracy: 90, pp: 10, priority: 0, target: "opponent", selfBoosts: {"spe":-1}, description: "The user attacks by swinging its strong, heavy fist at targets to inflict damage. This also lowers the user’s movement speed for a short time." },
   { id: "triple-axel", name: "Triple Axel", type: "Ice", category: "physical", power: 60, accuracy: 90, pp: 10, priority: 0, target: "opponent", description: "The user attacks with three kicks, one after the other. The range of these attacks grow wider each time the user jumps up to unleash a kick." },
   { id: "ice-spinner", name: "Ice Spinner", type: "Ice", category: "physical", power: 80, accuracy: 100, pp: 15, priority: 0, target: "opponent", description: "The user covers its feet in thin ice and twirls around, slamming into the target. This move’s spinning motion also destroys the terrain." },
 
@@ -310,7 +350,7 @@ const list: M[] = [
   // paralysis
   { id: "thunder-wave", name: "Thunder Wave", type: "Electric", category: "status", power: 0, accuracy: 90, pp: 20, priority: 0, target: "opponent", status: "paralysis", description: "The user launches a weak jolt of electricity to leave targets paralyzed." },
   // 30% chance to paralysis
-  { id: "thunder", name: "Thunder", type: "Electric", category: "special", power: 110, accuracy: 70, pp: 10, priority: 0, target: "opponent", status: "paralysis", statusChance: 30, description: "The user attacks by dropping a wicked thunderbolt. This may also leave targets paralyzed." },
+  { id: "thunder", name: "Thunder", type: "Electric", category: "special", power: 110, accuracy: 70, pp: 10, priority: 0, target: "opponent", status: "paralysis", statusChance: 30, chargeHit: ["air"], description: "The user attacks by dropping a wicked thunderbolt. This may also leave targets paralyzed." },
   // 100% chance to paralysis
   { id: "zap-cannon", name: "Zap Cannon", type: "Electric", category: "special", power: 120, accuracy: 50, pp: 5, priority: 0, target: "opponent", status: "paralysis", statusChance: 100, description: "The user attacks by firing an electric blast like a cannon. This also leaves targets paralyzed without fail." },
   // 30% chance to paralysis
@@ -331,37 +371,50 @@ const list: M[] = [
   { id: "electroweb", name: "Electroweb", type: "Electric", category: "special", power: 55, accuracy: 95, pp: 15, priority: 0, target: "allOpponents", boosts: {"spe":-1}, boostChance: 100, description: "The user attacks by catching targets in an electrified net. This also makes targets move more slowly for a short time." },
   // recoil 25%
   { id: "wild-charge", name: "Wild Charge", type: "Electric", category: "physical", power: 90, accuracy: 100, pp: 15, priority: 0, target: "opponent", recoil: 0.25, description: "The user attacks by charging forward while cloaked in electricity. The user will also take some damage." },
+  // 20% chance to paralysis
+  { id: "bolt-strike", name: "Bolt Strike", type: "Electric", category: "physical", power: 130, accuracy: 85, pp: 5, priority: 0, target: "opponent", status: "paralysis", statusChance: 20, description: "The user surrounds itself with a great amount of electricity and charges the target. This may also leave the target with paralysis." },
+  { id: "fusion-bolt", name: "Fusion Bolt", type: "Electric", category: "physical", power: 100, accuracy: 100, pp: 5, priority: 0, target: "opponent", description: "The user throws down a giant lightning bolt. This move’s power is boosted when influenced by an enormous flame." },
+  // drains 50% of damage dealt
+  { id: "parabolic-charge", name: "Parabolic Charge", type: "Electric", category: "special", power: 65, accuracy: 100, pp: 20, priority: 0, target: "allAdjacent", drain: 0.5, description: "The user attacks by unleashing a wave of electricity. The user’s HP will be restored by a portion of the damage dealt." },
   // lowers spa of the target
   { id: "eerie-impulse", name: "Eerie Impulse", type: "Electric", category: "status", power: 0, accuracy: 100, pp: 15, priority: 0, target: "opponent", boosts: {"spa":-2}, boostChance: 100, description: "The user generates an eerie impulse from its body, which lowers targets’ Sp. Atk stats for a while." },
   // 100% chance to paralysis
   { id: "nuzzle", name: "Nuzzle", type: "Electric", category: "physical", power: 20, accuracy: 100, pp: 20, priority: 0, target: "opponent", status: "paralysis", statusChance: 100, description: "The user attacks by nuzzling targets with its electrified cheeks. This leaves targets paralyzed." },
   { id: "rising-voltage", name: "Rising Voltage", type: "Electric", category: "special", power: 70, accuracy: 100, pp: 20, priority: 0, target: "opponent", description: "The user attacks with electricity rising from the ground. This move’s power is doubled if the target is on Electric Terrain." },
+  { id: "wildbolt-storm", name: "Wildbolt Storm", type: "Electric", category: "special", power: 100, accuracy: 80, pp: 10, priority: 0, target: "allOpponents", description: "The user summons a thunderous tempest and savagely attacks with lightning and wind. This may also leave opposing Pokémon with paralysis." },
   { id: "supercell-slam", name: "Supercell Slam", type: "Electric", category: "physical", power: 100, accuracy: 95, pp: 15, priority: 0, target: "opponent", description: "The user electrifies its body and drops onto the target to inflict damage. If this move misses, the user takes damage instead." },
 
   // Flying
-  { id: "gust", name: "Gust", type: "Flying", category: "special", power: 40, accuracy: 100, pp: 35, priority: 0, target: "opponent", description: "The user attacks by using its wings to whip up a gust of wind to launch at targets." },
+  { id: "gust", name: "Gust", type: "Flying", category: "special", power: 40, accuracy: 100, pp: 35, priority: 0, target: "opponent", chargeHit: ["air"], chargeHitDouble: true, description: "The user attacks by using its wings to whip up a gust of wind to launch at targets." },
   { id: "wing-attack", name: "Wing Attack", type: "Flying", category: "physical", power: 60, accuracy: 100, pp: 35, priority: 0, target: "opponent", description: "The user attacks by spreading its imposing wings wide and slamming them into targets." },
-  { id: "fly", name: "Fly", type: "Flying", category: "physical", power: 90, accuracy: 95, pp: 15, priority: 0, target: "opponent", charge: true, description: "The user attacks by disappearing high into the sky for a short time, then swooping back down." },
+  { id: "fly", name: "Fly", type: "Flying", category: "physical", power: 90, accuracy: 95, pp: 15, priority: 0, target: "opponent", charge: true, chargeState: "air", description: "The user attacks by disappearing high into the sky for a short time, then swooping back down." },
   { id: "peck", name: "Peck", type: "Flying", category: "physical", power: 35, accuracy: 100, pp: 35, priority: 0, target: "opponent", description: "The user attacks by jabbing targets with a sharply pointed beak or horn." },
   { id: "drill-peck", name: "Drill Peck", type: "Flying", category: "physical", power: 80, accuracy: 100, pp: 20, priority: 0, target: "opponent", description: "A corkscrewing attack that strikes the target with a sharp beak acting as a drill." },
-  { id: "sky-attack", name: "Sky Attack", type: "Flying", category: "physical", power: 140, accuracy: 90, pp: 5, priority: 0, target: "opponent", charge: true, description: "The user attacks with a powered-up dive. This move has a heightened chance of landing a critical hit and may also make targets flinch, but it takes some time to carry out." },
+  { id: "sky-attack", name: "Sky Attack", type: "Flying", category: "physical", power: 140, accuracy: 90, pp: 5, priority: 0, target: "opponent", charge: true, chargeState: "air", description: "The user attacks with a powered-up dive. This move has a heightened chance of landing a critical hit and may also make targets flinch, but it takes some time to carry out." },
+  // high crit ratio in the real games
+  { id: "aeroblast", name: "Aeroblast", type: "Flying", category: "special", power: 100, accuracy: 95, pp: 5, priority: 0, target: "opponent", critStage: 1, description: "A vortex of air is shot at the target to inflict damage. This move has a heightened chance of landing a critical hit." },
   // lowers atk of the target
   { id: "feather-dance", name: "Feather Dance", type: "Flying", category: "status", power: 0, accuracy: 100, pp: 15, priority: 0, target: "opponent", boosts: {"atk":-2}, boostChance: 100, description: "The user buries targets in a mass of down, which lowers targets’ Attack stats for a while." },
   // high crit ratio in the real games
   { id: "air-cutter", name: "Air Cutter", type: "Flying", category: "special", power: 60, accuracy: 95, pp: 25, priority: 0, target: "allOpponents", critStage: 1, description: "The user launches razor-like wind to slash opposing Pokémon. This move has a heightened chance of landing a critical hit." },
   { id: "aerial-ace", name: "Aerial Ace", type: "Flying", category: "physical", power: 60, accuracy: true, pp: 20, priority: 0, target: "opponent", description: "The user attacks by confounding targets with swift movements before slashing." },
-  { id: "bounce", name: "Bounce", type: "Flying", category: "physical", power: 85, accuracy: 85, pp: 5, priority: 0, target: "opponent", charge: true, description: "The user attacks by bouncing up and disappearing into the sky for a short time, then dropping down onto targets. This may also leave targets paralyzed." },
+  // 30% chance to paralysis
+  { id: "bounce", name: "Bounce", type: "Flying", category: "physical", power: 85, accuracy: 85, pp: 5, priority: 0, target: "opponent", status: "paralysis", statusChance: 30, charge: true, chargeState: "air", description: "The user attacks by bouncing up and disappearing into the sky for a short time, then dropping down onto targets. This may also leave targets paralyzed." },
   // heals 50% max HP
   { id: "roost", name: "Roost", type: "Flying", category: "status", power: 0, accuracy: true, pp: 5, priority: 0, target: "self", heal: 0.5, description: "The user lands and rests its body. This move restores the user’s HP by up to half its max HP." },
   { id: "pluck", name: "Pluck", type: "Flying", category: "physical", power: 60, accuracy: 100, pp: 20, priority: 0, target: "opponent", description: "The user attacks by pecking the target. If the target is holding a Berry, the user eats it and gains its effect. (Eats the target's Berry in the real games; a plain hit here.)" },
   { id: "air-slash", name: "Air Slash", type: "Flying", category: "special", power: 75, accuracy: 95, pp: 15, priority: 0, target: "opponent", description: "The user attacks with a blade of air that slices even the sky. This may also make targets flinch." },
   // recoil 33%
   { id: "brave-bird", name: "Brave Bird", type: "Flying", category: "physical", power: 120, accuracy: 100, pp: 15, priority: 0, target: "opponent", recoil: 0.3333333333333333, description: "The user attacks by tucking its wings and charging at targets from a low altitude. The user will also take some damage." },
+  // lowers accuracy of the target
+  { id: "chatter", name: "Chatter", type: "Flying", category: "special", power: 65, accuracy: 100, pp: 20, priority: 0, target: "opponent", boosts: {"accuracy":-1}, boostChance: 100, description: "The user attacks the target with sound waves of deafening chatter. This confuses the target. (Confuses in the real games; approximated as lowering accuracy.)" },
   { id: "sky-drop", name: "Sky Drop", type: "Flying", category: "physical", power: 60, accuracy: 100, pp: 10, priority: 0, target: "opponent", description: "The user takes the target into the sky, then drops it during the next turn. The target cannot attack while in the sky." },
   { id: "acrobatics", name: "Acrobatics", type: "Flying", category: "physical", power: 55, accuracy: 100, pp: 15, priority: 0, target: "opponent", description: "The user nimbly strikes the target. This attack does massive damage if the user isn’t holding an item." },
-  // 30% chance to lowers accuracy of the target
-  { id: "hurricane", name: "Hurricane", type: "Flying", category: "special", power: 110, accuracy: 70, pp: 10, priority: 0, target: "opponent", boosts: {"accuracy":-1}, boostChance: 30, description: "The user attacks by wrapping targets in a fierce wind. This may also leave targets confused. (Confuses in the real games; approximated as lowering accuracy.)" },
+  { id: "hurricane", name: "Hurricane", type: "Flying", category: "special", power: 110, accuracy: 70, pp: 10, priority: 0, target: "opponent", chargeHit: ["air"], description: "The user attacks by wrapping targets in a fierce wind. This may also leave targets confused." },
+  // raises def, spd of the user
+  { id: "dragon-ascent", name: "Dragon Ascent", type: "Flying", category: "physical", power: 120, accuracy: 100, pp: 5, priority: 0, target: "opponent", selfBoosts: {"def":-1,"spd":-1}, description: "The user attacks targets by dropping out of the sky at high speed. This also lowers the user’s Defense and Sp. Def stats for a short time." },
   { id: "dual-wingbeat", name: "Dual Wingbeat", type: "Flying", category: "physical", power: 80, accuracy: 90, pp: 10, priority: 0, target: "opponent", description: "The user attacks by slamming targets with its wings to deal two strikes, one after the other." },
+  { id: "bleakwind-storm", name: "Bleakwind Storm", type: "Flying", category: "special", power: 100, accuracy: 80, pp: 10, priority: 0, target: "allOpponents", description: "The user attacks with savagely cold winds that cause both body and spirit to tremble. This may also lower the Speed stats of opposing Pokémon." },
 
   // Grass
   { id: "vine-whip", name: "Vine Whip", type: "Grass", category: "physical", power: 45, accuracy: 100, pp: 25, priority: 0, target: "opponent", description: "The user attacks by striking targets with slender, whiplike vines." },
@@ -379,10 +432,13 @@ const list: M[] = [
   { id: "petal-dance", name: "Petal Dance", type: "Grass", category: "special", power: 120, accuracy: 100, pp: 10, priority: 0, target: "opponent", description: "The user attacks by scattering petals in three waves, one after another. The user then becomes confused." },
   // sleep
   { id: "spore", name: "Spore", type: "Grass", category: "status", power: 0, accuracy: 100, pp: 15, priority: 0, target: "opponent", status: "sleep", description: "The user scatters bursts of sleep-inducing spores around itself to make targets drowsy." },
+  // lowers spe of the target
+  { id: "cotton-spore", name: "Cotton Spore", type: "Grass", category: "status", power: 0, accuracy: 100, pp: 40, priority: 0, target: "allOpponents", boosts: {"spe":-2}, boostChance: 100, description: "The user releases cotton-like spores that cling to opposing Pokémon. This harshly lowers their Speed stats." },
   // drains 50% of damage dealt
   { id: "giga-drain", name: "Giga Drain", type: "Grass", category: "special", power: 75, accuracy: 100, pp: 10, priority: 0, target: "opponent", drain: 0.5, description: "The user attacks by draining targets of their nutrients. The user’s HP will be restored by a portion of the damage dealt." },
   // heals 50% max HP
   { id: "synthesis", name: "Synthesis", type: "Grass", category: "status", power: 0, accuracy: true, pp: 5, priority: 0, target: "self", heal: 0.5, description: "The user restores some HP by producing energy through photosynthesis. (Heals more in certain weather in the real games; fixed here.)" },
+  { id: "needle-arm", name: "Needle Arm", type: "Grass", category: "physical", power: 60, accuracy: 100, pp: 15, priority: 0, target: "opponent", description: "The user attacks by wildly swinging its thorny arms. This may also make the target flinch." },
   // sleep
   { id: "grass-whistle", name: "Grass Whistle", type: "Grass", category: "status", power: 0, accuracy: 55, pp: 15, priority: 0, target: "opponent", status: "sleep", description: "The user plays a pleasant melody that lulls the target into a deep sleep." },
   { id: "bullet-seed", name: "Bullet Seed", type: "Grass", category: "physical", power: 75, accuracy: 100, pp: 30, priority: 0, target: "opponent", description: "The user attacks by forcefully shooting out five seeds, one after the other." },
@@ -399,26 +455,35 @@ const list: M[] = [
   { id: "grass-knot", name: "Grass Knot", type: "Grass", category: "special", power: 60, accuracy: 100, pp: 20, priority: 0, target: "opponent", description: "The user snares the target with grass and trips it. The heavier the target, the greater the move’s power. (Variable power in the real games; fixed here.)" },
   // recoil 33%
   { id: "wood-hammer", name: "Wood Hammer", type: "Grass", category: "physical", power: 120, accuracy: 100, pp: 15, priority: 0, target: "opponent", recoil: 0.3333333333333333, description: "The user attacks by slamming into targets with its rugged body. The user will also take some damage." },
+  // 40% chance to lowers spd of the target
+  { id: "seed-flare", name: "Seed Flare", type: "Grass", category: "special", power: 120, accuracy: 85, pp: 5, priority: 0, target: "opponent", boosts: {"spd":-2}, boostChance: 40, description: "The user emits a shock wave from its body to attack the target. This may also harshly lower the target’s Sp. Def stat." },
   { id: "grass-pledge", name: "Grass Pledge", type: "Grass", category: "special", power: 80, accuracy: 100, pp: 10, priority: 0, target: "opponent", description: "A column of grass hits the target. When used with its water counterpart, this move’s power is boosted and a vast swamp appears." },
+  // drains 50% of damage dealt
+  { id: "horn-leech", name: "Horn Leech", type: "Grass", category: "physical", power: 75, accuracy: 100, pp: 10, priority: 0, target: "opponent", drain: 0.5, description: "The user attacks by using its horns to drain targets of their energy. The user’s HP will be restored by a portion of the damage dealt." },
   // 50% chance to lowers accuracy of the target
   { id: "leaf-tornado", name: "Leaf Tornado", type: "Grass", category: "special", power: 65, accuracy: 90, pp: 10, priority: 0, target: "opponent", boosts: {"accuracy":-1}, boostChance: 50, description: "The user attacks its target by encircling it in sharp leaves. This attack may also lower the target’s accuracy." },
+  // raises def of the user
+  { id: "cotton-guard", name: "Cotton Guard", type: "Grass", category: "status", power: 0, accuracy: true, pp: 10, priority: 0, target: "self", selfBoosts: {"def":3}, description: "The user boosts its Defense stat for a long while by wrapping its body in soft cotton." },
   { id: "petal-blizzard", name: "Petal Blizzard", type: "Grass", category: "physical", power: 90, accuracy: 100, pp: 15, priority: 0, target: "allAdjacent", description: "The user stirs up a violent petal blizzard and damages everything around it." },
+  // protect
+  { id: "spiky-shield", name: "Spiky Shield", type: "Grass", category: "status", power: 0, accuracy: true, pp: 10, priority: 4, target: "self", protect: true, description: "The user prevents incoming attacks from landing while also dealing damage to any attackers that make direct contact. (Also damages contact attackers in the real games; not modeled here.)" },
   { id: "solar-blade", name: "Solar Blade", type: "Grass", category: "physical", power: 125, accuracy: 100, pp: 10, priority: 0, target: "opponent", charge: true, description: "The user attacks by gathering a great deal of light, then funneling it into a huge blade to swing at its targets. This move takes some time to carry out." },
+  { id: "leafage", name: "Leafage", type: "Grass", category: "physical", power: 40, accuracy: 100, pp: 40, priority: 0, target: "opponent", description: "The user attacks by pelting targets with leaves." },
   { id: "grassy-glide", name: "Grassy Glide", type: "Grass", category: "physical", power: 55, accuracy: 100, pp: 20, priority: 0, target: "opponent", description: "Gliding on the ground, the user attacks the target. This move always goes first on Grassy Terrain." },
   { id: "trailblaze", name: "Trailblaze", type: "Grass", category: "physical", power: 50, accuracy: 100, pp: 20, priority: 0, target: "opponent", description: "The user attacks suddenly as if leaping out from tall grass. The user’s nimble footwork also increases its movement speed for a short time." },
 
   // Ground
   // lowers accuracy of the target
   { id: "sand-attack", name: "Sand Attack", type: "Ground", category: "status", power: 0, accuracy: 100, pp: 15, priority: 0, target: "opponent", boosts: {"accuracy":-1}, boostChance: 100, description: "Sand is hurled in the target’s face, lowering the target’s accuracy." },
-  { id: "earthquake", name: "Earthquake", type: "Ground", category: "physical", power: 100, accuracy: 100, pp: 10, priority: 0, target: "allAdjacent", description: "The user attacks by setting off an earthquake that strikes a wide area." },
+  { id: "earthquake", name: "Earthquake", type: "Ground", category: "physical", power: 100, accuracy: 100, pp: 10, priority: 0, target: "allAdjacent", chargeHit: ["ground"], chargeHitDouble: true, description: "The user attacks by setting off an earthquake that strikes a wide area." },
   { id: "fissure", name: "Fissure", type: "Ground", category: "physical", power: 150, accuracy: 30, pp: 5, priority: 0, target: "opponent", description: "The user attacks by opening up a large fissure in the ground and dropping targets in. This move takes a great deal of time to carry out. (One-hit KO in the real games; approximated as a very strong…" },
-  { id: "dig", name: "Dig", type: "Ground", category: "physical", power: 80, accuracy: 100, pp: 10, priority: 0, target: "opponent", charge: true, description: "The user attacks by disappearing underground for a short time, then surfacing to strike targets." },
+  { id: "dig", name: "Dig", type: "Ground", category: "physical", power: 80, accuracy: 100, pp: 10, priority: 0, target: "opponent", charge: true, chargeState: "ground", description: "The user attacks by disappearing underground for a short time, then surfacing to strike targets." },
   { id: "bone-club", name: "Bone Club", type: "Ground", category: "physical", power: 65, accuracy: 85, pp: 20, priority: 0, target: "opponent", description: "The user clubs the target with a bone. This may also make the target flinch." },
   { id: "bonemerang", name: "Bonemerang", type: "Ground", category: "physical", power: 100, accuracy: 90, pp: 10, priority: 0, target: "opponent", description: "The user attacks by throwing the bone it holds two times, one after the other. (Hits twice in the real games; used as a single hit here.)" },
   // lowers accuracy of the target
   { id: "mud-slap", name: "Mud Slap", type: "Ground", category: "special", power: 20, accuracy: 100, pp: 10, priority: 0, target: "opponent", boosts: {"accuracy":-1}, boostChance: 100, description: "The user hurls mud in the target’s face to inflict damage and lower its accuracy." },
   { id: "bone-rush", name: "Bone Rush", type: "Ground", category: "physical", power: 75, accuracy: 90, pp: 10, priority: 0, target: "opponent", description: "The user attacks by striking the target with a hard bone. This move hits two to five times in a row." },
-  { id: "magnitude", name: "Magnitude", type: "Ground", category: "physical", power: 60, accuracy: 100, pp: 30, priority: 0, target: "allAdjacent", description: "The user attacks everything around it with a ground-shaking quake. Its power varies. (Variable power in the real games; fixed here.)" },
+  { id: "magnitude", name: "Magnitude", type: "Ground", category: "physical", power: 60, accuracy: 100, pp: 30, priority: 0, target: "allAdjacent", chargeHit: ["ground"], chargeHitDouble: true, description: "The user attacks everything around it with a ground-shaking quake. Its power varies. (Variable power in the real games; fixed here.)" },
   { id: "sand-tomb", name: "Sand Tomb", type: "Ground", category: "physical", power: 35, accuracy: 85, pp: 15, priority: 0, target: "opponent", description: "The user summons a raging sandstorm to surround targets. Opponents within the sandstorm will take continual damage." },
   // lowers spe of the target
   { id: "mud-shot", name: "Mud Shot", type: "Ground", category: "special", power: 55, accuracy: 95, pp: 15, priority: 0, target: "opponent", boosts: {"spe":-1}, boostChance: 100, description: "The user attacks by hurling a blob of mud at targets. This also makes targets move more slowly for a short time." },
@@ -430,10 +495,13 @@ const list: M[] = [
   { id: "bulldoze", name: "Bulldoze", type: "Ground", category: "physical", power: 60, accuracy: 100, pp: 20, priority: 0, target: "allAdjacent", boosts: {"spe":-1}, boostChance: 100, description: "The user attacks targets by stomping on the ground. This also makes targets move more slowly for a short time." },
   // high crit ratio in the real games
   { id: "drill-run", name: "Drill Run", type: "Ground", category: "physical", power: 80, accuracy: 95, pp: 10, priority: 0, target: "opponent", critStage: 1, description: "The user attacks by crashing into targets while rotating like a drill. This move has a heightened chance of landing a critical hit." },
+  { id: "precipice-blades", name: "Precipice Blades", type: "Ground", category: "physical", power: 120, accuracy: 85, pp: 10, priority: 0, target: "allOpponents", description: "The user attacks targets by manifesting the power of the land into blades." },
   { id: "high-horsepower", name: "High Horsepower", type: "Ground", category: "physical", power: 95, accuracy: 95, pp: 10, priority: 0, target: "opponent", description: "The user fiercely attacks the target using its entire body." },
   { id: "stomping-tantrum", name: "Stomping Tantrum", type: "Ground", category: "physical", power: 75, accuracy: 100, pp: 10, priority: 0, target: "opponent", description: "Driven by frustration, the user attacks the target. This move’s power is doubled if the user’s previous move failed." },
   // 30% chance to burn
   { id: "scorching-sands", name: "Scorching Sands", type: "Ground", category: "special", power: 70, accuracy: 100, pp: 10, priority: 0, target: "opponent", status: "burn", statusChance: 30, description: "The user attacks by throwing scorching sand at targets. This may also leave targets with a burn." },
+  { id: "headlong-rush", name: "Headlong Rush", type: "Ground", category: "physical", power: 120, accuracy: 100, pp: 5, priority: 0, target: "opponent", description: "The user smashes into the target in a full-body tackle. This also lowers the user’s Defense and Sp. Def stats." },
+  { id: "sandsear-storm", name: "Sandsear Storm", type: "Ground", category: "special", power: 100, accuracy: 80, pp: 10, priority: 0, target: "allOpponents", description: "The user attacks by wrapping opposing Pokémon in fierce winds and searingly hot sand. This may also leave them with a burn." },
 
   // Poison
   // 30% chance to poison
@@ -474,6 +542,8 @@ const list: M[] = [
   { id: "clear-smog", name: "Clear Smog", type: "Poison", category: "special", power: 50, accuracy: true, pp: 15, priority: 0, target: "opponent", description: "The user attacks the target by throwing a clump of special mud. All stat changes are eliminated." },
   { id: "belch", name: "Belch", type: "Poison", category: "special", power: 120, accuracy: 90, pp: 10, priority: 0, target: "opponent", description: "The user lets out a damaging belch at the target. The user must eat a held Berry to use this move." },
   { id: "corrosive-gas", name: "Corrosive Gas", type: "Poison", category: "status", power: 0, accuracy: 100, pp: 40, priority: 0, target: "allAdjacent", description: "The user surrounds everything around it with highly acidic gas and melts away items they hold." },
+  { id: "barb-barrage", name: "Barb Barrage", type: "Poison", category: "physical", power: 60, accuracy: 100, pp: 10, priority: 0, target: "opponent", description: "The user attacks by launching countless toxic barbs, which may also poison targets. This move’s power is doubled if a target is already poisoned." },
+  { id: "mortal-spin", name: "Mortal Spin", type: "Poison", category: "physical", power: 30, accuracy: 100, pp: 15, priority: 0, target: "allOpponents", description: "The user attacks by spinning about. This leaves targets poisoned and also increases the user’s movement speed for a short time." },
 
   // Bug
   // 20% chance to poison
@@ -485,6 +555,8 @@ const list: M[] = [
   { id: "leech-life", name: "Leech Life", type: "Bug", category: "physical", power: 80, accuracy: 100, pp: 10, priority: 0, target: "opponent", drain: 0.5, description: "The user attacks by draining targets of their blood. The user’s HP will be restored by a portion of the damage dealt." },
   { id: "fury-cutter", name: "Fury Cutter", type: "Bug", category: "physical", power: 40, accuracy: 95, pp: 20, priority: 0, target: "opponent", description: "The user attacks by slashing the target with scythes, claws, or the like. This attack becomes more powerful if it hits in succession." },
   { id: "megahorn", name: "Megahorn", type: "Bug", category: "physical", power: 120, accuracy: 85, pp: 10, priority: 0, target: "opponent", description: "The user attacks with a tough and impressive horn, ramming into targets with all-out force." },
+  // raises spa of the user
+  { id: "tail-glow", name: "Tail Glow", type: "Bug", category: "status", power: 0, accuracy: true, pp: 20, priority: 0, target: "self", selfBoosts: {"spa":3}, description: "The user stares at flashing lights to focus its mind, drastically boosting its Sp. Atk stat." },
   // raises atk, def, spa, spd, spe of the user
   { id: "silver-wind", name: "Silver Wind", type: "Bug", category: "special", power: 60, accuracy: 100, pp: 5, priority: 0, target: "opponent", selfBoosts: {"atk":1,"def":1,"spa":1,"spd":1,"spe":1}, description: "The user attacks targets by scattering powdery scales on the wind. This may also boost all the user’s stats at once." },
   // 10% chance to lowers accuracy of the target
@@ -494,6 +566,12 @@ const list: M[] = [
   // 10% chance to lowers spd of the target
   { id: "bug-buzz", name: "Bug Buzz", type: "Bug", category: "special", power: 90, accuracy: 100, pp: 10, priority: 0, target: "opponent", boosts: {"spd":-1}, boostChance: 10, description: "The user attacks with damaging sound waves created by vibration. This may also lower targets’ Sp. Def stats." },
   { id: "bug-bite", name: "Bug Bite", type: "Bug", category: "physical", power: 60, accuracy: 100, pp: 20, priority: 0, target: "opponent", description: "The user attacks by biting the target. If the target is holding a Berry, the user eats it and gains its effect. (Eats the target's Berry in the real games; a plain hit here.)" },
+  // high crit ratio in the real games
+  { id: "attack-order", name: "Attack Order", type: "Bug", category: "physical", power: 90, accuracy: 100, pp: 15, priority: 0, target: "opponent", critStage: 1, description: "The user calls out its underlings to pummel the target. This move has a heightened chance of landing a critical hit." },
+  // raises def, spd of the user
+  { id: "defend-order", name: "Defend Order", type: "Bug", category: "status", power: 0, accuracy: true, pp: 10, priority: 0, target: "self", selfBoosts: {"def":1,"spd":1}, description: "The user calls out its underlings to shield its body, boosting its Defense and Sp. Def stats." },
+  // heals 50% max HP
+  { id: "heal-order", name: "Heal Order", type: "Bug", category: "status", power: 0, accuracy: true, pp: 10, priority: 0, target: "self", heal: 0.5, description: "The user calls out its underlings to heal it. The user regains up to half of its max HP." },
   // raises spa, spd, spe of the user
   { id: "quiver-dance", name: "Quiver Dance", type: "Bug", category: "status", power: 0, accuracy: true, pp: 20, priority: 0, target: "self", selfBoosts: {"spa":1,"spd":1,"spe":1}, description: "The user lightly performs a beautiful, mystic dance. This boosts the user’s Sp. Atk, Sp. Def, and Speed stats." },
   // lowers spa of the target
@@ -531,9 +609,13 @@ const list: M[] = [
   { id: "night-slash", name: "Night Slash", type: "Dark", category: "physical", power: 70, accuracy: 100, pp: 15, priority: 0, target: "opponent", critStage: 1, description: "The user attacks by slashing the instant an opportunity arises. This move has a heightened chance of landing a critical hit." },
   // raises spa of the user
   { id: "nasty-plot", name: "Nasty Plot", type: "Dark", category: "status", power: 0, accuracy: true, pp: 20, priority: 0, target: "self", selfBoosts: {"spa":2}, description: "The user boosts its Sp. Atk stat for a while by thinking bad thoughts to stimulate its brain." },
+  // sleep
+  { id: "dark-void", name: "Dark Void", type: "Dark", category: "status", power: 0, accuracy: 50, pp: 10, priority: 0, target: "allOpponents", status: "sleep", description: "The user inflicts drowsiness through total darkness. This deals extra damage to already drowsy targets. The user’s HP will be restored by a portion of the damage dealt." },
   // raises atk, accuracy of the user
   { id: "hone-claws", name: "Hone Claws", type: "Dark", category: "status", power: 0, accuracy: true, pp: 15, priority: 0, target: "self", selfBoosts: {"atk":1,"accuracy":1}, description: "The user sharpens its claws to boost its Attack stat and accuracy." },
   { id: "foul-play", name: "Foul Play", type: "Dark", category: "physical", power: 95, accuracy: 100, pp: 15, priority: 0, target: "opponent", description: "The user turns the target’s strength against it. The higher the target’s Attack stat, the greater the damage this move inflicts. (Uses the target's Attack in the real games; a normal hit here.)" },
+  // 40% chance to lowers accuracy of the target
+  { id: "night-daze", name: "Night Daze", type: "Dark", category: "special", power: 85, accuracy: 95, pp: 10, priority: 0, target: "opponent", boosts: {"accuracy":-1}, boostChance: 40, description: "The user looses a pitch-black shock wave at the target to inflict damage. This may also lower the target’s accuracy." },
   // lowers spa of the target
   { id: "snarl", name: "Snarl", type: "Dark", category: "special", power: 55, accuracy: 95, pp: 15, priority: 0, target: "allOpponents", boosts: {"spa":-1}, boostChance: 100, description: "The user snarls incessantly at targets to lower their Sp. Atk stats for a short time." },
   { id: "darkest-lariat", name: "Darkest Lariat", type: "Dark", category: "physical", power: 85, accuracy: 100, pp: 10, priority: 0, target: "opponent", ignoreStages: true, description: "The user swings both arms and hits the target. The target’s stat changes don’t affect the damage inflicted by this move. (Ignores stat changes in the real games; implemented here.)" },
@@ -541,11 +623,12 @@ const list: M[] = [
   { id: "power-trip", name: "Power Trip", type: "Dark", category: "physical", power: 20, accuracy: 100, pp: 10, priority: 0, target: "opponent", description: "The user boasts its strength and attacks the target. The more the user’s stats are boosted, the greater the move’s power." },
   { id: "brutal-swing", name: "Brutal Swing", type: "Dark", category: "physical", power: 60, accuracy: 100, pp: 20, priority: 0, target: "allAdjacent", description: "The user attacks everything nearby by swinging about violently." },
   { id: "lash-out", name: "Lash Out", type: "Dark", category: "physical", power: 75, accuracy: 100, pp: 5, priority: 0, target: "opponent", description: "The user lashes out to vent its frustration toward the target. This move’s power is doubled if the user’s stats were lowered during this turn." },
+  { id: "comeuppance", name: "Comeuppance", type: "Dark", category: "physical", power: 1, accuracy: 100, pp: 10, priority: 0, target: "opponent", description: "The user retaliates with much greater force against the opponent that last inflicted damage on it." },
 
   // Water
   { id: "water-gun", name: "Water Gun", type: "Water", category: "special", power: 40, accuracy: 100, pp: 25, priority: 0, target: "opponent", description: "The user attacks by blasting targets with a forceful shot of water." },
   { id: "hydro-pump", name: "Hydro Pump", type: "Water", category: "special", power: 110, accuracy: 80, pp: 5, priority: 0, target: "opponent", description: "The user attacks by blasting targets with a huge volume of water launched under great pressure." },
-  { id: "surf", name: "Surf", type: "Water", category: "special", power: 90, accuracy: 100, pp: 15, priority: 0, target: "allAdjacent", description: "The user attacks by swamping a wide area with a giant wave." },
+  { id: "surf", name: "Surf", type: "Water", category: "special", power: 90, accuracy: 100, pp: 15, priority: 0, target: "allAdjacent", chargeHit: ["water"], chargeHitDouble: true, description: "The user attacks by swamping a wide area with a giant wave." },
   // 10% chance to lowers spe of the target
   { id: "bubble-beam", name: "Bubble Beam", type: "Water", category: "special", power: 65, accuracy: 100, pp: 20, priority: 0, target: "opponent", boosts: {"spe":-1}, boostChance: 10, description: "The user attacks by shooting out a blast of bubbles. This may also make targets move more slowly." },
   // raises def of the user
@@ -560,8 +643,8 @@ const list: M[] = [
   { id: "octazooka", name: "Octazooka", type: "Water", category: "special", power: 65, accuracy: 85, pp: 10, priority: 0, target: "opponent", boosts: {"accuracy":-1}, boostChance: 50, description: "The user attacks by spraying ink in the target’s face or eyes. This may also lower the target’s accuracy." },
   // starts downpour
   { id: "rain-dance", name: "Rain Dance", type: "Water", category: "status", power: 0, accuracy: true, pp: 5, priority: 0, target: "field", weather: "downpour", description: "The user summons a heavy rain that falls for five turns, powering up Water-type attacks. The rain also lowers the power of Fire-type attacks." },
-  { id: "whirlpool", name: "Whirlpool", type: "Water", category: "special", power: 35, accuracy: 85, pp: 15, priority: 0, target: "opponent", description: "The user summons a violent, swirling whirlpool to surround targets. Opponents within the whirlpool will take continual damage." },
-  { id: "dive", name: "Dive", type: "Water", category: "physical", power: 80, accuracy: 100, pp: 10, priority: 0, target: "opponent", charge: true, description: "The user dives on the first turn, then floats up and attacks on the next turn." },
+  { id: "whirlpool", name: "Whirlpool", type: "Water", category: "special", power: 35, accuracy: 85, pp: 15, priority: 0, target: "opponent", chargeHit: ["water"], description: "The user summons a violent, swirling whirlpool to surround targets. Opponents within the whirlpool will take continual damage." },
+  { id: "dive", name: "Dive", type: "Water", category: "physical", power: 80, accuracy: 100, pp: 10, priority: 0, target: "opponent", charge: true, chargeState: "water", description: "The user dives on the first turn, then floats up and attacks on the next turn." },
   { id: "hydro-cannon", name: "Hydro Cannon", type: "Water", category: "special", power: 150, accuracy: 90, pp: 5, priority: 0, target: "opponent", recharge: true, description: "The user attacks by hitting targets with a cannon blast of water. The recoil will leave the user unable to move for a short time." },
   { id: "water-spout", name: "Water Spout", type: "Water", category: "special", power: 150, accuracy: 100, pp: 5, priority: 0, target: "allOpponents", description: "The user spouts water to damage opposing Pokémon. The lower the user’s HP, the lower the move’s power." },
   // 30% chance to lowers accuracy of the target
@@ -576,12 +659,15 @@ const list: M[] = [
   { id: "water-pledge", name: "Water Pledge", type: "Water", category: "special", power: 80, accuracy: 100, pp: 10, priority: 0, target: "opponent", description: "A column of water hits the target. When used with its fire counterpart, this move’s power is boosted and a rainbow appears." },
   // 50% chance to lowers def of the target
   { id: "razor-shell", name: "Razor Shell", type: "Water", category: "physical", power: 75, accuracy: 95, pp: 10, priority: 0, target: "opponent", boosts: {"def":-1}, boostChance: 50, description: "The user cuts the target with sharp shells to inflict damage. This may also lower the target’s Defense stat." },
+  { id: "water-shuriken", name: "Water Shuriken", type: "Water", category: "special", power: 45, accuracy: 100, pp: 20, priority: 1, target: "opponent", description: "The user attacks with five throwing stars formed from mucus, launched one after the other." },
+  { id: "origin-pulse", name: "Origin Pulse", type: "Water", category: "special", power: 110, accuracy: 85, pp: 10, priority: 0, target: "allOpponents", description: "The user attacks targets with countless beams of light that glow a bluish white." },
   { id: "sparkling-aria", name: "Sparkling Aria", type: "Water", category: "special", power: 90, accuracy: 100, pp: 10, priority: 0, target: "allAdjacent", description: "The user bursts into song, emitting many bubbles. Any Pokémon suffering from a burn will be cured by the touch of these bubbles." },
   // 20% chance to lowers def of the target
   { id: "liquidation", name: "Liquidation", type: "Water", category: "physical", power: 85, accuracy: 100, pp: 10, priority: 0, target: "opponent", boosts: {"def":-1}, boostChance: 20, description: "The user attacks by slamming into targets using a full- force blast of water. This may also lower targets’ Defense stats." },
   { id: "flip-turn", name: "Flip Turn", type: "Water", category: "physical", power: 60, accuracy: 100, pp: 20, priority: 0, target: "opponent", description: "The user attacks by dishing out a quick blow, then rushes back to its Trainer with incredible speed. (Switches the user out in the real games; not modeled here.)" },
   { id: "wave-crash", name: "Wave Crash", type: "Water", category: "physical", power: 120, accuracy: 100, pp: 10, priority: 0, target: "opponent", description: "The user shrouds itself in water and slams into the target with its whole body to inflict damage. This also damages the user quite a lot." },
   { id: "chilling-water", name: "Chilling Water", type: "Water", category: "special", power: 50, accuracy: 100, pp: 20, priority: 0, target: "opponent", description: "The user attacks targets by showering them with water that’s so cold it saps their power. This also lowers targets’ Attack stats for a short time." },
+  { id: "aqua-cutter", name: "Aqua Cutter", type: "Water", category: "physical", power: 70, accuracy: 100, pp: 20, priority: 0, target: "opponent", description: "The user expels pressurized water to cut at the target like a blade. This move has a heightened chance of landing a critical hit." },
 
   // Psychic
   // 10% chance to lowers accuracy of the target
@@ -612,11 +698,17 @@ const list: M[] = [
   // heals 50% max HP
   { id: "rest", name: "Rest", type: "Psychic", category: "status", power: 0, accuracy: true, pp: 5, priority: 0, target: "self", heal: 0.5, description: "The user goes to sleep for two turns. This fully restores the user’s HP and cures any status conditions. (Heals fully and puts the user to sleep in the real games; approximated as a 50% heal.)" },
   { id: "future-sight", name: "Future Sight", type: "Psychic", category: "special", power: 120, accuracy: 100, pp: 10, priority: 0, target: "opponent", charge: true, description: "A short time after this move is used, a blast of psychic energy will strike the spot where the target was. (Hits two turns later in the real games; charged for one turn here.)" },
+  // 50% chance to lowers spd of the target
+  { id: "luster-purge", name: "Luster Purge", type: "Psychic", category: "special", power: 95, accuracy: 100, pp: 5, priority: 0, target: "opponent", boosts: {"spd":-1}, boostChance: 50, description: "The user attacks by unleashing a blinding light. This may also lower targets’ Sp. Def stats." },
+  // 50% chance to lowers spa of the target
+  { id: "mist-ball", name: "Mist Ball", type: "Psychic", category: "special", power: 95, accuracy: 100, pp: 5, priority: 0, target: "opponent", boosts: {"spa":-1}, boostChance: 50, description: "The user attacks with a ball packed with mist-like down. This may also lower targets’ Sp. Atk stats." },
   // raises def, spd of the user
   { id: "cosmic-power", name: "Cosmic Power", type: "Psychic", category: "status", power: 0, accuracy: true, pp: 20, priority: 0, target: "self", selfBoosts: {"def":1,"spd":1}, description: "The user absorbs a mystical power from space to boost its Defense and Sp. Def stats." },
   { id: "extrasensory", name: "Extrasensory", type: "Psychic", category: "special", power: 80, accuracy: 100, pp: 20, priority: 0, target: "opponent", description: "The user attacks with an odd, unseeable power. This may also make the target flinch." },
   // raises spa, spd of the user
   { id: "calm-mind", name: "Calm Mind", type: "Psychic", category: "status", power: 0, accuracy: true, pp: 20, priority: 0, target: "self", selfBoosts: {"spa":1,"spd":1}, description: "The user boosts its Sp. Atk and Sp. Def stats for a short time by quietly focusing its mind and calming its spirit." },
+  // raises spa of the user
+  { id: "psycho-boost", name: "Psycho Boost", type: "Psychic", category: "special", power: 140, accuracy: 90, pp: 5, priority: 0, target: "opponent", selfBoosts: {"spa":-2}, description: "The user attacks the target with all its might. The recoil from this move harshly lowers the user's Sp. Atk stat." },
   // high crit ratio in the real games
   { id: "psycho-cut", name: "Psycho Cut", type: "Psychic", category: "physical", power: 70, accuracy: 100, pp: 20, priority: 0, target: "opponent", critStage: 1, description: "The user attacks by tearing at targets with blades formed from psychic power. This move has a heightened chance of landing a critical hit." },
   { id: "zen-headbutt", name: "Zen Headbutt", type: "Psychic", category: "physical", power: 80, accuracy: 90, pp: 15, priority: 0, target: "opponent", description: "The user attacks by focusing all its willpower into a fierce headbutt. This may also make targets flinch." },
@@ -629,6 +721,9 @@ const list: M[] = [
   { id: "psystrike", name: "Psystrike", type: "Psychic", category: "special", power: 100, accuracy: 100, pp: 10, priority: 0, target: "opponent", hitsPhysicalDefense: true, description: "The user attacks by materializing a mysterious psychic wave. This move deals physical damage." },
   { id: "psychic-fangs", name: "Psychic Fangs", type: "Psychic", category: "physical", power: 85, accuracy: 100, pp: 10, priority: 0, target: "opponent", description: "The user attacks by biting targets using psychic power. This move can also break barriers such as Light Screen and Reflect." },
   { id: "expanding-force", name: "Expanding Force", type: "Psychic", category: "special", power: 80, accuracy: 100, pp: 10, priority: 0, target: "opponent", description: "The user attacks the target with its psychic power. When the ground is Psychic Terrain, this move’s power is boosted and it damages all opposing Pokémon." },
+  { id: "psyshield-bash", name: "Psyshield Bash", type: "Psychic", category: "physical", power: 70, accuracy: 90, pp: 10, priority: 0, target: "opponent", description: "Cloaking itself in psychic energy, the user slams into the target. This also boosts the user’s Defense stat." },
+  { id: "mystical-power", name: "Mystical Power", type: "Psychic", category: "special", power: 70, accuracy: 90, pp: 10, priority: 0, target: "opponent", description: "The user attacks by emitting a mysterious power. This also boosts the user’s Sp. Atk stat." },
+  { id: "twin-beam", name: "Twin Beam", type: "Psychic", category: "special", power: 40, accuracy: 100, pp: 10, priority: 0, target: "opponent", description: "The user shoots mystical beams from its eyes to inflict damage. The target is hit twice in a row." },
   { id: "psychic-noise", name: "Psychic Noise", type: "Psychic", category: "special", power: 75, accuracy: 100, pp: 10, priority: 0, target: "opponent", description: "The user attacks the target with unpleasant sound waves. For two turns, the target is prevented from recovering HP through moves, Abilities, or held items." },
 
   // Dragon
@@ -636,7 +731,7 @@ const list: M[] = [
   { id: "outrage", name: "Outrage", type: "Dragon", category: "physical", power: 120, accuracy: 100, pp: 10, priority: 0, target: "opponent", description: "The user attacks in a furious rampage, then becomes confused." },
   // 30% chance to paralysis
   { id: "dragon-breath", name: "Dragon Breath", type: "Dragon", category: "special", power: 60, accuracy: 100, pp: 20, priority: 0, target: "opponent", status: "paralysis", statusChance: 30, description: "The user attacks by exhaling a mighty gust of breath. This may also leave targets paralyzed." },
-  { id: "twister", name: "Twister", type: "Dragon", category: "special", power: 40, accuracy: 100, pp: 20, priority: 0, target: "allOpponents", description: "The user attacks by whipping up a vicious tornado to tear at targets. This may also make targets flinch." },
+  { id: "twister", name: "Twister", type: "Dragon", category: "special", power: 40, accuracy: 100, pp: 20, priority: 0, target: "allOpponents", chargeHit: ["air"], chargeHitDouble: true, description: "The user attacks by whipping up a vicious tornado to tear at targets. This may also make targets flinch." },
   { id: "dragon-claw", name: "Dragon Claw", type: "Dragon", category: "physical", power: 80, accuracy: 100, pp: 15, priority: 0, target: "opponent", description: "The user attacks by slicing targets with huge, sharp claws." },
   // raises atk, spe of the user
   { id: "dragon-dance", name: "Dragon Dance", type: "Dragon", category: "status", power: 0, accuracy: true, pp: 20, priority: 0, target: "self", selfBoosts: {"atk":1,"spe":1}, description: "The user vigorously performs a mystic, powerful dance that boosts its Attack and Speed stats." },
@@ -644,8 +739,12 @@ const list: M[] = [
   { id: "dragon-rush", name: "Dragon Rush", type: "Dragon", category: "physical", power: 100, accuracy: 75, pp: 10, priority: 0, target: "opponent", description: "The user attacks by tackling targets while exhibiting overwhelming menace. This may also make targets flinch." },
   // raises spa of the user
   { id: "draco-meteor", name: "Draco Meteor", type: "Dragon", category: "special", power: 130, accuracy: 90, pp: 5, priority: 0, target: "opponent", selfBoosts: {"spa":-2}, description: "The user attacks by summoning comets to rain down from the sky. The recoil will lower the user’s Sp. Atk stat for a while." },
+  { id: "roar-of-time", name: "Roar Of Time", type: "Dragon", category: "special", power: 150, accuracy: 90, pp: 5, priority: 0, target: "opponent", recharge: true, description: "The user blasts the target with power that distorts even time. The user can’t move on the next turn." },
+  // high crit ratio in the real games
+  { id: "spacial-rend", name: "Spacial Rend", type: "Dragon", category: "special", power: 100, accuracy: 95, pp: 5, priority: 0, target: "opponent", critStage: 1, description: "The user tears the target along with the space around it. This move has a heightened chance of landing a critical hit." },
   { id: "dragon-tail", name: "Dragon Tail", type: "Dragon", category: "physical", power: 60, accuracy: 90, pp: 10, priority: -6, target: "opponent", description: "The target is knocked away, and a different Pokémon is dragged out. In the wild, this ends a battle against a single Pokémon." },
   { id: "dual-chop", name: "Dual Chop", type: "Dragon", category: "physical", power: 80, accuracy: 90, pp: 15, priority: 0, target: "opponent", description: "The user attacks with two strikes dealt with a tough part of its body, one after the other." },
+  { id: "dragon-hammer", name: "Dragon Hammer", type: "Dragon", category: "physical", power: 90, accuracy: 100, pp: 15, priority: 0, target: "opponent", description: "The user wields its body like a hammer to attack the target and inflict damage." },
   // lowers atk of the target
   { id: "breaking-swipe", name: "Breaking Swipe", type: "Dragon", category: "physical", power: 60, accuracy: 100, pp: 15, priority: 0, target: "allOpponents", boosts: {"atk":-1}, boostChance: 100, description: "The user attacks by wildly swinging its tough tail. This also lowers targets’ Attack stats for a short time." },
   // raises spe, def of the user
@@ -665,6 +764,7 @@ const list: M[] = [
   // raises spe of the user
   { id: "rock-polish", name: "Rock Polish", type: "Rock", category: "status", power: 0, accuracy: true, pp: 20, priority: 0, target: "self", selfBoosts: {"spe":2}, description: "The user polishes its body to reduce drag. This sharply boosts the user’s Speed stat." },
   { id: "power-gem", name: "Power Gem", type: "Rock", category: "special", power: 80, accuracy: 100, pp: 20, priority: 0, target: "opponent", description: "The user attacks with a ray of light that sparkles as if it were made of gemstones." },
+  { id: "rock-wrecker", name: "Rock Wrecker", type: "Rock", category: "physical", power: 150, accuracy: 90, pp: 5, priority: 0, target: "opponent", recharge: true, description: "The user launches a huge boulder at the target to attack. The user can’t move on the next turn." },
   // high crit ratio in the real games
   { id: "stone-edge", name: "Stone Edge", type: "Rock", category: "physical", power: 100, accuracy: 80, pp: 5, priority: 0, target: "opponent", critStage: 1, description: "The user attacks by stabbing targets with sharpened stones. This move has a heightened chance of landing a critical hit." },
   // recoil 50%
@@ -687,6 +787,7 @@ const list: M[] = [
   { id: "shadow-sneak", name: "Shadow Sneak", type: "Ghost", category: "physical", power: 40, accuracy: 100, pp: 30, priority: 1, target: "opponent", description: "The user attacks by stretching out a shadow to strike targets from behind." },
   // raises atk, def, spa, spd, spe of the user
   { id: "ominous-wind", name: "Ominous Wind", type: "Ghost", category: "special", power: 60, accuracy: 100, pp: 5, priority: 0, target: "opponent", selfBoosts: {"atk":1,"def":1,"spa":1,"spd":1,"spe":1}, description: "The user attacks with a gust of horrible wind that makes targets’ skin crawl. This may also boost all the user’s stats at once." },
+  { id: "shadow-force", name: "Shadow Force", type: "Ghost", category: "physical", power: 120, accuracy: 100, pp: 5, priority: 0, target: "opponent", charge: true, description: "The user disappears on the first turn, then attacks on the next turn. This move hits even if the target protects itself." },
   { id: "hex", name: "Hex", type: "Ghost", category: "special", power: 65, accuracy: 100, pp: 10, priority: 0, target: "opponent", description: "This relentless attack does massive damage to a target affected by status conditions." },
   { id: "phantom-force", name: "Phantom Force", type: "Ghost", category: "physical", power: 90, accuracy: 100, pp: 10, priority: 0, target: "opponent", charge: true, description: "The user attacks by disappearing into the shadows for a short time, then surfacing to strike targets. This attack can hit targets using moves such as Protect or Detect." },
   { id: "poltergeist", name: "Poltergeist", type: "Ghost", category: "physical", power: 110, accuracy: 90, pp: 5, priority: 0, target: "opponent", description: "The user attacks by controlling the target’s item. This move fails if the target isn’t holding an item. (Fails against itemless targets in the real games; a plain hit here.)" },
@@ -726,6 +827,7 @@ const list: M[] = [
   { id: "metal-sound", name: "Metal Sound", type: "Steel", category: "status", power: 0, accuracy: 85, pp: 40, priority: 0, target: "opponent", boosts: {"spd":-2}, boostChance: 100, description: "The user emits a horrible sound like screeching metal, which lowers targets’ Sp. Def stats for a while." },
   // raises def of the user
   { id: "iron-defense", name: "Iron Defense", type: "Steel", category: "status", power: 0, accuracy: true, pp: 15, priority: 0, target: "self", selfBoosts: {"def":2}, description: "The user boosts its Defense stat for a while by hardening the surface of its body until it becomes like iron." },
+  { id: "doom-desire", name: "Doom Desire", type: "Steel", category: "special", power: 140, accuracy: 100, pp: 5, priority: 0, target: "opponent", charge: true, description: "Two turns after this move is used, a concentrated bundle of light blasts the target. (Hits two turns later in the real games; charged for one turn here.)" },
   { id: "gyro-ball", name: "Gyro Ball", type: "Steel", category: "physical", power: 60, accuracy: 100, pp: 5, priority: 0, target: "opponent", description: "The user tackles the target with a high-speed spin. The slower the user is than the target, the greater the move’s power. (Variable power in the real games; fixed here.)" },
   { id: "bullet-punch", name: "Bullet Punch", type: "Steel", category: "physical", power: 40, accuracy: 100, pp: 30, priority: 1, target: "opponent", description: "The user attacks with a flurry of tough punches as fast as bullets." },
   // 30% chance to lowers accuracy of the target
@@ -737,6 +839,9 @@ const list: M[] = [
   // raises spe of the user
   { id: "autotomize", name: "Autotomize", type: "Steel", category: "status", power: 0, accuracy: true, pp: 15, priority: 0, target: "self", selfBoosts: {"spe":2}, description: "The user sheds part of its body to make itself lighter and sharply raise its Speed stat. (Also halves the user's weight in the real games.)" },
   { id: "heavy-slam", name: "Heavy Slam", type: "Steel", category: "physical", power: 60, accuracy: 100, pp: 10, priority: 0, target: "opponent", description: "The user attacks by slamming its heavy body into targets. The more the user outweighs the target, the greater this move’s power. (Variable power in the real games; fixed here.)" },
+  // raises atk, spe of the user
+  { id: "shift-gear", name: "Shift Gear", type: "Steel", category: "status", power: 0, accuracy: true, pp: 10, priority: 0, target: "self", selfBoosts: {"atk":1,"spe":2}, description: "The user rotates its gears, boosting its Attack stat and sharply boosting its Speed stat." },
+  { id: "gear-grind", name: "Gear Grind", type: "Steel", category: "physical", power: 100, accuracy: 85, pp: 15, priority: 0, target: "opponent", description: "The user attacks by throwing steel gears at its target twice." },
   { id: "smart-strike", name: "Smart Strike", type: "Steel", category: "physical", power: 70, accuracy: true, pp: 10, priority: 0, target: "opponent", description: "The user stabs the target with a sharp horn. This attack never misses." },
   { id: "steel-beam", name: "Steel Beam", type: "Steel", category: "special", power: 140, accuracy: 95, pp: 5, priority: 0, target: "opponent", description: "The user attacks by firing off a fierce beam of steel that has been collected from its entire body. The user will also take some damage." },
   { id: "steel-roller", name: "Steel Roller", type: "Steel", category: "physical", power: 130, accuracy: 100, pp: 5, priority: 0, target: "opponent", description: "The user attacks while destroying the terrain. This move fails if the ground hasn’t turned into a terrain." },

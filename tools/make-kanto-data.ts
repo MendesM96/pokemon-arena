@@ -5,7 +5,8 @@
 // types.csv, pokemon_stats.csv, moves.csv, pokemon_moves.csv, move_flavor_text.csv.
 //
 // Rules:
-// - The 151 species are pokemon ids 1..151 with their modern canonical types and base stats
+// - The species are pokemon ids 1..649: all of Gen 1 (Kanto), Gen 2 (Johto), Gen 3 (Hoenn),
+//   Gen 4 (Sinnoh) and Gen 5 (Unova), with their modern canonical types and base stats
 //   (type chart and stats as they are in the current games; Gen-1-era stat values are not used).
 // - The move list is every move that appears in the Red/Blue (version group 1) learnsets of those
 //   151 species, plus a small set of additions (weather moves, Protect/Detect, Fairy moves and
@@ -93,13 +94,26 @@ const EFFECTS: Record<string, Eff> = {
 
   // ---- charging moves: implemented for real (charge turn, then strike; Solar Beam skips
   // the charge in sunny weather). Switching out or being unable to move cancels the charge.
-  fly: { charge: true },
-  dig: { charge: true },
+  // Fly/Sky Attack/Bounce, Dig and Dive also make the user semi-invulnerable (chargeState);
+  // only moves with a matching chargeHit list can hit them (Gust, Earthquake, Surf, ...).
+  fly: { charge: true, chargeState: 'air' as const },
+  dig: { charge: true, chargeState: 'ground' as const },
+  dive: { charge: true, chargeState: 'water' as const },
+  bounce: { charge: true, chargeState: 'air' as const, status: 'paralysis', statusChance: 30 },
+  'sky-attack': { charge: true, chargeState: 'air' as const },
   'solar-beam': { charge: true, sunSkip: true, note: 'Fires immediately in sunny weather.' },
-  'sky-attack': { charge: true },
   'razor-wind': { charge: true },
   'skull-bash': { charge: true },
   'hyper-beam': { recharge: true, note: 'The user must recharge on the next turn.' },
+  'gust': { chargeHit: ['air'] as const, chargeHitDouble: true },
+  twister: { chargeHit: ['air'] as const, chargeHitDouble: true },
+  thunder: { chargeHit: ['air'] as const },
+  hurricane: { chargeHit: ['air'] as const },
+  'sky-uppercut': { chargeHit: ['air'] as const },
+  earthquake: { chargeHit: ['ground'] as const, chargeHitDouble: true },
+  magnitude: { chargeHit: ['ground'] as const, chargeHitDouble: true, note: 'Variable power in the real games; fixed here.' },
+  surf: { chargeHit: ['water'] as const, chargeHitDouble: true },
+  whirlpool: { chargeHit: ['water'] as const },
 
   // ---- trapping moves: approximated as plain hits
   'wrap': { note: 'Traps the target in the real games; used as a plain hit here.' },
@@ -303,10 +317,10 @@ const EFFECT_ID: Record<number, EffHandler> = {
   81: { eff: { recharge: true } },
   40: { eff: { charge: true } },
   152: { eff: { charge: true } },
-  156: { eff: { charge: true } },
-  256: { eff: { charge: true } },
-  257: { eff: { charge: true } },
-  264: { eff: { charge: true } },
+  156: { eff: { charge: true, chargeState: 'air' } },
+  256: { eff: { charge: true, chargeState: 'water' } },
+  257: { eff: { charge: true, chargeState: 'ground' } },
+  264: { eff: { charge: true, chargeState: 'air' } },
   273: { eff: { charge: true } },
   76: { eff: { charge: true } },
   146: { eff: { charge: true }, note: 'Defense boost on the charge turn is not applied.' },
@@ -314,6 +328,12 @@ const EFFECT_ID: Record<number, EffHandler> = {
   333: { eff: { charge: true, status: 'burn' }, chance: true },
   475: { eff: { charge: true }, note: 'Sp. Attack boost on the charge turn is not applied.' },
   149: { eff: { charge: true }, note: 'Hits two turns later in the real games; charged for one turn here.' },
+  // semi-invulnerability interactions
+  150: { eff: { chargeHit: ['air'], chargeHitDouble: true } },
+  148: { eff: { chargeHit: ['ground'], chargeHitDouble: true } },
+  258: { eff: { chargeHit: ['water'], chargeHitDouble: true } },
+  127: { eff: { chargeHit: ['ground'], chargeHitDouble: true } },
+  262: { eff: { chargeHit: ['water'] } },
   // fixed / approximate power
   39: { power: 150, note: 'One-hit KO in the real games; approximated as a very strong, very inaccurate hit.' },
   41: { power: 90, note: 'Cuts the target\'s HP in half in the real games; approximated as a strong hit.' },
@@ -423,7 +443,7 @@ const typeName = (id: number): TypeName => {
   const idf = types.find((r) => +r.id === id)!.identifier;
   return (idf[0]!.toUpperCase() + idf.slice(1)) as TypeName;
 };
-const pokemon = table('pokemon.csv').filter((r) => +r.id >= 1 && +r.id <= 151);
+const pokemon = table('pokemon.csv').filter((r) => +r.id >= 1 && +r.id <= 649);
 const speciesNames = table('pokemon_species_names.csv').filter((r) => +r.local_language_id === 9);
 const pokemonTypes = table('pokemon_types.csv');
 const pokemonStats = table('pokemon_stats.csv');
@@ -435,7 +455,7 @@ const FLAVOR_VG = [27, 26, 25, 24, 23, 20, 19, 18, 17, 16, 15, 14, 11, 10, 9, 8,
 // ---------------------------------------------------------------- build move list
 // Every move any of the 151 species can learn in ANY game (Gen 1 through the latest), so the
 // movepools include modern staples like Dragon Dance, Outrage, Shadow Ball and Energy Ball.
-const include = new Set(pokemonMoves.filter((r) => +r.pokemon_id >= 1 && +r.pokemon_id <= 151).map((r) => +r.move_id));
+const include = new Set(pokemonMoves.filter((r) => +r.pokemon_id >= 1 && +r.pokemon_id <= 649).map((r) => +r.move_id));
 const byId = new Map(movesCsv.map((r) => [+r.id, r]));
 const TARGET_MAP: Record<string, MoveData['target'] | null> = {
   '10': 'opponent', '2': 'opponent', '8': 'opponent', '1': 'opponent', // selected / me-first / random / specific-move
@@ -456,7 +476,7 @@ function moveDescription(id: number, note?: string): string {
   return text.length > 200 ? text.slice(0, 197) + '…' : text;
 }
 
-const EFFECT_KEYS = ['critStage', 'drain', 'recoil', 'heal', 'status', 'statusChance', 'boosts', 'selfBoosts', 'boostChance', 'weather', 'protect', 'charge', 'sunSkip', 'recharge', 'hitsPhysicalDefense', 'usesDefense', 'ignoreStages'] as const;
+const EFFECT_KEYS = ['critStage', 'drain', 'recoil', 'heal', 'status', 'statusChance', 'boosts', 'selfBoosts', 'boostChance', 'weather', 'protect', 'charge', 'sunSkip', 'recharge', 'chargeState', 'chargeHit', 'chargeHitDouble', 'hitsPhysicalDefense', 'usesDefense', 'ignoreStages'] as const;
 const denied: string[] = [];
 const variablePower: string[] = [];
 
@@ -552,15 +572,30 @@ for (const id of [...include].sort((a, b) => a - b)) {
 
 // ---------------------------------------------------------------- build creatures
 const PAD: Record<string, string[]> = {
-  // Tiny Gen-1 pools (Caterpie line, Magikarp, Ditto, Abra) padded with moves from their
-  // evolutionary family (or, for Ditto, basic moves it plausibly copies) so every creature
-  // has the 10-move minimum this game requires.
+  // Tiny pools (Caterpie line, Magikarp, Ditto, and a few Gen 2-5 oddities like Wobbuffet,
+  // Smeargle, Unown) padded with moves from their evolutionary family or basic moves so every
+  // creature has the 10-move minimum this game requires.
   caterpie: ['tackle', 'string-shot', 'confusion', 'sleep-powder', 'stun-spore', 'supersonic', 'poison-powder', 'gust', 'psybeam', 'protect'],
   metapod: ['harden', 'tackle', 'string-shot', 'confusion', 'sleep-powder', 'stun-spore', 'supersonic', 'poison-powder', 'psybeam', 'gust', 'protect'],
   weedle: ['poison-sting', 'string-shot', 'fury-attack', 'twineedle', 'pin-missile', 'agility', 'headbutt', 'poison-gas', 'toxic', 'protect'],
   kakuna: ['harden', 'poison-sting', 'string-shot', 'fury-attack', 'twineedle', 'pin-missile', 'agility', 'protect', 'toxic', 'headbutt'],
   magikarp: ['splash', 'tackle', 'bite', 'dragon-rage', 'leer', 'bubble', 'water-gun', 'hydro-pump', 'hyper-beam', 'protect'],
   ditto: ['transform', 'tackle', 'scratch', 'pound', 'headbutt', 'swift', 'rest', 'recover', 'double-team', 'protect'],
+  // Gen 2-5 oddities whose real learnsets are too small or mostly unrepresentable (Wobbuffet's
+  // real kit is Counter/Mirror Coat/Destiny Bond — all denied); padded with plausible basic
+  // moves (documented approximation to reach the 10-move minimum).
+  unown: ['hidden-power', 'tackle', 'scratch', 'confusion', 'psybeam', 'psychic', 'psywave', 'light-screen', 'reflect', 'protect'],
+  wobbuffet: ['tackle', 'headbutt', 'body-slam', 'double-team', 'protect', 'rest', 'pound', 'swift', 'light-screen', 'reflect'],
+  wynaut: ['splash', 'charm', 'tackle', 'headbutt', 'body-slam', 'double-team', 'protect', 'rest', 'pound', 'swift'],
+  smeargle: ['tackle', 'scratch', 'headbutt', 'swift', 'double-team', 'protect', 'rest', 'sunny-day', 'rain-dance', 'quick-attack'],
+  feebas: ['splash', 'tackle', 'flail', 'water-gun', 'bubble', 'waterfall', 'surf', 'protect', 'rest', 'double-team'],
+  beldum: ['take-down', 'iron-head', 'zen-headbutt', 'iron-defense', 'protect', 'rest', 'double-team', 'headbutt', 'iron-tail', 'body-slam'],
+  // small bug / larva pools: padded with their evolutionary family's moves
+  wurmple: ['bug-bite', 'electroweb', 'poison-sting', 'snore', 'string-shot', 'tackle', 'bug-buzz', 'fury-attack', 'headbutt', 'poison-powder', 'protect'],
+  silcoon: ['bug-bite', 'electroweb', 'harden', 'iron-defense', 'poison-sting', 'string-shot', 'tackle', 'headbutt', 'confusion', 'gust', 'protect'],
+  cascoon: ['bug-bite', 'electroweb', 'harden', 'iron-defense', 'poison-sting', 'string-shot', 'tackle', 'headbutt', 'confusion', 'poison-powder', 'protect'],
+  burmy: ['bug-bite', 'electroweb', 'hidden-power', 'protect', 'snore', 'string-shot', 'struggle-bug', 'tackle', 'confusion', 'gust'],
+  tynamo: ['charge', 'charge-beam', 'facade', 'knock-off', 'protect', 'spark', 'tackle', 'tera-blast', 'thunder-wave', 'thunderbolt', 'thunder', 'discharge'],
 };
 
 const typeNameById = (id: number) => typeName(id);
@@ -571,19 +606,19 @@ const TYPE_LIST: TypeName[] = ['Normal', 'Fire', 'Water', 'Electric', 'Grass', '
 const TYPE_ORDER: Record<TypeName, number> = Object.fromEntries(TYPE_LIST.map((t, i) => [t, i])) as Record<TypeName, number>;
 const CAT_ORDER = { physical: 0, special: 1, status: 2 } as const;
 const moveById = new Map(moveList.map((m) => [m.id, m]));
-const g1ByPokemon = new Map<number, Set<string>>();
-const laterByPokemon = new Map<number, Set<string>>();
+// Moves learnable across ALL games (any version group) per species; the move list is filtered to it.
+const allByPokemon = new Map<number, Set<string>>();
 for (const r of pokemonMoves) {
   const pid = +r.pokemon_id;
-  if (pid < 1 || pid > 151) continue;
-  const set = +r.version_group_id === 1 ? g1ByPokemon : laterByPokemon;
+  if (pid < 1 || pid > 649) continue;
   const idf = byId.get(+r.move_id)!.identifier;
-  if (!set.has(pid)) set.set(pid, new Set());
-  set.get(pid)!.add(idf);
+  if (!allByPokemon.has(pid)) allByPokemon.set(pid, new Set());
+  allByPokemon.get(pid)!.add(idf);
 }
 
 const creatures: Species[] = [];
 const padded: string[] = [];
+const missingPad: string[] = [];
 for (const p of pokemon) {
   const pid = +p.id;
   const names = speciesNames.find((r) => +r.pokemon_species_id === pid)!;
@@ -595,20 +630,19 @@ for (const p of pokemon) {
     if (!k) continue;
     stats[k] = +r.base_stat;
   }
-  const moves = new Set<string>([...(g1ByPokemon.get(pid) ?? []), ...(laterByPokemon.get(pid) ?? [])]);
-  for (const idf of [...moves]) {
-    if (!moveById.has(idf)) moves.delete(idf); // denied or added-but-not-in-list
-    else if (!(g1ByPokemon.get(pid)?.has(idf) || laterByPokemon.get(pid)!.has(idf))) throw new Error('unreachable');
-  }
-  const g1Moves = [...(g1ByPokemon.get(pid) ?? [])].filter((m) => moveById.has(m));
+  const moves = new Set<string>([...(allByPokemon.get(pid) ?? [])]);
+  for (const idf of [...moves]) if (!moveById.has(idf)) moves.delete(idf);
   if (moves.size < 10) {
     const pad = PAD[p.identifier];
-    if (!pad) throw new Error(`${p.identifier}: only ${moves.size} moves and no PAD entry`);
+    if (!pad) {
+      missingPad.push(`${p.identifier}#${pid} raw=[${[...(allByPokemon.get(pid) ?? [])].filter((m) => moveById.has(m)).sort().join(' ')}]`);
+      continue;
+    }
     for (const m of pad) {
       if (!moveById.has(m)) throw new Error(`PAD move ${m} for ${p.identifier} is not in the move list`);
       moves.add(m);
     }
-    padded.push(`${p.identifier} (+${pad.length - moves.size + pad.length})`);
+    padded.push(p.identifier);
   }
   const learnset = [...moves].sort((a, b) => {
     const ma = moveById.get(a)!, mb = moveById.get(b)!;
@@ -636,7 +670,8 @@ const learned = new Set(creatures.flatMap((c) => c.learnset));
 for (const m of moveList) if (!learned.has(m.id)) throw new Error(`move ${m.id} is never learned`);
 const seenType = new Set(creatures.flatMap((c) => c.types));
 const missingTypes = TYPE_LIST.filter((t) => !seenType.has(t));
-if (creatures.length !== 151) throw new Error(`expected 151 creatures, got ${creatures.length}`);
+if (missingPad.length) throw new Error(`species below 10 moves without PAD entries:\n  ${missingPad.join('\n  ')}`);
+if (creatures.length !== 649) throw new Error(`expected 649 creatures, got ${creatures.length}`);
 console.log(`moves: ${moveList.length}, creatures: ${creatures.length}, types covered: ${seenType.size}/18 (missing: ${missingTypes.join(', ') || 'none'})`);
 console.log(`padded species: ${padded.join(', ')}`);
 console.log(`priority+power moves: ${moveList.filter((m) => m.priority > 0 && m.power > 0).length}`);
@@ -711,6 +746,9 @@ for (const [type, ms] of movesByType) {
     if (m.charge) fields.push('charge: true');
     if (m.sunSkip) fields.push('sunSkip: true');
     if (m.recharge) fields.push('recharge: true');
+    if (m.chargeState) fields.push(`chargeState: ${J(m.chargeState)}`);
+    if (m.chargeHit) fields.push(`chargeHit: ${JSON.stringify(m.chargeHit)}`);
+    if (m.chargeHitDouble) fields.push('chargeHitDouble: true');
     if (m.hitsPhysicalDefense) fields.push('hitsPhysicalDefense: true');
     if (m.usesDefense) fields.push('usesDefense: true');
     if (m.ignoreStages) fields.push('ignoreStages: true');

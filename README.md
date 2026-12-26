@@ -4,7 +4,8 @@ A private browser game for two players: build a team of 6 creatures and duel onl
 **Singles** (1 vs 1 active) or **Doubles** (2 vs 2 active). Works with a mouse on a computer and with
 touch on phones.
 
-The roster is the **real first-generation 151 Kanto Pokémon** with **real moves** (Tackle,
+The roster is the **real Pokémon of Generations 1–5** (national dex 1–649: Kanto, Johto, Hoenn, Sinnoh
+and Unova) with **real moves** (Tackle,
 Flamethrower, Thunderbolt, Body Slam, Earthquake, …). Species stats, types and learnsets come from the
 public [PokeAPI](https://pokeapi.co) dataset (https://github.com/PokeAPI/pokeapi, `data/v2/csv` —
 `pokemon.csv`, `pokemon_species_names.csv`, `pokemon_types.csv`, `pokemon_stats.csv`, `moves.csv`,
@@ -22,7 +23,7 @@ does not implement (flinch, confusion, variable power, trapping, badly-poisoned 
 switch-outs), the closest existing effect is used and the move description says so. See the header
 of `shared/src/data/moves.ts` and `tools/make-kanto-data.ts`.
 
-- 151 Kanto Pokémon, 468 real moves, 26 real held items, the standard 18-type chart, 4 weathers
+- 649 Pokémon (Gen 1–5), 538 real moves, 26 real held items, the standard 18-type chart, 4 weathers
   (the engine's Heatwave / Downpour / Duststorm / Frostfall are started by Sunny Day / Rain Dance /
   Sandstorm / Hail; no Gen-1 Pokémon is Dark-typed, and no Gen-1 move protects — Protect and Detect
   were added)
@@ -41,7 +42,7 @@ of `shared/src/data/moves.ts` and `tools/make-kanto-data.ts`.
 | `shared/` | Pure TypeScript: types, game data (`src/data` — generated from PokeAPI by `tools/make-kanto-data.ts`), battle engine, team validation, per-player views, protocol. No Phaser, no Node APIs. |
 | `server/` | Node.js + TypeScript: Express REST API (`/api`), WebSocket hub (`/ws`), matchmaking, battle sessions, stores (memory / ClickHouse). |
 | `client/` | Phaser 4 + TypeScript + Vite (from the official `template-vite-ts`, Minimal). Phaser renders the battlefield; menus are plain HTML for easy text input and touch. |
-| `tools/` | `make-kanto-data.ts` generates the Kanto data, `fetch-sprites.ts` downloads the official Pokémon sprites, `make-sprites.ts` can regenerate original placeholder sprites; all write `ART.md`. |
+| `tools/` | `make-kanto-data.ts` generates the roster data, `fetch-sprites.ts` downloads the official Pokémon sprites, `make-sprites.ts` can regenerate original placeholder sprites; all write `ART.md`. |
 | `e2e/` | `play.mjs`: two browser windows (desktop mouse + phone touch) play a full match. |
 | `deploy/` | ClickHouse setup SQL, systemd unit, cloudflared ingress snippet. |
 
@@ -112,7 +113,7 @@ Use `STORE=memory npm run dev:server` to develop without touching ClickHouse.
 `shared/src/data/creatures.ts` and `shared/src/data/moves.ts` are generated. To rebuild them (e.g. after a
 PokeAPI update): download the CSV files listed at the top into `$KANTO_CSV_DIR` (default `/tmp/opencode/kanto`)
 and run `npm run kanto-data` (defined as `tsx tools/make-kanto-data.ts`). The script validates the result:
-151 species, every move learnable, learnsets of at least 10 moves, weather/protect/priority/spread coverage.
+649 species, every move learnable, learnsets of at least 10 moves, weather/protect/priority/spread coverage.
 
 ## Tests
 

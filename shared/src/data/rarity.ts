@@ -1,6 +1,30 @@
 // Restricted creature classes. Servers can block them with BLOCK_LEGENDARY / BLOCK_MYTHICAL.
-export const LEGENDARY_IDS: readonly string[] = ['articuno', 'zapdos', 'moltres'];
-export const MYTHICAL_IDS: readonly string[] = ['mew', 'mewtwo'];
+// "legendary" covers the trio / sub-legendary roamer class, "mythical" the box-art legends and
+// event mythicals (following the Gen-1 split: the birds vs Mew/Mewtwo).
+export const LEGENDARY_IDS: readonly string[] = [
+  // Kanto
+  'articuno', 'zapdos', 'moltres',
+  // Johto
+  'raikou', 'entei', 'suicune',
+  // Hoenn
+  'regirock', 'regice', 'registeel', 'latias', 'latios',
+  // Sinnoh
+  'uxie', 'mesprit', 'azelf', 'heatran', 'regigigas', 'cresselia', 'phione', 'manaphy',
+  // Unova
+  'cobalion', 'terrakion', 'virizion', 'tornadus-incarnate', 'thundurus-incarnate', 'landorus-incarnate',
+];
+export const MYTHICAL_IDS: readonly string[] = [
+  // Kanto
+  'mew', 'mewtwo',
+  // Johto
+  'lugia', 'ho-oh', 'celebi',
+  // Hoenn
+  'kyogre', 'groudon', 'rayquaza', 'jirachi', 'deoxys-normal',
+  // Sinnoh
+  'dialga', 'palkia', 'giratina-altered', 'darkrai', 'shaymin-land', 'arceus',
+  // Unova
+  'victini', 'keldeo-ordinary', 'meloetta-aria', 'genesect',
+];
 
 export type SpeciesClass = 'legendary' | 'mythical' | null;
 

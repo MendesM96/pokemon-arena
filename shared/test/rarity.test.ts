@@ -8,21 +8,22 @@ import type { TeamSet } from '../src/types';
 const both = { blockLegendary: true, blockMythical: true };
 
 function teamWith(species: string): TeamSet {
-  const t = randomTeam(DEX, 3, 'x');
-  const old = t.members[0].species;
-  const sp = DEX.species[species];
-  t.members[0] = { species, moves: sp.learnset.slice(0, 4), item: t.members[0].item };
-  // keep species unique if the random team already had it
-  const dup = t.members.findIndex((m, i) => i > 0 && m.species === species);
-  if (dup > 0) t.members[dup] = { ...randomTeam(DEX, 99).members.find((m) => m.species !== species && !t.members.some((x) => x.species === m.species))!, item: t.members[dup].item };
-  void old;
-  return t;
+  const fillers = ['pikachu', 'snorlax', 'gyarados', 'alakazam', 'machamp'];
+  const items = ['charcoal', 'mystic-water', 'miracle-seed', 'magnet', 'spell-tag', 'choice-band'];
+  return {
+    name: 'x',
+    members: [species, ...fillers].map((sp, i) => ({
+      species: sp,
+      moves: DEX.species[sp]!.learnset.slice(0, 4),
+      item: items[i]!,
+    })),
+  };
 }
 
 describe('legendary and mythical creatures', () => {
   it('exist in the roster and are classified as requested', () => {
-    expect([...LEGENDARY_IDS]).toEqual(['articuno', 'zapdos', 'moltres']);
-    expect([...MYTHICAL_IDS]).toEqual(['mew', 'mewtwo']);
+    expect([...LEGENDARY_IDS]).toEqual(['articuno', 'zapdos', 'moltres', 'raikou', 'entei', 'suicune', 'regirock', 'regice', 'registeel', 'latias', 'latios', 'uxie', 'mesprit', 'azelf', 'heatran', 'regigigas', 'cresselia', 'phione', 'manaphy', 'cobalion', 'terrakion', 'virizion', 'tornadus-incarnate', 'thundurus-incarnate', 'landorus-incarnate']);
+    expect([...MYTHICAL_IDS]).toEqual(['mew', 'mewtwo', 'lugia', 'ho-oh', 'celebi', 'kyogre', 'groudon', 'rayquaza', 'jirachi', 'deoxys-normal', 'dialga', 'palkia', 'giratina-altered', 'darkrai', 'shaymin-land', 'arceus', 'victini', 'keldeo-ordinary', 'meloetta-aria', 'genesect']);
     for (const id of [...LEGENDARY_IDS, ...MYTHICAL_IDS]) expect(DEX.species[id], id).toBeDefined();
     expect(speciesClass('zapdos')).toBe('legendary');
     expect(speciesClass('mew')).toBe('mythical');

@@ -5,16 +5,22 @@ import { TYPES, type TypeName } from '../src/types';
 const byId = Object.fromEntries(CREATURE_LIST.map((c) => [c.id, c]));
 
 describe('creature data', () => {
-  it('has the 151 Gen-1 Kanto Pokémon with unique ids and names', () => {
-    expect(CREATURE_LIST).toHaveLength(151);
-    expect(new Set(CREATURE_LIST.map((c) => c.id)).size).toBe(151);
-    expect(new Set(CREATURE_LIST.map((c) => c.name)).size).toBe(151);
+  it('has all 649 Gen 1-5 Pokémon with unique ids and names', () => {
+    expect(CREATURE_LIST).toHaveLength(649);
+    expect(new Set(CREATURE_LIST.map((c) => c.id)).size).toBe(649);
+    expect(new Set(CREATURE_LIST.map((c) => c.name)).size).toBe(649);
   });
-  it('lists them in Kanto dex order', () => {
+  it('lists them in national dex order across the five generations', () => {
     expect(CREATURE_LIST.slice(0, 9).map((c) => c.id)).toEqual([
       'bulbasaur', 'ivysaur', 'venusaur', 'charmander', 'charmeleon', 'charizard', 'squirtle', 'wartortle', 'blastoise',
     ]);
     expect(CREATURE_LIST[150]!.id).toBe('mew');
+    expect(CREATURE_LIST[151]!.id).toBe('chikorita'); // Johto
+    expect(CREATURE_LIST[251]!.id).toBe('treecko'); // Hoenn
+    expect(CREATURE_LIST[386]!.id).toBe('turtwig'); // Sinnoh
+    expect(CREATURE_LIST[493]!.id).toBe('victini'); // Unova starts with Victini
+    expect(CREATURE_LIST[494]!.id).toBe('snivy');
+    expect(CREATURE_LIST[648]!.id).toBe('genesect');
   });
   it.each(CREATURE_LIST.map((c) => [c.id, c] as const))('%s is well formed', (_id, c) => {
     expect(c.id).toMatch(/^[a-z][a-z0-9-]*$/);
@@ -46,12 +52,19 @@ describe('creature data', () => {
     expect(byId['magnemite']!.types).toEqual(['Electric', 'Steel']);
     expect(byId['clefairy']!.types).toEqual(['Fairy']);
   });
-  it('covers 17 of the 18 types (no Gen-1 Pokémon is Dark)', () => {
+  it('covers all 18 types (Gen 1 alone has no Dark-type Pokémon; later generations do)', () => {
     const seen = new Set(CREATURE_LIST.flatMap((c) => c.types));
-    expect(seen.size).toBe(17);
-    expect(seen.has('Dark')).toBe(false);
-    // Dark moves still exist in the game (Bite became Dark in later generations).
+    expect(seen.size).toBe(18);
+    expect(byId['umbreon']!.types).toEqual(['Dark']);
+    expect(byId['tyranitar']!.types).toEqual(['Rock', 'Dark']);
+    // Dark moves exist in the game (Bite became Dark in later generations).
     expect(Object.values(MOVES).some((m) => m.type === 'Dark')).toBe(true);
+  });
+  it('uses real stats and types for later-generation species (dataset spot checks)', () => {
+    expect(byId['tyranitar']!.baseStats).toEqual({ hp: 100, atk: 134, def: 110, spa: 95, spd: 100, spe: 61 });
+    expect(byId['lugia']!.baseStats).toEqual({ hp: 106, atk: 90, def: 130, spa: 90, spd: 154, spe: 110 });
+    expect(byId['garchomp']!.types).toEqual(['Dragon', 'Ground']);
+    expect(byId['salamence']!.types).toEqual(['Dragon', 'Flying']);
   });
   it('uses authentic learnsets (spot checks, including later-game additions)', () => {
     expect(byId['charizard']!.learnset).toContain('flamethrower');
@@ -95,7 +108,7 @@ describe('move data', () => {
     for (const m of moves) expect(learnable.has(m.id), `${m.id} is never learned`).toBe(true);
   });
   it('has the full modern move pool for the Kanto species', () => {
-    expect(moves.length).toBeGreaterThanOrEqual(450);
+    expect(moves.length).toBeGreaterThanOrEqual(500);
     for (const id of ['tackle', 'ember', 'thunderbolt', 'psychic', 'earthquake', 'ice-beam', 'body-slam', 'hyper-beam', 'swords-dance',
       'dragon-dance', 'outrage', 'draco-meteor', 'dragon-pulse', 'shadow-ball', 'energy-ball', 'psyshock', 'quiver-dance']) {
       expect(MOVES[id], `${id} is missing`).toBeDefined();
@@ -162,7 +175,7 @@ describe('item data', () => {
 
 describe('dex', () => {
   it('exposes species, moves and items', () => {
-    expect(Object.keys(DEX.species)).toHaveLength(151);
+    expect(Object.keys(DEX.species)).toHaveLength(649);
     expect(DEX.moves).toBe(MOVES);
   });
 });

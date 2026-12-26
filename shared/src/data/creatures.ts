@@ -771,6 +771,2496 @@ export const CREATURE_LIST: Species[] = [
     description: "New Species Pokémon",
     learnset: ["explosion","self-destruct","giga-impact","horn-drill","last-resort","skull-bash","double-edge","mega-kick","egg-bomb","rock-climb","super-fang","take-down","body-slam","mega-punch","strength","tail-slap","facade","headbutt","retaliate","secret-power","covet","frustration","return","cut","fake-out","false-swipe","pay-day","pound","bind","hyper-beam","hyper-voice","uproar","razor-wind","tera-blast","tri-attack","hidden-power","round","swift","snore","terrain-pulse","weather-ball","echoed-voice","confide","defense-curl","double-team","flash","protect","scary-face","screech","soft-boiled","sweet-scent","swords-dance","transform","work-up","flare-blitz","blaze-kick","fire-punch","temper-flare","fire-fang","heat-crash","flame-charge","blast-burn","overheat","fire-blast","heat-wave","flamethrower","fire-pledge","mystical-fire","burning-jealousy","incinerate","fire-spin","sunny-day","will-o-wisp","aqua-tail","liquidation","dive","waterfall","razor-shell","flip-turn","hydro-cannon","hydro-pump","muddy-water","surf","scald","water-pledge","brine","bubble-beam","water-pulse","chilling-water","water-gun","whirlpool","rain-dance","supercell-slam","wild-charge","thunder-punch","thunder-fang","zap-cannon","thunder","thunderbolt","rising-voltage","volt-switch","electro-ball","shock-wave","electroweb","charge-beam","charge","eerie-impulse","thunder-wave","solar-blade","power-whip","leaf-blade","petal-blizzard","seed-bomb","bullet-seed","grassy-glide","trailblaze","frenzy-plant","leaf-storm","solar-beam","energy-ball","grass-pledge","giga-drain","grass-knot","magical-leaf","mega-drain","synthesis","ice-spinner","ice-punch","icicle-spear","ice-fang","avalanche","triple-axel","blizzard","ice-beam","frost-breath","icy-wind","hail","focus-punch","close-combat","superpower","dynamic-punch","body-press","submission","brick-break","drain-punch","low-sweep","upper-hand","revenge","reversal","low-kick","seismic-toss","power-up-punch","rock-smash","focus-blast","aura-sphere","vacuum-wave","bulk-up","detect","gunk-shot","poison-jab","cross-poison","poison-tail","sludge-wave","sludge-bomb","venoshock","acid-spray","corrosive-gas","toxic","fissure","earthquake","high-horsepower","dig","drill-run","stomping-tantrum","bulldoze","sand-tomb","earth-power","scorching-sands","mud-shot","mud-slap","sky-attack","brave-bird","fly","bounce","dual-wingbeat","aerial-ace","pluck","sky-drop","acrobatics","hurricane","air-slash","air-cutter","feather-dance","roost","psychic-fangs","zen-headbutt","psycho-cut","future-sight","dream-eater","psychic","expanding-force","psyshock","psychic-noise","psybeam","confusion","psywave","stored-power","agility","amnesia","barrier","calm-mind","cosmic-power","hypnosis","light-screen","reflect","rest","megahorn","leech-life","lunge","x-scissor","pin-missile","skitter-smack","u-turn","bug-bite","pounce","fury-cutter","bug-buzz","pollen-puff","signal-beam","silver-wind","struggle-bug","infestation","string-shot","stone-edge","rock-blast","rock-slide","rock-tomb","smack-down","rollout","meteor-beam","power-gem","ancient-power","rock-polish","sandstorm","poltergeist","phantom-force","shadow-claw","shadow-ball","hex","ominous-wind","night-shade","confuse-ray","outrage","dragon-claw","dual-chop","scale-shot","breaking-swipe","dragon-tail","draco-meteor","dragon-pulse","dragon-breath","dragon-rage","twister","dragon-dance","foul-play","darkest-lariat","crunch","throat-chop","lash-out","sucker-punch","knock-off","assurance","brutal-swing","feint-attack","thief","payback","beat-up","dark-pulse","snarl","fake-tears","hone-claws","nasty-plot","steel-roller","iron-tail","iron-head","smart-strike","steel-wing","gyro-ball","hard-press","heavy-slam","metal-claw","steel-beam","flash-cannon","iron-defense","metal-sound","play-rough","misty-explosion","alluring-voice","dazzling-gleam","draining-kiss","disarming-voice","charm"],
   },
+  {
+    id: "chikorita", name: "Chikorita", types: ["Grass"], baseStats: s(45, 49, 65, 49, 65, 45),
+    description: "Leaf Pokémon",
+    learnset: ["double-edge","take-down","body-slam","facade","headbutt","secret-power","flail","frustration","return","cut","tackle","tera-blast","hidden-power","round","wring-out","snore","echoed-voice","confide","double-team","flash","growl","protect","sweet-scent","swords-dance","tail-whip","work-up","sunny-day","solar-blade","seed-bomb","bullet-seed","grassy-glide","razor-leaf","trailblaze","vine-whip","leafage","leaf-storm","solar-beam","energy-ball","grass-pledge","giga-drain","grass-knot","magical-leaf","grass-whistle","synthesis","detect","poison-powder","toxic","bulldoze","earth-power","mud-slap","heal-pulse","light-screen","reflect","rest","fury-cutter","ancient-power","knock-off","fake-tears","iron-tail","dazzling-gleam","disarming-voice","charm"],
+  },
+  {
+    id: "bayleef", name: "Bayleef", types: ["Grass"], baseStats: s(60, 62, 80, 63, 80, 60),
+    description: "Leaf Pokémon",
+    learnset: ["double-edge","take-down","body-slam","strength","facade","headbutt","secret-power","frustration","return","cut","tackle","tera-blast","hidden-power","round","snore","echoed-voice","confide","double-team","flash","growl","protect","sweet-scent","swords-dance","tail-whip","work-up","sunny-day","solar-blade","seed-bomb","bullet-seed","grassy-glide","razor-leaf","trailblaze","leafage","leaf-storm","solar-beam","energy-ball","grass-pledge","giga-drain","grass-knot","magical-leaf","synthesis","rock-smash","detect","poison-powder","toxic","stomping-tantrum","bulldoze","earth-power","mud-slap","light-screen","reflect","rest","fury-cutter","ancient-power","knock-off","fake-tears","iron-tail","dazzling-gleam","disarming-voice","charm"],
+  },
+  {
+    id: "meganium", name: "Meganium", types: ["Grass"], baseStats: s(80, 82, 100, 83, 100, 80),
+    description: "Herb Pokémon",
+    learnset: ["giga-impact","double-edge","rock-climb","take-down","body-slam","strength","facade","headbutt","secret-power","flail","frustration","return","cut","tackle","hyper-beam","tera-blast","hidden-power","round","snore","weather-ball","echoed-voice","confide","double-team","flash","growl","protect","sweet-scent","swords-dance","tail-whip","work-up","sunny-day","solar-blade","leaf-blade","petal-blizzard","seed-bomb","bullet-seed","grassy-glide","razor-leaf","trailblaze","leafage","frenzy-plant","leaf-storm","petal-dance","solar-beam","energy-ball","grass-pledge","giga-drain","grass-knot","magical-leaf","synthesis","body-press","rock-smash","detect","poison-powder","toxic","earthquake","stomping-tantrum","bulldoze","earth-power","mud-slap","zen-headbutt","heal-pulse","light-screen","reflect","rest","fury-cutter","pollen-puff","ancient-power","outrage","dragon-tail","knock-off","fake-tears","iron-tail","dazzling-gleam","disarming-voice","charm"],
+  },
+  {
+    id: "cyndaquil", name: "Cyndaquil", types: ["Fire"], baseStats: s(39, 52, 43, 60, 50, 65),
+    description: "Fire Mouse Pokémon",
+    learnset: ["double-edge","thrash","take-down","body-slam","crush-claw","facade","headbutt","secret-power","covet","frustration","return","fury-swipes","cut","quick-attack","tackle","tera-blast","hidden-power","round","swift","snore","confide","defense-curl","double-team","howl","leer","protect","smokescreen","work-up","flare-blitz","temper-flare","fire-fang","flame-wheel","flame-charge","eruption","burn-up","overheat","fire-blast","inferno","heat-wave","flamethrower","fire-pledge","lava-plume","burning-jealousy","flame-burst","incinerate","ember","fire-spin","sunny-day","will-o-wisp","wild-charge","submission","double-kick","reversal","detect","toxic","dig","mud-slap","aerial-ace","zen-headbutt","extrasensory","rest","rollout","iron-tail","iron-head","play-rough"],
+  },
+  {
+    id: "quilava", name: "Quilava", types: ["Fire"], baseStats: s(58, 64, 58, 80, 65, 80),
+    description: "Volcano Pokémon",
+    learnset: ["double-edge","take-down","body-slam","strength","facade","headbutt","secret-power","covet","frustration","return","cut","quick-attack","tackle","tera-blast","hidden-power","round","swift","snore","confide","defense-curl","double-team","leer","protect","smokescreen","work-up","flare-blitz","temper-flare","fire-fang","flame-wheel","flame-charge","eruption","burn-up","overheat","fire-blast","inferno","heat-wave","flamethrower","fire-pledge","lava-plume","burning-jealousy","incinerate","ember","fire-spin","sunny-day","will-o-wisp","wild-charge","focus-punch","brick-break","reversal","rock-smash","detect","toxic","dig","mud-slap","aerial-ace","zen-headbutt","rest","fury-cutter","rollout","iron-tail","iron-head","play-rough"],
+  },
+  {
+    id: "typhlosion", name: "Typhlosion", types: ["Fire"], baseStats: s(78, 84, 78, 109, 85, 100),
+    description: "Volcano Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","rock-climb","take-down","body-slam","mega-punch","strength","facade","headbutt","secret-power","covet","frustration","return","cut","quick-attack","tackle","hyper-beam","tera-blast","hidden-power","round","swift","snore","confide","defense-curl","double-team","howl","leer","protect","smokescreen","work-up","flare-blitz","fire-punch","temper-flare","fire-fang","flame-wheel","flame-charge","blast-burn","eruption","burn-up","overheat","fire-blast","inferno","heat-wave","flamethrower","fire-pledge","lava-plume","burning-jealousy","incinerate","ember","fire-spin","sunny-day","will-o-wisp","wild-charge","thunder-punch","solar-beam","focus-punch","dynamic-punch","brick-break","reversal","low-kick","seismic-toss","power-up-punch","rock-smash","focus-blast","detect","toxic","earthquake","dig","stomping-tantrum","bulldoze","scorching-sands","mud-slap","aerial-ace","zen-headbutt","extrasensory","rest","fury-cutter","rock-slide","rock-tomb","rollout","shadow-claw","shadow-ball","throat-chop","iron-tail","iron-head","gyro-ball","play-rough"],
+  },
+  {
+    id: "totodile", name: "Totodile", types: ["Water"], baseStats: s(50, 65, 64, 44, 48, 43),
+    description: "Big Jaw Pokémon",
+    learnset: ["double-edge","mega-kick","thrash","take-down","body-slam","mega-punch","chip-away","facade","headbutt","secret-power","slash","flail","frustration","return","cut","scratch","tackle","uproar","razor-wind","tera-blast","hidden-power","round","snore","confide","double-team","leer","protect","scary-face","screech","swords-dance","work-up","aqua-tail","liquidation","dive","waterfall","flip-turn","aqua-jet","hydro-pump","muddy-water","surf","scald","water-pledge","bubble-beam","water-pulse","chilling-water","water-gun","whirlpool","rain-dance","trailblaze","ice-punch","ice-fang","blizzard","ice-beam","icy-wind","hail","focus-punch","superpower","dynamic-punch","brick-break","low-kick","seismic-toss","power-up-punch","detect","toxic","dig","bulldoze","mud-slap","aerial-ace","psychic-fangs","rest","rock-slide","rock-tomb","ancient-power","shadow-claw","outrage","dragon-claw","breaking-swipe","dragon-dance","crunch","bite","thief","fake-tears","hone-claws","iron-tail","metal-claw"],
+  },
+  {
+    id: "croconaw", name: "Croconaw", types: ["Water"], baseStats: s(65, 80, 80, 59, 63, 58),
+    description: "Big Jaw Pokémon",
+    learnset: ["double-edge","mega-kick","thrash","take-down","body-slam","mega-punch","strength","chip-away","facade","headbutt","secret-power","slash","flail","frustration","return","cut","scratch","tackle","uproar","tera-blast","hidden-power","round","snore","confide","double-team","leer","protect","scary-face","screech","swords-dance","work-up","aqua-tail","liquidation","dive","waterfall","flip-turn","aqua-jet","hydro-pump","muddy-water","surf","scald","water-pledge","bubble-beam","water-pulse","chilling-water","water-gun","whirlpool","rain-dance","trailblaze","ice-punch","ice-fang","blizzard","ice-beam","icy-wind","hail","focus-punch","superpower","dynamic-punch","brick-break","low-kick","seismic-toss","power-up-punch","rock-smash","detect","toxic","dig","bulldoze","mud-slap","aerial-ace","psychic-fangs","rest","fury-cutter","rock-slide","rock-tomb","ancient-power","shadow-claw","outrage","dragon-claw","breaking-swipe","dragon-dance","crunch","bite","thief","fake-tears","hone-claws","iron-tail","metal-claw"],
+  },
+  {
+    id: "feraligatr", name: "Feraligatr", types: ["Water"], baseStats: s(85, 105, 100, 79, 83, 78),
+    description: "Big Jaw Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","thrash","rock-climb","take-down","body-slam","mega-punch","strength","chip-away","facade","headbutt","secret-power","slash","flail","frustration","return","cut","scratch","tackle","hyper-beam","uproar","razor-wind","tera-blast","hidden-power","round","snore","confide","double-team","leer","protect","scary-face","screech","swords-dance","work-up","aqua-tail","liquidation","dive","waterfall","flip-turn","aqua-jet","hydro-cannon","hydro-pump","muddy-water","surf","scald","water-pledge","bubble-beam","water-pulse","chilling-water","water-gun","whirlpool","rain-dance","trailblaze","ice-punch","icicle-spear","ice-fang","avalanche","blizzard","ice-beam","icy-wind","hail","focus-punch","superpower","dynamic-punch","brick-break","low-kick","seismic-toss","power-up-punch","rock-smash","focus-blast","detect","toxic","earthquake","dig","stomping-tantrum","bulldoze","mud-shot","mud-slap","aerial-ace","psychic-fangs","agility","rest","fury-cutter","rock-slide","rock-tomb","ancient-power","shadow-claw","outrage","dragon-claw","scale-shot","breaking-swipe","dragon-tail","dragon-pulse","dragon-dance","crunch","lash-out","bite","brutal-swing","thief","snarl","fake-tears","hone-claws","iron-tail","metal-claw"],
+  },
+  {
+    id: "sentret", name: "Sentret", types: ["Normal"], baseStats: s(35, 46, 34, 35, 45, 20),
+    description: "Scout Pokémon",
+    learnset: ["last-resort","double-edge","super-fang","take-down","body-slam","slam","facade","headbutt","retaliate","secret-power","slash","covet","frustration","return","fury-swipes","cut","quick-attack","scratch","tackle","hyper-voice","uproar","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","defense-curl","double-team","growl","protect","work-up","fire-punch","flamethrower","sunny-day","aqua-tail","surf","water-pulse","chilling-water","whirlpool","rain-dance","thunder-punch","thunder","thunderbolt","shock-wave","charge-beam","seed-bomb","trailblaze","solar-beam","grass-knot","ice-punch","blizzard","ice-beam","focus-punch","dynamic-punch","brick-break","reversal","power-up-punch","detect","toxic","dig","mud-slap","amnesia","rest","u-turn","fury-cutter","rollout","shadow-claw","shadow-ball","sucker-punch","knock-off","brutal-swing","thief","pursuit","hone-claws","iron-tail","play-rough","baby-doll-eyes","charm"],
+  },
+  {
+    id: "furret", name: "Furret", types: ["Normal"], baseStats: s(85, 76, 64, 45, 55, 90),
+    description: "Long Body Pokémon",
+    learnset: ["giga-impact","last-resort","double-edge","super-fang","take-down","body-slam","slam","strength","facade","headbutt","retaliate","secret-power","covet","frustration","return","fury-swipes","cut","quick-attack","scratch","hyper-beam","hyper-voice","uproar","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","defense-curl","double-team","growl","protect","work-up","fire-punch","flamethrower","sunny-day","aqua-tail","surf","water-pulse","chilling-water","whirlpool","rain-dance","thunder-punch","thunder","thunderbolt","shock-wave","charge-beam","seed-bomb","trailblaze","solar-beam","grass-knot","ice-punch","blizzard","ice-beam","focus-punch","dynamic-punch","brick-break","reversal","power-up-punch","rock-smash","focus-blast","detect","coil","toxic","dig","mud-slap","zen-headbutt","agility","amnesia","rest","u-turn","fury-cutter","rollout","shadow-claw","shadow-ball","sucker-punch","knock-off","brutal-swing","thief","hone-claws","iron-tail","play-rough","charm"],
+  },
+  {
+    id: "hoothoot", name: "Hoothoot", types: ["Normal","Flying"], baseStats: s(60, 30, 30, 36, 56, 50),
+    description: "Owl Pokémon",
+    learnset: ["double-edge","take-down","facade","secret-power","frustration","return","tackle","hyper-voice","uproar","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","double-team","flash","growl","protect","screech","supersonic","work-up","heat-wave","sunny-day","rain-dance","detect","toxic","mud-slap","sky-attack","brave-bird","fly","dual-wingbeat","aerial-ace","pluck","wing-attack","acrobatics","peck","hurricane","air-slash","air-cutter","feather-dance","roost","zen-headbutt","synchronoise","dream-eater","psychic","extrasensory","psybeam","confusion","stored-power","agility","amnesia","calm-mind","hypnosis","reflect","rest","silver-wind","shadow-ball","ominous-wind","night-shade","confuse-ray","twister","feint-attack","thief","nasty-plot","steel-wing","moonblast"],
+  },
+  {
+    id: "noctowl", name: "Noctowl", types: ["Normal","Flying"], baseStats: s(100, 50, 50, 86, 96, 70),
+    description: "Owl Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","body-slam","facade","secret-power","frustration","return","tackle","hyper-beam","hyper-voice","uproar","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","double-team","flash","growl","protect","scary-face","screech","work-up","heat-wave","sunny-day","rain-dance","detect","toxic","mud-slap","sky-attack","brave-bird","fly","dual-wingbeat","aerial-ace","pluck","acrobatics","peck","hurricane","air-slash","air-cutter","feather-dance","roost","zen-headbutt","future-sight","synchronoise","dream-eater","psychic","extrasensory","psychic-noise","psybeam","confusion","stored-power","agility","amnesia","calm-mind","hypnosis","reflect","rest","silver-wind","shadow-ball","ominous-wind","night-shade","confuse-ray","twister","thief","nasty-plot","steel-wing","moonblast"],
+  },
+  {
+    id: "ledyba", name: "Ledyba", types: ["Bug","Flying"], baseStats: s(40, 20, 30, 40, 80, 55),
+    description: "Five Star Pokémon",
+    learnset: ["double-edge","mega-punch","dizzy-punch","facade","headbutt","secret-power","frustration","return","comet-punch","tackle","uproar","hidden-power","round","swift","snore","confide","double-team","flash","protect","screech","supersonic","sweet-scent","swords-dance","sunny-day","thunder-punch","solar-beam","giga-drain","ice-punch","focus-punch","dynamic-punch","brick-break","drain-punch","mach-punch","power-up-punch","toxic","dig","aerial-ace","acrobatics","air-slash","air-cutter","roost","psybeam","agility","light-screen","reflect","rest","u-turn","bug-bite","bug-buzz","silver-wind","struggle-bug","infestation","string-shot","rollout","ominous-wind","knock-off","thief"],
+  },
+  {
+    id: "ledian", name: "Ledian", types: ["Bug","Flying"], baseStats: s(55, 35, 50, 55, 110, 85),
+    description: "Five Star Pokémon",
+    learnset: ["giga-impact","double-edge","mega-punch","strength","facade","headbutt","secret-power","frustration","return","comet-punch","tackle","hyper-beam","uproar","hidden-power","round","swift","snore","confide","double-team","flash","protect","supersonic","sweet-scent","swords-dance","sunny-day","thunder-punch","solar-beam","giga-drain","ice-punch","focus-punch","dynamic-punch","brick-break","drain-punch","mach-punch","power-up-punch","rock-smash","focus-blast","toxic","dig","aerial-ace","acrobatics","air-slash","air-cutter","roost","agility","light-screen","reflect","rest","u-turn","bug-bite","bug-buzz","silver-wind","struggle-bug","infestation","string-shot","rollout","ominous-wind","knock-off","thief"],
+  },
+  {
+    id: "spinarak", name: "Spinarak", types: ["Bug","Poison"], baseStats: s(40, 60, 40, 40, 40, 30),
+    description: "String Spit Pokémon",
+    learnset: ["double-edge","body-slam","facade","headbutt","secret-power","frustration","return","fury-swipes","constrict","tera-blast","hidden-power","round","snore","sonic-boom","confide","double-team","flash","protect","scary-face","screech","sunny-day","electroweb","trailblaze","solar-beam","giga-drain","absorb","poison-jab","cross-poison","poison-sting","sludge-wave","sludge-bomb","venoshock","acid-spray","toxic","dig","bounce","psychic","psybeam","agility","rest","megahorn","leech-life","lunge","x-scissor","pin-missile","skitter-smack","bug-bite","pounce","twineedle","bug-buzz","signal-beam","struggle-bug","infestation","string-shot","shadow-sneak","hex","night-shade","foul-play","night-slash","sucker-punch","knock-off","thief","pursuit","hone-claws"],
+  },
+  {
+    id: "ariados", name: "Ariados", types: ["Bug","Poison"], baseStats: s(70, 90, 70, 60, 70, 40),
+    description: "Long Leg Pokémon",
+    learnset: ["giga-impact","double-edge","body-slam","facade","headbutt","secret-power","frustration","return","fury-swipes","false-swipe","constrict","hyper-beam","tera-blast","hidden-power","round","snore","confide","double-team","flash","protect","scary-face","screech","swords-dance","sunny-day","electroweb","trailblaze","solar-beam","giga-drain","absorb","poison-jab","cross-poison","poison-sting","sludge-wave","sludge-bomb","venoshock","acid-spray","toxic","dig","stomping-tantrum","bounce","psychic","agility","rest","megahorn","first-impression","leech-life","lunge","x-scissor","pin-missile","skitter-smack","bug-bite","fell-stinger","pounce","bug-buzz","signal-beam","struggle-bug","infestation","string-shot","shadow-sneak","hex","night-shade","foul-play","throat-chop","night-slash","sucker-punch","knock-off","assurance","thief","hone-claws","smart-strike"],
+  },
+  {
+    id: "crobat", name: "Crobat", types: ["Poison","Flying"], baseStats: s(85, 90, 80, 70, 80, 130),
+    description: "Bat Pokémon",
+    learnset: ["giga-impact","double-edge","super-fang","double-hit","facade","secret-power","frustration","return","quick-attack","hyper-beam","uproar","razor-wind","hidden-power","round","swift","snore","confide","double-team","protect","screech","supersonic","heat-wave","sunny-day","rain-dance","giga-drain","absorb","detect","cross-poison","poison-fang","sludge-bomb","venoshock","acid-spray","toxic","sky-attack","brave-bird","fly","dual-wingbeat","aerial-ace","pluck","wing-attack","acrobatics","hurricane","air-slash","air-cutter","gust","roost","psychic-fangs","zen-headbutt","agility","hypnosis","rest","leech-life","x-scissor","u-turn","astonish","shadow-ball","hex","ominous-wind","confuse-ray","twister","crunch","night-slash","knock-off","assurance","bite","thief","payback","dark-pulse","nasty-plot","steel-wing"],
+  },
+  {
+    id: "chinchou", name: "Chinchou", types: ["Water","Electric"], baseStats: s(75, 38, 38, 56, 56, 67),
+    description: "Angler Pokémon",
+    learnset: ["double-edge","take-down","facade","secret-power","flail","frustration","return","tera-blast","hidden-power","round","snore","confide","double-team","flash","protect","screech","supersonic","liquidation","dive","waterfall","flip-turn","hydro-pump","muddy-water","surf","scald","brine","bubble-beam","water-pulse","chilling-water","bubble","water-gun","whirlpool","rain-dance","wild-charge","spark","zap-cannon","thunder","thunderbolt","discharge","rising-voltage","volt-switch","electro-ball","shock-wave","electroweb","charge-beam","charge","eerie-impulse","thunder-wave","blizzard","ice-beam","icy-wind","hail","toxic","bounce","psybeam","agility","amnesia","rest","signal-beam","confuse-ray","sucker-punch","dazzling-gleam"],
+  },
+  {
+    id: "lanturn", name: "Lanturn", types: ["Water","Electric"], baseStats: s(125, 58, 58, 76, 76, 67),
+    description: "Light Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","facade","secret-power","flail","frustration","return","hyper-beam","tera-blast","hidden-power","round","snore","confide","double-team","flash","protect","screech","supersonic","aqua-tail","liquidation","dive","waterfall","flip-turn","hydro-pump","muddy-water","surf","scald","brine","bubble-beam","water-pulse","chilling-water","bubble","water-gun","whirlpool","rain-dance","wild-charge","spark","zap-cannon","thunder","thunderbolt","discharge","rising-voltage","volt-switch","electro-ball","shock-wave","electroweb","charge-beam","charge","eerie-impulse","thunder-wave","blizzard","ice-beam","icy-wind","hail","toxic","bounce","psybeam","agility","amnesia","rest","signal-beam","confuse-ray","sucker-punch","dazzling-gleam"],
+  },
+  {
+    id: "pichu", name: "Pichu", types: ["Electric"], baseStats: s(20, 40, 15, 35, 35, 60),
+    description: "Tiny Mouse Pokémon",
+    learnset: ["double-edge","mega-kick","take-down","body-slam","mega-punch","facade","headbutt","secret-power","covet","flail","frustration","present","return","double-slap","fake-out","quick-attack","uproar","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","defense-curl","double-team","flash","growl","play-nice","protect","tail-whip","tickle","wish","surf","rain-dance","volt-tackle","wild-charge","thunder-punch","spark","nuzzle","zap-cannon","thunder","thunderbolt","discharge","volt-switch","electro-ball","shock-wave","electroweb","charge-beam","thunder-shock","charge","thunder-wave","trailblaze","grass-knot","brick-break","reversal","seismic-toss","detect","toxic","dig","mud-slap","light-screen","reflect","rest","signal-beam","rollout","nasty-plot","iron-tail","play-rough","disarming-voice","baby-doll-eyes","charm","sweet-kiss"],
+  },
+  {
+    id: "cleffa", name: "Cleffa", types: ["Fairy"], baseStats: s(50, 25, 28, 45, 55, 15),
+    description: "Star Shape Pokémon",
+    learnset: ["last-resort","double-edge","mega-kick","body-slam","mega-punch","facade","headbutt","secret-power","covet","frustration","present","return","pound","tackle","hyper-voice","uproar","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","defense-curl","double-team","flash","protect","sing","soft-boiled","splash","tickle","wish","work-up","fire-blast","flamethrower","mystical-fire","incinerate","sunny-day","bubble-beam","water-pulse","chilling-water","rain-dance","zap-cannon","thunder","thunderbolt","shock-wave","thunder-wave","solar-beam","grass-knot","magical-leaf","blizzard","ice-beam","icy-wind","seismic-toss","detect","toxic","dig","mud-slap","zen-headbutt","dream-eater","psychic","psyshock","psybeam","stored-power","amnesia","calm-mind","heal-pulse","light-screen","reflect","rest","signal-beam","rollout","shadow-ball","fake-tears","iron-tail","play-rough","moonblast","alluring-voice","dazzling-gleam","draining-kiss","disarming-voice","fairy-wind","baby-doll-eyes","charm","moonlight","sweet-kiss"],
+  },
+  {
+    id: "igglybuff", name: "Igglybuff", types: ["Normal","Fairy"], baseStats: s(90, 30, 15, 40, 20, 15),
+    description: "Balloon Pokémon",
+    learnset: ["last-resort","double-edge","mega-kick","take-down","body-slam","mega-punch","facade","headbutt","secret-power","covet","frustration","present","return","pound","tackle","hyper-voice","uproar","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","defense-curl","double-team","flash","protect","screech","sing","wish","work-up","fire-blast","flamethrower","incinerate","sunny-day","water-pulse","rain-dance","wild-charge","zap-cannon","shock-wave","thunder-wave","trailblaze","solar-beam","energy-ball","grass-knot","icy-wind","brick-break","seismic-toss","detect","toxic","dig","mud-slap","bounce","zen-headbutt","dream-eater","psychic","psyshock","confusion","calm-mind","heal-pulse","light-screen","reflect","rest","rollout","shadow-ball","feint-attack","punishment","fake-tears","nasty-plot","play-rough","alluring-voice","dazzling-gleam","draining-kiss","disarming-voice","charm","sweet-kiss"],
+  },
+  {
+    id: "togepi", name: "Togepi", types: ["Fairy"], baseStats: s(35, 20, 65, 40, 65, 20),
+    description: "Spike Ball Pokémon",
+    learnset: ["last-resort","double-edge","mega-kick","body-slam","mega-punch","facade","headbutt","secret-power","covet","frustration","present","return","pound","tackle","hyper-voice","uproar","tri-attack","hidden-power","round","swift","snore","echoed-voice","confide","defense-curl","double-team","flash","growl","morning-sun","protect","soft-boiled","wish","work-up","yawn","fire-blast","flamethrower","mystical-fire","incinerate","sunny-day","water-pulse","rain-dance","zap-cannon","shock-wave","thunder-wave","solar-beam","grass-knot","seismic-toss","rock-smash","detect","toxic","mud-slap","aerial-ace","peck","zen-headbutt","future-sight","dream-eater","psychic","extrasensory","psyshock","stored-power","calm-mind","light-screen","reflect","rest","signal-beam","rollout","ancient-power","shadow-ball","nasty-plot","play-rough","moonblast","dazzling-gleam","draining-kiss","fairy-wind","baby-doll-eyes","charm","sweet-kiss"],
+  },
+  {
+    id: "togetic", name: "Togetic", types: ["Fairy","Flying"], baseStats: s(55, 40, 85, 80, 105, 40),
+    description: "Happiness Pokémon",
+    learnset: ["giga-impact","last-resort","double-edge","mega-kick","body-slam","mega-punch","facade","headbutt","retaliate","secret-power","covet","frustration","return","pound","tackle","hyper-beam","hyper-voice","uproar","tri-attack","hidden-power","round","swift","snore","echoed-voice","confide","defense-curl","double-team","flash","growl","protect","soft-boiled","wish","work-up","yawn","fire-blast","heat-wave","flamethrower","mystical-fire","incinerate","sunny-day","water-pulse","rain-dance","zap-cannon","shock-wave","thunder-wave","solar-beam","grass-knot","magical-leaf","focus-punch","brick-break","drain-punch","seismic-toss","rock-smash","detect","toxic","mud-slap","sky-attack","fly","dual-wingbeat","aerial-ace","air-slash","air-cutter","roost","zen-headbutt","future-sight","dream-eater","psychic","extrasensory","psyshock","stored-power","calm-mind","light-screen","reflect","rest","signal-beam","silver-wind","rollout","ancient-power","shadow-ball","ominous-wind","twister","nasty-plot","smart-strike","steel-wing","play-rough","moonblast","dazzling-gleam","draining-kiss","fairy-wind","baby-doll-eyes","charm","sweet-kiss"],
+  },
+  {
+    id: "natu", name: "Natu", types: ["Psychic","Flying"], baseStats: s(40, 50, 45, 70, 45, 70),
+    description: "Tiny Bird Pokémon",
+    learnset: ["double-edge","facade","secret-power","frustration","return","quick-attack","hidden-power","round","swift","snore","confide","double-team","flash","leer","protect","wish","heat-wave","sunny-day","rain-dance","thunder-wave","solar-beam","giga-drain","grass-knot","detect","toxic","sky-attack","drill-peck","dual-wingbeat","aerial-ace","pluck","peck","air-slash","air-cutter","feather-dance","roost","zen-headbutt","future-sight","synchronoise","dream-eater","psychic","expanding-force","psyshock","stored-power","calm-mind","cosmic-power","light-screen","reflect","rest","u-turn","signal-beam","silver-wind","shadow-ball","ominous-wind","night-shade","confuse-ray","twister","sucker-punch","feint-attack","thief","steel-wing","dazzling-gleam"],
+  },
+  {
+    id: "xatu", name: "Xatu", types: ["Psychic","Flying"], baseStats: s(65, 75, 70, 95, 70, 95),
+    description: "Mystic Pokémon",
+    learnset: ["giga-impact","double-edge","facade","secret-power","frustration","return","hyper-beam","hidden-power","round","swift","snore","confide","double-team","flash","leer","protect","wish","heat-wave","sunny-day","rain-dance","thunder-wave","solar-beam","giga-drain","grass-knot","detect","toxic","sky-attack","fly","dual-wingbeat","aerial-ace","pluck","peck","air-slash","air-cutter","roost","zen-headbutt","future-sight","dream-eater","psychic","expanding-force","psyshock","stored-power","calm-mind","cosmic-power","light-screen","reflect","rest","u-turn","signal-beam","silver-wind","shadow-ball","ominous-wind","night-shade","confuse-ray","twister","foul-play","sucker-punch","thief","steel-wing","dazzling-gleam"],
+  },
+  {
+    id: "mareep", name: "Mareep", types: ["Electric"], baseStats: s(55, 40, 40, 65, 45, 35),
+    description: "Wool Pokémon",
+    learnset: ["double-edge","take-down","body-slam","facade","headbutt","secret-power","frustration","return","tackle","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","defense-curl","double-team","flash","growl","protect","screech","sunny-day","rain-dance","wild-charge","zap-cannon","thunder","thunderbolt","discharge","volt-switch","electro-ball","shock-wave","electroweb","charge-beam","thunder-shock","charge","eerie-impulse","thunder-wave","trailblaze","cotton-guard","cotton-spore","toxic","dig","sand-attack","agility","light-screen","reflect","rest","signal-beam","power-gem","confuse-ray","iron-tail","dazzling-gleam"],
+  },
+  {
+    id: "flaaffy", name: "Flaaffy", types: ["Electric"], baseStats: s(70, 55, 55, 80, 60, 45),
+    description: "Wool Pokémon",
+    learnset: ["double-edge","mega-kick","take-down","body-slam","mega-punch","strength","facade","headbutt","secret-power","frustration","return","tackle","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","defense-curl","double-team","flash","growl","protect","fire-punch","sunny-day","rain-dance","wild-charge","thunder-punch","zap-cannon","thunder","thunderbolt","discharge","volt-switch","electro-ball","shock-wave","electroweb","charge-beam","thunder-shock","charge","eerie-impulse","thunder-wave","trailblaze","cotton-guard","cotton-spore","ice-punch","focus-punch","dynamic-punch","brick-break","low-kick","seismic-toss","power-up-punch","rock-smash","toxic","dig","agility","light-screen","reflect","rest","signal-beam","power-gem","confuse-ray","iron-tail","dazzling-gleam"],
+  },
+  {
+    id: "ampharos", name: "Ampharos", types: ["Electric"], baseStats: s(90, 75, 85, 115, 90, 55),
+    description: "Light Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","rock-climb","take-down","body-slam","mega-punch","strength","facade","headbutt","secret-power","frustration","return","comet-punch","tackle","hyper-beam","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","defense-curl","double-team","flash","growl","protect","screech","fire-punch","sunny-day","rain-dance","supercell-slam","wild-charge","thunder-punch","zap-cannon","thunder","thunderbolt","discharge","rising-voltage","volt-switch","parabolic-charge","electro-ball","shock-wave","electroweb","charge-beam","thunder-shock","charge","eerie-impulse","thunder-wave","trailblaze","cotton-guard","cotton-spore","ice-punch","focus-punch","dynamic-punch","brick-break","low-kick","seismic-toss","power-up-punch","rock-smash","focus-blast","toxic","dig","stomping-tantrum","bulldoze","agility","light-screen","reflect","rest","signal-beam","meteor-beam","power-gem","confuse-ray","outrage","dual-chop","breaking-swipe","dragon-tail","dragon-pulse","brutal-swing","iron-tail","flash-cannon","dazzling-gleam"],
+  },
+  {
+    id: "bellossom", name: "Bellossom", types: ["Grass"], baseStats: s(75, 80, 95, 90, 100, 50),
+    description: "Flower Pokémon",
+    learnset: ["giga-impact","double-edge","facade","secret-power","frustration","return","cut","hyper-beam","uproar","tera-blast","hidden-power","round","snore","weather-ball","confide","double-team","flash","growth","protect","sweet-scent","swords-dance","sunny-day","solar-blade","leaf-blade","petal-blizzard","seed-bomb","bullet-seed","grassy-glide","trailblaze","leaf-storm","petal-dance","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","mega-drain","absorb","sleep-powder","stun-spore","synthesis","triple-axel","drain-punch","sludge-bomb","venoshock","acid","acid-spray","poison-powder","toxic","rest","pollen-puff","infestation","quiver-dance","play-rough","moonblast","dazzling-gleam","charm","moonlight"],
+  },
+  {
+    id: "marill", name: "Marill", types: ["Water","Fairy"], baseStats: s(70, 20, 50, 20, 50, 40),
+    description: "Aqua Mouse Pokémon",
+    learnset: ["double-edge","mega-kick","take-down","body-slam","mega-punch","slam","strength","facade","headbutt","secret-power","covet","frustration","present","return","tackle","hyper-voice","uproar","tera-blast","hidden-power","round","swift","snore","confide","defense-curl","double-team","protect","sing","splash","supersonic","tail-whip","tickle","work-up","aqua-tail","liquidation","dive","waterfall","aqua-jet","hydro-pump","muddy-water","surf","scald","bubble-beam","water-pulse","chilling-water","bubble","water-gun","whirlpool","rain-dance","trailblaze","grass-knot","ice-spinner","ice-punch","blizzard","ice-beam","icy-wind","hail","focus-punch","superpower","dynamic-punch","brick-break","seismic-toss","power-up-punch","rock-smash","toxic","dig","bulldoze","mud-shot","mud-slap","bounce","future-sight","amnesia","light-screen","rest","rollout","knock-off","brutal-swing","fake-tears","steel-roller","iron-tail","play-rough","misty-explosion","alluring-voice","draining-kiss","disarming-voice","charm"],
+  },
+  {
+    id: "azumarill", name: "Azumarill", types: ["Water","Fairy"], baseStats: s(100, 50, 80, 60, 80, 50),
+    description: "Aqua Rabbit Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","take-down","body-slam","mega-punch","slam","strength","facade","headbutt","secret-power","covet","frustration","return","tackle","hyper-beam","hyper-voice","uproar","tera-blast","hidden-power","round","swift","snore","confide","defense-curl","double-team","protect","sing","splash","tail-whip","tickle","work-up","aqua-tail","liquidation","dive","waterfall","aqua-jet","hydro-pump","muddy-water","surf","scald","bubble-beam","water-pulse","chilling-water","bubble","water-gun","whirlpool","rain-dance","trailblaze","grass-knot","ice-spinner","ice-punch","blizzard","ice-beam","icy-wind","hail","focus-punch","superpower","dynamic-punch","brick-break","seismic-toss","power-up-punch","rock-smash","focus-blast","toxic","dig","bulldoze","mud-shot","mud-slap","bounce","future-sight","amnesia","light-screen","rest","rollout","knock-off","brutal-swing","fake-tears","steel-roller","iron-tail","play-rough","misty-explosion","alluring-voice","draining-kiss","disarming-voice","charm"],
+  },
+  {
+    id: "sudowoodo", name: "Sudowoodo", types: ["Rock"], baseStats: s(70, 100, 115, 30, 65, 30),
+    description: "Imitation Pokémon",
+    learnset: ["explosion","self-destruct","giga-impact","double-edge","mega-kick","take-down","body-slam","mega-punch","slam","strength","facade","headbutt","secret-power","covet","flail","frustration","return","tackle","hyper-beam","uproar","tera-blast","hidden-power","round","snore","confide","defense-curl","double-team","harden","protect","tearful-look","fire-punch","sunny-day","thunder-punch","wood-hammer","trailblaze","grass-knot","ice-punch","focus-punch","dynamic-punch","hammer-arm","body-press","brick-break","drain-punch","low-sweep","low-kick","seismic-toss","power-up-punch","rock-smash","toxic","earthquake","high-horsepower","dig","stomping-tantrum","bulldoze","sand-tomb","earth-power","mud-shot","mud-slap","calm-mind","rest","head-smash","stone-edge","rock-blast","rock-slide","rock-tomb","rock-throw","smack-down","rollout","meteor-beam","power-gem","rock-polish","sandstorm","foul-play","sucker-punch","feint-attack","thief","fake-tears","iron-defense"],
+  },
+  {
+    id: "politoed", name: "Politoed", types: ["Water"], baseStats: s(90, 75, 75, 90, 100, 70),
+    description: "Frog Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","take-down","body-slam","mega-punch","strength","facade","headbutt","secret-power","frustration","return","double-slap","pound","hyper-beam","hyper-voice","uproar","tera-blast","hidden-power","round","swift","snore","weather-ball","echoed-voice","confide","defense-curl","double-team","protect","screech","liquidation","dive","waterfall","hydro-pump","muddy-water","surf","scald","bubble-beam","water-pulse","chilling-water","water-gun","whirlpool","rain-dance","ice-punch","blizzard","ice-beam","icy-wind","hail","focus-punch","dynamic-punch","brick-break","low-sweep","low-kick","seismic-toss","power-up-punch","rock-smash","focus-blast","detect","toxic","earthquake","dig","bulldoze","earth-power","mud-shot","mud-slap","bounce","psychic","amnesia","hypnosis","rest","thief","payback"],
+  },
+  {
+    id: "hoppip", name: "Hoppip", types: ["Grass","Flying"], baseStats: s(35, 35, 40, 35, 55, 50),
+    description: "Cottonweed Pokémon",
+    learnset: ["double-edge","take-down","facade","headbutt","secret-power","frustration","return","pay-day","tackle","tera-blast","hidden-power","round","snore","confide","defense-curl","double-team","flash","growl","protect","splash","sweet-scent","swords-dance","tail-whip","sunny-day","rain-dance","seed-bomb","bullet-seed","trailblaze","leaf-storm","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","mega-drain","absorb","cotton-guard","cotton-spore","sleep-powder","stun-spore","synthesis","poison-powder","toxic","bounce","aerial-ace","acrobatics","confusion","amnesia","light-screen","reflect","rest","lunge","u-turn","pollen-puff","silver-wind","infestation","thief","memento","dazzling-gleam","fairy-wind","charm"],
+  },
+  {
+    id: "skiploom", name: "Skiploom", types: ["Grass","Flying"], baseStats: s(55, 45, 50, 45, 65, 80),
+    description: "Cottonweed Pokémon",
+    learnset: ["double-edge","take-down","facade","headbutt","secret-power","frustration","return","tackle","tera-blast","hidden-power","round","snore","confide","defense-curl","double-team","flash","protect","splash","sweet-scent","swords-dance","tail-whip","sunny-day","rain-dance","seed-bomb","bullet-seed","trailblaze","leaf-storm","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","mega-drain","absorb","cotton-spore","sleep-powder","stun-spore","synthesis","poison-powder","toxic","bounce","aerial-ace","acrobatics","light-screen","reflect","rest","lunge","u-turn","pollen-puff","silver-wind","infestation","thief","memento","dazzling-gleam","fairy-wind","charm"],
+  },
+  {
+    id: "jumpluff", name: "Jumpluff", types: ["Grass","Flying"], baseStats: s(75, 55, 70, 55, 95, 110),
+    description: "Cottonweed Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","facade","headbutt","secret-power","frustration","return","tackle","hyper-beam","tera-blast","hidden-power","round","snore","confide","defense-curl","double-team","flash","protect","splash","sweet-scent","swords-dance","tail-whip","sunny-day","rain-dance","seed-bomb","bullet-seed","trailblaze","leaf-storm","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","mega-drain","absorb","cotton-spore","sleep-powder","stun-spore","synthesis","poison-powder","toxic","bounce","aerial-ace","acrobatics","light-screen","reflect","rest","lunge","u-turn","pollen-puff","silver-wind","infestation","thief","memento","dazzling-gleam","fairy-wind","charm"],
+  },
+  {
+    id: "aipom", name: "Aipom", types: ["Normal"], baseStats: s(55, 70, 55, 40, 55, 85),
+    description: "Long Tail Pokémon",
+    learnset: ["last-resort","double-edge","mega-kick","take-down","body-slam","mega-punch","slam","strength","tail-slap","double-hit","facade","headbutt","retaliate","secret-power","covet","frustration","return","fury-swipes","cut","double-slap","fake-out","quick-attack","scratch","uproar","tera-blast","hidden-power","round","swift","snore","confide","defense-curl","double-team","protect","screech","tail-whip","tickle","work-up","fire-punch","sunny-day","water-pulse","chilling-water","rain-dance","thunder-punch","zap-cannon","thunder","thunderbolt","shock-wave","thunder-wave","seed-bomb","trailblaze","solar-beam","grass-knot","ice-punch","focus-punch","dynamic-punch","brick-break","low-sweep","upper-hand","revenge","low-kick","seismic-toss","power-up-punch","rock-smash","detect","gunk-shot","toxic","dig","mud-bomb","mud-shot","mud-slap","sand-attack","bounce","aerial-ace","acrobatics","dream-eater","agility","rest","u-turn","fury-cutter","smack-down","shadow-claw","astonish","shadow-ball","foul-play","throat-chop","knock-off","thief","payback","pursuit","beat-up","hone-claws","nasty-plot","iron-tail"],
+  },
+  {
+    id: "sunkern", name: "Sunkern", types: ["Grass"], baseStats: s(30, 30, 30, 30, 30, 30),
+    description: "Seed Pokémon",
+    learnset: ["double-edge","take-down","facade","secret-power","frustration","return","cut","tackle","uproar","tera-blast","hidden-power","round","snore","weather-ball","confide","double-team","flash","growth","morning-sun","protect","sweet-scent","swords-dance","sunny-day","rain-dance","seed-bomb","bullet-seed","razor-leaf","trailblaze","leaf-storm","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","mega-drain","absorb","grass-whistle","synthesis","sludge-bomb","toxic","earth-power","light-screen","rest"],
+  },
+  {
+    id: "sunflora", name: "Sunflora", types: ["Grass"], baseStats: s(75, 75, 55, 105, 85, 30),
+    description: "Sun Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","facade","secret-power","frustration","return","cut","pound","tackle","hyper-beam","uproar","tera-blast","hidden-power","round","snore","weather-ball","confide","double-team","flash","growth","protect","sweet-scent","swords-dance","sunny-day","rain-dance","petal-blizzard","seed-bomb","bullet-seed","grassy-glide","razor-leaf","trailblaze","leaf-storm","petal-dance","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","mega-drain","absorb","grass-whistle","synthesis","sludge-bomb","toxic","earth-power","light-screen","rest","dazzling-gleam"],
+  },
+  {
+    id: "yanma", name: "Yanma", types: ["Bug","Flying"], baseStats: s(65, 65, 45, 75, 45, 95),
+    description: "Clear Wing Pokémon",
+    learnset: ["double-edge","take-down","facade","headbutt","secret-power","frustration","return","quick-attack","tackle","feint","uproar","tera-blast","hidden-power","round","swift","snore","sonic-boom","confide","double-team","flash","protect","screech","supersonic","swords-dance","sunny-day","solar-beam","giga-drain","reversal","detect","toxic","aerial-ace","wing-attack","air-slash","air-cutter","gust","roost","dream-eater","psychic","psychic-noise","hypnosis","rest","leech-life","lunge","skitter-smack","u-turn","bug-bite","pounce","bug-buzz","signal-beam","silver-wind","struggle-bug","string-shot","ancient-power","shadow-ball","ominous-wind","feint-attack","thief","pursuit","steel-wing"],
+  },
+  {
+    id: "wooper", name: "Wooper", types: ["Water","Ground"], baseStats: s(55, 45, 45, 25, 25, 15),
+    description: "Water Fish Pokémon",
+    learnset: ["double-edge","take-down","body-slam","slam","facade","headbutt","secret-power","frustration","return","tera-blast","hidden-power","round","snore","confide","defense-curl","double-team","flash","protect","recover","tail-whip","yawn","aqua-tail","liquidation","dive","waterfall","hydro-pump","muddy-water","surf","scald","water-pulse","chilling-water","water-gun","whirlpool","rain-dance","eerie-impulse","trailblaze","ice-punch","avalanche","blizzard","ice-beam","icy-wind","hail","dynamic-punch","double-kick","power-up-punch","rock-smash","sludge-wave","sludge-bomb","acid-spray","toxic","earthquake","dig","stomping-tantrum","bulldoze","earth-power","mud-bomb","mud-shot","mud-slap","amnesia","rest","infestation","stone-edge","rock-slide","rock-tomb","rollout","ancient-power","sandstorm","iron-tail"],
+  },
+  {
+    id: "quagsire", name: "Quagsire", types: ["Water","Ground"], baseStats: s(95, 85, 85, 65, 65, 35),
+    description: "Water Fish Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","take-down","body-slam","mega-punch","slam","strength","facade","headbutt","secret-power","frustration","return","hyper-beam","tera-blast","hidden-power","round","snore","confide","defense-curl","double-team","flash","protect","tail-whip","yawn","aqua-tail","liquidation","dive","waterfall","hydro-pump","muddy-water","surf","scald","water-pulse","chilling-water","water-gun","whirlpool","rain-dance","eerie-impulse","trailblaze","ice-punch","avalanche","blizzard","ice-beam","icy-wind","hail","focus-punch","dynamic-punch","body-press","brick-break","drain-punch","seismic-toss","power-up-punch","rock-smash","focus-blast","sludge-wave","sludge-bomb","acid-spray","toxic","earthquake","high-horsepower","dig","stomping-tantrum","bulldoze","earth-power","mud-bomb","mud-shot","mud-slap","amnesia","rest","infestation","stone-edge","rock-slide","rock-tomb","rollout","ancient-power","sandstorm","thief","iron-tail"],
+  },
+  {
+    id: "espeon", name: "Espeon", types: ["Psychic"], baseStats: s(65, 65, 60, 130, 95, 110),
+    description: "Sun Pokémon",
+    learnset: ["giga-impact","last-resort","skull-bash","double-edge","take-down","body-slam","facade","headbutt","retaliate","secret-power","covet","flail","frustration","return","cut","pay-day","quick-attack","tackle","hyper-beam","hyper-voice","tera-blast","hidden-power","round","swift","snore","weather-ball","echoed-voice","confide","double-team","flash","growl","morning-sun","protect","tail-whip","tickle","wish","work-up","yawn","sunny-day","rain-dance","zap-cannon","thunder-wave","trailblaze","grass-knot","magical-leaf","rock-smash","detect","toxic","dig","mud-slap","sand-attack","psychic-fangs","zen-headbutt","future-sight","dream-eater","psychic","expanding-force","psyshock","psychic-noise","psybeam","confusion","stored-power","calm-mind","light-screen","reflect","rest","signal-beam","power-gem","shadow-ball","confuse-ray","bite","fake-tears","iron-tail","alluring-voice","dazzling-gleam","draining-kiss","disarming-voice","baby-doll-eyes","charm"],
+  },
+  {
+    id: "umbreon", name: "Umbreon", types: ["Dark"], baseStats: s(95, 65, 110, 60, 130, 65),
+    description: "Moonlight Pokémon",
+    learnset: ["giga-impact","last-resort","skull-bash","double-edge","take-down","body-slam","facade","headbutt","retaliate","secret-power","covet","flail","frustration","return","cut","pay-day","quick-attack","tackle","hyper-beam","hyper-voice","razor-wind","tera-blast","hidden-power","round","swift","snore","weather-ball","echoed-voice","confide","double-team","flash","growl","protect","scary-face","screech","tail-whip","tickle","wish","work-up","yawn","sunny-day","rain-dance","zap-cannon","thunder-wave","trailblaze","rock-smash","detect","toxic","dig","mud-slap","sand-attack","dream-eater","psychic","stored-power","calm-mind","light-screen","reflect","rest","shadow-ball","ominous-wind","confuse-ray","foul-play","crunch","throat-chop","lash-out","sucker-punch","knock-off","assurance","bite","feint-attack","thief","payback","pursuit","dark-pulse","snarl","fake-tears","iron-tail","alluring-voice","disarming-voice","baby-doll-eyes","charm","moonlight"],
+  },
+  {
+    id: "murkrow", name: "Murkrow", types: ["Dark","Flying"], baseStats: s(60, 85, 42, 85, 42, 91),
+    description: "Darkness Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","facade","retaliate","secret-power","frustration","return","quick-attack","hyper-beam","uproar","tera-blast","hidden-power","round","swift","snore","confide","double-team","protect","scary-face","screech","heat-wave","sunny-day","rain-dance","thunder-wave","icy-wind","detect","toxic","mud-slap","sky-attack","brave-bird","fly","drill-peck","dual-wingbeat","aerial-ace","pluck","wing-attack","acrobatics","peck","hurricane","air-slash","air-cutter","gust","feather-dance","roost","dream-eater","psychic","psychic-noise","calm-mind","rest","u-turn","astonish","shadow-ball","hex","ominous-wind","night-shade","confuse-ray","twister","foul-play","lash-out","night-slash","sucker-punch","assurance","feint-attack","punishment","thief","payback","pursuit","dark-pulse","snarl","nasty-plot","steel-wing"],
+  },
+  {
+    id: "slowking", name: "Slowking", types: ["Water","Psychic"], baseStats: s(95, 75, 80, 100, 110, 30),
+    description: "Royal Pokémon",
+    learnset: ["giga-impact","skull-bash","double-edge","mega-kick","take-down","body-slam","mega-punch","strength","facade","headbutt","secret-power","frustration","return","pay-day","tackle","hyper-beam","tera-blast","tri-attack","hidden-power","round","swift","trump-card","snore","weather-ball","echoed-voice","confide","double-team","flash","growl","protect","slack-off","yawn","fire-punch","fire-blast","flamethrower","incinerate","sunny-day","aqua-tail","liquidation","dive","waterfall","razor-shell","hydro-pump","muddy-water","surf","scald","brine","water-pulse","chilling-water","water-gun","whirlpool","rain-dance","thunder-punch","zap-cannon","thunder-wave","grass-knot","ice-punch","avalanche","blizzard","ice-beam","icy-wind","hail","focus-punch","dynamic-punch","brick-break","drain-punch","seismic-toss","power-up-punch","rock-smash","focus-blast","belch","toxic","earthquake","dig","bulldoze","mud-shot","mud-slap","zen-headbutt","future-sight","dream-eater","psychic","expanding-force","psyshock","psychic-noise","psybeam","confusion","stored-power","amnesia","calm-mind","heal-pulse","light-screen","reflect","rest","fury-cutter","signal-beam","rock-slide","rock-tomb","power-gem","ancient-power","shadow-ball","dragon-tail","foul-play","nasty-plot","iron-tail","iron-defense"],
+  },
+  {
+    id: "misdreavus", name: "Misdreavus", types: ["Ghost"], baseStats: s(60, 60, 60, 85, 85, 85),
+    description: "Screech Pokémon",
+    learnset: ["giga-impact","double-edge","facade","headbutt","secret-power","frustration","return","hyper-beam","hyper-voice","uproar","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","defense-curl","double-team","flash","growl","protect","scary-face","screech","burning-jealousy","sunny-day","will-o-wisp","rain-dance","zap-cannon","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","energy-ball","grass-knot","magical-leaf","icy-wind","toxic","aerial-ace","future-sight","dream-eater","psychic","extrasensory","psyshock","psychic-noise","psybeam","confusion","psywave","stored-power","calm-mind","hypnosis","rest","power-gem","poltergeist","phantom-force","shadow-sneak","astonish","shadow-ball","hex","ominous-wind","night-shade","confuse-ray","foul-play","sucker-punch","thief","payback","dark-pulse","fake-tears","memento","nasty-plot","dazzling-gleam","draining-kiss","charm"],
+  },
+  {
+    id: "unown", name: "Unown", types: ["Psychic"], baseStats: s(48, 72, 48, 72, 48, 48),
+    description: "Symbol Pokémon",
+    learnset: ["scratch","tackle","hidden-power","protect","psychic","psybeam","confusion","psywave","light-screen","reflect"],
+  },
+  {
+    id: "wobbuffet", name: "Wobbuffet", types: ["Psychic"], baseStats: s(190, 33, 58, 33, 58, 33),
+    description: "Patient Pokémon",
+    learnset: ["body-slam","headbutt","pound","tackle","swift","double-team","protect","splash","amnesia","light-screen","reflect","rest","charm"],
+  },
+  {
+    id: "girafarig", name: "Girafarig", types: ["Normal","Psychic"], baseStats: s(70, 80, 65, 90, 65, 85),
+    description: "Long Neck Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","body-slam","strength","double-hit","facade","headbutt","retaliate","secret-power","stomp","frustration","return","tackle","hyper-beam","hyper-voice","uproar","razor-wind","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","double-team","flash","growl","protect","wish","work-up","sunny-day","rain-dance","zap-cannon","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","trailblaze","energy-ball","grass-knot","double-kick","low-kick","rock-smash","toxic","earthquake","high-horsepower","stomping-tantrum","bulldoze","mud-slap","psychic-fangs","zen-headbutt","future-sight","dream-eater","psychic","expanding-force","psyshock","psychic-noise","psybeam","confusion","twin-beam","stored-power","agility","amnesia","calm-mind","light-screen","reflect","rest","signal-beam","astonish","shadow-ball","confuse-ray","foul-play","crunch","sucker-punch","assurance","thief","beat-up","nasty-plot","iron-tail","dazzling-gleam"],
+  },
+  {
+    id: "pineco", name: "Pineco", types: ["Bug"], baseStats: s(50, 65, 90, 35, 35, 15),
+    description: "Bagworm Pokémon",
+    learnset: ["explosion","self-destruct","double-edge","take-down","body-slam","strength","facade","headbutt","secret-power","flail","frustration","return","rapid-spin","tackle","tera-blast","hidden-power","round","swift","snore","confide","defense-curl","double-team","protect","sweet-scent","sunny-day","rain-dance","seed-bomb","solar-beam","giga-drain","ice-spinner","revenge","reversal","rock-smash","poison-jab","venoshock","toxic","earthquake","dig","drill-run","bulldoze","sand-tomb","light-screen","reflect","rest","lunge","pin-missile","bug-bite","pounce","bug-buzz","struggle-bug","string-shot","rock-blast","rock-slide","rock-tomb","rollout","sandstorm","payback","gyro-ball","autotomize","iron-defense"],
+  },
+  {
+    id: "forretress", name: "Forretress", types: ["Bug","Steel"], baseStats: s(75, 90, 140, 60, 60, 40),
+    description: "Bagworm Pokémon",
+    learnset: ["explosion","self-destruct","giga-impact","double-edge","take-down","body-slam","strength","facade","headbutt","secret-power","flail","frustration","return","rapid-spin","tackle","hyper-beam","tera-blast","hidden-power","round","swift","snore","confide","defense-curl","double-team","protect","sweet-scent","sunny-day","rain-dance","zap-cannon","volt-switch","thunder-wave","seed-bomb","solar-beam","giga-drain","ice-spinner","body-press","reversal","rock-smash","poison-jab","venoshock","toxic","earthquake","dig","drill-run","bulldoze","sand-tomb","earth-power","light-screen","reflect","rest","lunge","pin-missile","bug-bite","pounce","bug-buzz","signal-beam","struggle-bug","string-shot","stone-edge","rock-blast","rock-slide","rock-tomb","rollout","rock-polish","sandstorm","payback","steel-roller","iron-head","smart-strike","gyro-ball","hard-press","heavy-slam","steel-beam","flash-cannon","mirror-shot","autotomize","iron-defense","metal-sound"],
+  },
+  {
+    id: "dunsparce", name: "Dunsparce", types: ["Normal"], baseStats: s(100, 70, 70, 65, 65, 45),
+    description: "Land Snake Pokémon",
+    learnset: ["giga-impact","last-resort","double-edge","hyper-drill","take-down","body-slam","strength","facade","headbutt","retaliate","secret-power","flail","frustration","return","bind","hyper-beam","hyper-voice","uproar","tera-blast","hidden-power","round","trump-card","snore","terrain-pulse","confide","defense-curl","double-team","glare","protect","scary-face","screech","yawn","fire-blast","flamethrower","incinerate","sunny-day","aqua-tail","water-pulse","chilling-water","rain-dance","wild-charge","zap-cannon","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","solar-beam","ice-spinner","blizzard","ice-beam","rock-smash","poison-jab","poison-tail","coil","toxic","earthquake","dig","drill-run","stomping-tantrum","bulldoze","earth-power","mud-shot","mud-slap","dual-wingbeat","air-slash","roost","zen-headbutt","dream-eater","stored-power","agility","amnesia","calm-mind","rest","lunge","skitter-smack","pounce","stone-edge","rock-slide","rock-tomb","rollout","ancient-power","sandstorm","astonish","shadow-ball","hex","dragon-rush","scale-shot","breaking-swipe","bite","thief","pursuit","iron-tail","smart-strike","gyro-ball"],
+  },
+  {
+    id: "gligar", name: "Gligar", types: ["Ground","Flying"], baseStats: s(65, 75, 105, 35, 65, 85),
+    description: "Fly Scorpion Pokémon",
+    learnset: ["guillotine","double-edge","rock-climb","take-down","strength","facade","headbutt","secret-power","slash","frustration","return","cut","false-swipe","quick-attack","feint","razor-wind","tera-blast","hidden-power","round","swift","snore","confide","double-team","harden","protect","scary-face","screech","swords-dance","fire-fang","sunny-day","crabhammer","aqua-tail","rain-dance","thunder-fang","ice-fang","sky-uppercut","brick-break","rock-smash","detect","gunk-shot","poison-jab","cross-poison","poison-tail","poison-sting","sludge-bomb","venoshock","toxic","earthquake","high-horsepower","dig","bulldoze","sand-tomb","earth-power","mud-bomb","mud-shot","mud-slap","sand-attack","dual-wingbeat","aerial-ace","wing-attack","acrobatics","roost","psychic-fangs","dream-eater","agility","rest","lunge","x-scissor","skitter-smack","u-turn","bug-bite","fury-cutter","struggle-bug","stone-edge","rock-slide","rock-tomb","rock-polish","sandstorm","scale-shot","breaking-swipe","crunch","throat-chop","night-slash","knock-off","feint-attack","thief","payback","dark-pulse","hone-claws","iron-tail","steel-wing","metal-claw"],
+  },
+  {
+    id: "steelix", name: "Steelix", types: ["Steel","Ground"], baseStats: s(75, 85, 200, 55, 65, 30),
+    description: "Iron Snake Pokémon",
+    learnset: ["explosion","self-destruct","giga-impact","double-edge","rock-climb","body-slam","slam","strength","facade","headbutt","secret-power","flail","frustration","return","cut","tackle","bind","hyper-beam","hidden-power","round","snore","confide","defense-curl","double-team","harden","protect","scary-face","screech","fire-fang","sunny-day","aqua-tail","thunder-fang","ice-fang","ice-ball","body-press","rock-smash","toxic","fissure","earthquake","high-horsepower","dig","drill-run","stomping-tantrum","bulldoze","sand-tomb","earth-power","scorching-sands","mud-slap","psychic-fangs","rest","head-smash","stone-edge","rock-blast","rock-slide","rock-tomb","rock-throw","smack-down","rollout","meteor-beam","ancient-power","rock-polish","sandstorm","breaking-swipe","dragon-tail","dragon-pulse","dragon-breath","twister","dragon-dance","crunch","brutal-swing","payback","dark-pulse","steel-roller","iron-tail","iron-head","gyro-ball","heavy-slam","steel-beam","flash-cannon","autotomize","iron-defense"],
+  },
+  {
+    id: "snubbull", name: "Snubbull", types: ["Fairy"], baseStats: s(60, 80, 50, 40, 40, 30),
+    description: "Fairy Pokémon",
+    learnset: ["last-resort","double-edge","mega-kick","super-fang","take-down","body-slam","mega-punch","strength","facade","headbutt","retaliate","secret-power","smelling-salts","covet","frustration","present","return","tackle","hyper-voice","uproar","tera-blast","hidden-power","round","snore","confide","defense-curl","double-team","growl","leer","protect","scary-face","tail-whip","work-up","fire-punch","temper-flare","fire-fang","overheat","fire-blast","flamethrower","incinerate","sunny-day","water-pulse","rain-dance","wild-charge","thunder-punch","thunder-fang","zap-cannon","thunder","thunderbolt","shock-wave","thunder-wave","trailblaze","solar-beam","ice-punch","ice-fang","focus-punch","close-combat","superpower","dynamic-punch","brick-break","reversal","low-kick","seismic-toss","power-up-punch","rock-smash","bulk-up","detect","sludge-bomb","toxic","earthquake","dig","stomping-tantrum","bulldoze","mud-slap","psychic-fangs","reflect","rest","lick","shadow-ball","crunch","lash-out","bite","feint-attack","thief","payback","snarl","fake-tears","play-rough","dazzling-gleam","charm"],
+  },
+  {
+    id: "granbull", name: "Granbull", types: ["Fairy"], baseStats: s(90, 120, 75, 60, 60, 45),
+    description: "Fairy Pokémon",
+    learnset: ["giga-impact","last-resort","double-edge","mega-kick","rock-climb","super-fang","take-down","body-slam","mega-punch","strength","facade","headbutt","retaliate","secret-power","covet","frustration","return","tackle","hyper-beam","hyper-voice","uproar","tera-blast","hidden-power","round","snore","confide","defense-curl","double-team","growl","protect","scary-face","tail-whip","work-up","fire-punch","temper-flare","fire-fang","overheat","fire-blast","flamethrower","incinerate","sunny-day","water-pulse","rain-dance","wild-charge","thunder-punch","thunder-fang","zap-cannon","thunder","thunderbolt","shock-wave","thunder-wave","trailblaze","solar-beam","ice-punch","ice-fang","focus-punch","close-combat","superpower","dynamic-punch","brick-break","low-sweep","reversal","low-kick","seismic-toss","power-up-punch","rock-smash","focus-blast","bulk-up","detect","sludge-bomb","toxic","earthquake","dig","stomping-tantrum","bulldoze","mud-slap","psychic-fangs","reflect","rest","stone-edge","rock-slide","rock-tomb","lick","shadow-ball","outrage","crunch","lash-out","bite","thief","payback","snarl","fake-tears","iron-tail","play-rough","dazzling-gleam","charm"],
+  },
+  {
+    id: "qwilfish", name: "Qwilfish", types: ["Water","Poison"], baseStats: s(65, 95, 85, 55, 55, 85),
+    description: "Balloon Pokémon",
+    learnset: ["explosion","self-destruct","giga-impact","double-edge","take-down","facade","headbutt","secret-power","flail","frustration","return","tackle","tera-blast","hidden-power","round","swift","snore","confide","defense-curl","double-team","harden","minimize","protect","scary-face","supersonic","swords-dance","aqua-tail","liquidation","dive","waterfall","flip-turn","aqua-jet","hydro-pump","surf","scald","brine","bubble-beam","water-pulse","chilling-water","bubble","water-gun","whirlpool","rain-dance","shock-wave","thunder-wave","blizzard","ice-beam","icy-wind","hail","revenge","reversal","gunk-shot","poison-jab","barb-barrage","poison-tail","poison-sting","sludge-wave","sludge-bomb","venoshock","acid-spray","toxic","mud-shot","bounce","agility","rest","pin-missile","fell-stinger","signal-beam","rollout","astonish","shadow-ball","hex","scale-shot","crunch","throat-chop","assurance","payback","steel-roller","gyro-ball"],
+  },
+  {
+    id: "scizor", name: "Scizor", types: ["Bug","Steel"], baseStats: s(70, 130, 100, 55, 80, 65),
+    description: "Pincer Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","strength","double-hit","facade","headbutt","secret-power","slash","frustration","return","cut","false-swipe","quick-attack","feint","hyper-beam","razor-wind","tera-blast","hidden-power","round","swift","snore","confide","double-team","leer","protect","scary-face","swords-dance","sunny-day","rain-dance","trailblaze","close-combat","superpower","brick-break","reversal","rock-smash","vacuum-wave","detect","cross-poison","venoshock","toxic","sand-tomb","dual-wingbeat","aerial-ace","wing-attack","acrobatics","air-slash","air-cutter","roost","psycho-cut","agility","calm-mind","light-screen","rest","lunge","x-scissor","skitter-smack","u-turn","bug-bite","pounce","fury-cutter","bug-buzz","silver-wind","struggle-bug","sandstorm","ominous-wind","dual-chop","night-slash","knock-off","assurance","brutal-swing","thief","pursuit","iron-head","steel-wing","hard-press","magnet-bomb","metal-claw","bullet-punch","steel-beam","flash-cannon","iron-defense"],
+  },
+  {
+    id: "shuckle", name: "Shuckle", types: ["Bug","Rock"], baseStats: s(20, 10, 230, 10, 230, 5),
+    description: "Mold Pokémon",
+    learnset: ["double-edge","body-slam","strength","facade","headbutt","secret-power","covet","frustration","return","bind","wrap","constrict","hidden-power","round","snore","confide","defense-curl","double-team","flash","protect","shell-smash","sweet-scent","sunny-day","withdraw","reversal","rock-smash","final-gambit","sludge-wave","sludge-bomb","venoshock","acid","toxic","earthquake","dig","bulldoze","sand-tomb","earth-power","mud-shot","mud-slap","rest","skitter-smack","bug-bite","struggle-bug","infestation","string-shot","stone-edge","rock-blast","rock-slide","rock-tomb","rock-throw","smack-down","rollout","meteor-beam","ancient-power","rock-polish","sandstorm","knock-off","steel-roller","gyro-ball","iron-defense"],
+  },
+  {
+    id: "heracross", name: "Heracross", types: ["Bug","Fighting"], baseStats: s(80, 125, 75, 40, 95, 85),
+    description: "Single Horn Pokémon",
+    learnset: ["giga-impact","skull-bash","double-edge","thrash","take-down","body-slam","strength","chip-away","facade","headbutt","retaliate","secret-power","slash","horn-attack","flail","frustration","return","cut","fury-attack","false-swipe","tackle","feint","hyper-beam","tera-blast","hidden-power","round","snore","confide","double-team","harden","leer","protect","swords-dance","work-up","sunny-day","rain-dance","bullet-seed","trailblaze","focus-punch","close-combat","brick-break","upper-hand","circle-throw","revenge","reversal","low-kick","seismic-toss","arm-thrust","rock-smash","focus-blast","vacuum-wave","bulk-up","detect","venoshock","toxic","earthquake","high-horsepower","dig","bulldoze","mud-shot","aerial-ace","calm-mind","rest","megahorn","lunge","pin-missile","skitter-smack","bug-bite","pounce","fury-cutter","bug-buzz","silver-wind","struggle-bug","stone-edge","rock-blast","rock-slide","rock-tomb","smack-down","shadow-claw","outrage","throat-chop","night-slash","knock-off","assurance","brutal-swing","thief","pursuit","smart-strike","iron-defense"],
+  },
+  {
+    id: "sneasel", name: "Sneasel", types: ["Dark","Ice"], baseStats: s(55, 95, 55, 35, 75, 115),
+    description: "Sharp Claw Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","take-down","mega-punch","strength","crush-claw","double-hit","facade","headbutt","retaliate","secret-power","slash","frustration","return","fury-swipes","cut","fake-out","false-swipe","quick-attack","scratch","feint","tera-blast","hidden-power","round","swift","snore","confide","defense-curl","double-team","leer","protect","scary-face","screech","swords-dance","sunny-day","surf","water-pulse","whirlpool","rain-dance","trailblaze","icicle-crash","ice-punch","icicle-spear","avalanche","triple-axel","ice-shard","blizzard","ice-beam","icy-wind","hail","focus-punch","dynamic-punch","brick-break","low-sweep","upper-hand","reversal","low-kick","power-up-punch","rock-smash","detect","poison-jab","toxic","dig","mud-slap","aerial-ace","psycho-cut","dream-eater","agility","calm-mind","reflect","rest","x-scissor","fury-cutter","shadow-claw","shadow-ball","foul-play","throat-chop","lash-out","knock-off","bite","feint-attack","punishment","thief","payback","pursuit","beat-up","dark-pulse","snarl","fake-tears","hone-claws","nasty-plot","iron-tail","metal-claw"],
+  },
+  {
+    id: "teddiursa", name: "Teddiursa", types: ["Normal"], baseStats: s(60, 80, 50, 50, 50, 40),
+    description: "Little Bear Pokémon",
+    learnset: ["last-resort","double-edge","mega-kick","thrash","take-down","body-slam","mega-punch","strength","chip-away","facade","headbutt","retaliate","secret-power","slash","covet","frustration","return","fury-swipes","cut","scratch","tackle","hyper-voice","uproar","tera-blast","hidden-power","round","swift","snore","confide","defense-curl","double-team","leer","play-nice","protect","sweet-scent","swords-dance","work-up","yawn","fire-punch","sunny-day","rain-dance","thunder-punch","zap-cannon","seed-bomb","trailblaze","ice-punch","avalanche","focus-punch","close-combat","superpower","cross-chop","dynamic-punch","brick-break","low-kick","seismic-toss","power-up-punch","rock-smash","bulk-up","gunk-shot","toxic","earthquake","high-horsepower","dig","bulldoze","mud-slap","aerial-ace","rest","fury-cutter","rock-slide","rock-tomb","smack-down","rollout","shadow-claw","lick","crunch","night-slash","feint-attack","thief","payback","fake-tears","hone-claws","metal-claw","play-rough","baby-doll-eyes","charm"],
+  },
+  {
+    id: "ursaring", name: "Ursaring", types: ["Normal"], baseStats: s(90, 130, 75, 75, 75, 55),
+    description: "Hibernator Pokémon",
+    learnset: ["giga-impact","last-resort","double-edge","mega-kick","thrash","rock-climb","take-down","body-slam","mega-punch","strength","facade","headbutt","retaliate","secret-power","slash","covet","frustration","return","fury-swipes","cut","scratch","tackle","hyper-beam","hyper-voice","uproar","tera-blast","hidden-power","round","swift","snore","confide","defense-curl","double-team","leer","play-nice","protect","scary-face","sweet-scent","swords-dance","work-up","fire-punch","sunny-day","rain-dance","thunder-punch","zap-cannon","seed-bomb","trailblaze","ice-punch","avalanche","focus-punch","close-combat","superpower","dynamic-punch","hammer-arm","brick-break","low-kick","seismic-toss","power-up-punch","rock-smash","focus-blast","bulk-up","gunk-shot","toxic","earthquake","high-horsepower","dig","stomping-tantrum","bulldoze","mud-slap","aerial-ace","rest","fury-cutter","stone-edge","rock-slide","rock-tomb","smack-down","rollout","shadow-claw","lick","crunch","throat-chop","feint-attack","thief","payback","fake-tears","hone-claws","metal-claw","play-rough","baby-doll-eyes","charm"],
+  },
+  {
+    id: "slugma", name: "Slugma", types: ["Fire"], baseStats: s(40, 40, 40, 70, 40, 20),
+    description: "Lava Pokémon",
+    learnset: ["self-destruct","double-edge","take-down","body-slam","facade","secret-power","frustration","return","tera-blast","hidden-power","round","snore","confide","defense-curl","double-team","harden","protect","recover","smokescreen","yawn","temper-flare","heat-crash","flame-charge","overheat","fire-blast","inferno","heat-wave","flamethrower","lava-plume","flame-burst","incinerate","ember","fire-spin","sunny-day","will-o-wisp","rock-smash","clear-smog","smog","acid-armor","toxic","earthquake","high-horsepower","bulldoze","earth-power","mud-shot","mud-slap","amnesia","light-screen","reflect","rest","infestation","stone-edge","rock-blast","rock-slide","rock-tomb","rock-throw","smack-down","rollout","power-gem","ancient-power","sandstorm","memento","iron-defense"],
+  },
+  {
+    id: "magcargo", name: "Magcargo", types: ["Fire","Rock"], baseStats: s(60, 50, 120, 90, 80, 30),
+    description: "Lava Pokémon",
+    learnset: ["explosion","self-destruct","giga-impact","double-edge","take-down","body-slam","strength","facade","secret-power","frustration","return","hyper-beam","tera-blast","hidden-power","round","snore","confide","defense-curl","double-team","harden","protect","recover","shell-smash","yawn","flare-blitz","temper-flare","heat-crash","flame-charge","overheat","fire-blast","heat-wave","flamethrower","lava-plume","burning-jealousy","flame-burst","incinerate","ember","fire-spin","sunny-day","will-o-wisp","solar-beam","rock-smash","clear-smog","smog","toxic","earthquake","stomping-tantrum","bulldoze","sand-tomb","earth-power","scorching-sands","mud-shot","mud-slap","amnesia","light-screen","reflect","rest","infestation","stone-edge","rock-blast","rock-slide","rock-tomb","rock-throw","smack-down","rollout","power-gem","ancient-power","rock-polish","sandstorm","gyro-ball","iron-defense"],
+  },
+  {
+    id: "swinub", name: "Swinub", types: ["Ice","Ground"], baseStats: s(50, 50, 40, 30, 30, 50),
+    description: "Pig Pokémon",
+    learnset: ["double-edge","take-down","body-slam","strength","facade","headbutt","secret-power","flail","frustration","return","tackle","tera-blast","hidden-power","round","snore","confide","defense-curl","double-team","protect","scary-face","rain-dance","trailblaze","icicle-crash","icicle-spear","ice-fang","avalanche","ice-shard","blizzard","ice-beam","freeze-dry","icy-wind","powder-snow","hail","superpower","reversal","rock-smash","detect","toxic","fissure","earthquake","high-horsepower","dig","stomping-tantrum","bulldoze","sand-tomb","earth-power","mud-bomb","mud-shot","mud-slap","amnesia","light-screen","reflect","rest","stone-edge","rock-slide","rock-tomb","smack-down","ancient-power","sandstorm","bite","baby-doll-eyes","charm"],
+  },
+  {
+    id: "piloswine", name: "Piloswine", types: ["Ice","Ground"], baseStats: s(100, 100, 80, 60, 60, 50),
+    description: "Swine Pokémon",
+    learnset: ["giga-impact","double-edge","thrash","take-down","body-slam","strength","facade","headbutt","secret-power","horn-attack","flail","frustration","return","fury-attack","tackle","hyper-beam","tera-blast","hidden-power","round","snore","confide","defense-curl","double-team","protect","scary-face","rain-dance","trailblaze","icicle-crash","icicle-spear","ice-fang","avalanche","ice-shard","blizzard","ice-beam","icy-wind","powder-snow","hail","superpower","reversal","rock-smash","detect","toxic","earthquake","high-horsepower","dig","stomping-tantrum","bulldoze","sand-tomb","earth-power","mud-bomb","mud-shot","mud-slap","peck","amnesia","light-screen","reflect","rest","stone-edge","rock-slide","rock-tomb","smack-down","ancient-power","sandstorm","throat-chop","baby-doll-eyes","charm"],
+  },
+  {
+    id: "corsola", name: "Corsola", types: ["Water","Rock"], baseStats: s(65, 55, 95, 65, 95, 35),
+    description: "Coral Pokémon",
+    learnset: ["explosion","self-destruct","double-edge","body-slam","strength","facade","headbutt","secret-power","flail","frustration","return","spike-cannon","tackle","hidden-power","round","snore","confide","defense-curl","double-team","harden","protect","recover","screech","sunny-day","liquidation","hydro-pump","surf","scald","brine","bubble-beam","water-pulse","bubble","water-gun","whirlpool","rain-dance","icicle-spear","blizzard","ice-beam","icy-wind","hail","rock-smash","toxic","earthquake","dig","stomping-tantrum","bulldoze","earth-power","mud-slap","psychic","amnesia","barrier","calm-mind","light-screen","reflect","rest","head-smash","stone-edge","rock-blast","rock-slide","rock-tomb","rollout","meteor-beam","power-gem","ancient-power","rock-polish","sandstorm","shadow-ball","confuse-ray","throat-chop","sucker-punch","iron-defense"],
+  },
+  {
+    id: "remoraid", name: "Remoraid", types: ["Water"], baseStats: s(35, 65, 35, 65, 35, 65),
+    description: "Jet Pokémon",
+    learnset: ["double-edge","facade","secret-power","flail","frustration","return","hyper-beam","hidden-power","round","swift","snore","confide","defense-curl","double-team","protect","screech","supersonic","fire-blast","flamethrower","incinerate","sunny-day","dive","waterfall","water-spout","hydro-pump","surf","scald","brine","bubble-beam","octazooka","water-pulse","bubble","water-gun","whirlpool","rain-dance","charge-beam","thunder-wave","seed-bomb","bullet-seed","blizzard","ice-beam","aurora-beam","icy-wind","gunk-shot","acid-spray","toxic","mud-shot","mud-slap","bounce","psychic","psybeam","rest","signal-beam","string-shot","rock-blast","smack-down","assurance","thief"],
+  },
+  {
+    id: "octillery", name: "Octillery", types: ["Water"], baseStats: s(75, 105, 75, 105, 75, 45),
+    description: "Jet Pokémon",
+    learnset: ["giga-impact","double-edge","facade","secret-power","frustration","return","bind","wrap","constrict","hyper-beam","hidden-power","round","swift","wring-out","snore","confide","defense-curl","double-team","protect","screech","fire-blast","flamethrower","incinerate","sunny-day","liquidation","dive","waterfall","hydro-pump","surf","scald","brine","bubble-beam","octazooka","water-pulse","bubble","water-gun","whirlpool","rain-dance","charge-beam","thunder-wave","seed-bomb","bullet-seed","energy-ball","blizzard","ice-beam","aurora-beam","icy-wind","seismic-toss","gunk-shot","sludge-wave","sludge-bomb","acid-spray","toxic","mud-shot","mud-slap","bounce","psychic","psybeam","rest","skitter-smack","signal-beam","string-shot","rock-blast","smack-down","assurance","thief","payback","flash-cannon"],
+  },
+  {
+    id: "delibird", name: "Delibird", types: ["Ice","Flying"], baseStats: s(45, 55, 45, 65, 45, 75),
+    description: "Delivery Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","take-down","body-slam","mega-punch","facade","headbutt","secret-power","frustration","present","return","rapid-spin","fake-out","quick-attack","hyper-beam","razor-wind","tera-blast","hidden-power","round","swift","snore","weather-ball","confide","double-team","protect","splash","water-pulse","chilling-water","rain-dance","seed-bomb","trailblaze","ice-spinner","ice-punch","icicle-spear","avalanche","triple-axel","ice-shard","ice-ball","sheer-cold","blizzard","ice-beam","freeze-dry","aurora-beam","frost-breath","icy-wind","hail","focus-punch","brick-break","reversal","seismic-toss","power-up-punch","detect","gunk-shot","toxic","drill-run","mud-slap","sky-attack","brave-bird","fly","bounce","drill-peck","dual-wingbeat","aerial-ace","pluck","acrobatics","peck","air-slash","air-cutter","feather-dance","future-sight","agility","rest","signal-beam","rollout","foul-play","assurance","brutal-swing","thief","memento","steel-wing"],
+  },
+  {
+    id: "mantine", name: "Mantine", types: ["Water","Flying"], baseStats: s(85, 40, 70, 80, 140, 70),
+    description: "Kite Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","body-slam","slam","facade","headbutt","secret-power","frustration","return","tackle","hyper-beam","hidden-power","round","swift","snore","confide","double-team","protect","splash","supersonic","aqua-tail","liquidation","dive","waterfall","hydro-pump","surf","scald","brine","bubble-beam","water-pulse","bubble","water-gun","whirlpool","rain-dance","seed-bomb","bullet-seed","blizzard","ice-beam","icy-wind","hail","body-press","gunk-shot","toxic","earthquake","bulldoze","mud-slap","bounce","dual-wingbeat","aerial-ace","wing-attack","acrobatics","hurricane","air-slash","air-cutter","roost","psybeam","agility","amnesia","rest","signal-beam","string-shot","rock-blast","rock-slide","rock-tomb","confuse-ray","twister","assurance","iron-head"],
+  },
+  {
+    id: "skarmory", name: "Skarmory", types: ["Steel","Flying"], baseStats: s(65, 80, 140, 40, 70, 70),
+    description: "Armor Bird Pokémon",
+    learnset: ["giga-impact","skull-bash","double-edge","take-down","facade","secret-power","slash","frustration","return","cut","fury-attack","feint","hyper-beam","razor-wind","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","leer","protect","swords-dance","sunny-day","icy-wind","body-press","reversal","rock-smash","detect","toxic","drill-run","sand-tomb","mud-slap","sand-attack","sky-attack","brave-bird","fly","drill-peck","dual-wingbeat","aerial-ace","pluck","sky-drop","wing-attack","peck","hurricane","air-slash","air-cutter","roost","agility","rest","x-scissor","fury-cutter","rock-slide","rock-tomb","sandstorm","ominous-wind","scale-shot","twister","night-slash","assurance","thief","payback","pursuit","dark-pulse","iron-head","steel-wing","magnet-bomb","metal-claw","steel-beam","flash-cannon","autotomize","iron-defense","metal-sound"],
+  },
+  {
+    id: "houndour", name: "Houndour", types: ["Dark","Fire"], baseStats: s(45, 60, 30, 80, 50, 65),
+    description: "Dark Pokémon",
+    learnset: ["double-edge","super-fang","take-down","body-slam","facade","headbutt","retaliate","secret-power","frustration","return","tackle","feint","hyper-voice","uproar","tera-blast","hidden-power","round","swift","snore","confide","double-team","howl","leer","protect","scary-face","flare-blitz","temper-flare","fire-fang","flame-charge","overheat","fire-blast","inferno","heat-wave","flamethrower","burning-jealousy","incinerate","ember","fire-spin","sunny-day","will-o-wisp","rain-dance","thunder-fang","trailblaze","solar-beam","reversal","rock-smash","detect","sludge-bomb","smog","toxic","mud-shot","mud-slap","psychic-fangs","dream-eater","rest","shadow-ball","foul-play","crunch","lash-out","sucker-punch","bite","feint-attack","punishment","thief","payback","pursuit","beat-up","comeuppance","dark-pulse","snarl","nasty-plot","iron-tail","charm"],
+  },
+  {
+    id: "houndoom", name: "Houndoom", types: ["Dark","Fire"], baseStats: s(75, 90, 50, 110, 80, 95),
+    description: "Dark Pokémon",
+    learnset: ["giga-impact","double-edge","super-fang","take-down","body-slam","strength","facade","headbutt","retaliate","secret-power","frustration","return","tackle","feint","hyper-beam","hyper-voice","uproar","tera-blast","hidden-power","round","swift","snore","confide","double-team","howl","leer","protect","scary-face","flare-blitz","temper-flare","fire-fang","flame-charge","overheat","fire-blast","inferno","heat-wave","flamethrower","burning-jealousy","incinerate","ember","fire-spin","sunny-day","will-o-wisp","rain-dance","thunder-fang","trailblaze","solar-beam","reversal","rock-smash","detect","sludge-bomb","smog","toxic","scorching-sands","mud-shot","mud-slap","psychic-fangs","dream-eater","rest","shadow-ball","foul-play","crunch","throat-chop","lash-out","sucker-punch","bite","feint-attack","thief","payback","beat-up","comeuppance","dark-pulse","snarl","nasty-plot","iron-tail"],
+  },
+  {
+    id: "kingdra", name: "Kingdra", types: ["Water","Dragon"], baseStats: s(75, 95, 95, 95, 95, 85),
+    description: "Dragon Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","body-slam","facade","headbutt","secret-power","frustration","return","hyper-beam","tera-blast","hidden-power","round","swift","snore","weather-ball","confide","double-team","leer","protect","scary-face","smokescreen","yawn","wave-crash","liquidation","dive","waterfall","flip-turn","hydro-pump","muddy-water","surf","scald","brine","bubble-beam","water-pulse","chilling-water","bubble","water-gun","whirlpool","rain-dance","blizzard","ice-beam","icy-wind","hail","toxic","bounce","hurricane","agility","rest","signal-beam","outrage","scale-shot","breaking-swipe","draco-meteor","dragon-pulse","dragon-breath","twister","dragon-dance","iron-head","flash-cannon"],
+  },
+  {
+    id: "phanpy", name: "Phanpy", types: ["Ground"], baseStats: s(90, 60, 60, 40, 40, 40),
+    description: "Long Nose Pokémon",
+    learnset: ["last-resort","double-edge","take-down","body-slam","slam","strength","facade","headbutt","secret-power","flail","frustration","return","tackle","hyper-voice","tera-blast","hidden-power","round","snore","echoed-voice","confide","defense-curl","double-team","growl","protect","sunny-day","water-gun","rain-dance","seed-bomb","trailblaze","ice-shard","superpower","rock-smash","gunk-shot","toxic","fissure","earthquake","high-horsepower","dig","stomping-tantrum","bulldoze","sand-tomb","earth-power","mud-shot","mud-slap","rest","head-smash","stone-edge","rock-slide","rock-tomb","smack-down","rollout","ancient-power","sandstorm","knock-off","thief","iron-tail","iron-head","heavy-slam","play-rough","charm"],
+  },
+  {
+    id: "donphan", name: "Donphan", types: ["Ground"], baseStats: s(90, 120, 120, 60, 60, 50),
+    description: "Armor Pokémon",
+    learnset: ["giga-impact","last-resort","double-edge","take-down","body-slam","slam","strength","facade","headbutt","secret-power","horn-attack","flail","frustration","return","rapid-spin","fury-attack","tackle","hyper-beam","hyper-voice","tera-blast","hidden-power","round","snore","echoed-voice","confide","defense-curl","double-team","growl","protect","scary-face","fire-fang","sunny-day","rain-dance","thunder-fang","seed-bomb","trailblaze","ice-spinner","ice-fang","superpower","body-press","rock-smash","gunk-shot","poison-jab","toxic","earthquake","high-horsepower","dig","stomping-tantrum","bulldoze","magnitude","sand-tomb","earth-power","mud-shot","mud-slap","bounce","rest","stone-edge","rock-slide","rock-tomb","smack-down","rollout","ancient-power","rock-polish","sandstorm","throat-chop","knock-off","assurance","brutal-swing","thief","iron-tail","iron-head","smart-strike","gyro-ball","heavy-slam","iron-defense","play-rough","charm"],
+  },
+  {
+    id: "porygon2", name: "Porygon2", types: ["Normal"], baseStats: s(85, 80, 90, 105, 95, 60),
+    description: "Virtual Pokémon",
+    learnset: ["self-destruct","giga-impact","last-resort","skull-bash","double-edge","take-down","facade","headbutt","secret-power","frustration","return","tackle","hyper-beam","tera-blast","tri-attack","hidden-power","round","swift","snore","confide","defense-curl","double-team","flash","protect","recover","sunny-day","rain-dance","spark","zap-cannon","thunder","thunderbolt","discharge","volt-switch","shock-wave","electroweb","charge-beam","thunder-shock","charge","eerie-impulse","thunder-wave","solar-beam","blizzard","ice-beam","icy-wind","toxic","aerial-ace","zen-headbutt","dream-eater","psychic","psyshock","psybeam","agility","reflect","rest","signal-beam","shadow-ball","confuse-ray","foul-play","thief","iron-tail","magnet-bomb","flash-cannon","metal-sound"],
+  },
+  {
+    id: "stantler", name: "Stantler", types: ["Normal"], baseStats: s(73, 95, 62, 85, 65, 85),
+    description: "Big Horn Pokémon",
+    learnset: ["giga-impact","last-resort","double-edge","thrash","take-down","body-slam","facade","headbutt","retaliate","secret-power","stomp","frustration","return","tackle","hyper-beam","uproar","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","leer","protect","scary-face","work-up","sunny-day","rain-dance","wild-charge","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","trailblaze","solar-beam","energy-ball","jump-kick","double-kick","detect","toxic","earthquake","dig","bulldoze","earth-power","mud-slap","sand-attack","bounce","zen-headbutt","psyshield-bash","future-sight","dream-eater","psychic","extrasensory","psyshock","psybeam","confusion","stored-power","agility","calm-mind","hypnosis","light-screen","reflect","rest","megahorn","lunge","signal-beam","astonish","shadow-ball","confuse-ray","throat-chop","sucker-punch","bite","thief","iron-tail"],
+  },
+  {
+    id: "smeargle", name: "Smeargle", types: ["Normal"], baseStats: s(55, 20, 35, 20, 45, 75),
+    description: "Painter Pokémon",
+    learnset: ["headbutt","quick-attack","scratch","tackle","swift","double-team","protect","sunny-day","rain-dance","rest"],
+  },
+  {
+    id: "tyrogue", name: "Tyrogue", types: ["Fighting"], baseStats: s(35, 35, 35, 35, 35, 35),
+    description: "Scuffle Pokémon",
+    learnset: ["double-edge","mega-kick","take-down","body-slam","mega-punch","strength","facade","headbutt","retaliate","secret-power","covet","frustration","return","rapid-spin","fake-out","tackle","feint","uproar","tera-blast","hidden-power","round","swift","snore","confide","double-team","protect","work-up","sunny-day","rain-dance","high-jump-kick","brick-break","low-sweep","upper-hand","low-kick","seismic-toss","mach-punch","rock-smash","vacuum-wave","bulk-up","detect","toxic","earthquake","bulldoze","mud-slap","rest","rock-slide","thief","pursuit","bullet-punch"],
+  },
+  {
+    id: "hitmontop", name: "Hitmontop", types: ["Fighting"], baseStats: s(50, 95, 95, 35, 110, 70),
+    description: "Handstand Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","take-down","body-slam","mega-punch","strength","facade","headbutt","retaliate","secret-power","covet","frustration","return","rapid-spin","fake-out","quick-attack","tackle","feint","uproar","tera-blast","hidden-power","round","swift","snore","confide","double-team","protect","work-up","sunny-day","rain-dance","ice-spinner","triple-axel","close-combat","brick-break","low-sweep","upper-hand","revenge","reversal","rolling-kick","low-kick","seismic-toss","rock-smash","triple-kick","focus-blast","vacuum-wave","bulk-up","detect","toxic","earthquake","dig","drill-run","bulldoze","mud-slap","aerial-ace","agility","rest","stone-edge","rock-slide","rollout","sandstorm","twister","sucker-punch","brutal-swing","thief","pursuit","gyro-ball"],
+  },
+  {
+    id: "smoochum", name: "Smoochum", types: ["Ice","Psychic"], baseStats: s(45, 30, 15, 85, 65, 65),
+    description: "Kiss Pokémon",
+    learnset: ["double-edge","mega-kick","body-slam","mega-punch","facade","secret-power","covet","frustration","return","fake-out","pound","uproar","hidden-power","round","snore","echoed-voice","confide","double-team","flash","lovely-kiss","protect","sing","sweet-scent","wish","water-pulse","rain-dance","grass-knot","ice-punch","avalanche","blizzard","ice-beam","frost-breath","icy-wind","powder-snow","hail","dynamic-punch","wake-up-slap","seismic-toss","toxic","mud-slap","zen-headbutt","heart-stamp","dream-eater","psychic","psyshock","confusion","stored-power","calm-mind","light-screen","meditate","reflect","rest","signal-beam","lick","shadow-ball","thief","payback","fake-tears","nasty-plot","draining-kiss","charm","sweet-kiss"],
+  },
+  {
+    id: "elekid", name: "Elekid", types: ["Electric"], baseStats: s(45, 63, 37, 65, 55, 95),
+    description: "Electric Pokémon",
+    learnset: ["double-edge","mega-kick","take-down","body-slam","mega-punch","facade","headbutt","secret-power","covet","frustration","return","quick-attack","feint","uproar","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","leer","protect","screech","fire-punch","rain-dance","supercell-slam","wild-charge","thunder-punch","spark","zap-cannon","thunder","thunderbolt","discharge","volt-switch","electro-ball","shock-wave","electroweb","charge-beam","thunder-shock","charge","eerie-impulse","thunder-wave","trailblaze","ice-punch","focus-punch","cross-chop","dynamic-punch","hammer-arm","brick-break","rolling-kick","karate-chop","low-kick","seismic-toss","power-up-punch","rock-smash","focus-blast","detect","toxic","mud-slap","psychic","barrier","light-screen","meditate","rest","signal-beam","dual-chop","knock-off","thief","metal-sound"],
+  },
+  {
+    id: "magby", name: "Magby", types: ["Fire"], baseStats: s(45, 75, 37, 70, 55, 83),
+    description: "Live Coal Pokémon",
+    learnset: ["double-edge","mega-kick","take-down","body-slam","mega-punch","facade","headbutt","secret-power","covet","frustration","return","tackle","uproar","tera-blast","hidden-power","round","snore","confide","double-team","leer","protect","scary-face","screech","smokescreen","flare-blitz","fire-punch","temper-flare","flame-wheel","flame-charge","overheat","fire-blast","heat-wave","flamethrower","lava-plume","burning-jealousy","flame-burst","incinerate","ember","fire-spin","sunny-day","will-o-wisp","thunder-punch","focus-punch","cross-chop","dynamic-punch","brick-break","karate-chop","low-kick","seismic-toss","mach-punch","power-up-punch","rock-smash","detect","poison-jab","belch","clear-smog","acid-spray","smog","poison-gas","toxic","mud-slap","psychic","barrier","rest","confuse-ray","dual-chop","feint-attack","thief","iron-tail"],
+  },
+  {
+    id: "miltank", name: "Miltank", types: ["Normal"], baseStats: s(95, 80, 105, 40, 70, 100),
+    description: "Milk Cow Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","body-slam","mega-punch","strength","dizzy-punch","facade","headbutt","retaliate","secret-power","stomp","frustration","present","return","tackle","hyper-beam","hidden-power","round","snore","echoed-voice","confide","defense-curl","double-team","growl","milk-drink","protect","sweet-scent","work-up","fire-punch","sunny-day","surf","water-pulse","whirlpool","rain-dance","thunder-punch","zap-cannon","thunder","thunderbolt","shock-wave","thunder-wave","solar-beam","ice-punch","blizzard","ice-beam","icy-wind","focus-punch","dynamic-punch","hammer-arm","body-press","brick-break","wake-up-slap","reversal","seismic-toss","power-up-punch","rock-smash","focus-blast","belch","toxic","earthquake","high-horsepower","stomping-tantrum","bulldoze","mud-slap","zen-headbutt","heart-stamp","rest","rock-slide","rock-tomb","rollout","sandstorm","shadow-ball","punishment","steel-roller","iron-tail","iron-head","gyro-ball","heavy-slam","play-rough","charm"],
+  },
+  {
+    id: "blissey", name: "Blissey", types: ["Normal"], baseStats: s(255, 10, 10, 75, 135, 55),
+    description: "Happiness Pokémon",
+    learnset: ["giga-impact","last-resort","double-edge","mega-kick","egg-bomb","rock-climb","take-down","body-slam","mega-punch","strength","facade","headbutt","retaliate","secret-power","covet","frustration","return","double-slap","pound","tackle","hyper-beam","hyper-voice","uproar","tera-blast","tri-attack","hidden-power","round","swift","snore","echoed-voice","confide","defense-curl","double-team","flash","growl","minimize","protect","sing","soft-boiled","tail-whip","work-up","fire-punch","fire-blast","flamethrower","incinerate","sunny-day","water-pulse","chilling-water","rain-dance","wild-charge","thunder-punch","zap-cannon","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","trailblaze","solar-beam","grass-knot","ice-punch","avalanche","blizzard","ice-beam","icy-wind","hail","focus-punch","dynamic-punch","brick-break","drain-punch","seismic-toss","power-up-punch","rock-smash","focus-blast","toxic","earthquake","stomping-tantrum","bulldoze","mud-slap","zen-headbutt","dream-eater","psychic","stored-power","calm-mind","heal-pulse","light-screen","rest","rock-slide","rock-tomb","rollout","sandstorm","shadow-ball","thief","iron-tail","alluring-voice","dazzling-gleam","draining-kiss","disarming-voice","fairy-wind","baby-doll-eyes","charm","sweet-kiss"],
+  },
+  {
+    id: "raikou", name: "Raikou", types: ["Electric"], baseStats: s(90, 85, 75, 115, 100, 115),
+    description: "Thunder Pokémon",
+    learnset: ["giga-impact","double-edge","rock-climb","take-down","body-slam","extreme-speed","strength","facade","headbutt","secret-power","frustration","return","cut","quick-attack","hyper-beam","tera-blast","hidden-power","round","swift","snore","weather-ball","confide","double-team","flash","howl","leer","protect","scary-face","sunny-day","scald","rain-dance","supercell-slam","wild-charge","spark","thunder-fang","zap-cannon","thunder","thunderbolt","discharge","rising-voltage","volt-switch","electro-ball","shock-wave","electroweb","charge-beam","thunder-shock","charge","eerie-impulse","thunder-wave","trailblaze","rock-smash","aura-sphere","detect","toxic","dig","bulldoze","mud-slap","extrasensory","agility","calm-mind","light-screen","reflect","rest","signal-beam","sandstorm","shadow-ball","crunch","throat-chop","bite","snarl","iron-tail","iron-head"],
+  },
+  {
+    id: "entei", name: "Entei", types: ["Fire"], baseStats: s(115, 115, 85, 90, 75, 100),
+    description: "Volcano Pokémon",
+    learnset: ["giga-impact","double-edge","rock-climb","take-down","body-slam","extreme-speed","strength","facade","headbutt","secret-power","stomp","frustration","return","cut","hyper-beam","tera-blast","hidden-power","round","swift","snore","weather-ball","confide","double-team","flash","leer","protect","scary-face","smokescreen","flare-blitz","sacred-fire","fire-fang","flame-wheel","flame-charge","eruption","overheat","fire-blast","heat-wave","flamethrower","lava-plume","incinerate","ember","fire-spin","sunny-day","will-o-wisp","rain-dance","trailblaze","solar-beam","reversal","rock-smash","detect","toxic","dig","stomping-tantrum","bulldoze","scorching-sands","mud-slap","extrasensory","agility","calm-mind","reflect","rest","stone-edge","sandstorm","shadow-ball","crunch","bite","snarl","iron-tail","iron-head"],
+  },
+  {
+    id: "suicune", name: "Suicune", types: ["Water"], baseStats: s(100, 75, 115, 90, 115, 85),
+    description: "Aurora Pokémon",
+    learnset: ["giga-impact","double-edge","rock-climb","take-down","body-slam","extreme-speed","facade","headbutt","secret-power","frustration","return","cut","hyper-beam","tera-blast","hidden-power","round","swift","snore","weather-ball","confide","double-team","leer","protect","sunny-day","liquidation","dive","waterfall","hydro-pump","surf","scald","brine","bubble-beam","water-pulse","chilling-water","water-gun","whirlpool","rain-dance","trailblaze","ice-fang","avalanche","sheer-cold","blizzard","ice-beam","aurora-beam","icy-wind","hail","rock-smash","detect","toxic","dig","bulldoze","mud-slap","air-slash","gust","extrasensory","agility","calm-mind","reflect","rest","signal-beam","sandstorm","shadow-ball","ominous-wind","crunch","bite","snarl","iron-tail","iron-head"],
+  },
+  {
+    id: "larvitar", name: "Larvitar", types: ["Rock","Ground"], baseStats: s(50, 64, 50, 45, 50, 41),
+    description: "Rock Skin Pokémon",
+    learnset: ["giga-impact","double-edge","thrash","take-down","body-slam","chip-away","facade","headbutt","retaliate","secret-power","stomp","frustration","return","tackle","hyper-beam","uproar","tera-blast","hidden-power","round","snore","confide","double-team","leer","protect","scary-face","screech","sunny-day","muddy-water","rain-dance","superpower","brick-break","power-up-punch","rock-smash","detect","toxic","earthquake","dig","stomping-tantrum","bulldoze","sand-tomb","earth-power","mud-shot","mud-slap","rest","stone-edge","rock-blast","rock-slide","rock-tomb","rock-throw","smack-down","ancient-power","rock-polish","sandstorm","outrage","dragon-dance","crunch","assurance","bite","payback","pursuit","dark-pulse","snarl","iron-tail","iron-head","iron-defense"],
+  },
+  {
+    id: "pupitar", name: "Pupitar", types: ["Rock","Ground"], baseStats: s(70, 84, 70, 65, 70, 51),
+    description: "Hard Shell Pokémon",
+    learnset: ["giga-impact","double-edge","thrash","take-down","body-slam","chip-away","facade","headbutt","retaliate","secret-power","frustration","return","tackle","hyper-beam","uproar","tera-blast","hidden-power","round","snore","confide","double-team","leer","protect","scary-face","screech","sunny-day","muddy-water","rain-dance","superpower","brick-break","power-up-punch","rock-smash","detect","toxic","earthquake","high-horsepower","dig","stomping-tantrum","bulldoze","sand-tomb","earth-power","mud-shot","mud-slap","aerial-ace","rest","stone-edge","rock-blast","rock-slide","rock-tomb","rock-throw","smack-down","ancient-power","rock-polish","sandstorm","outrage","dragon-dance","crunch","lash-out","assurance","bite","payback","dark-pulse","snarl","iron-tail","iron-head","iron-defense"],
+  },
+  {
+    id: "tyranitar", name: "Tyranitar", types: ["Rock","Dark"], baseStats: s(100, 134, 110, 95, 100, 61),
+    description: "Armor Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","thrash","rock-climb","take-down","body-slam","mega-punch","strength","chip-away","facade","headbutt","retaliate","secret-power","frustration","return","cut","tackle","hyper-beam","uproar","tera-blast","hidden-power","round","snore","confide","double-team","leer","protect","scary-face","screech","fire-punch","fire-fang","fire-blast","flamethrower","incinerate","sunny-day","aqua-tail","hydro-pump","muddy-water","surf","water-pulse","whirlpool","rain-dance","thunder-punch","thunder-fang","thunder","thunderbolt","shock-wave","thunder-wave","ice-punch","ice-fang","avalanche","blizzard","ice-beam","icy-wind","focus-punch","superpower","dynamic-punch","body-press","brick-break","revenge","low-kick","seismic-toss","power-up-punch","rock-smash","focus-blast","detect","toxic","earthquake","high-horsepower","dig","stomping-tantrum","bulldoze","sand-tomb","earth-power","scorching-sands","mud-shot","mud-slap","aerial-ace","rest","fury-cutter","stone-edge","rock-blast","rock-slide","rock-tomb","rock-throw","smack-down","power-gem","ancient-power","rock-polish","sandstorm","shadow-claw","outrage","dragon-claw","scale-shot","breaking-swipe","dragon-tail","dragon-pulse","dragon-breath","dragon-dance","foul-play","crunch","lash-out","knock-off","assurance","bite","brutal-swing","payback","dark-pulse","snarl","hone-claws","iron-tail","iron-head","hard-press","heavy-slam","iron-defense"],
+  },
+  {
+    id: "lugia", name: "Lugia", types: ["Psychic","Flying"], baseStats: s(106, 90, 130, 90, 154, 110),
+    description: "Diving Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","body-slam","strength","facade","headbutt","secret-power","frustration","return","hyper-beam","hyper-voice","tera-blast","hidden-power","round","swift","snore","weather-ball","echoed-voice","confide","double-team","flash","protect","recover","scary-face","sunny-day","aqua-tail","liquidation","dive","waterfall","hydro-pump","surf","brine","water-pulse","chilling-water","whirlpool","rain-dance","zap-cannon","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","giga-drain","avalanche","blizzard","ice-beam","icy-wind","hail","rock-smash","detect","toxic","earthquake","bulldoze","earth-power","mud-slap","sky-attack","brave-bird","fly","dual-wingbeat","aerial-ace","sky-drop","acrobatics","hurricane","aeroblast","air-slash","air-cutter","gust","feather-dance","roost","zen-headbutt","psycho-boost","future-sight","dream-eater","psychic","extrasensory","psyshock","psychic-noise","calm-mind","light-screen","reflect","rest","signal-beam","ancient-power","sandstorm","shadow-ball","ominous-wind","dragon-rush","scale-shot","dragon-tail","dragon-pulse","dragon-breath","twister","punishment","iron-tail","iron-head","steel-wing"],
+  },
+  {
+    id: "ho-oh", name: "Ho-Oh", types: ["Fire","Flying"], baseStats: s(106, 130, 90, 110, 154, 90),
+    description: "Rainbow Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","body-slam","strength","facade","secret-power","frustration","return","hyper-beam","hyper-voice","tera-blast","hidden-power","round","swift","snore","weather-ball","echoed-voice","confide","double-team","flash","protect","recover","flare-blitz","sacred-fire","flame-charge","burn-up","overheat","fire-blast","heat-wave","flamethrower","mystical-fire","incinerate","fire-spin","sunny-day","will-o-wisp","rain-dance","zap-cannon","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","solar-beam","giga-drain","rock-smash","detect","toxic","earthquake","bulldoze","earth-power","scorching-sands","mud-slap","sky-attack","brave-bird","fly","dual-wingbeat","aerial-ace","pluck","sky-drop","hurricane","air-slash","air-cutter","gust","roost","zen-headbutt","future-sight","dream-eater","psychic","extrasensory","calm-mind","light-screen","reflect","rest","signal-beam","ancient-power","sandstorm","shadow-ball","ominous-wind","dragon-breath","twister","punishment","iron-head","steel-wing"],
+  },
+  {
+    id: "celebi", name: "Celebi", types: ["Psychic","Grass"], baseStats: s(100, 100, 100, 100, 100, 100),
+    description: "Time Travel Pokémon",
+    learnset: ["giga-impact","last-resort","double-edge","facade","secret-power","frustration","return","cut","hyper-beam","uproar","hidden-power","round","swift","snore","weather-ball","echoed-voice","confide","defense-curl","double-team","flash","protect","recover","sweet-scent","swords-dance","sunny-day","water-pulse","rain-dance","shock-wave","charge-beam","thunder-wave","solar-blade","leaf-blade","seed-bomb","grassy-glide","leaf-storm","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","synthesis","aura-sphere","detect","toxic","earth-power","mud-slap","dual-wingbeat","aerial-ace","zen-headbutt","psycho-cut","future-sight","dream-eater","psychic","expanding-force","confusion","calm-mind","light-screen","reflect","rest","u-turn","pollen-puff","signal-beam","silver-wind","ancient-power","sandstorm","shadow-ball","sucker-punch","nasty-plot","dazzling-gleam"],
+  },
+  {
+    id: "treecko", name: "Treecko", types: ["Grass"], baseStats: s(40, 45, 35, 65, 55, 70),
+    description: "Wood Gecko Pokémon",
+    learnset: ["double-edge","mega-kick","take-down","body-slam","mega-punch","slam","strength","crush-claw","facade","headbutt","secret-power","slash","frustration","return","cut","pound","quick-attack","tackle","razor-wind","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","leer","protect","screech","swords-dance","work-up","sunny-day","thunder-punch","seed-bomb","bullet-seed","grassy-glide","trailblaze","leafage","leaf-storm","solar-beam","energy-ball","grass-pledge","giga-drain","grass-knot","magical-leaf","mega-drain","absorb","grass-whistle","synthesis","focus-punch","dynamic-punch","brick-break","drain-punch","upper-hand","double-kick","low-kick","seismic-toss","power-up-punch","rock-smash","detect","toxic","dig","mud-slap","aerial-ace","acrobatics","agility","rest","fury-cutter","rock-slide","rock-tomb","breaking-swipe","dragon-tail","dragon-breath","crunch","night-slash","assurance","thief","pursuit","iron-tail"],
+  },
+  {
+    id: "grovyle", name: "Grovyle", types: ["Grass"], baseStats: s(50, 65, 45, 85, 65, 95),
+    description: "Wood Gecko Pokémon",
+    learnset: ["double-edge","mega-kick","take-down","body-slam","mega-punch","slam","strength","facade","headbutt","secret-power","slash","frustration","return","cut","false-swipe","pound","quick-attack","tackle","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","leer","protect","screech","swords-dance","work-up","sunny-day","thunder-punch","solar-blade","leaf-blade","seed-bomb","bullet-seed","grassy-glide","trailblaze","leafage","leaf-storm","solar-beam","energy-ball","grass-pledge","giga-drain","grass-knot","magical-leaf","mega-drain","absorb","synthesis","focus-punch","dynamic-punch","brick-break","drain-punch","low-sweep","upper-hand","low-kick","seismic-toss","power-up-punch","rock-smash","vacuum-wave","detect","toxic","dig","mud-slap","aerial-ace","acrobatics","agility","rest","x-scissor","fury-cutter","rock-slide","rock-tomb","dragon-rush","dragon-claw","breaking-swipe","dragon-tail","dragon-pulse","dragon-breath","crunch","night-slash","assurance","thief","pursuit","iron-tail"],
+  },
+  {
+    id: "sceptile", name: "Sceptile", types: ["Grass"], baseStats: s(70, 85, 65, 105, 85, 120),
+    description: "Forest Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","rock-climb","take-down","body-slam","mega-punch","slam","strength","facade","headbutt","secret-power","slash","frustration","return","cut","false-swipe","pound","quick-attack","tackle","hyper-beam","razor-wind","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","leer","protect","screech","swords-dance","work-up","sunny-day","thunder-punch","solar-blade","leaf-blade","seed-bomb","bullet-seed","grassy-glide","trailblaze","leafage","frenzy-plant","leaf-storm","solar-beam","energy-ball","grass-pledge","giga-drain","grass-knot","magical-leaf","mega-drain","absorb","synthesis","focus-punch","dynamic-punch","brick-break","drain-punch","low-sweep","upper-hand","low-kick","seismic-toss","power-up-punch","rock-smash","focus-blast","vacuum-wave","detect","cross-poison","toxic","earthquake","dig","bulldoze","earth-power","mud-slap","aerial-ace","acrobatics","agility","rest","x-scissor","fury-cutter","rock-slide","rock-tomb","outrage","dragon-rush","dragon-claw","dual-chop","scale-shot","breaking-swipe","dragon-tail","dragon-pulse","dragon-breath","dragon-dance","crunch","throat-chop","night-slash","assurance","brutal-swing","thief","pursuit","hone-claws","iron-tail"],
+  },
+  {
+    id: "torchic", name: "Torchic", types: ["Fire"], baseStats: s(45, 60, 40, 70, 50, 45),
+    description: "Chick Pokémon",
+    learnset: ["last-resort","double-edge","mega-kick","take-down","body-slam","mega-punch","strength","crush-claw","facade","headbutt","secret-power","slash","smelling-salts","frustration","return","cut","quick-attack","scratch","feint","uproar","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","double-team","growl","protect","swords-dance","work-up","flare-blitz","temper-flare","flame-charge","overheat","fire-blast","heat-wave","flamethrower","fire-pledge","flame-burst","incinerate","ember","fire-spin","sunny-day","will-o-wisp","reversal","low-kick","seismic-toss","rock-smash","detect","toxic","dig","mud-slap","sand-attack","bounce","aerial-ace","peck","feather-dance","agility","rest","rock-slide","rock-tomb","shadow-claw","night-slash","assurance","hone-claws"],
+  },
+  {
+    id: "combusken", name: "Combusken", types: ["Fire","Fighting"], baseStats: s(60, 85, 60, 85, 60, 55),
+    description: "Young Fowl Pokémon",
+    learnset: ["last-resort","double-edge","mega-kick","take-down","body-slam","mega-punch","strength","facade","headbutt","secret-power","slash","frustration","return","comet-punch","cut","quick-attack","scratch","uproar","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","double-team","growl","protect","swords-dance","work-up","flare-blitz","blaze-kick","fire-punch","temper-flare","flame-charge","overheat","fire-blast","heat-wave","flamethrower","fire-pledge","incinerate","ember","fire-spin","sunny-day","will-o-wisp","thunder-punch","focus-punch","close-combat","dynamic-punch","sky-uppercut","brick-break","low-sweep","circle-throw","double-kick","revenge","reversal","low-kick","seismic-toss","power-up-punch","rock-smash","focus-blast","vacuum-wave","bulk-up","detect","poison-jab","toxic","dig","mud-slap","sand-attack","bounce","aerial-ace","peck","feather-dance","agility","rest","fury-cutter","rock-slide","rock-tomb","shadow-claw","dual-chop","night-slash","assurance","thief","hone-claws"],
+  },
+  {
+    id: "blaziken", name: "Blaziken", types: ["Fire","Fighting"], baseStats: s(80, 120, 70, 110, 70, 80),
+    description: "Blaze Pokémon",
+    learnset: ["giga-impact","last-resort","double-edge","mega-kick","rock-climb","take-down","body-slam","mega-punch","strength","crush-claw","facade","headbutt","secret-power","slash","frustration","return","comet-punch","cut","quick-attack","scratch","feint","hyper-beam","uproar","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","double-team","growl","protect","swords-dance","work-up","flare-blitz","blaze-kick","fire-punch","temper-flare","heat-crash","flame-charge","blast-burn","overheat","fire-blast","heat-wave","flamethrower","fire-pledge","incinerate","ember","fire-spin","sunny-day","will-o-wisp","thunder-punch","solar-beam","focus-punch","high-jump-kick","close-combat","superpower","dynamic-punch","sky-uppercut","brick-break","drain-punch","low-sweep","upper-hand","circle-throw","double-kick","revenge","reversal","low-kick","seismic-toss","power-up-punch","rock-smash","focus-blast","aura-sphere","vacuum-wave","bulk-up","detect","poison-jab","toxic","earthquake","dig","bulldoze","scorching-sands","mud-slap","sand-attack","brave-bird","bounce","aerial-ace","acrobatics","peck","feather-dance","agility","rest","u-turn","fury-cutter","stone-edge","rock-slide","rock-tomb","shadow-claw","dual-chop","night-slash","knock-off","assurance","thief","hone-claws"],
+  },
+  {
+    id: "mudkip", name: "Mudkip", types: ["Water"], baseStats: s(50, 70, 50, 50, 50, 40),
+    description: "Mud Fish Pokémon",
+    learnset: ["double-edge","take-down","body-slam","strength","facade","headbutt","secret-power","stomp","frustration","return","tackle","uproar","tera-blast","hidden-power","round","snore","echoed-voice","confide","defense-curl","double-team","growl","protect","screech","supersonic","work-up","yawn","aqua-tail","liquidation","dive","waterfall","hydro-pump","muddy-water","surf","scald","water-pledge","bubble-beam","water-pulse","chilling-water","water-gun","whirlpool","rain-dance","avalanche","ice-ball","blizzard","ice-beam","icy-wind","hail","superpower","low-kick","rock-smash","sludge-wave","sludge-bomb","sludge","toxic","dig","earth-power","mud-bomb","mud-shot","mud-slap","amnesia","barrier","rest","rock-slide","rock-tomb","rock-throw","rollout","ancient-power","bite","iron-tail"],
+  },
+  {
+    id: "marshtomp", name: "Marshtomp", types: ["Water","Ground"], baseStats: s(70, 85, 70, 60, 70, 50),
+    description: "Mud Fish Pokémon",
+    learnset: ["double-edge","mega-kick","take-down","body-slam","mega-punch","strength","facade","headbutt","secret-power","frustration","return","tackle","uproar","tera-blast","hidden-power","round","snore","echoed-voice","confide","defense-curl","double-team","growl","protect","screech","supersonic","work-up","aqua-tail","liquidation","dive","waterfall","hydro-pump","muddy-water","surf","scald","water-pledge","bubble-beam","water-pulse","chilling-water","water-gun","whirlpool","rain-dance","ice-punch","avalanche","blizzard","ice-beam","icy-wind","hail","focus-punch","superpower","dynamic-punch","brick-break","low-kick","seismic-toss","power-up-punch","rock-smash","sludge-wave","sludge-bomb","toxic","earthquake","dig","bulldoze","sand-tomb","earth-power","mud-bomb","mud-shot","mud-slap","amnesia","rest","rock-slide","rock-tomb","rock-throw","rollout","ancient-power","bite","iron-tail"],
+  },
+  {
+    id: "swampert", name: "Swampert", types: ["Water","Ground"], baseStats: s(100, 110, 90, 85, 90, 60),
+    description: "Mud Fish Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","rock-climb","take-down","body-slam","mega-punch","strength","facade","headbutt","secret-power","frustration","return","tackle","hyper-beam","uproar","tera-blast","hidden-power","round","snore","weather-ball","echoed-voice","confide","defense-curl","double-team","growl","protect","scary-face","screech","supersonic","work-up","yawn","wave-crash","aqua-tail","liquidation","dive","waterfall","flip-turn","hydro-cannon","hydro-pump","muddy-water","surf","scald","water-pledge","bubble-beam","water-pulse","chilling-water","water-gun","whirlpool","rain-dance","ice-punch","avalanche","blizzard","ice-beam","icy-wind","hail","focus-punch","superpower","dynamic-punch","hammer-arm","body-press","brick-break","low-kick","seismic-toss","power-up-punch","rock-smash","focus-blast","bulk-up","poison-jab","sludge-wave","sludge-bomb","toxic","fissure","earthquake","high-horsepower","dig","stomping-tantrum","bulldoze","sand-tomb","earth-power","mud-bomb","mud-shot","mud-slap","amnesia","rest","stone-edge","rock-slide","rock-tomb","rock-throw","smack-down","rollout","ancient-power","outrage","darkest-lariat","knock-off","bite","iron-tail","hard-press"],
+  },
+  {
+    id: "poochyena", name: "Poochyena", types: ["Dark"], baseStats: s(35, 55, 35, 30, 30, 35),
+    description: "Bite Pokémon",
+    learnset: ["double-edge","super-fang","take-down","body-slam","facade","headbutt","retaliate","secret-power","covet","frustration","return","tackle","hyper-voice","uproar","tera-blast","hidden-power","round","snore","confide","double-team","howl","leer","protect","scary-face","yawn","fire-fang","incinerate","sunny-day","rain-dance","thunder-fang","trailblaze","ice-fang","rock-smash","poison-fang","toxic","dig","mud-slap","sand-attack","psychic-fangs","rest","astonish","shadow-ball","foul-play","crunch","lash-out","sucker-punch","assurance","bite","thief","payback","dark-pulse","snarl","nasty-plot","iron-tail","play-rough","charm"],
+  },
+  {
+    id: "mightyena", name: "Mightyena", types: ["Dark"], baseStats: s(70, 90, 70, 60, 60, 70),
+    description: "Bite Pokémon",
+    learnset: ["giga-impact","double-edge","super-fang","take-down","body-slam","strength","facade","headbutt","retaliate","secret-power","covet","frustration","return","tackle","hyper-beam","hyper-voice","uproar","tera-blast","hidden-power","round","snore","confide","double-team","howl","leer","protect","scary-face","yawn","fire-fang","incinerate","sunny-day","rain-dance","thunder-fang","trailblaze","ice-fang","rock-smash","toxic","dig","mud-slap","sand-attack","psychic-fangs","rest","shadow-ball","foul-play","crunch","throat-chop","lash-out","sucker-punch","assurance","bite","thief","payback","dark-pulse","snarl","nasty-plot","iron-tail","play-rough","charm"],
+  },
+  {
+    id: "zigzagoon", name: "Zigzagoon", types: ["Normal"], baseStats: s(38, 30, 41, 30, 41, 60),
+    description: "Tiny Raccoon Pokémon",
+    learnset: ["last-resort","double-edge","rock-climb","super-fang","take-down","body-slam","extreme-speed","tail-slap","facade","headbutt","retaliate","secret-power","covet","flail","frustration","return","cut","tackle","hyper-voice","hidden-power","round","swift","snore","echoed-voice","confide","defense-curl","double-team","growl","protect","tail-whip","tickle","work-up","sunny-day","surf","water-pulse","whirlpool","rain-dance","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","seed-bomb","grass-knot","blizzard","ice-beam","icy-wind","rock-smash","gunk-shot","toxic","dig","mud-shot","mud-slap","sand-attack","rest","pin-missile","fury-cutter","rollout","shadow-ball","thief","pursuit","hone-claws","iron-tail","baby-doll-eyes","charm"],
+  },
+  {
+    id: "linoone", name: "Linoone", types: ["Normal"], baseStats: s(78, 70, 61, 50, 61, 100),
+    description: "Rushing Pokémon",
+    learnset: ["giga-impact","last-resort","double-edge","super-fang","take-down","body-slam","strength","tail-slap","facade","headbutt","retaliate","secret-power","slash","covet","flail","frustration","return","fury-swipes","cut","tackle","hyper-beam","hyper-voice","hidden-power","round","swift","snore","echoed-voice","confide","defense-curl","double-team","growl","protect","tail-whip","work-up","sunny-day","surf","water-pulse","whirlpool","rain-dance","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","seed-bomb","grass-knot","blizzard","ice-beam","icy-wind","rock-smash","gunk-shot","toxic","dig","stomping-tantrum","mud-shot","mud-slap","sand-attack","rest","pin-missile","fury-cutter","rollout","shadow-claw","shadow-ball","throat-chop","thief","hone-claws","iron-tail","play-rough","baby-doll-eyes","charm"],
+  },
+  {
+    id: "wurmple", name: "Wurmple", types: ["Bug"], baseStats: s(45, 45, 35, 20, 30, 20),
+    description: "Worm Pokémon",
+    learnset: ["headbutt","fury-attack","tackle","snore","protect","electroweb","poison-sting","poison-powder","bug-bite","bug-buzz","string-shot"],
+  },
+  {
+    id: "silcoon", name: "Silcoon", types: ["Bug"], baseStats: s(50, 35, 55, 25, 25, 15),
+    description: "Cocoon Pokémon",
+    learnset: ["headbutt","tackle","harden","protect","electroweb","poison-sting","gust","confusion","bug-bite","string-shot","iron-defense"],
+  },
+  {
+    id: "beautifly", name: "Beautifly", types: ["Bug","Flying"], baseStats: s(60, 70, 50, 100, 50, 65),
+    description: "Butterfly Pokémon",
+    learnset: ["giga-impact","double-edge","facade","secret-power","frustration","return","tackle","hyper-beam","hidden-power","round","swift","snore","confide","double-team","flash","harden","morning-sun","protect","sunny-day","electroweb","solar-beam","energy-ball","giga-drain","mega-drain","absorb","stun-spore","poison-sting","venoshock","toxic","aerial-ace","acrobatics","air-slash","air-cutter","gust","roost","psychic","rest","leech-life","u-turn","bug-bite","bug-buzz","signal-beam","silver-wind","struggle-bug","infestation","quiver-dance","string-shot","shadow-ball","ominous-wind","twister","thief","iron-defense"],
+  },
+  {
+    id: "cascoon", name: "Cascoon", types: ["Bug"], baseStats: s(50, 35, 55, 25, 25, 15),
+    description: "Cocoon Pokémon",
+    learnset: ["headbutt","tackle","harden","protect","electroweb","poison-sting","poison-powder","confusion","bug-bite","string-shot","iron-defense"],
+  },
+  {
+    id: "dustox", name: "Dustox", types: ["Bug","Poison"], baseStats: s(60, 50, 70, 50, 90, 65),
+    description: "Poison Moth Pokémon",
+    learnset: ["giga-impact","double-edge","facade","secret-power","frustration","return","tackle","hyper-beam","hidden-power","round","swift","snore","confide","double-team","flash","harden","protect","sunny-day","electroweb","solar-beam","energy-ball","giga-drain","poison-sting","sludge-bomb","venoshock","poison-powder","toxic","aerial-ace","acrobatics","air-cutter","gust","roost","psychic","extrasensory","psybeam","confusion","light-screen","rest","leech-life","u-turn","bug-bite","bug-buzz","signal-beam","silver-wind","struggle-bug","infestation","quiver-dance","string-shot","shadow-ball","ominous-wind","twister","thief","iron-defense","moonlight"],
+  },
+  {
+    id: "lotad", name: "Lotad", types: ["Water","Grass"], baseStats: s(40, 30, 30, 40, 50, 30),
+    description: "Water Weed Pokémon",
+    learnset: ["double-edge","take-down","body-slam","facade","headbutt","secret-power","flail","frustration","return","uproar","tera-blast","hidden-power","round","snore","weather-ball","echoed-voice","confide","double-team","flash","growl","protect","sweet-scent","swords-dance","teeter-dance","tickle","sunny-day","muddy-water","surf","scald","bubble-beam","water-pulse","chilling-water","bubble","water-gun","whirlpool","rain-dance","seed-bomb","bullet-seed","grassy-glide","razor-leaf","trailblaze","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","mega-drain","absorb","synthesis","blizzard","ice-beam","icy-wind","hail","toxic","zen-headbutt","rest","astonish","thief","disarming-voice"],
+  },
+  {
+    id: "lombre", name: "Lombre", types: ["Water","Grass"], baseStats: s(60, 50, 50, 60, 70, 50),
+    description: "Jolly Pokémon",
+    learnset: ["double-edge","mega-kick","take-down","body-slam","mega-punch","strength","facade","headbutt","secret-power","flail","frustration","return","fury-swipes","fake-out","hyper-voice","uproar","tera-blast","hidden-power","round","snore","weather-ball","echoed-voice","confide","double-team","flash","growl","protect","swords-dance","teeter-dance","fire-punch","sunny-day","dive","waterfall","hydro-pump","muddy-water","surf","scald","bubble-beam","water-pulse","chilling-water","bubble","water-gun","whirlpool","rain-dance","thunder-punch","seed-bomb","bullet-seed","grassy-glide","trailblaze","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","mega-drain","absorb","synthesis","ice-punch","blizzard","ice-beam","icy-wind","hail","dynamic-punch","brick-break","drain-punch","power-up-punch","rock-smash","toxic","mud-shot","mud-slap","zen-headbutt","rest","astonish","knock-off","thief","hone-claws","disarming-voice"],
+  },
+  {
+    id: "ludicolo", name: "Ludicolo", types: ["Water","Grass"], baseStats: s(80, 70, 70, 90, 100, 70),
+    description: "Carefree Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","rock-climb","take-down","body-slam","mega-punch","strength","facade","headbutt","secret-power","flail","frustration","return","fury-swipes","fake-out","hyper-beam","hyper-voice","uproar","tera-blast","hidden-power","round","swift","snore","weather-ball","echoed-voice","confide","double-team","flash","growl","protect","swords-dance","teeter-dance","fire-punch","sunny-day","dive","waterfall","hydro-pump","muddy-water","surf","scald","bubble-beam","water-pulse","chilling-water","water-gun","whirlpool","rain-dance","thunder-punch","seed-bomb","bullet-seed","grassy-glide","trailblaze","leaf-storm","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","mega-drain","absorb","synthesis","ice-spinner","ice-punch","blizzard","ice-beam","icy-wind","hail","focus-punch","dynamic-punch","brick-break","drain-punch","seismic-toss","power-up-punch","rock-smash","focus-blast","toxic","mud-shot","mud-slap","zen-headbutt","amnesia","rest","astonish","knock-off","thief","hone-claws","disarming-voice"],
+  },
+  {
+    id: "seedot", name: "Seedot", types: ["Grass"], baseStats: s(40, 40, 50, 30, 30, 30),
+    description: "Acorn Pokémon",
+    learnset: ["explosion","self-destruct","double-edge","take-down","body-slam","facade","headbutt","retaliate","secret-power","frustration","return","false-swipe","quick-attack","tackle","razor-wind","tera-blast","hidden-power","round","snore","confide","defense-curl","double-team","flash","growth","harden","protect","swords-dance","sunny-day","rain-dance","seed-bomb","bullet-seed","grassy-glide","trailblaze","leaf-storm","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","mega-drain","absorb","synthesis","rock-smash","toxic","dig","amnesia","rest","rollout","astonish","shadow-ball","foul-play","night-slash","sucker-punch","payback","beat-up","nasty-plot"],
+  },
+  {
+    id: "nuzleaf", name: "Nuzleaf", types: ["Grass","Dark"], baseStats: s(70, 70, 40, 60, 40, 60),
+    description: "Wily Pokémon",
+    learnset: ["explosion","self-destruct","double-edge","mega-kick","take-down","body-slam","strength","facade","headbutt","retaliate","secret-power","frustration","return","cut","fake-out","false-swipe","pound","tackle","hyper-beam","uproar","razor-wind","tera-blast","hidden-power","round","swift","snore","weather-ball","confide","defense-curl","double-team","flash","growth","harden","protect","scary-face","swords-dance","sunny-day","chilling-water","rain-dance","solar-blade","leaf-blade","seed-bomb","bullet-seed","grassy-glide","razor-leaf","trailblaze","leaf-storm","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","mega-drain","absorb","synthesis","brick-break","low-sweep","low-kick","power-up-punch","rock-smash","toxic","dig","mud-slap","air-cutter","extrasensory","amnesia","rest","fury-cutter","rock-slide","rock-tomb","rollout","astonish","shadow-ball","foul-play","lash-out","sucker-punch","knock-off","assurance","feint-attack","thief","payback","beat-up","dark-pulse","snarl","nasty-plot"],
+  },
+  {
+    id: "shiftry", name: "Shiftry", types: ["Grass","Dark"], baseStats: s(90, 100, 60, 90, 60, 80),
+    description: "Wicked Pokémon",
+    learnset: ["explosion","self-destruct","giga-impact","double-edge","mega-kick","take-down","body-slam","strength","facade","headbutt","retaliate","secret-power","frustration","return","cut","fake-out","false-swipe","pound","tackle","hyper-beam","uproar","tera-blast","hidden-power","round","swift","snore","weather-ball","confide","defense-curl","double-team","flash","growth","harden","protect","scary-face","screech","swords-dance","heat-wave","sunny-day","will-o-wisp","chilling-water","rain-dance","solar-blade","leaf-blade","petal-blizzard","seed-bomb","bullet-seed","grassy-glide","razor-leaf","trailblaze","leaf-storm","solar-beam","energy-ball","giga-drain","leaf-tornado","grass-knot","magical-leaf","mega-drain","absorb","synthesis","icy-wind","brick-break","low-sweep","upper-hand","revenge","reversal","low-kick","power-up-punch","rock-smash","focus-blast","vacuum-wave","toxic","dig","mud-slap","bounce","aerial-ace","hurricane","air-slash","air-cutter","extrasensory","amnesia","rest","x-scissor","fury-cutter","silver-wind","rock-slide","rock-tomb","rollout","astonish","shadow-ball","hex","ominous-wind","confuse-ray","twister","foul-play","throat-chop","lash-out","sucker-punch","knock-off","assurance","brutal-swing","feint-attack","thief","payback","beat-up","dark-pulse","snarl","nasty-plot"],
+  },
+  {
+    id: "taillow", name: "Taillow", types: ["Normal","Flying"], baseStats: s(40, 55, 30, 30, 30, 85),
+    description: "Tiny Swallow Pokémon",
+    learnset: ["double-edge","facade","secret-power","frustration","return","quick-attack","boomburst","hidden-power","round","swift","snore","echoed-voice","confide","double-team","growl","protect","supersonic","work-up","heat-wave","sunny-day","rain-dance","reversal","toxic","mud-slap","sky-attack","brave-bird","fly","aerial-ace","pluck","wing-attack","peck","hurricane","air-slash","air-cutter","roost","agility","rest","u-turn","ominous-wind","twister","thief","pursuit","steel-wing"],
+  },
+  {
+    id: "swellow", name: "Swellow", types: ["Normal","Flying"], baseStats: s(60, 85, 60, 75, 50, 125),
+    description: "Swallow Pokémon",
+    learnset: ["giga-impact","double-edge","facade","secret-power","frustration","return","quick-attack","hyper-beam","hidden-power","round","swift","snore","echoed-voice","confide","double-team","growl","protect","work-up","heat-wave","sunny-day","rain-dance","reversal","toxic","mud-slap","sky-attack","brave-bird","fly","aerial-ace","pluck","wing-attack","peck","air-slash","air-cutter","roost","agility","rest","u-turn","ominous-wind","twister","thief","steel-wing"],
+  },
+  {
+    id: "wingull", name: "Wingull", types: ["Water","Flying"], baseStats: s(40, 30, 30, 55, 30, 85),
+    description: "Seagull Pokémon",
+    learnset: ["double-edge","take-down","facade","secret-power","frustration","return","quick-attack","uproar","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","double-team","growl","protect","supersonic","liquidation","waterfall","hydro-pump","muddy-water","surf","scald","brine","water-pulse","chilling-water","water-gun","whirlpool","rain-dance","shock-wave","blizzard","ice-beam","icy-wind","hail","toxic","mud-slap","sky-attack","brave-bird","fly","dual-wingbeat","aerial-ace","pluck","wing-attack","acrobatics","hurricane","air-slash","air-cutter","gust","feather-dance","roost","agility","rest","u-turn","ominous-wind","twister","knock-off","thief","pursuit","steel-wing"],
+  },
+  {
+    id: "pelipper", name: "Pelipper", types: ["Water","Flying"], baseStats: s(60, 50, 100, 95, 70, 65),
+    description: "Water Bird Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","body-slam","facade","secret-power","frustration","return","quick-attack","hyper-beam","uproar","tera-blast","hidden-power","round","swift","snore","weather-ball","echoed-voice","confide","double-team","growl","protect","supersonic","liquidation","waterfall","hydro-pump","muddy-water","surf","scald","brine","water-pulse","chilling-water","water-gun","whirlpool","rain-dance","shock-wave","seed-bomb","blizzard","ice-beam","icy-wind","hail","gunk-shot","toxic","mud-slap","sky-attack","brave-bird","fly","dual-wingbeat","aerial-ace","pluck","sky-drop","wing-attack","acrobatics","hurricane","air-slash","air-cutter","feather-dance","roost","agility","rest","u-turn","ominous-wind","twister","knock-off","thief","payback","steel-wing"],
+  },
+  {
+    id: "ralts", name: "Ralts", types: ["Psychic","Fairy"], baseStats: s(28, 25, 25, 45, 35, 40),
+    description: "Feeling Pokémon",
+    learnset: ["double-edge","mega-kick","body-slam","mega-punch","facade","headbutt","secret-power","frustration","return","hyper-voice","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","defense-curl","double-team","flash","growl","protect","sing","fire-punch","mystical-fire","sunny-day","will-o-wisp","rain-dance","thunder-punch","thunderbolt","shock-wave","charge-beam","thunder-wave","grass-knot","magical-leaf","ice-punch","ice-beam","icy-wind","toxic","mud-slap","zen-headbutt","future-sight","synchronoise","dream-eater","psychic","expanding-force","psyshock","psybeam","confusion","stored-power","calm-mind","heal-pulse","hypnosis","light-screen","reflect","rest","signal-beam","shadow-sneak","shadow-ball","confuse-ray","knock-off","thief","memento","alluring-voice","dazzling-gleam","draining-kiss","disarming-voice","charm"],
+  },
+  {
+    id: "kirlia", name: "Kirlia", types: ["Psychic","Fairy"], baseStats: s(38, 35, 35, 65, 55, 50),
+    description: "Emotion Pokémon",
+    learnset: ["double-edge","mega-kick","body-slam","mega-punch","facade","headbutt","secret-power","frustration","return","hyper-beam","hyper-voice","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","defense-curl","double-team","flash","growl","protect","fire-punch","mystical-fire","sunny-day","will-o-wisp","rain-dance","thunder-punch","thunderbolt","shock-wave","charge-beam","thunder-wave","grass-knot","magical-leaf","ice-punch","triple-axel","ice-beam","icy-wind","vacuum-wave","toxic","mud-slap","zen-headbutt","future-sight","dream-eater","psychic","expanding-force","psyshock","psybeam","confusion","stored-power","calm-mind","heal-pulse","hypnosis","light-screen","reflect","rest","signal-beam","shadow-ball","confuse-ray","knock-off","thief","alluring-voice","dazzling-gleam","draining-kiss","disarming-voice","charm"],
+  },
+  {
+    id: "gardevoir", name: "Gardevoir", types: ["Psychic","Fairy"], baseStats: s(68, 65, 65, 125, 115, 80),
+    description: "Embrace Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","body-slam","mega-punch","facade","headbutt","secret-power","frustration","return","hyper-beam","hyper-voice","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","defense-curl","double-team","flash","growl","protect","recover","wish","fire-punch","mystical-fire","sunny-day","will-o-wisp","rain-dance","thunder-punch","thunderbolt","shock-wave","charge-beam","thunder-wave","energy-ball","grass-knot","magical-leaf","ice-punch","triple-axel","ice-beam","icy-wind","focus-blast","aura-sphere","vacuum-wave","toxic","mud-slap","zen-headbutt","future-sight","dream-eater","psychic","expanding-force","psyshock","psychic-noise","psybeam","confusion","stored-power","calm-mind","heal-pulse","hypnosis","light-screen","reflect","rest","signal-beam","shadow-sneak","shadow-ball","night-shade","confuse-ray","knock-off","thief","memento","misty-explosion","moonblast","alluring-voice","dazzling-gleam","draining-kiss","disarming-voice","charm"],
+  },
+  {
+    id: "surskit", name: "Surskit", types: ["Bug","Water"], baseStats: s(40, 30, 32, 50, 52, 65),
+    description: "Pond Skater Pokémon",
+    learnset: ["double-edge","take-down","facade","secret-power","frustration","return","quick-attack","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","protect","sweet-scent","sunny-day","liquidation","waterfall","aqua-jet","hydro-pump","surf","scald","bubble-beam","water-pulse","chilling-water","bubble","water-gun","rain-dance","solar-beam","giga-drain","blizzard","ice-beam","icy-wind","toxic","mud-shot","mud-slap","acrobatics","psybeam","agility","rest","leech-life","lunge","skitter-smack","bug-bite","fell-stinger","pounce","bug-buzz","signal-beam","struggle-bug","infestation","string-shot","shadow-ball","thief"],
+  },
+  {
+    id: "masquerain", name: "Masquerain", types: ["Bug","Flying"], baseStats: s(70, 60, 62, 100, 82, 80),
+    description: "Eyeball Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","facade","secret-power","frustration","return","quick-attack","hyper-beam","tera-blast","hidden-power","round","swift","snore","weather-ball","confide","double-team","flash","protect","scary-face","supersonic","sweet-scent","sunny-day","liquidation","waterfall","aqua-jet","hydro-pump","surf","scald","bubble-beam","water-pulse","chilling-water","bubble","water-gun","rain-dance","solar-beam","energy-ball","giga-drain","stun-spore","blizzard","ice-beam","icy-wind","toxic","mud-shot","mud-slap","dual-wingbeat","aerial-ace","acrobatics","hurricane","air-slash","air-cutter","gust","roost","psybeam","agility","rest","leech-life","lunge","skitter-smack","u-turn","bug-bite","pounce","bug-buzz","signal-beam","silver-wind","struggle-bug","infestation","quiver-dance","string-shot","shadow-ball","ominous-wind","twister","foul-play","thief"],
+  },
+  {
+    id: "shroomish", name: "Shroomish", types: ["Grass"], baseStats: s(60, 40, 60, 40, 60, 35),
+    description: "Mushroom Pokémon",
+    learnset: ["double-edge","take-down","body-slam","facade","headbutt","secret-power","frustration","return","false-swipe","tackle","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","growth","protect","swords-dance","sunny-day","rain-dance","seed-bomb","bullet-seed","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","mega-drain","absorb","spore","stun-spore","synthesis","focus-punch","drain-punch","wake-up-slap","gunk-shot","sludge-bomb","venoshock","poison-powder","toxic","zen-headbutt","rest","pounce","fake-tears","charm"],
+  },
+  {
+    id: "breloom", name: "Breloom", types: ["Grass","Fighting"], baseStats: s(60, 130, 80, 60, 60, 70),
+    description: "Mushroom Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","take-down","body-slam","mega-punch","strength","facade","headbutt","retaliate","secret-power","frustration","return","cut","false-swipe","tackle","feint","hyper-beam","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","growth","protect","swords-dance","work-up","sunny-day","rain-dance","thunder-punch","seed-bomb","bullet-seed","leaf-storm","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","mega-drain","absorb","spore","stun-spore","synthesis","focus-punch","close-combat","superpower","dynamic-punch","sky-uppercut","brick-break","drain-punch","low-sweep","force-palm","reversal","low-kick","seismic-toss","mach-punch","power-up-punch","rock-smash","focus-blast","vacuum-wave","bulk-up","gunk-shot","poison-jab","sludge-bomb","venoshock","poison-powder","toxic","dig","bulldoze","mud-shot","mud-slap","aerial-ace","zen-headbutt","rest","pounce","fury-cutter","stone-edge","rock-slide","rock-tomb","fake-tears","iron-tail","charm"],
+  },
+  {
+    id: "slakoth", name: "Slakoth", types: ["Normal"], baseStats: s(60, 60, 60, 35, 35, 30),
+    description: "Slacker Pokémon",
+    learnset: ["double-edge","mega-kick","take-down","body-slam","mega-punch","strength","crush-claw","chip-away","facade","headbutt","retaliate","secret-power","slash","covet","flail","frustration","return","cut","false-swipe","scratch","tera-blast","hidden-power","round","snore","confide","double-team","protect","slack-off","tickle","work-up","yawn","fire-punch","fire-blast","flamethrower","incinerate","sunny-day","water-pulse","chilling-water","rain-dance","thunder-punch","thunder","thunderbolt","shock-wave","seed-bomb","solar-beam","ice-punch","blizzard","ice-beam","icy-wind","focus-punch","dynamic-punch","hammer-arm","brick-break","seismic-toss","power-up-punch","rock-smash","bulk-up","gunk-shot","poison-jab","toxic","mud-shot","mud-slap","aerial-ace","zen-headbutt","amnesia","rest","x-scissor","fury-cutter","rock-slide","rock-tomb","shadow-claw","shadow-ball","throat-chop","night-slash","sucker-punch","feint-attack","thief","pursuit","hone-claws","metal-claw","play-rough"],
+  },
+  {
+    id: "vigoroth", name: "Vigoroth", types: ["Normal"], baseStats: s(80, 80, 80, 55, 55, 90),
+    description: "Wild Monkey Pokémon",
+    learnset: ["double-edge","mega-kick","rock-climb","take-down","body-slam","mega-punch","strength","chip-away","facade","headbutt","retaliate","secret-power","slash","covet","flail","frustration","return","fury-swipes","cut","false-swipe","scratch","hyper-voice","uproar","tera-blast","hidden-power","round","snore","confide","double-team","protect","scary-face","slack-off","work-up","yawn","fire-punch","fire-blast","flamethrower","incinerate","sunny-day","water-pulse","chilling-water","rain-dance","thunder-punch","thunder","thunderbolt","shock-wave","thunder-wave","seed-bomb","trailblaze","solar-beam","ice-punch","blizzard","ice-beam","icy-wind","focus-punch","dynamic-punch","brick-break","drain-punch","low-sweep","reversal","low-kick","seismic-toss","power-up-punch","rock-smash","focus-blast","bulk-up","gunk-shot","poison-jab","toxic","earthquake","dig","stomping-tantrum","bulldoze","mud-shot","mud-slap","aerial-ace","zen-headbutt","amnesia","rest","x-scissor","fury-cutter","rock-slide","rock-tomb","shadow-claw","shadow-ball","outrage","throat-chop","lash-out","sucker-punch","knock-off","thief","hone-claws","metal-claw","play-rough"],
+  },
+  {
+    id: "slaking", name: "Slaking", types: ["Normal"], baseStats: s(150, 160, 100, 95, 65, 100),
+    description: "Lazy Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","rock-climb","take-down","body-slam","mega-punch","strength","chip-away","facade","headbutt","retaliate","secret-power","slash","covet","flail","frustration","return","fury-swipes","cut","false-swipe","scratch","hyper-beam","hyper-voice","uproar","tera-blast","hidden-power","round","snore","confide","double-team","protect","scary-face","slack-off","work-up","yawn","fire-punch","fire-blast","flamethrower","incinerate","sunny-day","water-pulse","chilling-water","rain-dance","wild-charge","thunder-punch","thunder","thunderbolt","shock-wave","thunder-wave","seed-bomb","trailblaze","solar-beam","ice-punch","blizzard","ice-beam","icy-wind","focus-punch","dynamic-punch","hammer-arm","body-press","brick-break","drain-punch","low-sweep","reversal","low-kick","seismic-toss","power-up-punch","rock-smash","focus-blast","bulk-up","gunk-shot","poison-jab","toxic","earthquake","high-horsepower","dig","stomping-tantrum","bulldoze","mud-shot","mud-slap","aerial-ace","zen-headbutt","amnesia","rest","x-scissor","pounce","fury-cutter","rock-slide","rock-tomb","smack-down","shadow-claw","shadow-ball","outrage","throat-chop","lash-out","sucker-punch","knock-off","feint-attack","punishment","thief","hone-claws","hard-press","heavy-slam","metal-claw","play-rough"],
+  },
+  {
+    id: "nincada", name: "Nincada", types: ["Bug","Ground"], baseStats: s(31, 45, 90, 30, 30, 40),
+    description: "Trainee Pokémon",
+    learnset: ["double-edge","facade","secret-power","flail","frustration","return","fury-swipes","cut","false-swipe","scratch","hidden-power","round","snore","confide","double-team","flash","harden","protect","sunny-day","solar-beam","giga-drain","absorb","final-gambit","toxic","dig","mud-slap","sand-attack","aerial-ace","gust","rest","leech-life","x-scissor","skitter-smack","bug-bite","fury-cutter","bug-buzz","silver-wind","struggle-bug","string-shot","sandstorm","shadow-ball","night-slash","feint-attack","hone-claws","metal-claw"],
+  },
+  {
+    id: "ninjask", name: "Ninjask", types: ["Bug","Flying"], baseStats: s(61, 90, 45, 50, 50, 160),
+    description: "Ninja Pokémon",
+    learnset: ["giga-impact","double-edge","facade","secret-power","slash","frustration","return","fury-swipes","cut","false-swipe","scratch","hyper-beam","uproar","hidden-power","round","swift","snore","confide","double-team","flash","harden","protect","screech","swords-dance","sunny-day","solar-beam","giga-drain","absorb","toxic","dig","mud-slap","sand-attack","dual-wingbeat","aerial-ace","acrobatics","air-slash","air-cutter","roost","agility","rest","leech-life","x-scissor","skitter-smack","u-turn","bug-bite","fury-cutter","bug-buzz","silver-wind","struggle-bug","string-shot","sandstorm","shadow-ball","ominous-wind","thief","hone-claws","metal-claw"],
+  },
+  {
+    id: "shedinja", name: "Shedinja", types: ["Bug","Ghost"], baseStats: s(1, 90, 45, 30, 30, 40),
+    description: "Shed Pokémon",
+    learnset: ["giga-impact","double-edge","facade","secret-power","frustration","return","fury-swipes","cut","false-swipe","scratch","hyper-beam","hidden-power","round","snore","confide","double-team","flash","harden","protect","sunny-day","will-o-wisp","solar-beam","giga-drain","absorb","toxic","dig","mud-slap","sand-attack","aerial-ace","dream-eater","agility","rest","leech-life","x-scissor","skitter-smack","bug-bite","fury-cutter","bug-buzz","struggle-bug","string-shot","sandstorm","poltergeist","phantom-force","shadow-claw","shadow-sneak","shadow-ball","hex","confuse-ray","sucker-punch","thief","hone-claws","metal-claw"],
+  },
+  {
+    id: "whismur", name: "Whismur", types: ["Normal"], baseStats: s(64, 51, 23, 51, 23, 28),
+    description: "Whisper Pokémon",
+    learnset: ["double-edge","mega-kick","take-down","body-slam","mega-punch","facade","headbutt","retaliate","secret-power","smelling-salts","stomp","frustration","return","pound","hyper-voice","uproar","hidden-power","round","snore","echoed-voice","confide","defense-curl","double-team","howl","protect","screech","smokescreen","supersonic","work-up","fire-punch","fire-blast","flamethrower","incinerate","sunny-day","water-pulse","rain-dance","thunder-punch","shock-wave","solar-beam","ice-punch","blizzard","ice-beam","icy-wind","dynamic-punch","hammer-arm","circle-throw","seismic-toss","toxic","mud-slap","zen-headbutt","synchronoise","extrasensory","rest","rollout","astonish","shadow-ball","fake-tears","disarming-voice"],
+  },
+  {
+    id: "loudred", name: "Loudred", types: ["Normal"], baseStats: s(84, 71, 43, 71, 43, 48),
+    description: "Big Voice Pokémon",
+    learnset: ["double-edge","mega-kick","body-slam","mega-punch","strength","facade","headbutt","retaliate","secret-power","stomp","frustration","return","pound","hyper-voice","uproar","hidden-power","round","snore","echoed-voice","confide","defense-curl","double-team","howl","protect","screech","supersonic","work-up","fire-punch","overheat","fire-blast","flamethrower","incinerate","sunny-day","water-pulse","rain-dance","thunder-punch","shock-wave","solar-beam","ice-punch","blizzard","ice-beam","icy-wind","dynamic-punch","brick-break","low-kick","seismic-toss","power-up-punch","rock-smash","toxic","earthquake","stomping-tantrum","bulldoze","mud-slap","zen-headbutt","synchronoise","rest","rock-slide","rock-tomb","smack-down","rollout","astonish","shadow-ball","bite","fake-tears"],
+  },
+  {
+    id: "exploud", name: "Exploud", types: ["Normal"], baseStats: s(104, 91, 63, 91, 73, 68),
+    description: "Loud Noise Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","rock-climb","body-slam","mega-punch","strength","facade","headbutt","retaliate","secret-power","stomp","frustration","return","pound","hyper-beam","boomburst","hyper-voice","uproar","hidden-power","round","snore","terrain-pulse","echoed-voice","confide","defense-curl","double-team","howl","protect","screech","supersonic","work-up","fire-punch","fire-fang","overheat","fire-blast","flamethrower","incinerate","sunny-day","hydro-pump","surf","water-pulse","whirlpool","rain-dance","thunder-punch","thunder-fang","shock-wave","solar-beam","ice-punch","ice-fang","avalanche","blizzard","ice-beam","icy-wind","dynamic-punch","brick-break","low-kick","seismic-toss","power-up-punch","rock-smash","focus-blast","toxic","earthquake","stomping-tantrum","bulldoze","mud-slap","zen-headbutt","synchronoise","rest","rock-slide","rock-tomb","smack-down","rollout","astonish","shadow-ball","outrage","crunch","bite","fake-tears"],
+  },
+  {
+    id: "makuhita", name: "Makuhita", types: ["Fighting"], baseStats: s(72, 60, 30, 20, 30, 25),
+    description: "Guts Pokémon",
+    learnset: ["double-edge","mega-kick","rock-climb","take-down","body-slam","mega-punch","strength","chip-away","facade","headbutt","retaliate","secret-power","smelling-salts","frustration","return","fake-out","tackle","feint","tera-blast","hidden-power","round","swift","snore","confide","double-team","protect","work-up","fire-punch","sunny-day","surf","chilling-water","whirlpool","rain-dance","thunder-punch","ice-punch","focus-punch","close-combat","superpower","cross-chop","dynamic-punch","body-press","brick-break","drain-punch","vital-throw","wake-up-slap","low-sweep","upper-hand","force-palm","revenge","reversal","low-kick","seismic-toss","arm-thrust","power-up-punch","rock-smash","focus-blast","vacuum-wave","bulk-up","detect","poison-jab","toxic","earthquake","dig","stomping-tantrum","bulldoze","mud-shot","mud-slap","sand-attack","zen-headbutt","rest","stone-edge","rock-slide","rock-tomb","smack-down","knock-off","feint-attack","thief","heavy-slam","bullet-punch"],
+  },
+  {
+    id: "hariyama", name: "Hariyama", types: ["Fighting"], baseStats: s(144, 120, 60, 40, 60, 50),
+    description: "Arm Thrust Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","rock-climb","take-down","body-slam","mega-punch","strength","facade","headbutt","retaliate","secret-power","smelling-salts","frustration","return","fake-out","tackle","hyper-beam","tera-blast","hidden-power","round","swift","snore","confide","double-team","protect","scary-face","work-up","fire-punch","sunny-day","surf","brine","chilling-water","whirlpool","rain-dance","thunder-punch","ice-punch","focus-punch","close-combat","superpower","dynamic-punch","body-press","brick-break","drain-punch","vital-throw","wake-up-slap","low-sweep","upper-hand","force-palm","reversal","low-kick","seismic-toss","arm-thrust","power-up-punch","rock-smash","focus-blast","vacuum-wave","bulk-up","detect","poison-jab","toxic","headlong-rush","earthquake","dig","stomping-tantrum","bulldoze","mud-shot","mud-slap","sand-attack","zen-headbutt","rest","stone-edge","rock-slide","rock-tomb","smack-down","throat-chop","lash-out","knock-off","thief","payback","iron-head","heavy-slam"],
+  },
+  {
+    id: "azurill", name: "Azurill", types: ["Normal","Fairy"], baseStats: s(50, 20, 40, 20, 40, 20),
+    description: "Polka Dot Pokémon",
+    learnset: ["double-edge","take-down","body-slam","slam","facade","headbutt","secret-power","covet","frustration","present","return","hyper-voice","uproar","tera-blast","hidden-power","round","swift","snore","confide","defense-curl","double-team","protect","sing","splash","supersonic","tail-whip","tickle","work-up","waterfall","aqua-jet","muddy-water","surf","scald","bubble-beam","water-pulse","bubble","water-gun","whirlpool","rain-dance","blizzard","ice-beam","icy-wind","hail","toxic","mud-shot","mud-slap","bounce","light-screen","rest","rollout","knock-off","brutal-swing","fake-tears","iron-tail","alluring-voice","draining-kiss","charm"],
+  },
+  {
+    id: "nosepass", name: "Nosepass", types: ["Rock"], baseStats: s(30, 45, 135, 45, 90, 30),
+    description: "Compass Pokémon",
+    learnset: ["explosion","self-destruct","double-edge","take-down","body-slam","strength","facade","headbutt","secret-power","frustration","return","tackle","tera-blast","hidden-power","round","snore","confide","defense-curl","double-team","harden","protect","fire-punch","sunny-day","thunder-punch","spark","zap-cannon","thunder","thunderbolt","discharge","volt-switch","shock-wave","thunder-wave","ice-punch","dynamic-punch","body-press","rock-smash","toxic","earthquake","high-horsepower","stomping-tantrum","bulldoze","magnitude","sand-tomb","earth-power","mud-slap","rest","head-smash","stone-edge","rock-blast","rock-slide","rock-tomb","rock-throw","smack-down","rollout","meteor-beam","power-gem","ancient-power","rock-polish","sandstorm","heavy-slam","steel-beam","flash-cannon","iron-defense","dazzling-gleam"],
+  },
+  {
+    id: "skitty", name: "Skitty", types: ["Normal"], baseStats: s(50, 45, 45, 35, 35, 50),
+    description: "Kitten Pokémon",
+    learnset: ["last-resort","double-edge","body-slam","facade","headbutt","retaliate","secret-power","covet","frustration","return","fury-swipes","double-slap","fake-out","tackle","hyper-voice","uproar","hidden-power","round","swift","snore","echoed-voice","confide","defense-curl","double-team","flash","growl","protect","sing","tail-whip","tickle","wish","work-up","sunny-day","water-pulse","rain-dance","wild-charge","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","solar-beam","grass-knot","blizzard","ice-beam","icy-wind","wake-up-slap","toxic","dig","mud-bomb","mud-slap","zen-headbutt","dream-eater","calm-mind","cosmic-power","rest","rollout","shadow-ball","sucker-punch","feint-attack","payback","fake-tears","nasty-plot","iron-tail","play-rough","disarming-voice","baby-doll-eyes","charm"],
+  },
+  {
+    id: "delcatty", name: "Delcatty", types: ["Normal"], baseStats: s(70, 65, 65, 55, 55, 90),
+    description: "Prim Pokémon",
+    learnset: ["giga-impact","last-resort","double-edge","body-slam","strength","facade","headbutt","retaliate","secret-power","covet","frustration","return","fury-swipes","double-slap","fake-out","tackle","hyper-beam","hyper-voice","uproar","hidden-power","round","swift","snore","echoed-voice","confide","defense-curl","double-team","flash","growl","protect","sing","tail-whip","work-up","sunny-day","water-pulse","rain-dance","wild-charge","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","solar-beam","grass-knot","blizzard","ice-beam","icy-wind","rock-smash","toxic","dig","stomping-tantrum","mud-slap","zen-headbutt","dream-eater","calm-mind","rest","rollout","shadow-ball","sucker-punch","payback","nasty-plot","iron-tail","play-rough","disarming-voice","baby-doll-eyes","charm","sweet-kiss"],
+  },
+  {
+    id: "sableye", name: "Sableye", types: ["Dark","Ghost"], baseStats: s(50, 75, 75, 65, 65, 50),
+    description: "Darkness Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","take-down","body-slam","mega-punch","facade","headbutt","retaliate","secret-power","frustration","return","fury-swipes","cut","fake-out","scratch","tackle","feint","hyper-beam","tera-blast","hidden-power","round","snore","confide","double-team","flash","leer","protect","recover","fire-punch","incinerate","sunny-day","will-o-wisp","water-pulse","rain-dance","thunder-punch","shock-wave","thunder-wave","energy-ball","giga-drain","ice-punch","icy-wind","focus-punch","dynamic-punch","brick-break","drain-punch","low-sweep","low-kick","seismic-toss","power-up-punch","rock-smash","bulk-up","detect","poison-jab","toxic","dig","mud-shot","mud-slap","aerial-ace","zen-headbutt","dream-eater","psychic","psybeam","calm-mind","light-screen","reflect","rest","x-scissor","skitter-smack","fury-cutter","signal-beam","rock-tomb","power-gem","poltergeist","phantom-force","shadow-claw","shadow-punch","shadow-sneak","astonish","shadow-ball","hex","ominous-wind","night-shade","confuse-ray","foul-play","throat-chop","lash-out","night-slash","sucker-punch","knock-off","feint-attack","punishment","thief","payback","dark-pulse","snarl","hone-claws","nasty-plot","gyro-ball","metal-claw","dazzling-gleam","moonlight"],
+  },
+  {
+    id: "mawile", name: "Mawile", types: ["Steel","Fairy"], baseStats: s(50, 85, 85, 55, 55, 50),
+    description: "Deceiver Pokémon",
+    learnset: ["giga-impact","last-resort","double-edge","mega-kick","super-fang","body-slam","mega-punch","slam","strength","facade","headbutt","secret-power","frustration","return","vice-grip","false-swipe","hyper-beam","hidden-power","round","snore","confide","double-team","growl","protect","sing","sweet-scent","swords-dance","tickle","fire-fang","fire-blast","flamethrower","incinerate","sunny-day","rain-dance","thunder-punch","thunder-fang","charge-beam","solar-beam","grass-knot","ice-punch","ice-fang","ice-beam","icy-wind","focus-punch","dynamic-punch","brick-break","seismic-toss","power-up-punch","rock-smash","focus-blast","poison-fang","sludge-bomb","toxic","mud-slap","psychic-fangs","rest","stone-edge","rock-slide","rock-tomb","ancient-power","sandstorm","astonish","shadow-ball","foul-play","crunch","sucker-punch","knock-off","assurance","bite","brutal-swing","feint-attack","punishment","payback","dark-pulse","fake-tears","iron-head","steel-beam","flash-cannon","iron-defense","play-rough","dazzling-gleam","draining-kiss","fairy-wind","charm"],
+  },
+  {
+    id: "aron", name: "Aron", types: ["Steel","Rock"], baseStats: s(50, 70, 100, 40, 40, 30),
+    description: "Iron Armor Pokémon",
+    learnset: ["double-edge","take-down","body-slam","strength","facade","headbutt","secret-power","smelling-salts","stomp","frustration","return","cut","tackle","uproar","hidden-power","round","snore","confide","defense-curl","double-team","harden","protect","screech","sunny-day","water-pulse","rain-dance","shock-wave","superpower","body-press","reversal","rock-smash","toxic","earthquake","dig","bulldoze","earth-power","mud-shot","mud-slap","aerial-ace","rest","fury-cutter","head-smash","rock-slide","rock-tomb","rollout","ancient-power","rock-polish","sandstorm","shadow-claw","dragon-rush","hone-claws","steel-roller","iron-tail","iron-head","heavy-slam","metal-claw","steel-beam","autotomize","iron-defense","metal-sound"],
+  },
+  {
+    id: "lairon", name: "Lairon", types: ["Steel","Rock"], baseStats: s(60, 90, 140, 50, 50, 40),
+    description: "Iron Armor Pokémon",
+    learnset: ["double-edge","take-down","body-slam","strength","facade","headbutt","secret-power","frustration","return","cut","tackle","uproar","hidden-power","round","snore","confide","defense-curl","double-team","harden","protect","screech","sunny-day","water-pulse","rain-dance","shock-wave","superpower","body-press","reversal","rock-smash","toxic","earthquake","dig","stomping-tantrum","bulldoze","sand-tomb","earth-power","mud-shot","mud-slap","aerial-ace","rest","fury-cutter","head-smash","stone-edge","rock-blast","rock-slide","rock-tomb","rollout","ancient-power","rock-polish","sandstorm","shadow-claw","hone-claws","steel-roller","iron-tail","iron-head","heavy-slam","metal-claw","steel-beam","autotomize","iron-defense","metal-sound"],
+  },
+  {
+    id: "aggron", name: "Aggron", types: ["Steel","Rock"], baseStats: s(70, 110, 180, 60, 60, 50),
+    description: "Iron Armor Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","rock-climb","take-down","body-slam","mega-punch","strength","facade","headbutt","secret-power","frustration","return","cut","tackle","hyper-beam","uproar","hidden-power","round","snore","confide","defense-curl","double-team","harden","protect","scary-face","screech","fire-punch","fire-blast","flamethrower","incinerate","sunny-day","aqua-tail","hydro-pump","surf","water-pulse","whirlpool","rain-dance","thunder-punch","thunder","thunderbolt","shock-wave","thunder-wave","solar-beam","ice-punch","avalanche","blizzard","ice-beam","icy-wind","focus-punch","superpower","dynamic-punch","body-press","brick-break","reversal","low-kick","seismic-toss","power-up-punch","rock-smash","focus-blast","toxic","earthquake","high-horsepower","dig","stomping-tantrum","bulldoze","sand-tomb","earth-power","scorching-sands","mud-shot","mud-slap","aerial-ace","rest","fury-cutter","head-smash","stone-edge","rock-blast","rock-slide","rock-tomb","smack-down","rollout","meteor-beam","ancient-power","rock-polish","sandstorm","shadow-claw","outrage","dragon-rush","dragon-claw","dragon-tail","dragon-pulse","crunch","brutal-swing","payback","dark-pulse","hone-claws","steel-roller","iron-tail","iron-head","smart-strike","heavy-slam","magnet-bomb","metal-claw","steel-beam","flash-cannon","autotomize","iron-defense","metal-sound"],
+  },
+  {
+    id: "meditite", name: "Meditite", types: ["Fighting","Psychic"], baseStats: s(30, 40, 55, 40, 55, 60),
+    description: "Meditate Pokémon",
+    learnset: ["double-edge","mega-kick","take-down","body-slam","mega-punch","strength","facade","headbutt","retaliate","secret-power","frustration","return","fake-out","pound","feint","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","protect","recover","work-up","fire-punch","sunny-day","rain-dance","thunder-punch","trailblaze","grass-knot","ice-punch","focus-punch","high-jump-kick","close-combat","dynamic-punch","brick-break","drain-punch","low-sweep","upper-hand","force-palm","reversal","low-kick","seismic-toss","power-up-punch","rock-smash","focus-blast","vacuum-wave","bulk-up","detect","poison-jab","toxic","mud-slap","aerial-ace","zen-headbutt","psycho-cut","dream-eater","psychic","expanding-force","psyshock","psybeam","confusion","stored-power","calm-mind","light-screen","meditate","reflect","rest","signal-beam","rock-slide","rock-tomb","shadow-ball","night-shade","thief","bullet-punch"],
+  },
+  {
+    id: "medicham", name: "Medicham", types: ["Fighting","Psychic"], baseStats: s(60, 60, 75, 60, 75, 80),
+    description: "Meditate Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","take-down","body-slam","mega-punch","strength","facade","headbutt","retaliate","secret-power","frustration","return","comet-punch","fake-out","pound","feint","hyper-beam","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","protect","recover","work-up","blaze-kick","fire-punch","sunny-day","rain-dance","thunder-punch","trailblaze","energy-ball","grass-knot","ice-punch","focus-punch","high-jump-kick","axe-kick","close-combat","dynamic-punch","brick-break","drain-punch","low-sweep","upper-hand","force-palm","reversal","low-kick","seismic-toss","power-up-punch","rock-smash","focus-blast","aura-sphere","vacuum-wave","bulk-up","detect","poison-jab","toxic","mud-slap","aerial-ace","zen-headbutt","psycho-cut","dream-eater","psychic","expanding-force","psyshock","psybeam","confusion","stored-power","agility","calm-mind","light-screen","meditate","reflect","rest","signal-beam","rock-slide","rock-tomb","shadow-ball","night-shade","thief","bullet-punch"],
+  },
+  {
+    id: "electrike", name: "Electrike", types: ["Electric"], baseStats: s(40, 45, 40, 65, 40, 65),
+    description: "Lightning Pokémon",
+    learnset: ["double-edge","body-slam","strength","facade","headbutt","secret-power","frustration","return","quick-attack","tackle","uproar","hidden-power","round","swift","snore","confide","double-team","flash","howl","leer","protect","fire-fang","flamethrower","flame-burst","rain-dance","wild-charge","spark","thunder-fang","thunder","thunderbolt","discharge","rising-voltage","volt-switch","electro-ball","shock-wave","charge-beam","thunder-shock","charge","eerie-impulse","thunder-wave","ice-fang","toxic","mud-slap","psychic-fangs","agility","light-screen","rest","signal-beam","crunch","bite","thief","snarl","iron-tail"],
+  },
+  {
+    id: "manectric", name: "Manectric", types: ["Electric"], baseStats: s(70, 75, 60, 105, 60, 105),
+    description: "Discharge Pokémon",
+    learnset: ["giga-impact","double-edge","body-slam","strength","facade","headbutt","secret-power","frustration","return","quick-attack","tackle","hyper-beam","hyper-voice","uproar","razor-wind","hidden-power","round","swift","snore","confide","double-team","flash","howl","leer","protect","scary-face","fire-fang","flame-charge","overheat","flamethrower","rain-dance","supercell-slam","wild-charge","spark","thunder-fang","thunder","thunderbolt","discharge","rising-voltage","volt-switch","electro-ball","shock-wave","charge-beam","thunder-shock","charge","eerie-impulse","thunder-wave","trailblaze","ice-fang","toxic","mud-slap","psychic-fangs","agility","light-screen","rest","pounce","signal-beam","crunch","bite","thief","snarl","iron-tail"],
+  },
+  {
+    id: "plusle", name: "Plusle", types: ["Electric"], baseStats: s(60, 50, 40, 85, 75, 95),
+    description: "Cheering Pokémon",
+    learnset: ["last-resort","double-edge","mega-kick","super-fang","body-slam","mega-punch","facade","headbutt","secret-power","covet","frustration","return","quick-attack","uproar","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","defense-curl","double-team","flash","growl","play-nice","protect","sing","tearful-look","wish","rain-dance","wild-charge","thunder-punch","spark","nuzzle","thunder","thunderbolt","discharge","volt-switch","electro-ball","shock-wave","electroweb","charge-beam","charge","eerie-impulse","thunder-wave","trailblaze","grass-knot","dynamic-punch","seismic-toss","toxic","mud-slap","agility","light-screen","rest","signal-beam","rollout","fake-tears","nasty-plot","iron-tail","play-rough","alluring-voice","charm","sweet-kiss"],
+  },
+  {
+    id: "minun", name: "Minun", types: ["Electric"], baseStats: s(60, 40, 50, 75, 85, 95),
+    description: "Cheering Pokémon",
+    learnset: ["last-resort","double-edge","mega-kick","super-fang","body-slam","mega-punch","facade","headbutt","secret-power","covet","frustration","return","quick-attack","uproar","tera-blast","hidden-power","round","swift","trump-card","snore","echoed-voice","confide","defense-curl","double-team","flash","growl","play-nice","protect","sing","tearful-look","wish","rain-dance","wild-charge","thunder-punch","spark","nuzzle","thunder","thunderbolt","discharge","volt-switch","electro-ball","shock-wave","electroweb","charge-beam","charge","thunder-wave","trailblaze","grass-knot","dynamic-punch","seismic-toss","toxic","mud-slap","agility","light-screen","rest","signal-beam","rollout","fake-tears","nasty-plot","iron-tail","play-rough","alluring-voice","charm","sweet-kiss"],
+  },
+  {
+    id: "volbeat", name: "Volbeat", types: ["Bug"], baseStats: s(65, 73, 75, 47, 85, 85),
+    description: "Firefly Pokémon",
+    learnset: ["double-edge","mega-kick","take-down","body-slam","mega-punch","dizzy-punch","facade","secret-power","frustration","return","quick-attack","tackle","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","play-nice","protect","sunny-day","water-pulse","chilling-water","rain-dance","thunder-punch","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","trailblaze","solar-beam","giga-drain","ice-punch","focus-punch","dynamic-punch","brick-break","seismic-toss","power-up-punch","toxic","mud-slap","aerial-ace","acrobatics","air-slash","air-cutter","roost","zen-headbutt","light-screen","rest","lunge","skitter-smack","u-turn","bug-bite","pounce","bug-buzz","signal-beam","silver-wind","struggle-bug","infestation","string-shot","tail-glow","shadow-ball","ominous-wind","confuse-ray","thief","play-rough","dazzling-gleam","moonlight"],
+  },
+  {
+    id: "illumise", name: "Illumise", types: ["Bug"], baseStats: s(65, 47, 75, 73, 85, 85),
+    description: "Firefly Pokémon",
+    learnset: ["double-edge","mega-kick","take-down","body-slam","mega-punch","facade","secret-power","covet","frustration","return","quick-attack","tackle","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","growth","play-nice","protect","sweet-scent","wish","sunny-day","water-pulse","rain-dance","thunder-punch","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","trailblaze","solar-beam","giga-drain","ice-punch","focus-punch","dynamic-punch","brick-break","seismic-toss","power-up-punch","toxic","mud-slap","aerial-ace","acrobatics","air-slash","air-cutter","roost","zen-headbutt","light-screen","rest","skitter-smack","u-turn","bug-bite","pounce","bug-buzz","silver-wind","struggle-bug","infestation","string-shot","shadow-ball","ominous-wind","confuse-ray","thief","fake-tears","play-rough","dazzling-gleam","draining-kiss","disarming-voice","charm","moonlight"],
+  },
+  {
+    id: "roselia", name: "Roselia", types: ["Grass","Poison"], baseStats: s(50, 60, 45, 100, 80, 65),
+    description: "Thorn Pokémon",
+    learnset: ["double-edge","body-slam","facade","secret-power","covet","frustration","return","cut","uproar","hidden-power","round","swift","snore","weather-ball","confide","double-team","flash","growth","protect","sweet-scent","swords-dance","sunny-day","rain-dance","power-whip","petal-blizzard","seed-bomb","bullet-seed","grassy-glide","razor-leaf","leaf-storm","petal-dance","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","mega-drain","absorb","cotton-spore","grass-whistle","sleep-powder","stun-spore","synthesis","poison-jab","poison-sting","sludge-bomb","venoshock","poison-powder","toxic","mud-shot","mud-slap","extrasensory","rest","pin-missile","fury-cutter","shadow-ball","dazzling-gleam","charm","sweet-kiss"],
+  },
+  {
+    id: "gulpin", name: "Gulpin", types: ["Poison"], baseStats: s(70, 43, 53, 43, 53, 40),
+    description: "Stomach Pokémon",
+    learnset: ["explosion","self-destruct","double-edge","take-down","body-slam","strength","facade","headbutt","secret-power","frustration","return","pound","tackle","tera-blast","hidden-power","round","wring-out","snore","confide","defense-curl","double-team","protect","sing","smokescreen","swords-dance","yawn","fire-punch","sunny-day","water-pulse","rain-dance","thunder-punch","shock-wave","thunder-wave","seed-bomb","bullet-seed","solar-beam","giga-drain","ice-punch","ice-beam","dynamic-punch","power-up-punch","rock-smash","gunk-shot","poison-jab","belch","sludge-wave","sludge-bomb","sludge","venoshock","clear-smog","acid-spray","smog","acid-armor","poison-gas","toxic","mud-shot","mud-slap","dream-eater","amnesia","rest","infestation","rollout","shadow-ball","knock-off","thief"],
+  },
+  {
+    id: "swalot", name: "Swalot", types: ["Poison"], baseStats: s(100, 73, 83, 73, 83, 55),
+    description: "Poison Bag Pokémon",
+    learnset: ["explosion","self-destruct","giga-impact","double-edge","take-down","body-slam","strength","facade","headbutt","secret-power","frustration","return","pound","tackle","hyper-beam","tera-blast","hidden-power","round","wring-out","snore","confide","defense-curl","double-team","protect","sing","smokescreen","swords-dance","yawn","fire-punch","sunny-day","water-pulse","rain-dance","thunder-punch","shock-wave","thunder-wave","seed-bomb","bullet-seed","solar-beam","giga-drain","ice-punch","ice-beam","dynamic-punch","body-press","brick-break","power-up-punch","rock-smash","gunk-shot","poison-jab","belch","sludge-wave","sludge-bomb","sludge","venoshock","acid-spray","acid-armor","poison-gas","toxic","earthquake","bulldoze","mud-shot","mud-slap","zen-headbutt","dream-eater","amnesia","rest","infestation","rollout","shadow-ball","knock-off","thief"],
+  },
+  {
+    id: "carvanha", name: "Carvanha", types: ["Water","Dark"], baseStats: s(45, 90, 20, 65, 20, 65),
+    description: "Savage Pokémon",
+    learnset: ["double-edge","thrash","super-fang","take-down","facade","retaliate","secret-power","frustration","return","uproar","hidden-power","round","swift","snore","confide","double-team","leer","protect","scary-face","screech","liquidation","dive","waterfall","flip-turn","aqua-jet","hydro-pump","surf","scald","brine","water-pulse","whirlpool","rain-dance","ice-fang","blizzard","ice-beam","icy-wind","hail","poison-fang","toxic","mud-slap","bounce","psychic-fangs","zen-headbutt","agility","rest","fury-cutter","ancient-power","scale-shot","crunch","assurance","bite","thief","payback","dark-pulse","snarl"],
+  },
+  {
+    id: "sharpedo", name: "Sharpedo", types: ["Water","Dark"], baseStats: s(70, 120, 40, 95, 40, 95),
+    description: "Brutal Pokémon",
+    learnset: ["giga-impact","skull-bash","double-edge","thrash","super-fang","take-down","strength","facade","retaliate","secret-power","slash","frustration","return","feint","hyper-beam","uproar","hidden-power","round","swift","snore","confide","double-team","leer","protect","scary-face","screech","liquidation","dive","waterfall","flip-turn","aqua-jet","hydro-pump","surf","scald","brine","water-pulse","chilling-water","whirlpool","rain-dance","ice-fang","avalanche","blizzard","ice-beam","icy-wind","hail","close-combat","rock-smash","poison-jab","poison-fang","toxic","earthquake","bulldoze","mud-slap","bounce","psychic-fangs","zen-headbutt","agility","rest","fury-cutter","rock-tomb","ancient-power","scale-shot","crunch","night-slash","assurance","bite","thief","payback","dark-pulse","snarl"],
+  },
+  {
+    id: "wailmer", name: "Wailmer", types: ["Water"], baseStats: s(130, 70, 35, 70, 35, 60),
+    description: "Ball Whale Pokémon",
+    learnset: ["self-destruct","double-edge","thrash","body-slam","strength","facade","headbutt","secret-power","frustration","return","hyper-voice","hidden-power","round","snore","weather-ball","echoed-voice","confide","defense-curl","double-team","growl","protect","splash","tickle","dive","waterfall","water-spout","hydro-pump","surf","scald","brine","water-pulse","water-gun","whirlpool","rain-dance","avalanche","blizzard","ice-beam","icy-wind","hail","body-press","rock-smash","clear-smog","toxic","fissure","earthquake","bulldoze","bounce","zen-headbutt","amnesia","rest","rock-tomb","rollout","astonish","steel-roller","heavy-slam"],
+  },
+  {
+    id: "wailord", name: "Wailord", types: ["Water"], baseStats: s(170, 90, 45, 90, 45, 60),
+    description: "Float Whale Pokémon",
+    learnset: ["self-destruct","giga-impact","double-edge","body-slam","strength","facade","headbutt","secret-power","frustration","return","hyper-beam","hyper-voice","hidden-power","round","snore","weather-ball","echoed-voice","confide","defense-curl","double-team","growl","noble-roar","protect","splash","liquidation","dive","waterfall","water-spout","hydro-pump","surf","scald","brine","water-pulse","water-gun","whirlpool","rain-dance","avalanche","blizzard","ice-beam","icy-wind","hail","body-press","rock-smash","toxic","earthquake","bulldoze","bounce","zen-headbutt","amnesia","rest","rock-tomb","rollout","astonish","steel-roller","iron-head","heavy-slam"],
+  },
+  {
+    id: "numel", name: "Numel", types: ["Fire","Ground"], baseStats: s(60, 60, 40, 65, 45, 35),
+    description: "Numb Pokémon",
+    learnset: ["double-edge","take-down","body-slam","strength","facade","headbutt","secret-power","stomp","frustration","return","tackle","tera-blast","hidden-power","round","snore","echoed-voice","confide","defense-curl","double-team","growl","growth","howl","protect","scary-face","yawn","flare-blitz","temper-flare","flame-wheel","heat-crash","flame-charge","overheat","fire-blast","heat-wave","flamethrower","lava-plume","flame-burst","incinerate","ember","fire-spin","sunny-day","will-o-wisp","rain-dance","trailblaze","body-press","rock-smash","toxic","earthquake","high-horsepower","dig","stomping-tantrum","bulldoze","magnitude","earth-power","scorching-sands","mud-bomb","mud-shot","mud-slap","zen-headbutt","amnesia","rest","stone-edge","rock-slide","rock-tomb","rollout","ancient-power","sandstorm","lash-out","iron-head","heavy-slam","flash-cannon","charm"],
+  },
+  {
+    id: "camerupt", name: "Camerupt", types: ["Fire","Ground"], baseStats: s(70, 100, 70, 105, 75, 40),
+    description: "Eruption Pokémon",
+    learnset: ["explosion","self-destruct","giga-impact","double-edge","take-down","body-slam","strength","facade","headbutt","secret-power","frustration","return","tackle","hyper-beam","tera-blast","hidden-power","round","snore","echoed-voice","confide","defense-curl","double-team","growl","growth","howl","protect","scary-face","yawn","flare-blitz","temper-flare","flame-wheel","heat-crash","flame-charge","eruption","overheat","fire-blast","heat-wave","flamethrower","lava-plume","burning-jealousy","flame-burst","incinerate","ember","fire-spin","sunny-day","will-o-wisp","rain-dance","trailblaze","solar-beam","body-press","rock-smash","toxic","fissure","earthquake","high-horsepower","dig","stomping-tantrum","bulldoze","magnitude","earth-power","scorching-sands","mud-shot","mud-slap","zen-headbutt","amnesia","rest","stone-edge","rock-slide","rock-tomb","smack-down","rollout","ancient-power","rock-polish","sandstorm","lash-out","iron-head","heavy-slam","flash-cannon","charm"],
+  },
+  {
+    id: "torkoal", name: "Torkoal", types: ["Fire"], baseStats: s(70, 85, 140, 85, 70, 20),
+    description: "Coal Pokémon",
+    learnset: ["explosion","self-destruct","giga-impact","skull-bash","double-edge","take-down","body-slam","strength","facade","headbutt","secret-power","flail","frustration","return","rapid-spin","hyper-beam","tera-blast","hidden-power","round","snore","weather-ball","confide","double-team","protect","shell-smash","smokescreen","yawn","flare-blitz","temper-flare","flame-wheel","heat-crash","flame-charge","eruption","overheat","fire-blast","inferno","heat-wave","flamethrower","lava-plume","burning-jealousy","flame-burst","incinerate","ember","fire-spin","sunny-day","will-o-wisp","withdraw","solar-beam","superpower","body-press","rock-smash","sludge-bomb","clear-smog","smog","toxic","fissure","earthquake","stomping-tantrum","bulldoze","earth-power","scorching-sands","mud-slap","zen-headbutt","amnesia","rest","stone-edge","rock-slide","rock-tomb","rollout","ancient-power","sandstorm","iron-tail","gyro-ball","heavy-slam","iron-defense"],
+  },
+  {
+    id: "spoink", name: "Spoink", types: ["Psychic"], baseStats: s(60, 25, 35, 70, 80, 60),
+    description: "Bounce Pokémon",
+    learnset: ["double-edge","take-down","body-slam","facade","headbutt","secret-power","covet","frustration","return","pay-day","uproar","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","growl","protect","splash","sunny-day","chilling-water","rain-dance","shock-wave","charge-beam","thunder-wave","trailblaze","grass-knot","icy-wind","toxic","mud-shot","bounce","zen-headbutt","future-sight","dream-eater","psychic","expanding-force","extrasensory","psyshock","psybeam","confusion","psywave","stored-power","amnesia","calm-mind","hypnosis","light-screen","reflect","rest","lunge","signal-beam","power-gem","shadow-punch","shadow-ball","night-shade","confuse-ray","thief","payback","snarl","iron-tail","flash-cannon","dazzling-gleam"],
+  },
+  {
+    id: "grumpig", name: "Grumpig", types: ["Psychic"], baseStats: s(80, 45, 65, 90, 110, 80),
+    description: "Manipulate Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","take-down","body-slam","mega-punch","facade","headbutt","secret-power","covet","frustration","return","pay-day","hyper-beam","hyper-voice","uproar","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","growl","protect","splash","teeter-dance","fire-punch","sunny-day","chilling-water","rain-dance","thunder-punch","shock-wave","charge-beam","thunder-wave","seed-bomb","trailblaze","energy-ball","grass-knot","ice-punch","icy-wind","focus-punch","dynamic-punch","body-press","brick-break","drain-punch","low-sweep","low-kick","seismic-toss","power-up-punch","focus-blast","belch","toxic","dig","stomping-tantrum","bulldoze","earth-power","mud-shot","mud-slap","bounce","zen-headbutt","future-sight","dream-eater","psychic","expanding-force","psyshock","psychic-noise","psybeam","confusion","psywave","stored-power","amnesia","calm-mind","hypnosis","light-screen","reflect","rest","lunge","signal-beam","power-gem","shadow-punch","shadow-ball","ominous-wind","night-shade","confuse-ray","thief","payback","snarl","nasty-plot","iron-tail","flash-cannon","dazzling-gleam"],
+  },
+  {
+    id: "spinda", name: "Spinda", types: ["Normal"], baseStats: s(60, 60, 60, 60, 60, 60),
+    description: "Spot Panda Pokémon",
+    learnset: ["last-resort","double-edge","mega-kick","thrash","body-slam","mega-punch","strength","dizzy-punch","facade","headbutt","retaliate","secret-power","smelling-salts","covet","flail","frustration","return","rapid-spin","fake-out","tackle","hyper-voice","uproar","hidden-power","round","swift","snore","confide","defense-curl","double-team","flash","protect","teeter-dance","wish","work-up","fire-punch","sunny-day","water-pulse","rain-dance","wild-charge","thunder-punch","shock-wave","ice-punch","icy-wind","focus-punch","dynamic-punch","brick-break","drain-punch","low-kick","seismic-toss","power-up-punch","rock-smash","toxic","dig","stomping-tantrum","mud-slap","zen-headbutt","psycho-cut","dream-eater","psychic","psybeam","calm-mind","hypnosis","rest","rock-slide","rock-tomb","rollout","shadow-ball","sucker-punch","feint-attack","thief","fake-tears"],
+  },
+  {
+    id: "trapinch", name: "Trapinch", types: ["Ground"], baseStats: s(45, 100, 45, 45, 45, 10),
+    description: "Ant Pit Pokémon",
+    learnset: ["double-edge","take-down","body-slam","strength","facade","headbutt","secret-power","flail","frustration","return","quick-attack","feint","hyper-beam","tera-blast","hidden-power","round","snore","confide","double-team","protect","sunny-day","solar-beam","giga-drain","superpower","rock-smash","toxic","fissure","earthquake","dig","bulldoze","sand-tomb","earth-power","scorching-sands","mud-shot","mud-slap","sand-attack","gust","rest","first-impression","bug-bite","fury-cutter","signal-beam","struggle-bug","stone-edge","rock-slide","rock-tomb","sandstorm","astonish","crunch","bite","feint-attack"],
+  },
+  {
+    id: "vibrava", name: "Vibrava", types: ["Ground","Dragon"], baseStats: s(50, 70, 50, 50, 50, 70),
+    description: "Vibration Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","body-slam","strength","facade","headbutt","secret-power","frustration","return","hyper-beam","boomburst","uproar","tera-blast","hidden-power","round","swift","snore","sonic-boom","confide","double-team","protect","screech","supersonic","heat-wave","sunny-day","solar-beam","giga-drain","superpower","rock-smash","toxic","fissure","earthquake","dig","bulldoze","sand-tomb","earth-power","scorching-sands","mud-shot","mud-slap","sand-attack","fly","dual-wingbeat","aerial-ace","air-slash","air-cutter","roost","rest","u-turn","bug-bite","fury-cutter","bug-buzz","signal-beam","silver-wind","struggle-bug","stone-edge","rock-slide","rock-tomb","sandstorm","astonish","ominous-wind","outrage","dragon-rush","dragon-claw","dragon-tail","draco-meteor","dragon-pulse","dragon-breath","twister","crunch","throat-chop","bite","feint-attack","steel-wing"],
+  },
+  {
+    id: "flygon", name: "Flygon", types: ["Ground","Dragon"], baseStats: s(80, 100, 80, 80, 80, 100),
+    description: "Mystic Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","take-down","body-slam","mega-punch","strength","facade","headbutt","secret-power","frustration","return","feint","hyper-beam","boomburst","uproar","tera-blast","hidden-power","round","swift","snore","sonic-boom","confide","double-team","protect","screech","supersonic","fire-punch","fire-blast","heat-wave","flamethrower","incinerate","fire-spin","sunny-day","thunder-punch","solar-beam","giga-drain","superpower","power-up-punch","rock-smash","vacuum-wave","toxic","fissure","earthquake","dig","bulldoze","sand-tomb","earth-power","scorching-sands","mud-shot","mud-slap","sand-attack","fly","dual-wingbeat","aerial-ace","air-slash","air-cutter","roost","psychic-noise","agility","rest","u-turn","bug-bite","fury-cutter","bug-buzz","signal-beam","silver-wind","struggle-bug","stone-edge","rock-slide","rock-tomb","sandstorm","astonish","ominous-wind","outrage","dragon-rush","dragon-claw","scale-shot","breaking-swipe","dragon-tail","draco-meteor","dragon-pulse","dragon-breath","twister","dragon-dance","crunch","throat-chop","bite","brutal-swing","feint-attack","hone-claws","iron-tail","steel-wing","alluring-voice"],
+  },
+  {
+    id: "cacnea", name: "Cacnea", types: ["Grass"], baseStats: s(50, 85, 40, 85, 40, 35),
+    description: "Cactus Pokémon",
+    learnset: ["double-edge","take-down","body-slam","mega-punch","facade","headbutt","secret-power","smelling-salts","frustration","return","cut","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","growth","leer","protect","scary-face","swords-dance","teeter-dance","sunny-day","rain-dance","thunder-punch","seed-bomb","bullet-seed","needle-arm","grassy-glide","trailblaze","leaf-storm","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","absorb","cotton-spore","grass-whistle","synthesis","focus-punch","dynamic-punch","brick-break","drain-punch","low-kick","seismic-toss","power-up-punch","poison-jab","poison-sting","belch","venoshock","acid","toxic","dig","bulldoze","mud-slap","sand-attack","rest","pin-missile","skitter-smack","fell-stinger","fury-cutter","sandstorm","foul-play","throat-chop","sucker-punch","assurance","feint-attack","thief","payback","power-trip","dark-pulse","nasty-plot"],
+  },
+  {
+    id: "cacturne", name: "Cacturne", types: ["Grass","Dark"], baseStats: s(70, 115, 60, 115, 60, 55),
+    description: "Scarecrow Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","take-down","body-slam","mega-punch","strength","facade","headbutt","retaliate","secret-power","frustration","return","cut","hyper-beam","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","growth","leer","protect","scary-face","swords-dance","sunny-day","rain-dance","thunder-punch","seed-bomb","bullet-seed","needle-arm","grassy-glide","trailblaze","leaf-storm","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","absorb","cotton-spore","spiky-shield","synthesis","focus-punch","superpower","dynamic-punch","brick-break","drain-punch","revenge","low-kick","seismic-toss","power-up-punch","focus-blast","poison-jab","poison-sting","venoshock","toxic","dig","stomping-tantrum","bulldoze","mud-slap","sand-attack","zen-headbutt","rest","lunge","pin-missile","skitter-smack","fury-cutter","sandstorm","shadow-ball","foul-play","throat-chop","lash-out","sucker-punch","knock-off","assurance","feint-attack","thief","payback","power-trip","dark-pulse","nasty-plot"],
+  },
+  {
+    id: "swablu", name: "Swablu", types: ["Normal","Flying"], baseStats: s(45, 40, 60, 40, 75, 50),
+    description: "Cotton Bird Pokémon",
+    learnset: ["double-edge","take-down","body-slam","facade","secret-power","frustration","return","fury-attack","false-swipe","hyper-voice","uproar","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","double-team","growl","protect","sing","heat-wave","sunny-day","rain-dance","trailblaze","solar-beam","cotton-guard","ice-beam","toxic","mud-slap","sky-attack","brave-bird","fly","dual-wingbeat","aerial-ace","pluck","acrobatics","peck","hurricane","air-cutter","feather-dance","roost","dream-eater","agility","rest","astonish","ominous-wind","outrage","dragon-rush","dragon-pulse","dragon-breath","twister","thief","pursuit","steel-wing","play-rough","moonblast","dazzling-gleam","disarming-voice"],
+  },
+  {
+    id: "altaria", name: "Altaria", types: ["Dragon","Flying"], baseStats: s(75, 70, 90, 70, 105, 80),
+    description: "Humming Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","body-slam","facade","secret-power","frustration","return","fury-attack","false-swipe","hyper-beam","hyper-voice","uproar","tera-blast","hidden-power","round","swift","snore","weather-ball","echoed-voice","confide","double-team","growl","protect","sing","fire-blast","heat-wave","flamethrower","incinerate","fire-spin","sunny-day","will-o-wisp","rain-dance","trailblaze","petal-dance","solar-beam","cotton-guard","ice-beam","rock-smash","toxic","earthquake","bulldoze","mud-slap","sky-attack","brave-bird","fly","dual-wingbeat","aerial-ace","pluck","acrobatics","peck","hurricane","air-cutter","feather-dance","roost","dream-eater","agility","rest","silver-wind","astonish","ominous-wind","outrage","dragon-rush","dragon-claw","breaking-swipe","draco-meteor","dragon-pulse","dragon-breath","twister","dragon-dance","thief","hone-claws","iron-tail","steel-wing","play-rough","moonblast","alluring-voice","dazzling-gleam","disarming-voice"],
+  },
+  {
+    id: "zangoose", name: "Zangoose", types: ["Normal"], baseStats: s(73, 115, 60, 60, 60, 90),
+    description: "Cat Ferret Pokémon",
+    learnset: ["giga-impact","last-resort","skull-bash","double-edge","mega-kick","rock-climb","take-down","body-slam","mega-punch","strength","crush-claw","double-hit","facade","headbutt","retaliate","secret-power","slash","flail","frustration","return","comet-punch","fury-swipes","fake-out","false-swipe","quick-attack","scratch","tackle","feint","hyper-beam","razor-wind","tera-blast","hidden-power","round","swift","snore","confide","defense-curl","double-team","leer","protect","swords-dance","work-up","fire-punch","fire-blast","flamethrower","incinerate","sunny-day","surf","water-pulse","rain-dance","thunder-punch","thunder","thunderbolt","shock-wave","thunder-wave","seed-bomb","solar-beam","giga-drain","grass-knot","ice-punch","blizzard","ice-beam","icy-wind","focus-punch","close-combat","dynamic-punch","brick-break","low-sweep","upper-hand","double-kick","revenge","reversal","low-kick","seismic-toss","power-up-punch","rock-smash","focus-blast","aura-sphere","final-gambit","detect","gunk-shot","poison-jab","toxic","dig","mud-slap","aerial-ace","zen-headbutt","agility","rest","x-scissor","fury-cutter","rock-slide","rock-tomb","rollout","shadow-claw","shadow-ball","throat-chop","night-slash","knock-off","thief","payback","pursuit","power-trip","hone-claws","iron-tail","metal-claw"],
+  },
+  {
+    id: "seviper", name: "Seviper", types: ["Poison"], baseStats: s(73, 100, 60, 100, 60, 65),
+    description: "Fang Snake Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","body-slam","strength","facade","headbutt","retaliate","secret-power","frustration","return","feint","bind","wrap","hyper-beam","tera-blast","hidden-power","round","swift","wring-out","snore","confide","double-team","glare","leer","protect","scary-face","screech","swords-dance","fire-fang","flamethrower","sunny-day","aqua-tail","rain-dance","thunder-fang","seed-bomb","trailblaze","giga-drain","ice-fang","brick-break","reversal","rock-smash","final-gambit","gunk-shot","poison-jab","poison-fang","poison-tail","belch","sludge-wave","sludge-bomb","venoshock","acid-spray","coil","toxic","earthquake","dig","bulldoze","mud-slap","psychic-fangs","zen-headbutt","rest","x-scissor","skitter-smack","pounce","fury-cutter","infestation","lick","scale-shot","breaking-swipe","dragon-tail","dragon-pulse","crunch","throat-chop","lash-out","night-slash","sucker-punch","knock-off","assurance","bite","brutal-swing","punishment","thief","payback","dark-pulse","snarl","iron-tail","iron-head"],
+  },
+  {
+    id: "lunatone", name: "Lunatone", types: ["Rock","Psychic"], baseStats: s(90, 55, 65, 95, 85, 70),
+    description: "Meteorite Pokémon",
+    learnset: ["explosion","self-destruct","giga-impact","double-edge","body-slam","facade","secret-power","frustration","return","tackle","hyper-beam","hidden-power","round","swift","snore","weather-ball","confide","defense-curl","double-team","flash","harden","protect","rain-dance","charge-beam","grass-knot","blizzard","ice-beam","icy-wind","hail","toxic","earthquake","stomping-tantrum","bulldoze","sand-tomb","earth-power","acrobatics","zen-headbutt","future-sight","dream-eater","psychic","psyshock","confusion","psywave","stored-power","calm-mind","cosmic-power","hypnosis","light-screen","reflect","rest","signal-beam","stone-edge","rock-blast","rock-slide","rock-tomb","rock-throw","smack-down","rollout","meteor-beam","power-gem","ancient-power","rock-polish","sandstorm","shadow-ball","nasty-plot","iron-head","gyro-ball","moonblast","moonlight"],
+  },
+  {
+    id: "solrock", name: "Solrock", types: ["Rock","Psychic"], baseStats: s(90, 95, 85, 55, 65, 70),
+    description: "Meteorite Pokémon",
+    learnset: ["explosion","self-destruct","giga-impact","double-edge","body-slam","facade","secret-power","frustration","return","tackle","hyper-beam","hidden-power","round","swift","snore","weather-ball","confide","defense-curl","double-team","flash","harden","morning-sun","protect","swords-dance","flare-blitz","overheat","fire-blast","heat-wave","flamethrower","incinerate","fire-spin","sunny-day","will-o-wisp","rain-dance","charge-beam","solar-beam","grass-knot","toxic","earthquake","stomping-tantrum","bulldoze","sand-tomb","earth-power","acrobatics","zen-headbutt","dream-eater","psychic","psyshock","confusion","psywave","stored-power","calm-mind","cosmic-power","hypnosis","light-screen","reflect","rest","signal-beam","stone-edge","rock-blast","rock-slide","rock-tomb","rock-throw","smack-down","rollout","meteor-beam","ancient-power","rock-polish","sandstorm","shadow-ball","iron-head","gyro-ball","iron-defense"],
+  },
+  {
+    id: "barboach", name: "Barboach", types: ["Water","Ground"], baseStats: s(50, 48, 43, 46, 41, 60),
+    description: "Whiskers Pokémon",
+    learnset: ["double-edge","thrash","take-down","facade","headbutt","secret-power","flail","frustration","return","tera-blast","hidden-power","round","swift","snore","confide","double-team","protect","sunny-day","aqua-tail","liquidation","dive","waterfall","hydro-pump","muddy-water","surf","scald","water-pulse","chilling-water","water-gun","whirlpool","rain-dance","spark","blizzard","ice-beam","icy-wind","hail","toxic","fissure","earthquake","high-horsepower","stomping-tantrum","bulldoze","magnitude","earth-power","mud-bomb","mud-shot","mud-slap","bounce","zen-headbutt","future-sight","amnesia","rest","stone-edge","rock-slide","rock-tomb","sandstorm","outrage","dragon-dance"],
+  },
+  {
+    id: "whiscash", name: "Whiscash", types: ["Water","Ground"], baseStats: s(110, 78, 73, 76, 71, 60),
+    description: "Whiskers Pokémon",
+    learnset: ["giga-impact","double-edge","thrash","take-down","body-slam","strength","facade","headbutt","secret-power","frustration","return","hyper-beam","uproar","tera-blast","hidden-power","round","swift","snore","weather-ball","confide","double-team","protect","scary-face","tickle","sunny-day","aqua-tail","liquidation","dive","waterfall","hydro-pump","muddy-water","surf","scald","water-pulse","chilling-water","water-gun","whirlpool","rain-dance","blizzard","ice-beam","icy-wind","hail","rock-smash","belch","toxic","fissure","earthquake","high-horsepower","stomping-tantrum","bulldoze","magnitude","sand-tomb","earth-power","mud-bomb","mud-shot","mud-slap","bounce","aerial-ace","zen-headbutt","future-sight","amnesia","rest","stone-edge","rock-slide","rock-tomb","sandstorm","outrage","dragon-dance"],
+  },
+  {
+    id: "corphish", name: "Corphish", types: ["Water"], baseStats: s(43, 80, 65, 50, 35, 35),
+    description: "Ruffian Pokémon",
+    learnset: ["guillotine","double-edge","take-down","body-slam","strength","chip-away","double-hit","facade","secret-power","slash","frustration","return","vice-grip","cut","false-swipe","tera-blast","hidden-power","round","trump-card","snore","confide","double-team","harden","leer","protect","swords-dance","crabhammer","liquidation","waterfall","razor-shell","aqua-jet","hydro-pump","muddy-water","surf","scald","bubble-beam","water-pulse","chilling-water","bubble","water-gun","whirlpool","rain-dance","blizzard","ice-beam","icy-wind","hail","superpower","brick-break","rock-smash","sludge-bomb","toxic","dig","mud-shot","mud-slap","aerial-ace","rest","x-scissor","fury-cutter","rock-slide","rock-tomb","ancient-power","dragon-dance","crunch","night-slash","knock-off","thief","payback","hone-claws","metal-claw","iron-defense"],
+  },
+  {
+    id: "crawdaunt", name: "Crawdaunt", types: ["Water","Dark"], baseStats: s(63, 120, 85, 90, 55, 55),
+    description: "Rogue Pokémon",
+    learnset: ["giga-impact","guillotine","double-edge","take-down","body-slam","strength","double-hit","facade","retaliate","secret-power","frustration","return","vice-grip","cut","false-swipe","hyper-beam","tera-blast","hidden-power","round","swift","snore","confide","double-team","harden","leer","protect","scary-face","swords-dance","crabhammer","liquidation","dive","waterfall","razor-shell","hydro-pump","muddy-water","surf","scald","bubble-beam","water-pulse","chilling-water","bubble","water-gun","whirlpool","rain-dance","avalanche","blizzard","ice-beam","icy-wind","hail","close-combat","superpower","brick-break","revenge","rock-smash","sludge-wave","sludge-bomb","toxic","dig","mud-shot","mud-slap","aerial-ace","rest","x-scissor","fury-cutter","rock-slide","rock-tomb","ancient-power","dragon-dance","crunch","lash-out","night-slash","knock-off","thief","payback","dark-pulse","snarl","hone-claws","nasty-plot","hard-press","metal-claw","iron-defense"],
+  },
+  {
+    id: "baltoy", name: "Baltoy", types: ["Ground","Psychic"], baseStats: s(40, 40, 55, 40, 70, 55),
+    description: "Clay Doll Pokémon",
+    learnset: ["explosion","self-destruct","double-edge","facade","headbutt","secret-power","frustration","return","rapid-spin","hidden-power","round","snore","confide","double-team","flash","harden","protect","sunny-day","rain-dance","charge-beam","eerie-impulse","solar-beam","grass-knot","ice-beam","toxic","earthquake","dig","drill-run","bulldoze","sand-tomb","earth-power","scorching-sands","mud-slap","zen-headbutt","dream-eater","psychic","expanding-force","extrasensory","psyshock","psybeam","confusion","calm-mind","cosmic-power","light-screen","reflect","rest","signal-beam","rock-slide","rock-tomb","smack-down","ancient-power","rock-polish","sandstorm","shadow-ball","hex","gyro-ball","dazzling-gleam"],
+  },
+  {
+    id: "claydol", name: "Claydol", types: ["Ground","Psychic"], baseStats: s(60, 70, 105, 70, 120, 75),
+    description: "Clay Doll Pokémon",
+    learnset: ["explosion","self-destruct","giga-impact","double-edge","strength","facade","headbutt","secret-power","frustration","return","rapid-spin","hyper-beam","hidden-power","round","snore","confide","double-team","flash","harden","protect","sunny-day","rain-dance","charge-beam","eerie-impulse","solar-beam","grass-knot","ice-beam","body-press","rock-smash","toxic","earthquake","dig","drill-run","bulldoze","sand-tomb","earth-power","scorching-sands","mud-slap","zen-headbutt","future-sight","dream-eater","psychic","expanding-force","extrasensory","psyshock","psybeam","confusion","stored-power","calm-mind","cosmic-power","light-screen","reflect","rest","signal-beam","stone-edge","rock-slide","rock-tomb","smack-down","ancient-power","rock-polish","sandstorm","shadow-ball","hex","nasty-plot","gyro-ball","iron-defense","dazzling-gleam"],
+  },
+  {
+    id: "lileep", name: "Lileep", types: ["Rock","Grass"], baseStats: s(66, 41, 77, 61, 87, 23),
+    description: "Sea Lily Pokémon",
+    learnset: ["double-edge","body-slam","facade","secret-power","frustration","return","bind","wrap","constrict","hidden-power","round","wring-out","snore","confide","double-team","flash","protect","recover","swords-dance","tickle","sunny-day","brine","seed-bomb","bullet-seed","solar-beam","energy-ball","giga-drain","grass-knot","mega-drain","synthesis","sludge-bomb","acid","toxic","earth-power","mud-shot","mud-slap","amnesia","barrier","rest","infestation","string-shot","rock-blast","rock-slide","rock-tomb","smack-down","meteor-beam","ancient-power","rock-polish","sandstorm","astonish","confuse-ray"],
+  },
+  {
+    id: "cradily", name: "Cradily", types: ["Rock","Grass"], baseStats: s(86, 81, 97, 81, 107, 43),
+    description: "Barnacle Pokémon",
+    learnset: ["giga-impact","double-edge","body-slam","strength","facade","headbutt","secret-power","frustration","return","bind","wrap","constrict","hyper-beam","hidden-power","round","wring-out","snore","confide","double-team","flash","protect","swords-dance","sunny-day","brine","power-whip","seed-bomb","bullet-seed","solar-beam","energy-ball","giga-drain","grass-knot","mega-drain","synthesis","rock-smash","sludge-wave","sludge-bomb","acid","toxic","earthquake","dig","bulldoze","earth-power","mud-shot","mud-slap","amnesia","rest","infestation","string-shot","stone-edge","rock-blast","rock-slide","rock-tomb","smack-down","meteor-beam","ancient-power","rock-polish","sandstorm","astonish","confuse-ray"],
+  },
+  {
+    id: "anorith", name: "Anorith", types: ["Rock","Bug"], baseStats: s(45, 95, 50, 40, 50, 75),
+    description: "Old Shrimp Pokémon",
+    learnset: ["double-edge","body-slam","crush-claw","facade","headbutt","secret-power","slash","frustration","return","cut","rapid-spin","false-swipe","scratch","hidden-power","round","snore","confide","double-team","harden","protect","screech","swords-dance","sunny-day","aqua-jet","brine","water-pulse","water-gun","brick-break","rock-smash","cross-poison","toxic","dig","earth-power","mud-shot","mud-slap","sand-attack","aerial-ace","rest","x-scissor","bug-bite","fury-cutter","struggle-bug","string-shot","rock-blast","rock-slide","rock-tomb","smack-down","meteor-beam","ancient-power","rock-polish","sandstorm","knock-off","hone-claws","metal-claw","iron-defense"],
+  },
+  {
+    id: "armaldo", name: "Armaldo", types: ["Rock","Bug"], baseStats: s(75, 125, 100, 70, 80, 45),
+    description: "Plate Pokémon",
+    learnset: ["giga-impact","double-edge","body-slam","strength","crush-claw","facade","headbutt","secret-power","slash","frustration","return","cut","false-swipe","scratch","hyper-beam","hidden-power","round","snore","confide","double-team","harden","protect","screech","swords-dance","sunny-day","aqua-tail","liquidation","brine","water-pulse","water-gun","superpower","brick-break","low-kick","seismic-toss","rock-smash","cross-poison","toxic","earthquake","dig","stomping-tantrum","bulldoze","earth-power","mud-shot","mud-slap","aerial-ace","rest","x-scissor","bug-bite","fury-cutter","struggle-bug","string-shot","stone-edge","rock-blast","rock-slide","rock-tomb","smack-down","meteor-beam","ancient-power","rock-polish","sandstorm","shadow-claw","knock-off","brutal-swing","hone-claws","iron-tail","metal-claw","flash-cannon","iron-defense"],
+  },
+  {
+    id: "feebas", name: "Feebas", types: ["Water"], baseStats: s(20, 15, 20, 10, 55, 80),
+    description: "Fish Pokémon",
+    learnset: ["double-edge","facade","secret-power","flail","frustration","return","tackle","tera-blast","hidden-power","round","swift","snore","confide","double-team","protect","splash","tickle","dive","waterfall","muddy-water","surf","scald","brine","water-pulse","chilling-water","whirlpool","rain-dance","blizzard","ice-beam","icy-wind","hail","toxic","mud-shot","hypnosis","light-screen","rest","confuse-ray","scale-shot","dragon-pulse","dragon-breath","iron-tail"],
+  },
+  {
+    id: "milotic", name: "Milotic", types: ["Water"], baseStats: s(95, 60, 79, 100, 125, 81),
+    description: "Tender Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","body-slam","facade","secret-power","flail","frustration","return","tackle","bind","wrap","hyper-beam","tera-blast","hidden-power","round","swift","snore","weather-ball","confide","double-team","protect","recover","splash","tickle","aqua-tail","liquidation","dive","waterfall","flip-turn","hydro-pump","muddy-water","surf","scald","brine","water-pulse","chilling-water","water-gun","whirlpool","rain-dance","avalanche","triple-axel","blizzard","ice-beam","icy-wind","hail","coil","toxic","bulldoze","mud-shot","mud-slap","calm-mind","hypnosis","light-screen","rest","skitter-smack","confuse-ray","scale-shot","breaking-swipe","dragon-tail","dragon-pulse","twister","dragon-dance","brutal-swing","iron-tail","iron-head","alluring-voice","dazzling-gleam","draining-kiss","disarming-voice"],
+  },
+  {
+    id: "castform", name: "Castform", types: ["Normal"], baseStats: s(70, 70, 70, 70, 70, 70),
+    description: "Weather Pokémon",
+    learnset: ["last-resort","double-edge","body-slam","facade","headbutt","retaliate","secret-power","frustration","return","tackle","hidden-power","round","swift","snore","weather-ball","confide","defense-curl","double-team","flash","protect","work-up","fire-blast","flamethrower","incinerate","ember","sunny-day","hydro-pump","scald","water-pulse","chilling-water","water-gun","rain-dance","thunder","thunderbolt","shock-wave","thunder-wave","solar-beam","energy-ball","avalanche","blizzard","ice-beam","icy-wind","powder-snow","hail","clear-smog","toxic","hurricane","future-sight","amnesia","cosmic-power","rest","sandstorm","shadow-ball","hex","ominous-wind","thief"],
+  },
+  {
+    id: "kecleon", name: "Kecleon", types: ["Normal"], baseStats: s(60, 90, 70, 60, 120, 40),
+    description: "Color Swap Pokémon",
+    learnset: ["giga-impact","last-resort","double-edge","mega-kick","body-slam","mega-punch","strength","dizzy-punch","facade","headbutt","retaliate","secret-power","slash","frustration","return","fury-swipes","cut","fake-out","scratch","feint","bind","hidden-power","round","swift","snore","confide","defense-curl","double-team","flash","protect","recover","screech","tail-whip","work-up","fire-punch","fire-blast","flamethrower","incinerate","sunny-day","aqua-tail","water-pulse","rain-dance","thunder-punch","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","power-whip","solar-beam","grass-knot","ice-punch","blizzard","ice-beam","icy-wind","focus-punch","dynamic-punch","brick-break","drain-punch","low-kick","seismic-toss","power-up-punch","rock-smash","detect","toxic","dig","mud-slap","aerial-ace","synchronoise","psybeam","rest","first-impression","fury-cutter","rock-slide","rock-tomb","rollout","ancient-power","shadow-claw","shadow-sneak","astonish","lick","shadow-ball","scale-shot","foul-play","sucker-punch","knock-off","feint-attack","thief","hone-claws","nasty-plot","iron-tail"],
+  },
+  {
+    id: "shuppet", name: "Shuppet", types: ["Ghost"], baseStats: s(44, 75, 35, 63, 33, 45),
+    description: "Puppet Pokémon",
+    learnset: ["double-edge","body-slam","facade","headbutt","secret-power","frustration","return","tera-blast","hidden-power","round","snore","confide","double-team","flash","protect","scary-face","screech","swords-dance","sunny-day","will-o-wisp","rain-dance","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","icy-wind","gunk-shot","toxic","zen-headbutt","dream-eater","psychic","psybeam","calm-mind","rest","skitter-smack","pounce","poltergeist","phantom-force","shadow-claw","shadow-sneak","astonish","lick","shadow-ball","hex","ominous-wind","night-shade","confuse-ray","foul-play","lash-out","sucker-punch","knock-off","feint-attack","thief","payback","pursuit","dark-pulse","nasty-plot","dazzling-gleam"],
+  },
+  {
+    id: "banette", name: "Banette", types: ["Ghost"], baseStats: s(64, 115, 65, 83, 63, 65),
+    description: "Marionette Pokémon",
+    learnset: ["giga-impact","double-edge","body-slam","facade","headbutt","secret-power","slash","frustration","return","hyper-beam","razor-wind","tera-blast","hidden-power","round","snore","confide","double-team","flash","protect","scary-face","screech","swords-dance","burning-jealousy","sunny-day","will-o-wisp","rain-dance","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","trailblaze","icicle-spear","icy-wind","vacuum-wave","gunk-shot","toxic","mud-slap","zen-headbutt","dream-eater","psychic","psybeam","calm-mind","rest","skitter-smack","pounce","infestation","poltergeist","phantom-force","shadow-claw","shadow-punch","shadow-sneak","lick","shadow-ball","hex","ominous-wind","night-shade","confuse-ray","foul-play","throat-chop","lash-out","sucker-punch","knock-off","feint-attack","thief","payback","dark-pulse","nasty-plot","dazzling-gleam"],
+  },
+  {
+    id: "duskull", name: "Duskull", types: ["Ghost"], baseStats: s(20, 40, 90, 30, 90, 25),
+    description: "Requiem Pokémon",
+    learnset: ["double-edge","body-slam","facade","headbutt","secret-power","frustration","return","tera-blast","hidden-power","round","snore","confide","double-team","flash","leer","protect","sunny-day","will-o-wisp","rain-dance","charge-beam","absorb","blizzard","ice-beam","icy-wind","revenge","toxic","future-sight","dream-eater","psychic","calm-mind","rest","leech-life","skitter-smack","infestation","poltergeist","phantom-force","shadow-sneak","astonish","shadow-ball","hex","ominous-wind","night-shade","confuse-ray","sucker-punch","feint-attack","thief","payback","pursuit","dark-pulse","memento"],
+  },
+  {
+    id: "dusclops", name: "Dusclops", types: ["Ghost"], baseStats: s(40, 70, 130, 60, 130, 25),
+    description: "Beckon Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","body-slam","mega-punch","strength","facade","headbutt","secret-power","frustration","return","bind","hyper-beam","tera-blast","hidden-power","round","snore","confide","double-team","flash","leer","protect","fire-punch","sunny-day","will-o-wisp","rain-dance","thunder-punch","charge-beam","absorb","ice-punch","blizzard","ice-beam","icy-wind","focus-punch","dynamic-punch","brick-break","revenge","seismic-toss","power-up-punch","rock-smash","toxic","earthquake","bulldoze","mud-slap","future-sight","dream-eater","psychic","calm-mind","rest","leech-life","skitter-smack","infestation","rock-slide","rock-tomb","poltergeist","phantom-force","shadow-punch","shadow-sneak","astonish","shadow-ball","hex","ominous-wind","night-shade","confuse-ray","sucker-punch","thief","payback","pursuit","dark-pulse"],
+  },
+  {
+    id: "tropius", name: "Tropius", types: ["Grass","Flying"], baseStats: s(99, 68, 83, 72, 87, 51),
+    description: "Fruit Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","body-slam","slam","strength","facade","headbutt","secret-power","stomp","frustration","return","cut","hyper-beam","razor-wind","tera-blast","hidden-power","round","snore","confide","double-team","flash","growth","leer","protect","sweet-scent","swords-dance","sunny-day","rain-dance","solar-blade","leaf-blade","petal-blizzard","seed-bomb","bullet-seed","razor-leaf","trailblaze","leaf-storm","solar-beam","energy-ball","giga-drain","leaf-tornado","grass-knot","magical-leaf","synthesis","body-press","rock-smash","toxic","earthquake","stomping-tantrum","bulldoze","mud-slap","fly","dual-wingbeat","aerial-ace","hurricane","air-slash","air-cutter","gust","roost","zen-headbutt","calm-mind","rest","u-turn","fury-cutter","silver-wind","ominous-wind","outrage","dragon-hammer","dragon-tail","dragon-pulse","twister","dragon-dance","brutal-swing","steel-wing"],
+  },
+  {
+    id: "chimecho", name: "Chimecho", types: ["Psychic"], baseStats: s(75, 50, 80, 95, 90, 65),
+    description: "Wind Chime Pokémon",
+    learnset: ["self-destruct","last-resort","double-edge","take-down","facade","secret-power","frustration","return","tackle","bind","wrap","boomburst","hyper-voice","uproar","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","defense-curl","double-team","flash","growl","protect","recover","screech","supersonic","wish","yawn","sunny-day","water-pulse","rain-dance","shock-wave","charge-beam","thunder-wave","energy-ball","grass-knot","icy-wind","toxic","zen-headbutt","future-sight","synchronoise","dream-eater","psychic","expanding-force","extrasensory","psyshock","psychic-noise","psybeam","confusion","psywave","stored-power","amnesia","calm-mind","cosmic-power","heal-pulse","hypnosis","light-screen","reflect","rest","signal-beam","rollout","meteor-beam","astonish","shadow-ball","ominous-wind","knock-off","snarl","fake-tears","magnet-bomb","flash-cannon","metal-sound","dazzling-gleam","draining-kiss","disarming-voice","charm"],
+  },
+  {
+    id: "absol", name: "Absol", types: ["Dark"], baseStats: s(65, 130, 60, 75, 60, 75),
+    description: "Disaster Pokémon",
+    learnset: ["giga-impact","double-edge","body-slam","strength","facade","headbutt","retaliate","secret-power","slash","frustration","return","cut","false-swipe","quick-attack","scratch","feint","hyper-beam","razor-wind","hidden-power","round","swift","snore","echoed-voice","confide","double-team","flash","leer","protect","swords-dance","fire-blast","flamethrower","incinerate","sunny-day","will-o-wisp","water-pulse","rain-dance","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","trailblaze","blizzard","ice-beam","icy-wind","hail","close-combat","superpower","rock-smash","detect","toxic","mud-slap","bounce","aerial-ace","air-slash","zen-headbutt","psycho-cut","future-sight","dream-eater","calm-mind","rest","megahorn","x-scissor","fury-cutter","stone-edge","rock-slide","rock-tomb","sandstorm","phantom-force","shadow-claw","shadow-sneak","shadow-ball","hex","ominous-wind","confuse-ray","foul-play","throat-chop","night-slash","sucker-punch","knock-off","assurance","bite","brutal-swing","feint-attack","punishment","thief","payback","pursuit","dark-pulse","snarl","hone-claws","iron-tail","play-rough"],
+  },
+  {
+    id: "wynaut", name: "Wynaut", types: ["Psychic"], baseStats: s(95, 23, 48, 23, 48, 23),
+    description: "Bright Pokémon",
+    learnset: ["body-slam","headbutt","pound","tackle","swift","double-team","protect","splash","amnesia","rest","charm"],
+  },
+  {
+    id: "snorunt", name: "Snorunt", types: ["Ice"], baseStats: s(50, 50, 50, 50, 50, 50),
+    description: "Snow Hat Pokémon",
+    learnset: ["double-edge","take-down","body-slam","facade","headbutt","secret-power","frustration","return","tera-blast","hidden-power","round","snore","weather-ball","confide","double-team","flash","leer","protect","sing","water-pulse","chilling-water","rain-dance","trailblaze","icicle-crash","ice-spinner","icicle-spear","ice-fang","avalanche","ice-shard","blizzard","ice-beam","frost-breath","icy-wind","powder-snow","hail","toxic","light-screen","rest","rollout","astonish","shadow-ball","hex","crunch","bite","fake-tears"],
+  },
+  {
+    id: "glalie", name: "Glalie", types: ["Ice"], baseStats: s(80, 80, 80, 80, 80, 80),
+    description: "Face Pokémon",
+    learnset: ["explosion","self-destruct","giga-impact","skull-bash","double-edge","super-fang","take-down","body-slam","facade","headbutt","secret-power","frustration","return","hyper-beam","tera-blast","hidden-power","round","snore","weather-ball","confide","defense-curl","double-team","flash","leer","protect","scary-face","water-pulse","chilling-water","rain-dance","trailblaze","icicle-crash","ice-spinner","icicle-spear","ice-fang","avalanche","ice-shard","ice-ball","sheer-cold","blizzard","ice-beam","freeze-dry","frost-breath","icy-wind","powder-snow","hail","toxic","earthquake","bulldoze","light-screen","rest","signal-beam","rollout","astonish","shadow-ball","hex","ominous-wind","foul-play","crunch","bite","payback","dark-pulse","fake-tears","steel-roller","iron-head","gyro-ball"],
+  },
+  {
+    id: "spheal", name: "Spheal", types: ["Ice","Water"], baseStats: s(70, 40, 50, 55, 50, 25),
+    description: "Clap Pokémon",
+    learnset: ["double-edge","super-fang","body-slam","strength","facade","headbutt","secret-power","frustration","return","hidden-power","round","snore","echoed-voice","confide","defense-curl","double-team","growl","protect","yawn","aqua-tail","liquidation","dive","waterfall","surf","brine","water-pulse","water-gun","whirlpool","rain-dance","ice-ball","sheer-cold","blizzard","ice-beam","aurora-beam","frost-breath","icy-wind","powder-snow","hail","rock-smash","toxic","fissure","earthquake","bulldoze","mud-slap","rest","signal-beam","rock-slide","rock-tomb","rollout","steel-roller","iron-tail","baby-doll-eyes","charm"],
+  },
+  {
+    id: "sealeo", name: "Sealeo", types: ["Ice","Water"], baseStats: s(90, 60, 70, 75, 70, 45),
+    description: "Ball Roll Pokémon",
+    learnset: ["double-edge","super-fang","body-slam","strength","facade","headbutt","secret-power","frustration","return","hidden-power","round","snore","echoed-voice","confide","defense-curl","double-team","growl","protect","aqua-tail","liquidation","dive","waterfall","surf","brine","water-pulse","water-gun","whirlpool","rain-dance","icicle-spear","ice-ball","sheer-cold","blizzard","ice-beam","aurora-beam","frost-breath","icy-wind","powder-snow","hail","rock-smash","toxic","earthquake","bulldoze","mud-slap","rest","signal-beam","rock-slide","rock-tomb","rollout","steel-roller","iron-tail","baby-doll-eyes"],
+  },
+  {
+    id: "walrein", name: "Walrein", types: ["Ice","Water"], baseStats: s(110, 80, 90, 95, 90, 65),
+    description: "Ice Break Pokémon",
+    learnset: ["giga-impact","double-edge","super-fang","body-slam","strength","facade","headbutt","secret-power","frustration","return","hyper-beam","hidden-power","round","snore","echoed-voice","confide","defense-curl","double-team","growl","protect","swords-dance","aqua-tail","liquidation","dive","waterfall","hydro-pump","surf","brine","water-pulse","water-gun","whirlpool","rain-dance","icicle-spear","ice-fang","avalanche","ice-ball","sheer-cold","blizzard","ice-beam","aurora-beam","frost-breath","icy-wind","powder-snow","hail","body-press","rock-smash","toxic","earthquake","stomping-tantrum","bulldoze","mud-slap","rest","fury-cutter","signal-beam","rock-slide","rock-tomb","rollout","crunch","steel-roller","iron-tail","iron-head","heavy-slam","baby-doll-eyes"],
+  },
+  {
+    id: "clamperl", name: "Clamperl", types: ["Water"], baseStats: s(35, 64, 85, 74, 55, 32),
+    description: "Bivalve Pokémon",
+    learnset: ["double-edge","body-slam","facade","secret-power","frustration","return","hidden-power","round","snore","confide","double-team","protect","shell-smash","supersonic","dive","waterfall","clamp","muddy-water","surf","scald","brine","water-pulse","water-gun","whirlpool","rain-dance","blizzard","ice-beam","icy-wind","hail","toxic","barrier","rest","confuse-ray","iron-defense"],
+  },
+  {
+    id: "huntail", name: "Huntail", types: ["Water"], baseStats: s(55, 104, 105, 94, 75, 52),
+    description: "Deep Sea Pokémon",
+    learnset: ["giga-impact","double-edge","super-fang","body-slam","facade","secret-power","frustration","return","bind","hyper-beam","hidden-power","round","swift","snore","confide","double-team","protect","scary-face","screech","shell-smash","aqua-tail","dive","waterfall","hydro-pump","surf","scald","brine","water-pulse","water-gun","whirlpool","rain-dance","ice-fang","blizzard","ice-beam","icy-wind","hail","coil","toxic","mud-slap","bounce","rest","infestation","rock-tomb","crunch","sucker-punch","bite","feint-attack","iron-defense"],
+  },
+  {
+    id: "gorebyss", name: "Gorebyss", types: ["Water"], baseStats: s(55, 84, 105, 114, 75, 52),
+    description: "South Sea Pokémon",
+    learnset: ["giga-impact","double-edge","body-slam","facade","secret-power","frustration","return","bind","hyper-beam","hidden-power","round","swift","snore","confide","double-team","protect","shell-smash","aqua-tail","dive","waterfall","hydro-pump","surf","scald","brine","water-pulse","water-gun","whirlpool","rain-dance","blizzard","ice-beam","icy-wind","hail","coil","toxic","mud-slap","bounce","psychic","confusion","agility","amnesia","rest","signal-beam","infestation","shadow-ball","iron-defense","draining-kiss"],
+  },
+  {
+    id: "relicanth", name: "Relicanth", types: ["Water","Rock"], baseStats: s(100, 90, 130, 45, 65, 55),
+    description: "Longevity Pokémon",
+    learnset: ["giga-impact","skull-bash","double-edge","take-down","body-slam","facade","headbutt","secret-power","flail","frustration","return","tackle","hyper-beam","hidden-power","round","snore","confide","double-team","harden","protect","yawn","aqua-tail","liquidation","dive","waterfall","hydro-pump","muddy-water","surf","scald","brine","water-pulse","water-gun","whirlpool","rain-dance","blizzard","ice-beam","icy-wind","hail","body-press","rock-smash","toxic","earthquake","stomping-tantrum","bulldoze","magnitude","earth-power","mud-shot","mud-slap","bounce","zen-headbutt","amnesia","calm-mind","rest","head-smash","stone-edge","rock-blast","rock-slide","rock-tomb","smack-down","meteor-beam","ancient-power","rock-polish","sandstorm","scale-shot","iron-defense"],
+  },
+  {
+    id: "luvdisc", name: "Luvdisc", types: ["Water"], baseStats: s(43, 30, 55, 40, 65, 97),
+    description: "Rendezvous Pokémon",
+    learnset: ["double-edge","take-down","facade","secret-power","flail","frustration","return","tackle","tera-blast","hidden-power","round","swift","snore","confide","double-team","protect","splash","supersonic","tearful-look","wish","liquidation","dive","waterfall","flip-turn","aqua-jet","hydro-pump","surf","scald","brine","water-pulse","water-gun","whirlpool","rain-dance","blizzard","ice-beam","icy-wind","hail","toxic","bounce","heart-stamp","agility","heal-pulse","rest","scale-shot","draining-kiss","baby-doll-eyes","charm","sweet-kiss"],
+  },
+  {
+    id: "bagon", name: "Bagon", types: ["Dragon"], baseStats: s(45, 75, 60, 40, 30, 50),
+    description: "Rock Head Pokémon",
+    learnset: ["double-edge","thrash","take-down","body-slam","strength","facade","headbutt","secret-power","frustration","return","cut","hyper-voice","tera-blast","hidden-power","round","snore","confide","defense-curl","double-team","leer","protect","scary-face","fire-fang","fire-blast","flamethrower","incinerate","ember","fire-spin","sunny-day","hydro-pump","rain-dance","thunder-fang","brick-break","rock-smash","toxic","mud-slap","aerial-ace","zen-headbutt","rest","fury-cutter","rock-slide","rock-tomb","shadow-claw","outrage","dragon-rush","dragon-claw","dragon-tail","draco-meteor","dragon-pulse","dragon-breath","dragon-rage","twister","dragon-dance","crunch","bite","hone-claws","iron-head","iron-defense"],
+  },
+  {
+    id: "shelgon", name: "Shelgon", types: ["Dragon"], baseStats: s(65, 95, 100, 60, 50, 50),
+    description: "Endurance Pokémon",
+    learnset: ["double-edge","take-down","body-slam","strength","facade","headbutt","secret-power","frustration","return","cut","hyper-voice","tera-blast","hidden-power","round","snore","confide","defense-curl","double-team","leer","protect","scary-face","temper-flare","fire-fang","fire-blast","flamethrower","incinerate","ember","fire-spin","sunny-day","hydro-pump","rain-dance","thunder-fang","brick-break","rock-smash","toxic","mud-slap","aerial-ace","zen-headbutt","rest","fury-cutter","rock-slide","rock-tomb","rollout","shadow-claw","outrage","dragon-claw","dragon-tail","draco-meteor","dragon-pulse","dragon-breath","twister","dragon-dance","crunch","bite","hone-claws","iron-head","iron-defense"],
+  },
+  {
+    id: "salamence", name: "Salamence", types: ["Dragon","Flying"], baseStats: s(95, 135, 80, 110, 80, 100),
+    description: "Dragon Pokémon",
+    learnset: ["giga-impact","skull-bash","double-edge","take-down","body-slam","strength","facade","headbutt","secret-power","frustration","return","cut","hyper-beam","hyper-voice","tera-blast","hidden-power","round","swift","snore","confide","defense-curl","double-team","leer","protect","scary-face","temper-flare","fire-fang","flame-charge","fire-blast","heat-wave","flamethrower","incinerate","ember","fire-spin","sunny-day","aqua-tail","hydro-pump","rain-dance","thunder-fang","brick-break","rock-smash","toxic","earthquake","bulldoze","mud-slap","fly","dual-wingbeat","aerial-ace","hurricane","air-slash","air-cutter","roost","psychic-fangs","zen-headbutt","rest","fury-cutter","stone-edge","rock-slide","rock-tomb","rollout","shadow-claw","ominous-wind","outrage","dragon-claw","scale-shot","breaking-swipe","dragon-tail","draco-meteor","dragon-pulse","dragon-breath","twister","dragon-dance","crunch","bite","brutal-swing","hone-claws","iron-tail","iron-head","steel-wing","iron-defense"],
+  },
+  {
+    id: "beldum", name: "Beldum", types: ["Steel","Psychic"], baseStats: s(40, 55, 80, 35, 60, 30),
+    description: "Iron Ball Pokémon",
+    learnset: ["take-down","facade","headbutt","tackle","tera-blast","zen-headbutt","agility","iron-head","steel-beam","iron-defense"],
+  },
+  {
+    id: "metang", name: "Metang", types: ["Steel","Psychic"], baseStats: s(60, 75, 100, 55, 80, 50),
+    description: "Iron Claw Pokémon",
+    learnset: ["explosion","self-destruct","giga-impact","double-edge","take-down","body-slam","strength","facade","headbutt","secret-power","frustration","return","cut","tackle","hyper-beam","tera-blast","hidden-power","round","swift","snore","confide","defense-curl","double-team","flash","protect","scary-face","sunny-day","rain-dance","thunder-punch","trailblaze","grass-knot","ice-punch","icy-wind","focus-punch","dynamic-punch","brick-break","power-up-punch","rock-smash","sludge-bomb","toxic","earthquake","bulldoze","mud-slap","aerial-ace","zen-headbutt","psycho-cut","future-sight","psychic","expanding-force","psyshock","psychic-noise","confusion","agility","cosmic-power","light-screen","reflect","rest","fury-cutter","signal-beam","rock-slide","rock-tomb","rollout","meteor-beam","rock-polish","sandstorm","shadow-ball","pursuit","hone-claws","steel-roller","meteor-mash","iron-head","gyro-ball","hard-press","heavy-slam","magnet-bomb","metal-claw","bullet-punch","steel-beam","flash-cannon","iron-defense"],
+  },
+  {
+    id: "metagross", name: "Metagross", types: ["Steel","Psychic"], baseStats: s(80, 135, 130, 95, 90, 70),
+    description: "Iron Leg Pokémon",
+    learnset: ["explosion","self-destruct","giga-impact","skull-bash","double-edge","take-down","body-slam","strength","facade","headbutt","secret-power","frustration","return","comet-punch","cut","tackle","hyper-beam","tera-blast","hidden-power","round","swift","snore","confide","defense-curl","double-team","flash","protect","scary-face","sunny-day","rain-dance","thunder-punch","trailblaze","grass-knot","ice-punch","icy-wind","focus-punch","dynamic-punch","hammer-arm","body-press","brick-break","power-up-punch","rock-smash","sludge-bomb","toxic","earthquake","stomping-tantrum","bulldoze","mud-slap","aerial-ace","psychic-fangs","zen-headbutt","psycho-cut","future-sight","psychic","expanding-force","psyshock","psychic-noise","confusion","agility","cosmic-power","light-screen","reflect","rest","fury-cutter","signal-beam","stone-edge","rock-slide","rock-tomb","rollout","meteor-beam","rock-polish","sandstorm","shadow-claw","shadow-punch","shadow-ball","knock-off","brutal-swing","pursuit","hone-claws","steel-roller","meteor-mash","iron-head","gyro-ball","hard-press","heavy-slam","magnet-bomb","metal-claw","bullet-punch","steel-beam","flash-cannon","iron-defense"],
+  },
+  {
+    id: "regirock", name: "Regirock", types: ["Rock"], baseStats: s(80, 100, 200, 50, 100, 50),
+    description: "Rock Peak Pokémon",
+    learnset: ["explosion","self-destruct","giga-impact","double-edge","mega-kick","rock-climb","take-down","body-slam","mega-punch","strength","facade","headbutt","secret-power","stomp","frustration","return","hyper-beam","tera-blast","hidden-power","round","snore","confide","defense-curl","double-team","protect","fire-punch","sunny-day","thunder-punch","zap-cannon","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","ice-punch","focus-punch","superpower","dynamic-punch","hammer-arm","body-press","brick-break","drain-punch","seismic-toss","power-up-punch","rock-smash","focus-blast","toxic","earthquake","dig","stomping-tantrum","bulldoze","sand-tomb","earth-power","mud-slap","rest","stone-edge","rock-blast","rock-slide","rock-tomb","rock-throw","smack-down","rollout","meteor-beam","power-gem","ancient-power","rock-polish","sandstorm","iron-head","hard-press","heavy-slam","flash-cannon","iron-defense"],
+  },
+  {
+    id: "regice", name: "Regice", types: ["Ice"], baseStats: s(80, 50, 100, 100, 200, 50),
+    description: "Iceberg Pokémon",
+    learnset: ["explosion","self-destruct","giga-impact","double-edge","mega-kick","rock-climb","body-slam","mega-punch","strength","facade","headbutt","secret-power","stomp","frustration","return","hyper-beam","tera-blast","hidden-power","round","snore","confide","defense-curl","double-team","protect","rain-dance","thunder-punch","zap-cannon","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","ice-spinner","ice-punch","icicle-spear","avalanche","blizzard","ice-beam","frost-breath","icy-wind","hail","focus-punch","superpower","dynamic-punch","hammer-arm","body-press","brick-break","seismic-toss","power-up-punch","rock-smash","focus-blast","toxic","earthquake","stomping-tantrum","bulldoze","mud-slap","amnesia","rest","signal-beam","rock-slide","rock-tomb","rollout","ancient-power","rock-polish","iron-head","heavy-slam","flash-cannon"],
+  },
+  {
+    id: "registeel", name: "Registeel", types: ["Steel"], baseStats: s(80, 75, 150, 75, 150, 50),
+    description: "Iron Pokémon",
+    learnset: ["explosion","self-destruct","giga-impact","double-edge","mega-kick","rock-climb","take-down","body-slam","mega-punch","strength","facade","headbutt","secret-power","stomp","frustration","return","hyper-beam","tera-blast","hidden-power","round","snore","confide","defense-curl","double-team","protect","sunny-day","rain-dance","thunder-punch","zap-cannon","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","ice-spinner","ice-punch","focus-punch","superpower","dynamic-punch","hammer-arm","body-press","brick-break","seismic-toss","power-up-punch","rock-smash","focus-blast","toxic","earthquake","stomping-tantrum","bulldoze","sand-tomb","mud-slap","aerial-ace","amnesia","rest","rock-slide","rock-tomb","rollout","meteor-beam","ancient-power","rock-polish","sandstorm","shadow-claw","hone-claws","steel-roller","iron-head","hard-press","heavy-slam","metal-claw","steel-beam","flash-cannon","iron-defense","metal-sound"],
+  },
+  {
+    id: "latias", name: "Latias", types: ["Dragon","Psychic"], baseStats: s(80, 80, 90, 110, 130, 110),
+    description: "Eon Pokémon",
+    learnset: ["giga-impact","last-resort","double-edge","take-down","body-slam","facade","retaliate","secret-power","covet","frustration","return","cut","hyper-beam","razor-wind","tera-blast","tri-attack","hidden-power","round","swift","snore","weather-ball","confide","double-team","flash","protect","recover","wish","mystical-fire","sunny-day","liquidation","dive","waterfall","surf","water-pulse","chilling-water","whirlpool","rain-dance","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","solar-beam","energy-ball","grass-knot","ice-beam","icy-wind","aura-sphere","toxic","earthquake","bulldoze","mud-slap","fly","dual-wingbeat","aerial-ace","air-slash","air-cutter","roost","zen-headbutt","psycho-cut","future-sight","dream-eater","mist-ball","psychic","psyshock","psybeam","confusion","psywave","stored-power","agility","calm-mind","heal-pulse","light-screen","reflect","rest","fury-cutter","sandstorm","shadow-claw","shadow-ball","outrage","dragon-claw","scale-shot","breaking-swipe","draco-meteor","dragon-pulse","dragon-breath","twister","dragon-dance","sucker-punch","hone-claws","steel-wing","alluring-voice","draining-kiss","disarming-voice","charm"],
+  },
+  {
+    id: "latios", name: "Latios", types: ["Dragon","Psychic"], baseStats: s(80, 90, 80, 130, 110, 110),
+    description: "Eon Pokémon",
+    learnset: ["giga-impact","last-resort","double-edge","take-down","body-slam","facade","retaliate","secret-power","frustration","return","cut","hyper-beam","razor-wind","tera-blast","tri-attack","hidden-power","round","swift","snore","weather-ball","confide","double-team","flash","protect","recover","wish","work-up","mystical-fire","sunny-day","liquidation","dive","waterfall","flip-turn","surf","water-pulse","chilling-water","whirlpool","rain-dance","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","solar-beam","energy-ball","grass-knot","ice-beam","icy-wind","aura-sphere","toxic","earthquake","bulldoze","mud-slap","fly","dual-wingbeat","aerial-ace","air-slash","air-cutter","roost","zen-headbutt","psycho-cut","future-sight","dream-eater","luster-purge","psychic","psyshock","psychic-noise","psybeam","confusion","psywave","stored-power","agility","calm-mind","heal-pulse","light-screen","reflect","rest","fury-cutter","sandstorm","shadow-claw","shadow-ball","outrage","dragon-claw","scale-shot","breaking-swipe","draco-meteor","dragon-pulse","dragon-breath","twister","dragon-dance","hone-claws","memento","steel-wing"],
+  },
+  {
+    id: "kyogre", name: "Kyogre", types: ["Water"], baseStats: s(100, 100, 90, 150, 140, 90),
+    description: "Sea Basin Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","body-slam","strength","facade","headbutt","secret-power","frustration","return","hyper-beam","uproar","tera-blast","hidden-power","round","swift","snore","confide","defense-curl","double-team","protect","scary-face","aqua-tail","liquidation","dive","waterfall","water-spout","hydro-pump","origin-pulse","muddy-water","surf","scald","brine","water-pulse","chilling-water","whirlpool","rain-dance","thunder","thunderbolt","shock-wave","thunder-wave","icicle-spear","avalanche","sheer-cold","blizzard","ice-beam","icy-wind","hail","brick-break","rock-smash","toxic","earthquake","bulldoze","mud-slap","calm-mind","rest","signal-beam","rock-slide","rock-tomb","ancient-power","iron-head","heavy-slam"],
+  },
+  {
+    id: "groudon", name: "Groudon", types: ["Ground"], baseStats: s(100, 150, 140, 100, 90, 90),
+    description: "Continent Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","rock-climb","take-down","body-slam","mega-punch","strength","facade","headbutt","secret-power","slash","frustration","return","cut","hyper-beam","uproar","tera-blast","hidden-power","round","swift","snore","confide","defense-curl","double-team","protect","scary-face","swords-dance","fire-punch","fire-fang","heat-crash","eruption","overheat","fire-blast","heat-wave","flamethrower","lava-plume","incinerate","fire-spin","sunny-day","will-o-wisp","thunder-punch","thunder","thunderbolt","shock-wave","thunder-wave","solar-beam","focus-punch","dynamic-punch","hammer-arm","body-press","brick-break","seismic-toss","power-up-punch","rock-smash","focus-blast","bulk-up","toxic","fissure","precipice-blades","earthquake","high-horsepower","dig","stomping-tantrum","bulldoze","sand-tomb","earth-power","scorching-sands","mud-shot","mud-slap","aerial-ace","zen-headbutt","rest","fury-cutter","stone-edge","rock-blast","rock-slide","rock-tomb","smack-down","rollout","power-gem","ancient-power","rock-polish","sandstorm","shadow-claw","dragon-claw","dragon-tail","dragon-pulse","crunch","brutal-swing","hone-claws","iron-tail","iron-head","heavy-slam","metal-claw"],
+  },
+  {
+    id: "rayquaza", name: "Rayquaza", types: ["Dragon","Flying"], baseStats: s(105, 150, 90, 150, 90, 95),
+    description: "Sky High Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","body-slam","extreme-speed","strength","facade","headbutt","secret-power","frustration","return","bind","hyper-beam","hyper-voice","uproar","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","double-team","protect","scary-face","swords-dance","overheat","fire-blast","flamethrower","incinerate","sunny-day","aqua-tail","dive","waterfall","hydro-pump","surf","water-pulse","whirlpool","rain-dance","wild-charge","thunder","thunderbolt","shock-wave","thunder-wave","solar-beam","energy-ball","avalanche","blizzard","ice-beam","icy-wind","brick-break","rock-smash","focus-blast","bulk-up","toxic","earthquake","bulldoze","earth-power","mud-slap","dragon-ascent","fly","aerial-ace","sky-drop","hurricane","air-slash","cosmic-power","rest","u-turn","fury-cutter","stone-edge","rock-slide","rock-tomb","meteor-beam","ancient-power","sandstorm","shadow-claw","outrage","dragon-rush","dragon-claw","scale-shot","breaking-swipe","dragon-tail","draco-meteor","dragon-pulse","twister","dragon-dance","crunch","brutal-swing","hone-claws","iron-tail","iron-head","gyro-ball"],
+  },
+  {
+    id: "jirachi", name: "Jirachi", types: ["Steel","Psychic"], baseStats: s(100, 100, 100, 100, 100, 100),
+    description: "Wish Pokémon",
+    learnset: ["giga-impact","last-resort","double-edge","mega-kick","body-slam","mega-punch","facade","headbutt","secret-power","frustration","return","hyper-beam","uproar","tera-blast","hidden-power","round","swift","snore","confide","defense-curl","double-team","flash","protect","wish","fire-punch","sunny-day","water-pulse","rain-dance","thunder-punch","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","energy-ball","grass-knot","ice-punch","icy-wind","dynamic-punch","drain-punch","power-up-punch","aura-sphere","toxic","mud-slap","aerial-ace","zen-headbutt","future-sight","dream-eater","psychic","expanding-force","psyshock","psychic-noise","psybeam","confusion","stored-power","amnesia","calm-mind","cosmic-power","light-screen","reflect","rest","u-turn","signal-beam","meteor-beam","ancient-power","sandstorm","shadow-ball","confuse-ray","fake-tears","meteor-mash","iron-head","doom-desire","steel-beam","flash-cannon","iron-defense","metal-sound","play-rough","dazzling-gleam","charm"],
+  },
+  {
+    id: "deoxys-normal", name: "Deoxys", types: ["Psychic"], baseStats: s(50, 150, 50, 150, 50, 150),
+    description: "DNA Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","body-slam","strength","facade","headbutt","secret-power","frustration","return","cut","bind","wrap","hyper-beam","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","leer","protect","recover","scary-face","fire-punch","sunny-day","water-pulse","rain-dance","thunder-punch","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","solar-beam","energy-ball","grass-knot","ice-punch","avalanche","ice-beam","icy-wind","focus-punch","brick-break","drain-punch","low-sweep","low-kick","seismic-toss","power-up-punch","rock-smash","focus-blast","poison-jab","toxic","stomping-tantrum","mud-slap","aerial-ace","zen-headbutt","psycho-boost","future-sight","dream-eater","psychic","expanding-force","psyshock","psychic-noise","psybeam","stored-power","agility","calm-mind","cosmic-power","light-screen","reflect","rest","signal-beam","rock-slide","rock-tomb","meteor-beam","shadow-ball","night-shade","throat-chop","knock-off","brutal-swing","pursuit","dark-pulse","nasty-plot","flash-cannon"],
+  },
+  {
+    id: "turtwig", name: "Turtwig", types: ["Grass"], baseStats: s(55, 68, 64, 45, 55, 31),
+    description: "Tiny Leaf Pokémon",
+    learnset: ["double-edge","thrash","rock-climb","take-down","body-slam","strength","facade","headbutt","secret-power","frustration","return","cut","tackle","tera-blast","hidden-power","round","snore","confide","double-team","flash","growth","protect","shell-smash","swords-dance","tickle","work-up","sunny-day","withdraw","leaf-blade","seed-bomb","bullet-seed","grassy-glide","razor-leaf","trailblaze","leafage","leaf-storm","solar-beam","energy-ball","grass-pledge","giga-drain","grass-knot","magical-leaf","mega-drain","absorb","sleep-powder","synthesis","superpower","rock-smash","toxic","bulldoze","sand-tomb","earth-power","mud-shot","mud-slap","zen-headbutt","amnesia","light-screen","reflect","rest","smack-down","crunch","bite","iron-tail","iron-head","heavy-slam"],
+  },
+  {
+    id: "grotle", name: "Grotle", types: ["Grass"], baseStats: s(75, 89, 85, 55, 65, 36),
+    description: "Grove Pokémon",
+    learnset: ["double-edge","rock-climb","take-down","body-slam","strength","facade","headbutt","secret-power","frustration","return","cut","tackle","tera-blast","hidden-power","round","snore","confide","double-team","flash","growth","protect","swords-dance","work-up","sunny-day","withdraw","leaf-blade","seed-bomb","bullet-seed","grassy-glide","razor-leaf","trailblaze","leafage","leaf-storm","solar-beam","energy-ball","grass-pledge","giga-drain","grass-knot","magical-leaf","mega-drain","absorb","sleep-powder","synthesis","superpower","rock-smash","toxic","bulldoze","sand-tomb","earth-power","mud-shot","mud-slap","zen-headbutt","amnesia","light-screen","reflect","rest","smack-down","crunch","bite","iron-tail","iron-head","heavy-slam"],
+  },
+  {
+    id: "torterra", name: "Torterra", types: ["Grass","Ground"], baseStats: s(95, 109, 105, 75, 85, 56),
+    description: "Continent Pokémon",
+    learnset: ["giga-impact","double-edge","thrash","rock-climb","take-down","body-slam","strength","facade","headbutt","secret-power","frustration","return","cut","tackle","hyper-beam","hyper-voice","tera-blast","hidden-power","round","snore","confide","double-team","flash","growth","protect","scary-face","shell-smash","swords-dance","tickle","work-up","sunny-day","withdraw","wood-hammer","leaf-blade","seed-bomb","bullet-seed","grassy-glide","razor-leaf","trailblaze","leafage","frenzy-plant","leaf-storm","solar-beam","energy-ball","grass-pledge","giga-drain","grass-knot","magical-leaf","mega-drain","absorb","sleep-powder","synthesis","superpower","body-press","rock-smash","toxic","headlong-rush","earthquake","high-horsepower","stomping-tantrum","bulldoze","sand-tomb","earth-power","scorching-sands","mud-shot","mud-slap","zen-headbutt","amnesia","light-screen","reflect","rest","stone-edge","rock-blast","rock-slide","rock-tomb","smack-down","rock-polish","sandstorm","outrage","crunch","bite","iron-tail","iron-head","hard-press","heavy-slam","iron-defense"],
+  },
+  {
+    id: "chimchar", name: "Chimchar", types: ["Fire"], baseStats: s(44, 58, 44, 58, 44, 61),
+    description: "Chimp Pokémon",
+    learnset: ["double-edge","rock-climb","take-down","strength","facade","headbutt","secret-power","covet","frustration","return","fury-swipes","cut","fake-out","scratch","tackle","uproar","tera-blast","hidden-power","round","swift","snore","confide","double-team","leer","protect","slack-off","swords-dance","work-up","flare-blitz","blaze-kick","fire-punch","temper-flare","flame-wheel","flame-charge","overheat","fire-blast","heat-wave","flamethrower","fire-pledge","burning-jealousy","incinerate","ember","fire-spin","sunny-day","will-o-wisp","thunder-punch","grass-knot","focus-punch","submission","brick-break","low-sweep","double-kick","low-kick","power-up-punch","rock-smash","vacuum-wave","bulk-up","gunk-shot","poison-jab","toxic","dig","mud-slap","aerial-ace","acrobatics","zen-headbutt","agility","rest","u-turn","rock-slide","rock-tomb","rollout","shadow-claw","knock-off","thief","fake-tears","hone-claws","nasty-plot","iron-tail"],
+  },
+  {
+    id: "monferno", name: "Monferno", types: ["Fire","Fighting"], baseStats: s(64, 78, 52, 78, 52, 81),
+    description: "Playful Pokémon",
+    learnset: ["double-edge","rock-climb","take-down","strength","facade","headbutt","retaliate","secret-power","covet","frustration","return","fury-swipes","cut","scratch","tackle","feint","uproar","tera-blast","hidden-power","round","swift","snore","confide","double-team","leer","protect","slack-off","swords-dance","work-up","flare-blitz","fire-punch","temper-flare","flame-wheel","flame-charge","overheat","fire-blast","heat-wave","flamethrower","fire-pledge","burning-jealousy","incinerate","ember","fire-spin","sunny-day","will-o-wisp","thunder-punch","grass-knot","focus-punch","close-combat","brick-break","drain-punch","low-sweep","upper-hand","reversal","low-kick","mach-punch","power-up-punch","rock-smash","focus-blast","vacuum-wave","bulk-up","gunk-shot","poison-jab","toxic","dig","mud-slap","aerial-ace","acrobatics","zen-headbutt","agility","rest","u-turn","rock-slide","rock-tomb","smack-down","rollout","shadow-claw","dual-chop","lash-out","knock-off","thief","fake-tears","hone-claws","nasty-plot","iron-tail"],
+  },
+  {
+    id: "infernape", name: "Infernape", types: ["Fire","Fighting"], baseStats: s(76, 104, 71, 104, 71, 108),
+    description: "Flame Pokémon",
+    learnset: ["giga-impact","double-edge","rock-climb","take-down","body-slam","strength","facade","headbutt","retaliate","secret-power","covet","frustration","return","fury-swipes","cut","fake-out","scratch","tackle","feint","hyper-beam","uproar","tera-blast","hidden-power","round","swift","snore","confide","double-team","leer","protect","scary-face","slack-off","swords-dance","work-up","flare-blitz","raging-fury","blaze-kick","fire-punch","temper-flare","flame-wheel","flame-charge","blast-burn","overheat","fire-blast","heat-wave","flamethrower","fire-pledge","burning-jealousy","incinerate","ember","fire-spin","sunny-day","will-o-wisp","thunder-punch","solar-beam","grass-knot","focus-punch","close-combat","brick-break","drain-punch","low-sweep","upper-hand","reversal","low-kick","mach-punch","power-up-punch","rock-smash","focus-blast","aura-sphere","vacuum-wave","bulk-up","gunk-shot","poison-jab","toxic","earthquake","dig","bulldoze","scorching-sands","mud-slap","aerial-ace","acrobatics","zen-headbutt","agility","calm-mind","rest","u-turn","stone-edge","rock-slide","rock-tomb","smack-down","rollout","shadow-claw","dual-chop","throat-chop","lash-out","knock-off","punishment","thief","fake-tears","hone-claws","nasty-plot","iron-tail"],
+  },
+  {
+    id: "piplup", name: "Piplup", types: ["Water"], baseStats: s(53, 51, 53, 61, 56, 40),
+    description: "Penguin Pokémon",
+    learnset: ["double-edge","double-hit","facade","headbutt","secret-power","covet","flail","frustration","return","cut","fury-attack","pound","tackle","tera-blast","hidden-power","round","swift","snore","weather-ball","echoed-voice","confide","double-team","growl","protect","supersonic","work-up","yawn","liquidation","dive","waterfall","flip-turn","hydro-pump","surf","scald","water-pledge","brine","bubble-beam","water-pulse","chilling-water","bubble","water-gun","whirlpool","rain-dance","grass-knot","ice-spinner","triple-axel","blizzard","ice-beam","icy-wind","hail","brick-break","rock-smash","toxic","dig","mud-slap","drill-peck","aerial-ace","pluck","peck","feather-dance","roost","agility","rest","signal-beam","rock-tomb","power-trip","disarming-voice","baby-doll-eyes","charm"],
+  },
+  {
+    id: "prinplup", name: "Prinplup", types: ["Water"], baseStats: s(64, 66, 68, 81, 76, 50),
+    description: "Penguin Pokémon",
+    learnset: ["double-edge","take-down","strength","facade","headbutt","secret-power","covet","frustration","return","cut","fury-attack","pound","tackle","tera-blast","hidden-power","round","swift","snore","weather-ball","echoed-voice","confide","double-team","growl","protect","work-up","liquidation","dive","waterfall","flip-turn","hydro-pump","surf","scald","water-pledge","brine","bubble-beam","water-pulse","chilling-water","bubble","water-gun","whirlpool","rain-dance","grass-knot","ice-spinner","triple-axel","blizzard","ice-beam","icy-wind","hail","brick-break","rock-smash","toxic","dig","mud-slap","drill-peck","aerial-ace","pluck","peck","feather-dance","roost","agility","rest","signal-beam","rock-tomb","shadow-claw","hone-claws","metal-claw","disarming-voice","baby-doll-eyes","charm"],
+  },
+  {
+    id: "empoleon", name: "Empoleon", types: ["Water","Steel"], baseStats: s(84, 86, 88, 111, 101, 60),
+    description: "Emperor Pokémon",
+    learnset: ["giga-impact","double-edge","rock-climb","take-down","body-slam","strength","facade","headbutt","secret-power","covet","frustration","return","cut","fury-attack","false-swipe","pound","tackle","hyper-beam","uproar","tera-blast","hidden-power","round","swift","snore","weather-ball","echoed-voice","confide","double-team","growl","protect","scary-face","swords-dance","work-up","yawn","wave-crash","liquidation","dive","waterfall","flip-turn","aqua-jet","hydro-cannon","hydro-pump","surf","scald","water-pledge","brine","bubble-beam","water-pulse","chilling-water","bubble","water-gun","whirlpool","rain-dance","grass-knot","ice-spinner","avalanche","triple-axel","blizzard","ice-beam","icy-wind","hail","brick-break","rock-smash","vacuum-wave","toxic","earthquake","dig","bulldoze","mud-slap","drill-peck","dual-wingbeat","aerial-ace","pluck","peck","air-slash","air-cutter","feather-dance","roost","agility","rest","fury-cutter","signal-beam","rock-slide","rock-tomb","shadow-claw","throat-chop","lash-out","knock-off","power-trip","hone-claws","steel-wing","metal-claw","steel-beam","flash-cannon","iron-defense","metal-sound","disarming-voice","baby-doll-eyes","charm"],
+  },
+  {
+    id: "starly", name: "Starly", types: ["Normal","Flying"], baseStats: s(40, 55, 30, 30, 30, 60),
+    description: "Starling Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","facade","secret-power","frustration","return","fury-attack","quick-attack","tackle","uproar","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","double-team","growl","protect","work-up","heat-wave","sunny-day","rain-dance","revenge","final-gambit","detect","toxic","mud-slap","sand-attack","brave-bird","fly","dual-wingbeat","aerial-ace","pluck","wing-attack","acrobatics","peck","hurricane","air-slash","air-cutter","gust","feather-dance","roost","agility","rest","u-turn","astonish","ominous-wind","twister","knock-off","thief","pursuit","steel-wing"],
+  },
+  {
+    id: "staravia", name: "Staravia", types: ["Normal","Flying"], baseStats: s(55, 75, 50, 40, 40, 80),
+    description: "Starling Pokémon",
+    learnset: ["giga-impact","skull-bash","double-edge","take-down","facade","retaliate","secret-power","frustration","return","quick-attack","tackle","uproar","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","double-team","growl","protect","work-up","heat-wave","sunny-day","rain-dance","final-gambit","vacuum-wave","toxic","mud-slap","sky-attack","brave-bird","fly","dual-wingbeat","aerial-ace","pluck","wing-attack","acrobatics","peck","hurricane","air-slash","air-cutter","gust","feather-dance","roost","agility","rest","u-turn","ominous-wind","twister","knock-off","thief","steel-wing"],
+  },
+  {
+    id: "staraptor", name: "Staraptor", types: ["Normal","Flying"], baseStats: s(85, 120, 70, 50, 60, 100),
+    description: "Predator Pokémon",
+    learnset: ["giga-impact","skull-bash","double-edge","take-down","facade","retaliate","secret-power","frustration","return","quick-attack","tackle","hyper-beam","uproar","razor-wind","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","double-team","growl","protect","work-up","blaze-kick","heat-wave","sunny-day","rain-dance","close-combat","brick-break","low-sweep","focus-blast","final-gambit","vacuum-wave","bulk-up","toxic","mud-slap","sky-attack","brave-bird","fly","dual-wingbeat","aerial-ace","pluck","wing-attack","acrobatics","peck","hurricane","air-slash","air-cutter","gust","feather-dance","roost","agility","rest","u-turn","struggle-bug","ominous-wind","outrage","twister","knock-off","thief","steel-wing"],
+  },
+  {
+    id: "bidoof", name: "Bidoof", types: ["Normal"], baseStats: s(59, 45, 40, 35, 40, 31),
+    description: "Plump Mouse Pokémon",
+    learnset: ["last-resort","skull-bash","double-edge","rock-climb","super-fang","take-down","hyper-fang","facade","headbutt","retaliate","secret-power","covet","frustration","return","fury-swipes","cut","quick-attack","tackle","hidden-power","round","swift","snore","echoed-voice","confide","defense-curl","double-team","growl","protect","swords-dance","work-up","yawn","sunny-day","aqua-tail","rain-dance","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","grass-knot","blizzard","ice-beam","icy-wind","superpower","rock-smash","toxic","dig","mud-slap","pluck","amnesia","rest","fury-cutter","rollout","shadow-ball","crunch","bite","thief","iron-tail"],
+  },
+  {
+    id: "bibarel", name: "Bibarel", types: ["Normal","Water"], baseStats: s(79, 85, 60, 55, 60, 71),
+    description: "Beaver Pokémon",
+    learnset: ["giga-impact","last-resort","double-edge","rock-climb","super-fang","take-down","hyper-fang","strength","facade","headbutt","retaliate","secret-power","covet","frustration","return","cut","tackle","hyper-beam","hidden-power","round","swift","snore","echoed-voice","confide","defense-curl","double-team","growl","protect","swords-dance","work-up","yawn","sunny-day","aqua-tail","liquidation","dive","waterfall","aqua-jet","surf","scald","water-pulse","water-gun","whirlpool","rain-dance","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","grass-knot","blizzard","ice-beam","icy-wind","focus-punch","superpower","rock-smash","toxic","dig","stomping-tantrum","bulldoze","mud-slap","pluck","amnesia","rest","fury-cutter","rollout","shadow-ball","crunch","bite","thief","iron-tail"],
+  },
+  {
+    id: "kricketot", name: "Kricketot", types: ["Bug"], baseStats: s(37, 25, 41, 25, 41, 25),
+    description: "Cricket Pokémon",
+    learnset: ["pound","tackle","uproar","tera-blast","snore","growl","absorb","mud-slap","lunge","skitter-smack","bug-bite","struggle-bug","string-shot"],
+  },
+  {
+    id: "kricketune", name: "Kricketune", types: ["Bug"], baseStats: s(77, 85, 51, 55, 51, 65),
+    description: "Cricket Pokémon",
+    learnset: ["giga-impact","take-down","strength","facade","secret-power","slash","frustration","return","cut","false-swipe","pound","tackle","hyper-beam","hyper-voice","uproar","tera-blast","hidden-power","round","snore","echoed-voice","confide","double-team","flash","growl","protect","screech","sing","swords-dance","sunny-day","rain-dance","trailblaze","giga-drain","absorb","brick-break","power-up-punch","rock-smash","toxic","mud-slap","aerial-ace","rest","leech-life","lunge","x-scissor","skitter-smack","bug-bite","fell-stinger","pounce","fury-cutter","bug-buzz","silver-wind","struggle-bug","infestation","string-shot","throat-chop","night-slash","knock-off","hone-claws"],
+  },
+  {
+    id: "shinx", name: "Shinx", types: ["Electric"], baseStats: s(45, 65, 34, 40, 34, 45),
+    description: "Flash Pokémon",
+    learnset: ["double-edge","take-down","strength","facade","headbutt","secret-power","frustration","return","quick-attack","tackle","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","howl","leer","protect","scary-face","fire-fang","sunny-day","rain-dance","wild-charge","spark","thunder-fang","thunder","thunderbolt","discharge","rising-voltage","volt-switch","electro-ball","shock-wave","electroweb","charge-beam","thunder-shock","charge","eerie-impulse","thunder-wave","trailblaze","ice-fang","double-kick","toxic","mud-slap","psychic-fangs","light-screen","rest","fury-cutter","signal-beam","confuse-ray","crunch","night-slash","bite","thief","snarl","fake-tears","iron-tail","play-rough","baby-doll-eyes"],
+  },
+  {
+    id: "luxio", name: "Luxio", types: ["Electric"], baseStats: s(60, 85, 49, 60, 49, 60),
+    description: "Spark Pokémon",
+    learnset: ["double-edge","take-down","strength","facade","headbutt","secret-power","frustration","return","quick-attack","tackle","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","leer","protect","scary-face","fire-fang","sunny-day","rain-dance","wild-charge","spark","thunder-fang","thunder","thunderbolt","discharge","rising-voltage","volt-switch","electro-ball","shock-wave","electroweb","charge-beam","thunder-shock","charge","eerie-impulse","thunder-wave","trailblaze","ice-fang","toxic","mud-slap","psychic-fangs","light-screen","rest","fury-cutter","signal-beam","confuse-ray","crunch","bite","thief","snarl","fake-tears","iron-tail","play-rough","baby-doll-eyes"],
+  },
+  {
+    id: "luxray", name: "Luxray", types: ["Electric"], baseStats: s(80, 120, 79, 95, 79, 70),
+    description: "Gleam Eyes Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","body-slam","strength","facade","headbutt","secret-power","frustration","return","quick-attack","tackle","hyper-beam","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","howl","leer","protect","scary-face","fire-fang","sunny-day","rain-dance","supercell-slam","wild-charge","spark","thunder-fang","thunder","thunderbolt","discharge","rising-voltage","volt-switch","electro-ball","shock-wave","electroweb","charge-beam","thunder-shock","charge","eerie-impulse","thunder-wave","trailblaze","ice-fang","superpower","toxic","mud-slap","psychic-fangs","agility","light-screen","rest","fury-cutter","signal-beam","confuse-ray","crunch","throat-chop","night-slash","bite","thief","snarl","fake-tears","iron-tail","play-rough","baby-doll-eyes"],
+  },
+  {
+    id: "budew", name: "Budew", types: ["Grass","Poison"], baseStats: s(40, 30, 35, 50, 70, 55),
+    description: "Bud Pokémon",
+    learnset: ["body-slam","facade","secret-power","covet","frustration","return","cut","uproar","hidden-power","round","swift","snore","weather-ball","confide","double-team","flash","growth","protect","swords-dance","sunny-day","rain-dance","seed-bomb","bullet-seed","grassy-glide","razor-leaf","leaf-storm","petal-dance","solar-beam","energy-ball","giga-drain","grass-knot","mega-drain","absorb","cotton-spore","grass-whistle","sleep-powder","stun-spore","synthesis","poison-jab","poison-sting","sludge-bomb","venoshock","poison-powder","toxic","mud-shot","mud-slap","extrasensory","rest","pin-missile","shadow-ball","dazzling-gleam","charm"],
+  },
+  {
+    id: "roserade", name: "Roserade", types: ["Grass","Poison"], baseStats: s(60, 70, 65, 125, 105, 90),
+    description: "Bouquet Pokémon",
+    learnset: ["giga-impact","body-slam","facade","secret-power","covet","frustration","return","cut","hyper-beam","uproar","razor-wind","hidden-power","round","swift","snore","weather-ball","confide","double-team","flash","growth","protect","sweet-scent","swords-dance","sunny-day","rain-dance","power-whip","petal-blizzard","seed-bomb","bullet-seed","grassy-glide","razor-leaf","trailblaze","leaf-storm","petal-dance","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","mega-drain","absorb","cotton-spore","sleep-powder","stun-spore","synthesis","poison-jab","mortal-spin","poison-sting","sludge-bomb","venoshock","poison-powder","toxic","mud-shot","mud-slap","extrasensory","rest","pin-missile","fury-cutter","shadow-ball","dazzling-gleam","charm"],
+  },
+  {
+    id: "cranidos", name: "Cranidos", types: ["Rock"], baseStats: s(67, 125, 40, 30, 30, 58),
+    description: "Head Butt Pokémon",
+    learnset: ["double-edge","thrash","rock-climb","take-down","body-slam","slam","strength","chip-away","facade","headbutt","secret-power","stomp","frustration","return","tackle","uproar","tera-blast","hidden-power","round","snore","confide","double-team","leer","protect","scary-face","screech","swords-dance","fire-punch","fire-blast","flamethrower","incinerate","sunny-day","rain-dance","thunder-punch","thunder","thunderbolt","shock-wave","trailblaze","blizzard","ice-beam","superpower","hammer-arm","power-up-punch","rock-smash","toxic","earthquake","dig","stomping-tantrum","bulldoze","earth-power","mud-slap","zen-headbutt","rest","head-smash","stone-edge","rock-blast","rock-slide","rock-tomb","smack-down","ancient-power","rock-polish","sandstorm","dragon-pulse","crunch","assurance","bite","thief","payback","pursuit","iron-tail","iron-head"],
+  },
+  {
+    id: "rampardos", name: "Rampardos", types: ["Rock"], baseStats: s(97, 165, 60, 65, 50, 58),
+    description: "Head Butt Pokémon",
+    learnset: ["giga-impact","double-edge","thrash","rock-climb","take-down","body-slam","slam","strength","chip-away","facade","headbutt","secret-power","frustration","return","cut","tackle","hyper-beam","uproar","tera-blast","hidden-power","round","snore","confide","double-team","leer","protect","scary-face","screech","swords-dance","fire-punch","fire-blast","flamethrower","incinerate","sunny-day","surf","whirlpool","rain-dance","supercell-slam","thunder-punch","thunder","thunderbolt","shock-wave","trailblaze","avalanche","blizzard","ice-beam","focus-punch","superpower","hammer-arm","body-press","brick-break","power-up-punch","rock-smash","focus-blast","toxic","earthquake","dig","stomping-tantrum","bulldoze","earth-power","mud-slap","zen-headbutt","rest","head-smash","stone-edge","rock-blast","rock-slide","rock-tomb","smack-down","meteor-beam","ancient-power","rock-polish","sandstorm","outrage","dragon-claw","breaking-swipe","dragon-tail","dragon-pulse","crunch","assurance","bite","thief","payback","pursuit","iron-tail","iron-head","heavy-slam"],
+  },
+  {
+    id: "shieldon", name: "Shieldon", types: ["Rock","Steel"], baseStats: s(30, 42, 118, 42, 88, 30),
+    description: "Shield Pokémon",
+    learnset: ["double-edge","take-down","body-slam","strength","facade","headbutt","secret-power","frustration","return","tackle","tera-blast","hidden-power","round","snore","confide","double-team","protect","scary-face","screech","fire-blast","flamethrower","incinerate","sunny-day","rain-dance","thunder","thunderbolt","shock-wave","trailblaze","blizzard","ice-beam","rock-smash","toxic","fissure","earthquake","dig","stomping-tantrum","bulldoze","sand-tomb","earth-power","scorching-sands","mud-slap","rest","stone-edge","rock-blast","rock-slide","rock-tomb","smack-down","power-gem","ancient-power","rock-polish","sandstorm","iron-tail","iron-head","hard-press","heavy-slam","steel-beam","flash-cannon","iron-defense","metal-sound"],
+  },
+  {
+    id: "bastiodon", name: "Bastiodon", types: ["Rock","Steel"], baseStats: s(60, 52, 168, 47, 138, 30),
+    description: "Shield Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","body-slam","strength","facade","headbutt","secret-power","frustration","return","tackle","hyper-beam","tera-blast","hidden-power","round","snore","confide","double-team","protect","scary-face","screech","fire-blast","flamethrower","incinerate","sunny-day","rain-dance","thunder","thunderbolt","shock-wave","trailblaze","avalanche","blizzard","ice-beam","body-press","reversal","rock-smash","toxic","fissure","earthquake","dig","stomping-tantrum","bulldoze","sand-tomb","earth-power","scorching-sands","mud-slap","reflect","rest","stone-edge","rock-blast","rock-slide","rock-tomb","smack-down","meteor-beam","power-gem","ancient-power","rock-polish","sandstorm","outrage","foul-play","steel-roller","iron-tail","iron-head","hard-press","heavy-slam","steel-beam","flash-cannon","iron-defense","metal-sound"],
+  },
+  {
+    id: "burmy", name: "Burmy", types: ["Bug"], baseStats: s(40, 29, 45, 29, 45, 36),
+    description: "Bagworm Pokémon",
+    learnset: ["tackle","hidden-power","snore","protect","electroweb","gust","confusion","bug-bite","struggle-bug","string-shot"],
+  },
+  {
+    id: "wormadam-plant", name: "Wormadam", types: ["Bug","Grass"], baseStats: s(60, 59, 85, 79, 105, 36),
+    description: "Bagworm Pokémon",
+    learnset: ["giga-impact","facade","secret-power","flail","frustration","return","tackle","hyper-beam","uproar","hidden-power","round","snore","confide","double-team","flash","growth","protect","sunny-day","rain-dance","electroweb","seed-bomb","bullet-seed","razor-leaf","leaf-storm","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","synthesis","venoshock","toxic","dig","gust","dream-eater","psychic","psybeam","confusion","rest","bug-bite","bug-buzz","signal-beam","silver-wind","struggle-bug","infestation","quiver-dance","string-shot","shadow-ball","sucker-punch","thief"],
+  },
+  {
+    id: "mothim", name: "Mothim", types: ["Bug","Flying"], baseStats: s(70, 94, 50, 94, 50, 66),
+    description: "Moth Pokémon",
+    learnset: ["giga-impact","facade","secret-power","frustration","return","tackle","hyper-beam","hidden-power","round","swift","snore","confide","double-team","flash","protect","sunny-day","rain-dance","electroweb","solar-beam","energy-ball","giga-drain","venoshock","poison-powder","toxic","mud-slap","aerial-ace","acrobatics","air-slash","air-cutter","gust","roost","dream-eater","psychic","psybeam","confusion","rest","lunge","u-turn","bug-bite","bug-buzz","signal-beam","silver-wind","struggle-bug","infestation","quiver-dance","string-shot","shadow-ball","ominous-wind","twister","thief"],
+  },
+  {
+    id: "combee", name: "Combee", types: ["Bug","Flying"], baseStats: s(30, 30, 42, 30, 42, 70),
+    description: "Tiny Bee Pokémon",
+    learnset: ["tera-blast","swift","snore","sweet-scent","mud-slap","dual-wingbeat","air-cutter","gust","lunge","skitter-smack","bug-bite","bug-buzz","struggle-bug","string-shot","ominous-wind"],
+  },
+  {
+    id: "vespiquen", name: "Vespiquen", types: ["Bug","Flying"], baseStats: s(70, 80, 102, 80, 102, 40),
+    description: "Beehive Pokémon",
+    learnset: ["giga-impact","take-down","facade","secret-power","slash","frustration","return","fury-swipes","cut","hyper-beam","uproar","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","protect","recover","scary-face","screech","sweet-scent","sunny-day","rain-dance","revenge","reversal","cross-poison","poison-sting","sludge-bomb","venoshock","toxic","mud-slap","dual-wingbeat","aerial-ace","acrobatics","hurricane","air-slash","air-cutter","gust","roost","psychic-noise","agility","rest","attack-order","lunge","x-scissor","pin-missile","skitter-smack","u-turn","bug-bite","fell-stinger","pounce","fury-cutter","bug-buzz","pollen-puff","signal-beam","silver-wind","struggle-bug","infestation","defend-order","heal-order","string-shot","power-gem","hex","ominous-wind","confuse-ray","assurance","thief","pursuit","beat-up","hone-claws"],
+  },
+  {
+    id: "pachirisu", name: "Pachirisu", types: ["Electric"], baseStats: s(60, 45, 70, 45, 90, 95),
+    description: "EleSquirrel Pokémon",
+    learnset: ["giga-impact","last-resort","super-fang","take-down","hyper-fang","facade","headbutt","secret-power","covet","flail","frustration","return","cut","quick-attack","hyper-beam","uproar","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","defense-curl","double-team","flash","growl","protect","tail-whip","sunny-day","rain-dance","wild-charge","thunder-punch","spark","thunder-fang","nuzzle","thunder","thunderbolt","discharge","volt-switch","electro-ball","shock-wave","electroweb","charge-beam","thunder-shock","charge","eerie-impulse","thunder-wave","seed-bomb","trailblaze","grass-knot","gunk-shot","toxic","dig","mud-shot","mud-slap","aerial-ace","agility","light-screen","rest","u-turn","rollout","crunch","bite","thief","fake-tears","iron-tail","play-rough","alluring-voice","baby-doll-eyes","charm","sweet-kiss"],
+  },
+  {
+    id: "buizel", name: "Buizel", types: ["Water"], baseStats: s(55, 65, 35, 60, 30, 85),
+    description: "Sea Weasel Pokémon",
+    learnset: ["take-down","strength","tail-slap","double-hit","facade","headbutt","secret-power","slash","frustration","return","fury-swipes","double-slap","quick-attack","tackle","razor-wind","tera-blast","hidden-power","round","swift","snore","echoed-voice","sonic-boom","confide","double-team","growl","protect","tail-whip","wave-crash","aqua-tail","liquidation","dive","waterfall","flip-turn","aqua-jet","hydro-pump","surf","scald","brine","water-pulse","chilling-water","water-gun","whirlpool","rain-dance","ice-spinner","ice-punch","ice-fang","blizzard","ice-beam","icy-wind","hail","focus-punch","brick-break","low-sweep","low-kick","power-up-punch","rock-smash","bulk-up","toxic","dig","mud-slap","agility","rest","fury-cutter","rock-tomb","crunch","bite","thief","pursuit","iron-tail"],
+  },
+  {
+    id: "floatzel", name: "Floatzel", types: ["Water"], baseStats: s(85, 105, 55, 85, 50, 115),
+    description: "Sea Weasel Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","body-slam","strength","double-hit","facade","headbutt","secret-power","frustration","return","quick-attack","tackle","hyper-beam","razor-wind","tera-blast","hidden-power","round","swift","snore","echoed-voice","sonic-boom","confide","double-team","growl","protect","scary-face","tail-whip","wave-crash","aqua-tail","liquidation","dive","waterfall","flip-turn","aqua-jet","hydro-pump","muddy-water","surf","scald","brine","water-pulse","chilling-water","water-gun","whirlpool","rain-dance","ice-spinner","ice-punch","ice-fang","blizzard","ice-beam","icy-wind","hail","focus-punch","brick-break","low-sweep","low-kick","power-up-punch","rock-smash","focus-blast","bulk-up","toxic","dig","mud-slap","agility","rest","rock-tomb","crunch","bite","thief","payback","pursuit","snarl","iron-tail"],
+  },
+  {
+    id: "cherubi", name: "Cherubi", types: ["Grass"], baseStats: s(45, 35, 45, 62, 53, 35),
+    description: "Cherry Pokémon",
+    learnset: ["double-edge","take-down","facade","secret-power","frustration","return","tackle","hidden-power","round","snore","weather-ball","confide","defense-curl","double-team","flash","growth","morning-sun","protect","sweet-scent","swords-dance","tickle","sunny-day","petal-blizzard","seed-bomb","bullet-seed","grassy-glide","razor-leaf","leafage","petal-dance","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","absorb","grass-whistle","sleep-powder","stun-spore","synthesis","toxic","heal-pulse","rest","pollen-puff","rollout","dazzling-gleam","draining-kiss"],
+  },
+  {
+    id: "cherrim", name: "Cherrim", types: ["Grass"], baseStats: s(70, 60, 70, 87, 78, 85),
+    description: "Blossom Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","facade","secret-power","frustration","return","tackle","hyper-beam","hidden-power","round","snore","weather-ball","confide","double-team","flash","growth","morning-sun","protect","swords-dance","sunny-day","solar-blade","petal-blizzard","seed-bomb","bullet-seed","grassy-glide","leafage","petal-dance","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","absorb","sleep-powder","stun-spore","synthesis","toxic","rest","pollen-puff","rollout","play-rough","dazzling-gleam","draining-kiss"],
+  },
+  {
+    id: "shellos", name: "Shellos", types: ["Water"], baseStats: s(76, 48, 48, 57, 62, 34),
+    description: "Sea Slug Pokémon",
+    learnset: ["take-down","body-slam","facade","headbutt","secret-power","frustration","return","tackle","tera-blast","hidden-power","round","trump-card","snore","confide","double-team","harden","protect","recover","yawn","liquidation","dive","waterfall","hydro-pump","muddy-water","surf","scald","brine","water-pulse","chilling-water","water-gun","whirlpool","rain-dance","blizzard","ice-beam","icy-wind","hail","sludge","clear-smog","acid-armor","toxic","fissure","bulldoze","earth-power","mud-bomb","mud-shot","mud-slap","amnesia","rest","skitter-smack","infestation","string-shot","stone-edge","rock-slide","rock-tomb","ancient-power","sandstorm","memento"],
+  },
+  {
+    id: "gastrodon", name: "Gastrodon", types: ["Water","Ground"], baseStats: s(111, 83, 68, 92, 82, 39),
+    description: "Sea Slug Pokémon",
+    learnset: ["giga-impact","take-down","body-slam","strength","facade","headbutt","secret-power","frustration","return","tackle","hyper-beam","tera-blast","hidden-power","round","snore","weather-ball","confide","double-team","flash","harden","protect","recover","liquidation","dive","waterfall","hydro-pump","muddy-water","surf","scald","brine","water-pulse","chilling-water","water-gun","whirlpool","rain-dance","blizzard","ice-beam","icy-wind","hail","rock-smash","sludge-wave","sludge-bomb","toxic","earthquake","dig","stomping-tantrum","bulldoze","sand-tomb","earth-power","mud-bomb","mud-shot","mud-slap","amnesia","rest","skitter-smack","infestation","string-shot","stone-edge","rock-blast","rock-slide","rock-tomb","ancient-power","sandstorm","memento"],
+  },
+  {
+    id: "ambipom", name: "Ambipom", types: ["Normal"], baseStats: s(75, 100, 66, 60, 66, 115),
+    description: "Long Tail Pokémon",
+    learnset: ["giga-impact","last-resort","double-edge","take-down","strength","double-hit","facade","headbutt","retaliate","secret-power","covet","frustration","return","fury-swipes","cut","quick-attack","scratch","hyper-beam","uproar","tera-blast","hidden-power","round","swift","snore","confide","double-team","protect","screech","tail-whip","tickle","work-up","fire-punch","sunny-day","water-pulse","chilling-water","rain-dance","thunder-punch","thunder","thunderbolt","shock-wave","thunder-wave","seed-bomb","trailblaze","solar-beam","grass-knot","ice-punch","triple-axel","focus-punch","brick-break","low-sweep","upper-hand","low-kick","power-up-punch","rock-smash","gunk-shot","toxic","dig","mud-bomb","mud-shot","mud-slap","sand-attack","bounce","aerial-ace","acrobatics","dream-eater","agility","rest","u-turn","fury-cutter","smack-down","shadow-claw","astonish","shadow-ball","dual-chop","foul-play","throat-chop","knock-off","thief","payback","hone-claws","nasty-plot","iron-tail"],
+  },
+  {
+    id: "drifloon", name: "Drifloon", types: ["Ghost","Flying"], baseStats: s(90, 50, 34, 60, 44, 70),
+    description: "Balloon Pokémon",
+    learnset: ["explosion","self-destruct","body-slam","facade","secret-power","frustration","return","cut","bind","constrict","tera-blast","hidden-power","round","swift","snore","weather-ball","confide","double-team","flash","minimize","protect","temper-flare","mystical-fire","sunny-day","will-o-wisp","rain-dance","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","icy-wind","clear-smog","toxic","mud-slap","fly","aerial-ace","acrobatics","air-cutter","gust","dream-eater","psychic","extrasensory","psybeam","confusion","stored-power","amnesia","calm-mind","hypnosis","rest","silver-wind","rollout","phantom-force","astonish","shadow-ball","hex","ominous-wind","night-shade","sucker-punch","knock-off","brutal-swing","thief","payback","memento","gyro-ball"],
+  },
+  {
+    id: "drifblim", name: "Drifblim", types: ["Ghost","Flying"], baseStats: s(150, 80, 44, 90, 54, 80),
+    description: "Blimp Pokémon",
+    learnset: ["explosion","self-destruct","giga-impact","body-slam","facade","secret-power","frustration","return","cut","bind","constrict","hyper-beam","tera-blast","hidden-power","round","swift","snore","weather-ball","confide","double-team","flash","minimize","protect","temper-flare","mystical-fire","sunny-day","will-o-wisp","rain-dance","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","icy-wind","toxic","mud-slap","fly","aerial-ace","acrobatics","air-slash","air-cutter","gust","dream-eater","psychic","extrasensory","psybeam","confusion","stored-power","amnesia","calm-mind","hypnosis","rest","silver-wind","rollout","phantom-force","astonish","shadow-ball","hex","ominous-wind","night-shade","sucker-punch","knock-off","brutal-swing","thief","payback","gyro-ball"],
+  },
+  {
+    id: "buneary", name: "Buneary", types: ["Normal"], baseStats: s(55, 66, 44, 44, 56, 85),
+    description: "Rabbit Pokémon",
+    learnset: ["last-resort","double-edge","mega-kick","mega-punch","dizzy-punch","double-hit","facade","headbutt","retaliate","secret-power","covet","flail","frustration","return","cut","fake-out","pound","quick-attack","tackle","hyper-voice","uproar","hidden-power","round","swift","snore","confide","defense-curl","double-team","protect","splash","teeter-dance","work-up","fire-punch","sunny-day","water-pulse","rain-dance","thunder-punch","thunderbolt","shock-wave","charge-beam","thunder-wave","solar-beam","grass-knot","cotton-guard","ice-punch","triple-axel","ice-beam","focus-punch","close-combat","dynamic-punch","jump-kick","sky-uppercut","drain-punch","low-sweep","circle-throw","double-kick","low-kick","power-up-punch","rock-smash","toxic","dig","mud-slap","bounce","agility","cosmic-power","rest","shadow-ball","assurance","brutal-swing","payback","fake-tears","iron-tail","play-rough","draining-kiss","baby-doll-eyes","charm","sweet-kiss"],
+  },
+  {
+    id: "lopunny", name: "Lopunny", types: ["Normal"], baseStats: s(65, 76, 84, 54, 96, 105),
+    description: "Rabbit Pokémon",
+    learnset: ["giga-impact","last-resort","double-edge","mega-kick","mega-punch","strength","dizzy-punch","double-hit","facade","headbutt","retaliate","secret-power","covet","flail","frustration","return","comet-punch","cut","fake-out","pound","quick-attack","tackle","hyper-beam","hyper-voice","uproar","hidden-power","round","swift","snore","confide","defense-curl","double-team","protect","splash","swords-dance","teeter-dance","work-up","fire-punch","sunny-day","water-pulse","rain-dance","thunder-punch","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","trailblaze","solar-beam","grass-knot","cotton-guard","ice-punch","triple-axel","blizzard","ice-beam","focus-punch","high-jump-kick","close-combat","dynamic-punch","jump-kick","drain-punch","low-sweep","circle-throw","double-kick","reversal","low-kick","mach-punch","power-up-punch","rock-smash","focus-blast","aura-sphere","toxic","dig","mud-slap","bounce","acrobatics","agility","cosmic-power","rest","u-turn","pounce","fury-cutter","shadow-ball","assurance","brutal-swing","payback","fake-tears","iron-tail","play-rough","draining-kiss","baby-doll-eyes","charm","sweet-kiss"],
+  },
+  {
+    id: "mismagius", name: "Mismagius", types: ["Ghost"], baseStats: s(60, 60, 60, 105, 105, 105),
+    description: "Magical Pokémon",
+    learnset: ["giga-impact","facade","headbutt","secret-power","frustration","return","hyper-beam","hyper-voice","uproar","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","double-team","flash","growl","protect","scary-face","mystical-fire","burning-jealousy","sunny-day","will-o-wisp","rain-dance","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","energy-ball","grass-knot","magical-leaf","icy-wind","toxic","aerial-ace","future-sight","dream-eater","psychic","extrasensory","psyshock","psychic-noise","psybeam","confusion","psywave","stored-power","calm-mind","hypnosis","rest","power-gem","poltergeist","phantom-force","shadow-sneak","astonish","shadow-ball","hex","ominous-wind","night-shade","confuse-ray","foul-play","lash-out","sucker-punch","thief","payback","dark-pulse","fake-tears","nasty-plot","dazzling-gleam","draining-kiss","charm"],
+  },
+  {
+    id: "honchkrow", name: "Honchkrow", types: ["Dark","Flying"], baseStats: s(100, 125, 52, 105, 52, 71),
+    description: "Big Boss Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","facade","retaliate","secret-power","frustration","return","hyper-beam","uproar","tera-blast","hidden-power","round","swift","snore","confide","double-team","protect","scary-face","heat-wave","incinerate","sunny-day","chilling-water","rain-dance","thunder-wave","icy-wind","superpower","toxic","mud-slap","sky-attack","brave-bird","fly","dual-wingbeat","aerial-ace","pluck","wing-attack","acrobatics","peck","hurricane","air-slash","air-cutter","gust","feather-dance","roost","dream-eater","psychic","psychic-noise","calm-mind","rest","u-turn","astonish","shadow-ball","hex","ominous-wind","night-shade","confuse-ray","twister","foul-play","lash-out","night-slash","sucker-punch","assurance","thief","payback","pursuit","comeuppance","dark-pulse","snarl","nasty-plot","steel-wing"],
+  },
+  {
+    id: "glameow", name: "Glameow", types: ["Normal"], baseStats: s(49, 55, 42, 42, 37, 85),
+    description: "Catty Pokémon",
+    learnset: ["last-resort","double-edge","super-fang","facade","headbutt","retaliate","secret-power","slash","covet","flail","frustration","return","fury-swipes","cut","fake-out","quick-attack","scratch","tackle","hyper-voice","hidden-power","round","swift","snore","echoed-voice","confide","double-team","flash","growl","protect","tail-whip","work-up","sunny-day","water-pulse","rain-dance","thunder","thunderbolt","shock-wave","wake-up-slap","toxic","dig","mud-slap","sand-attack","aerial-ace","dream-eater","hypnosis","rest","u-turn","fury-cutter","shadow-claw","shadow-ball","foul-play","night-slash","sucker-punch","knock-off","assurance","bite","feint-attack","thief","payback","fake-tears","hone-claws","nasty-plot","iron-tail","play-rough","charm"],
+  },
+  {
+    id: "purugly", name: "Purugly", types: ["Normal"], baseStats: s(71, 82, 64, 64, 59, 112),
+    description: "Tiger Cat Pokémon",
+    learnset: ["giga-impact","last-resort","double-edge","super-fang","body-slam","facade","headbutt","retaliate","secret-power","slash","covet","frustration","return","fury-swipes","cut","fake-out","scratch","tackle","hyper-beam","hyper-voice","hidden-power","round","swift","snore","echoed-voice","confide","double-team","flash","growl","protect","work-up","sunny-day","water-pulse","rain-dance","thunder","thunderbolt","shock-wave","toxic","dig","stomping-tantrum","bulldoze","mud-slap","aerial-ace","dream-eater","hypnosis","rest","u-turn","fury-cutter","rollout","shadow-claw","shadow-ball","foul-play","throat-chop","night-slash","sucker-punch","knock-off","feint-attack","thief","payback","hone-claws","nasty-plot","iron-tail","play-rough","charm"],
+  },
+  {
+    id: "chingling", name: "Chingling", types: ["Psychic"], baseStats: s(45, 30, 50, 65, 50, 45),
+    description: "Bell Pokémon",
+    learnset: ["self-destruct","last-resort","double-edge","take-down","facade","secret-power","frustration","return","tackle","bind","wrap","hyper-voice","uproar","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","double-team","flash","growl","protect","recover","screech","supersonic","wish","yawn","sunny-day","water-pulse","rain-dance","shock-wave","charge-beam","thunder-wave","energy-ball","grass-knot","icy-wind","toxic","zen-headbutt","future-sight","dream-eater","psychic","extrasensory","psyshock","psychic-noise","confusion","stored-power","amnesia","calm-mind","cosmic-power","hypnosis","light-screen","reflect","rest","signal-beam","rollout","astonish","shadow-ball","ominous-wind","knock-off","metal-sound","dazzling-gleam","disarming-voice"],
+  },
+  {
+    id: "stunky", name: "Stunky", types: ["Poison","Dark"], baseStats: s(63, 63, 47, 41, 41, 74),
+    description: "Skunk Pokémon",
+    learnset: ["explosion","double-edge","take-down","body-slam","tail-slap","facade","headbutt","secret-power","slash","frustration","return","fury-swipes","cut","scratch","tackle","feint","tera-blast","hidden-power","round","swift","snore","confide","double-team","leer","protect","scary-face","screech","smokescreen","temper-flare","fire-blast","flamethrower","flame-burst","incinerate","sunny-day","rain-dance","trailblaze","rock-smash","gunk-shot","poison-jab","poison-tail","belch","sludge-wave","sludge-bomb","venoshock","acid-spray","smog","corrosive-gas","poison-gas","toxic","dig","mud-slap","rest","fury-cutter","shadow-claw","astonish","shadow-ball","hex","foul-play","crunch","throat-chop","lash-out","night-slash","sucker-punch","knock-off","assurance","bite","punishment","thief","payback","pursuit","dark-pulse","snarl","hone-claws","memento","nasty-plot","iron-tail","play-rough"],
+  },
+  {
+    id: "skuntank", name: "Skuntank", types: ["Poison","Dark"], baseStats: s(103, 93, 67, 71, 61, 84),
+    description: "Skunk Pokémon",
+    learnset: ["explosion","giga-impact","double-edge","super-fang","take-down","body-slam","strength","tail-slap","facade","headbutt","secret-power","slash","frustration","return","fury-swipes","cut","scratch","tackle","feint","hyper-beam","tera-blast","hidden-power","round","swift","snore","confide","double-team","protect","scary-face","screech","smokescreen","temper-flare","fire-blast","flamethrower","burning-jealousy","incinerate","fire-spin","sunny-day","rain-dance","trailblaze","rock-smash","gunk-shot","poison-jab","poison-tail","belch","sludge-wave","sludge-bomb","venoshock","acid-spray","corrosive-gas","poison-gas","toxic","dig","mud-slap","rest","fury-cutter","shadow-claw","shadow-ball","hex","foul-play","crunch","throat-chop","lash-out","night-slash","sucker-punch","knock-off","assurance","bite","thief","payback","dark-pulse","snarl","hone-claws","memento","nasty-plot","iron-tail","play-rough"],
+  },
+  {
+    id: "bronzor", name: "Bronzor", types: ["Steel","Psychic"], baseStats: s(57, 24, 86, 24, 86, 23),
+    description: "Bronze Pokémon",
+    learnset: ["take-down","body-slam","facade","secret-power","frustration","return","tackle","tera-blast","hidden-power","round","snore","confide","double-team","flash","protect","sunny-day","rain-dance","charge-beam","solar-beam","grass-knot","ice-spinner","toxic","earthquake","stomping-tantrum","bulldoze","zen-headbutt","future-sight","dream-eater","psychic","expanding-force","extrasensory","psyshock","confusion","psywave","stored-power","calm-mind","hypnosis","light-screen","reflect","rest","signal-beam","rock-blast","rock-slide","rock-tomb","rollout","power-gem","ancient-power","rock-polish","sandstorm","shadow-ball","hex","confuse-ray","feint-attack","payback","steel-roller","iron-head","gyro-ball","heavy-slam","steel-beam","flash-cannon","iron-defense","metal-sound"],
+  },
+  {
+    id: "bronzong", name: "Bronzong", types: ["Steel","Psychic"], baseStats: s(67, 89, 116, 79, 116, 33),
+    description: "Bronze Bell Pokémon",
+    learnset: ["explosion","giga-impact","take-down","body-slam","strength","facade","secret-power","frustration","return","tackle","hyper-beam","tera-blast","hidden-power","round","snore","weather-ball","confide","double-team","flash","protect","sunny-day","rain-dance","charge-beam","solar-beam","grass-knot","ice-spinner","body-press","rock-smash","toxic","earthquake","stomping-tantrum","bulldoze","zen-headbutt","future-sight","dream-eater","psychic","expanding-force","extrasensory","psyshock","psychic-noise","psybeam","confusion","psywave","stored-power","calm-mind","hypnosis","light-screen","reflect","rest","signal-beam","rock-blast","rock-slide","rock-tomb","rollout","meteor-beam","power-gem","ancient-power","rock-polish","sandstorm","shadow-ball","hex","night-shade","confuse-ray","feint-attack","payback","steel-roller","iron-head","gyro-ball","hard-press","heavy-slam","steel-beam","flash-cannon","iron-defense","metal-sound"],
+  },
+  {
+    id: "bonsly", name: "Bonsly", types: ["Rock"], baseStats: s(50, 80, 95, 10, 45, 10),
+    description: "Bonsai Pokémon",
+    learnset: ["explosion","self-destruct","double-edge","take-down","body-slam","slam","facade","headbutt","secret-power","covet","flail","frustration","return","tackle","uproar","tera-blast","hidden-power","round","snore","confide","defense-curl","double-team","harden","protect","tearful-look","sunny-day","trailblaze","grass-knot","brick-break","low-kick","toxic","earthquake","dig","stomping-tantrum","bulldoze","sand-tomb","earth-power","mud-shot","mud-slap","calm-mind","rest","head-smash","stone-edge","rock-blast","rock-slide","rock-tomb","rock-throw","smack-down","rollout","power-gem","rock-polish","sandstorm","foul-play","sucker-punch","feint-attack","thief","fake-tears","iron-defense"],
+  },
+  {
+    id: "mime-jr", name: "Mime Jr.", types: ["Psychic","Fairy"], baseStats: s(20, 25, 45, 70, 90, 60),
+    description: "Mime Pokémon",
+    learnset: ["facade","headbutt","secret-power","covet","frustration","return","double-slap","fake-out","pound","tackle","uproar","hidden-power","round","snore","confide","double-team","flash","protect","smokescreen","teeter-dance","tickle","sunny-day","rain-dance","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","solar-beam","energy-ball","grass-knot","icy-wind","focus-punch","brick-break","drain-punch","wake-up-slap","toxic","mud-slap","zen-headbutt","future-sight","dream-eater","psychic","psyshock","psybeam","confusion","stored-power","barrier","calm-mind","hypnosis","light-screen","meditate","reflect","rest","first-impression","signal-beam","infestation","shadow-ball","confuse-ray","sucker-punch","thief","nasty-plot","iron-defense","dazzling-gleam","charm"],
+  },
+  {
+    id: "happiny", name: "Happiny", types: ["Normal"], baseStats: s(100, 5, 5, 15, 65, 30),
+    description: "Playhouse Pokémon",
+    learnset: ["last-resort","double-edge","take-down","facade","headbutt","secret-power","covet","frustration","present","return","pound","tackle","hyper-voice","uproar","tera-blast","hidden-power","round","snore","echoed-voice","confide","defense-curl","double-team","flash","minimize","protect","soft-boiled","work-up","fire-blast","flamethrower","incinerate","sunny-day","water-pulse","rain-dance","shock-wave","thunder-wave","solar-beam","grass-knot","icy-wind","hail","drain-punch","seismic-toss","toxic","mud-bomb","mud-slap","zen-headbutt","dream-eater","psychic","stored-power","calm-mind","light-screen","rest","rollout","shadow-ball","draining-kiss","disarming-voice","fairy-wind","baby-doll-eyes","charm","sweet-kiss"],
+  },
+  {
+    id: "chatot", name: "Chatot", types: ["Normal","Flying"], baseStats: s(76, 65, 45, 92, 42, 91),
+    description: "Music Note Pokémon",
+    learnset: ["facade","secret-power","frustration","return","fury-attack","boomburst","hyper-voice","uproar","hidden-power","round","swift","snore","echoed-voice","confide","double-team","growl","protect","sing","supersonic","work-up","heat-wave","sunny-day","rain-dance","toxic","mud-slap","sky-attack","fly","aerial-ace","pluck","peck","hurricane","air-slash","chatter","air-cutter","gust","feather-dance","roost","synchronoise","agility","rest","u-turn","ominous-wind","night-shade","twister","thief","snarl","nasty-plot","steel-wing","play-rough"],
+  },
+  {
+    id: "spiritomb", name: "Spiritomb", types: ["Ghost","Dark"], baseStats: s(50, 92, 108, 92, 108, 35),
+    description: "Forbidden Pokémon",
+    learnset: ["giga-impact","body-slam","facade","retaliate","secret-power","frustration","return","hyper-beam","uproar","tera-blast","hidden-power","round","snore","confide","double-team","flash","protect","scary-face","smokescreen","burning-jealousy","sunny-day","will-o-wisp","water-pulse","rain-dance","shock-wave","icy-wind","toxic","dream-eater","psychic","extrasensory","psyshock","psybeam","stored-power","calm-mind","hypnosis","rest","silver-wind","infestation","rock-tomb","poltergeist","phantom-force","shadow-sneak","shadow-ball","hex","ominous-wind","night-shade","confuse-ray","foul-play","lash-out","sucker-punch","feint-attack","thief","payback","pursuit","dark-pulse","snarl","memento","nasty-plot"],
+  },
+  {
+    id: "gible", name: "Gible", types: ["Dragon","Ground"], baseStats: s(58, 70, 45, 40, 45, 42),
+    description: "Land Shark Pokémon",
+    learnset: ["double-edge","thrash","rock-climb","take-down","body-slam","strength","facade","headbutt","secret-power","slash","frustration","return","cut","false-swipe","tackle","tera-blast","hidden-power","round","swift","snore","confide","double-team","protect","scary-face","swords-dance","fire-fang","fire-blast","flamethrower","incinerate","sunny-day","rain-dance","thunder-fang","rock-smash","toxic","earthquake","dig","bulldoze","sand-tomb","earth-power","scorching-sands","mud-shot","mud-slap","sand-attack","aerial-ace","rest","fury-cutter","stone-edge","rock-slide","rock-tomb","sandstorm","shadow-claw","outrage","dragon-rush","dragon-claw","scale-shot","dragon-tail","draco-meteor","dragon-pulse","dragon-breath","dragon-rage","twister","bite","hone-claws","iron-tail","iron-head","metal-claw"],
+  },
+  {
+    id: "gabite", name: "Gabite", types: ["Dragon","Ground"], baseStats: s(68, 90, 65, 50, 55, 82),
+    description: "Cave Pokémon",
+    learnset: ["double-edge","rock-climb","take-down","body-slam","strength","facade","headbutt","secret-power","slash","frustration","return","cut","false-swipe","tackle","tera-blast","hidden-power","round","swift","snore","confide","double-team","protect","scary-face","swords-dance","fire-fang","fire-blast","flamethrower","incinerate","sunny-day","rain-dance","thunder-fang","brick-break","rock-smash","poison-jab","toxic","earthquake","dig","bulldoze","sand-tomb","earth-power","scorching-sands","mud-shot","mud-slap","sand-attack","aerial-ace","rest","fury-cutter","stone-edge","rock-slide","rock-tomb","power-gem","sandstorm","shadow-claw","outrage","dragon-rush","dragon-claw","dual-chop","scale-shot","breaking-swipe","dragon-tail","draco-meteor","dragon-pulse","dragon-breath","dragon-rage","twister","crunch","bite","hone-claws","iron-tail","iron-head","metal-claw"],
+  },
+  {
+    id: "garchomp", name: "Garchomp", types: ["Dragon","Ground"], baseStats: s(108, 130, 95, 80, 85, 102),
+    description: "Mach Pokémon",
+    learnset: ["giga-impact","double-edge","thrash","rock-climb","take-down","body-slam","strength","facade","headbutt","secret-power","slash","frustration","return","cut","false-swipe","tackle","hyper-beam","razor-wind","tera-blast","hidden-power","round","swift","snore","confide","double-team","protect","scary-face","swords-dance","fire-fang","fire-blast","flamethrower","incinerate","sunny-day","aqua-tail","liquidation","surf","whirlpool","rain-dance","thunder-fang","brick-break","rock-smash","vacuum-wave","poison-jab","toxic","earthquake","dig","stomping-tantrum","bulldoze","sand-tomb","earth-power","scorching-sands","mud-shot","mud-slap","sand-attack","aerial-ace","rest","fury-cutter","stone-edge","rock-slide","rock-tomb","power-gem","sandstorm","shadow-claw","outrage","dragon-rush","dragon-claw","dual-chop","scale-shot","breaking-swipe","dragon-tail","draco-meteor","dragon-pulse","dragon-breath","dragon-rage","twister","crunch","bite","brutal-swing","hone-claws","nasty-plot","iron-tail","iron-head","metal-claw"],
+  },
+  {
+    id: "munchlax", name: "Munchlax", types: ["Normal"], baseStats: s(135, 85, 40, 40, 85, 5),
+    description: "Big Eater Pokémon",
+    learnset: ["self-destruct","giga-impact","last-resort","double-edge","mega-kick","rock-climb","take-down","body-slam","mega-punch","strength","chip-away","facade","headbutt","retaliate","secret-power","covet","flail","frustration","return","pay-day","tackle","hyper-voice","uproar","tera-blast","hidden-power","round","snore","confide","defense-curl","double-team","protect","screech","work-up","fire-punch","fire-blast","flamethrower","incinerate","sunny-day","hydro-pump","surf","water-pulse","chilling-water","whirlpool","rain-dance","thunder-punch","thunder","thunderbolt","shock-wave","seed-bomb","trailblaze","solar-beam","ice-punch","blizzard","ice-beam","icy-wind","focus-punch","superpower","brick-break","power-up-punch","rock-smash","gunk-shot","belch","toxic","fissure","earthquake","high-horsepower","dig","stomping-tantrum","bulldoze","mud-slap","zen-headbutt","psychic","amnesia","rest","rock-slide","rock-tomb","rollout","sandstorm","lick","shadow-ball","crunch","bite","pursuit","charm"],
+  },
+  {
+    id: "riolu", name: "Riolu", types: ["Fighting"], baseStats: s(40, 70, 40, 35, 40, 60),
+    description: "Emanation Pokémon",
+    learnset: ["mega-kick","take-down","mega-punch","strength","facade","headbutt","retaliate","secret-power","frustration","return","quick-attack","feint","tera-blast","hidden-power","round","swift","snore","confide","double-team","howl","protect","screech","swords-dance","work-up","blaze-kick","sunny-day","rain-dance","thunder-punch","trailblaze","ice-punch","focus-punch","high-jump-kick","close-combat","cross-chop","sky-uppercut","brick-break","drain-punch","low-sweep","upper-hand","circle-throw","force-palm","revenge","reversal","low-kick","power-up-punch","rock-smash","focus-blast","aura-sphere","final-gambit","vacuum-wave","bulk-up","detect","poison-jab","toxic","earthquake","dig","bulldoze","mud-slap","aerial-ace","zen-headbutt","agility","rest","fury-cutter","rock-slide","rock-tomb","shadow-claw","dual-chop","crunch","bite","payback","nasty-plot","iron-tail","meteor-mash","metal-claw","bullet-punch","iron-defense"],
+  },
+  {
+    id: "lucario", name: "Lucario", types: ["Fighting","Steel"], baseStats: s(70, 110, 70, 115, 70, 90),
+    description: "Aura Pokémon",
+    learnset: ["giga-impact","mega-kick","rock-climb","take-down","body-slam","extreme-speed","mega-punch","strength","facade","headbutt","retaliate","secret-power","frustration","return","quick-attack","feint","hyper-beam","tera-blast","hidden-power","round","swift","snore","terrain-pulse","confide","double-team","howl","protect","scary-face","screech","swords-dance","work-up","blaze-kick","sunny-day","water-pulse","rain-dance","thunder-punch","trailblaze","ice-punch","focus-punch","high-jump-kick","close-combat","cross-chop","brick-break","drain-punch","low-sweep","upper-hand","circle-throw","force-palm","revenge","reversal","low-kick","mach-punch","power-up-punch","rock-smash","focus-blast","aura-sphere","final-gambit","vacuum-wave","bulk-up","detect","poison-jab","toxic","earthquake","dig","bone-rush","bulldoze","mud-slap","aerial-ace","zen-headbutt","psychic","agility","calm-mind","heal-pulse","rest","fury-cutter","stone-edge","rock-slide","rock-tomb","shadow-claw","shadow-ball","dual-chop","dragon-pulse","crunch","bite","payback","dark-pulse","hone-claws","nasty-plot","iron-tail","meteor-mash","metal-claw","bullet-punch","steel-beam","flash-cannon","iron-defense","metal-sound"],
+  },
+  {
+    id: "hippopotas", name: "Hippopotas", types: ["Ground"], baseStats: s(68, 72, 78, 38, 42, 32),
+    description: "Hippo Pokémon",
+    learnset: ["double-edge","take-down","body-slam","strength","facade","headbutt","secret-power","frustration","return","tackle","tera-blast","hidden-power","round","snore","weather-ball","confide","double-team","protect","slack-off","yawn","fire-fang","sunny-day","muddy-water","water-pulse","thunder-fang","ice-fang","superpower","body-press","revenge","rock-smash","toxic","fissure","earthquake","high-horsepower","dig","stomping-tantrum","bulldoze","sand-tomb","earth-power","scorching-sands","mud-bomb","mud-shot","mud-slap","sand-attack","amnesia","rest","stone-edge","rock-slide","rock-tomb","sandstorm","crunch","bite","iron-tail"],
+  },
+  {
+    id: "hippowdon", name: "Hippowdon", types: ["Ground"], baseStats: s(108, 112, 118, 68, 72, 47),
+    description: "Heavyweight Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","body-slam","strength","facade","headbutt","secret-power","frustration","return","tackle","hyper-beam","hyper-voice","tera-blast","hidden-power","round","snore","weather-ball","confide","double-team","protect","slack-off","yawn","fire-fang","sunny-day","muddy-water","water-pulse","thunder-fang","ice-fang","superpower","body-press","revenge","rock-smash","toxic","fissure","earthquake","high-horsepower","dig","stomping-tantrum","bulldoze","sand-tomb","earth-power","scorching-sands","mud-bomb","mud-shot","mud-slap","sand-attack","amnesia","rest","stone-edge","rock-slide","rock-tomb","sandstorm","crunch","bite","iron-tail","iron-head","hard-press","heavy-slam"],
+  },
+  {
+    id: "skorupi", name: "Skorupi", types: ["Poison","Bug"], baseStats: s(40, 50, 90, 30, 55, 65),
+    description: "Scorpion Pokémon",
+    learnset: ["strength","facade","headbutt","secret-power","slash","frustration","return","cut","false-swipe","hidden-power","round","snore","confide","double-team","flash","leer","protect","scary-face","screech","swords-dance","sunny-day","aqua-tail","rain-dance","brick-break","rock-smash","poison-jab","cross-poison","poison-fang","poison-tail","poison-sting","sludge-bomb","venoshock","toxic","dig","mud-slap","sand-attack","aerial-ace","agility","rest","x-scissor","pin-missile","skitter-smack","bug-bite","fell-stinger","twineedle","fury-cutter","bug-buzz","struggle-bug","infestation","rock-tomb","shadow-ball","confuse-ray","crunch","night-slash","knock-off","assurance","bite","feint-attack","thief","payback","pursuit","dark-pulse","hone-claws","iron-tail"],
+  },
+  {
+    id: "drapion", name: "Drapion", types: ["Poison","Dark"], baseStats: s(70, 90, 110, 60, 75, 95),
+    description: "Ogre Scorpion Pokémon",
+    learnset: ["giga-impact","rock-climb","strength","facade","headbutt","retaliate","secret-power","frustration","return","cut","false-swipe","hyper-beam","hidden-power","round","snore","confide","double-team","flash","leer","protect","scary-face","screech","swords-dance","fire-fang","sunny-day","aqua-tail","rain-dance","thunder-fang","ice-fang","brick-break","rock-smash","poison-jab","cross-poison","poison-fang","poison-sting","sludge-bomb","venoshock","toxic","earthquake","dig","stomping-tantrum","bulldoze","sand-tomb","mud-slap","aerial-ace","agility","rest","leech-life","x-scissor","pin-missile","skitter-smack","bug-bite","fell-stinger","fury-cutter","bug-buzz","struggle-bug","infestation","rock-slide","rock-tomb","shadow-ball","crunch","throat-chop","lash-out","night-slash","knock-off","assurance","bite","brutal-swing","thief","payback","pursuit","dark-pulse","snarl","hone-claws","iron-tail","iron-defense"],
+  },
+  {
+    id: "croagunk", name: "Croagunk", types: ["Poison","Fighting"], baseStats: s(48, 61, 40, 61, 40, 50),
+    description: "Toxic Mouth Pokémon",
+    learnset: ["mega-kick","rock-climb","super-fang","take-down","mega-punch","strength","facade","headbutt","retaliate","secret-power","smelling-salts","frustration","return","fake-out","feint","tera-blast","hidden-power","round","snore","confide","double-team","protect","scary-face","screech","work-up","sunny-day","chilling-water","rain-dance","thunder-punch","ice-punch","icy-wind","focus-punch","close-combat","cross-chop","dynamic-punch","brick-break","drain-punch","wake-up-slap","low-sweep","upper-hand","revenge","reversal","low-kick","power-up-punch","rock-smash","focus-blast","vacuum-wave","bulk-up","gunk-shot","poison-jab","poison-sting","belch","sludge-wave","sludge-bomb","venoshock","acid-spray","toxic","earthquake","dig","bulldoze","earth-power","mud-bomb","mud-shot","mud-slap","bounce","aerial-ace","meditate","rest","x-scissor","fury-cutter","rock-slide","rock-tomb","shadow-claw","astonish","shadow-ball","dual-chop","foul-play","lash-out","sucker-punch","knock-off","assurance","feint-attack","thief","payback","pursuit","dark-pulse","nasty-plot","bullet-punch"],
+  },
+  {
+    id: "toxicroak", name: "Toxicroak", types: ["Poison","Fighting"], baseStats: s(83, 106, 65, 86, 65, 85),
+    description: "Toxic Mouth Pokémon",
+    learnset: ["giga-impact","mega-kick","rock-climb","super-fang","take-down","mega-punch","strength","facade","headbutt","retaliate","secret-power","frustration","return","cut","fake-out","feint","hyper-beam","tera-blast","hidden-power","round","snore","confide","double-team","protect","scary-face","screech","swords-dance","work-up","sunny-day","chilling-water","rain-dance","thunder-punch","ice-punch","icy-wind","focus-punch","close-combat","cross-chop","dynamic-punch","brick-break","drain-punch","low-sweep","upper-hand","revenge","reversal","low-kick","power-up-punch","rock-smash","focus-blast","vacuum-wave","bulk-up","gunk-shot","poison-jab","cross-poison","poison-sting","belch","sludge-wave","sludge-bomb","venoshock","acid-spray","corrosive-gas","toxic","earthquake","dig","bulldoze","earth-power","mud-bomb","mud-shot","mud-slap","bounce","aerial-ace","rest","x-scissor","fury-cutter","stone-edge","rock-slide","rock-tomb","shadow-claw","astonish","shadow-ball","dual-chop","foul-play","throat-chop","lash-out","sucker-punch","knock-off","assurance","feint-attack","thief","payback","pursuit","dark-pulse","nasty-plot","bullet-punch"],
+  },
+  {
+    id: "carnivine", name: "Carnivine", types: ["Grass"], baseStats: s(74, 100, 72, 90, 72, 46),
+    description: "Bug Catcher Pokémon",
+    learnset: ["giga-impact","slam","facade","secret-power","frustration","return","cut","bind","hyper-beam","hidden-power","round","wring-out","snore","confide","double-team","flash","growth","protect","sweet-scent","swords-dance","sunny-day","power-whip","seed-bomb","bullet-seed","razor-leaf","vine-whip","solar-beam","energy-ball","giga-drain","leaf-tornado","grass-knot","magical-leaf","absorb","grass-whistle","sleep-powder","stun-spore","synthesis","sludge-bomb","acid-spray","toxic","mud-slap","rest","leech-life","bug-bite","fury-cutter","infestation","crunch","throat-chop","knock-off","bite","feint-attack","thief","payback"],
+  },
+  {
+    id: "finneon", name: "Finneon", types: ["Water"], baseStats: s(49, 49, 56, 49, 61, 66),
+    description: "Wing Fish Pokémon",
+    learnset: ["take-down","facade","secret-power","flail","frustration","return","pound","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","protect","splash","tickle","aqua-tail","dive","waterfall","flip-turn","hydro-pump","surf","scald","brine","water-pulse","chilling-water","bubble","water-gun","whirlpool","rain-dance","blizzard","ice-beam","aurora-beam","icy-wind","hail","toxic","bounce","acrobatics","air-slash","air-cutter","gust","roost","psybeam","agility","rest","u-turn","signal-beam","silver-wind","ominous-wind","confuse-ray","twister","thief","payback","alluring-voice","dazzling-gleam","baby-doll-eyes","charm","sweet-kiss"],
+  },
+  {
+    id: "lumineon", name: "Lumineon", types: ["Water"], baseStats: s(69, 69, 76, 69, 86, 91),
+    description: "Neon Pokémon",
+    learnset: ["giga-impact","take-down","facade","secret-power","flail","frustration","return","pound","hyper-beam","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","protect","aqua-tail","dive","waterfall","flip-turn","hydro-pump","surf","scald","brine","water-pulse","chilling-water","bubble","water-gun","whirlpool","rain-dance","blizzard","ice-beam","icy-wind","hail","toxic","bounce","aerial-ace","acrobatics","air-slash","air-cutter","gust","roost","psybeam","agility","rest","u-turn","signal-beam","silver-wind","ominous-wind","confuse-ray","twister","thief","payback","alluring-voice","dazzling-gleam","baby-doll-eyes","charm"],
+  },
+  {
+    id: "mantyke", name: "Mantyke", types: ["Water","Flying"], baseStats: s(45, 20, 50, 60, 120, 50),
+    description: "Kite Pokémon",
+    learnset: ["double-edge","take-down","slam","facade","headbutt","secret-power","frustration","return","tackle","hidden-power","round","swift","snore","confide","double-team","protect","splash","supersonic","dive","waterfall","hydro-pump","surf","scald","bubble-beam","water-pulse","bubble","water-gun","whirlpool","rain-dance","blizzard","ice-beam","icy-wind","hail","toxic","earthquake","bulldoze","mud-slap","bounce","aerial-ace","wing-attack","acrobatics","air-slash","air-cutter","roost","agility","amnesia","rest","signal-beam","rock-slide","confuse-ray","twister"],
+  },
+  {
+    id: "snover", name: "Snover", types: ["Grass","Ice"], baseStats: s(60, 62, 50, 62, 60, 40),
+    description: "Frost Tree Pokémon",
+    learnset: ["skull-bash","double-edge","take-down","body-slam","mega-punch","facade","headbutt","secret-power","stomp","frustration","return","tera-blast","hidden-power","round","snore","weather-ball","confide","double-team","flash","growth","leer","protect","swords-dance","water-pulse","chilling-water","rain-dance","wood-hammer","seed-bomb","bullet-seed","grassy-glide","razor-leaf","trailblaze","leafage","leaf-storm","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","grass-whistle","synthesis","icicle-crash","ice-spinner","ice-punch","icicle-spear","avalanche","ice-shard","sheer-cold","blizzard","ice-beam","frost-breath","icy-wind","powder-snow","hail","toxic","mud-slap","light-screen","rest","shadow-ball","iron-tail"],
+  },
+  {
+    id: "abomasnow", name: "Abomasnow", types: ["Grass","Ice"], baseStats: s(90, 92, 75, 92, 85, 60),
+    description: "Frost Tree Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","rock-climb","take-down","body-slam","mega-punch","strength","facade","headbutt","secret-power","frustration","return","hyper-beam","tera-blast","hidden-power","round","snore","weather-ball","confide","double-team","flash","growth","leer","protect","scary-face","swords-dance","water-pulse","chilling-water","rain-dance","wood-hammer","seed-bomb","bullet-seed","grassy-glide","razor-leaf","trailblaze","leafage","leaf-storm","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","grass-whistle","synthesis","ice-hammer","icicle-crash","ice-spinner","ice-punch","icicle-spear","avalanche","ice-shard","sheer-cold","blizzard","ice-beam","frost-breath","icy-wind","powder-snow","hail","focus-punch","body-press","brick-break","low-kick","rock-smash","focus-blast","toxic","earthquake","stomping-tantrum","bulldoze","earth-power","mud-slap","light-screen","rest","rock-slide","rock-tomb","shadow-ball","outrage","iron-tail","hard-press"],
+  },
+  {
+    id: "weavile", name: "Weavile", types: ["Dark","Ice"], baseStats: s(70, 120, 65, 45, 85, 125),
+    description: "Sharp Claw Pokémon",
+    learnset: ["giga-impact","mega-kick","take-down","mega-punch","strength","double-hit","facade","headbutt","retaliate","secret-power","slash","frustration","return","fury-swipes","cut","fake-out","false-swipe","quick-attack","scratch","feint","hyper-beam","tera-blast","hidden-power","round","swift","snore","confide","double-team","leer","protect","scary-face","screech","swords-dance","sunny-day","surf","water-pulse","chilling-water","whirlpool","rain-dance","trailblaze","icicle-crash","ice-spinner","ice-punch","icicle-spear","avalanche","triple-axel","ice-shard","blizzard","ice-beam","icy-wind","hail","focus-punch","brick-break","low-sweep","upper-hand","revenge","reversal","low-kick","power-up-punch","rock-smash","focus-blast","poison-jab","toxic","dig","mud-slap","aerial-ace","psycho-cut","dream-eater","agility","calm-mind","reflect","rest","x-scissor","fury-cutter","shadow-claw","shadow-ball","foul-play","throat-chop","lash-out","night-slash","knock-off","assurance","bite","feint-attack","punishment","thief","payback","beat-up","dark-pulse","snarl","fake-tears","hone-claws","nasty-plot","iron-tail","metal-claw"],
+  },
+  {
+    id: "magnezone", name: "Magnezone", types: ["Electric","Steel"], baseStats: s(70, 70, 115, 130, 90, 60),
+    description: "Magnet Area Pokémon",
+    learnset: ["explosion","self-destruct","giga-impact","double-edge","take-down","body-slam","facade","secret-power","frustration","return","tackle","hyper-beam","tera-blast","tri-attack","hidden-power","round","swift","snore","sonic-boom","confide","double-team","flash","protect","screech","supersonic","sunny-day","rain-dance","supercell-slam","wild-charge","spark","zap-cannon","thunder","thunderbolt","discharge","rising-voltage","volt-switch","electro-ball","shock-wave","electroweb","charge-beam","thunder-shock","charge","eerie-impulse","thunder-wave","body-press","toxic","barrier","light-screen","reflect","rest","signal-beam","rollout","sandstorm","confuse-ray","steel-roller","iron-head","gyro-ball","hard-press","heavy-slam","magnet-bomb","steel-beam","flash-cannon","mirror-shot","iron-defense","metal-sound"],
+  },
+  {
+    id: "lickilicky", name: "Lickilicky", types: ["Normal"], baseStats: s(110, 85, 95, 80, 95, 50),
+    description: "Licking Pokémon",
+    learnset: ["explosion","self-destruct","giga-impact","double-edge","mega-kick","rock-climb","body-slam","mega-punch","slam","strength","chip-away","facade","headbutt","retaliate","secret-power","stomp","frustration","return","cut","tackle","bind","wrap","hyper-beam","hidden-power","round","wring-out","snore","terrain-pulse","confide","defense-curl","double-team","protect","screech","supersonic","swords-dance","work-up","fire-punch","fire-blast","flamethrower","incinerate","sunny-day","aqua-tail","hydro-pump","muddy-water","surf","water-pulse","whirlpool","rain-dance","thunder-punch","thunder","thunderbolt","shock-wave","power-whip","solar-beam","ice-punch","ice-ball","blizzard","ice-beam","icy-wind","focus-punch","body-press","brick-break","power-up-punch","rock-smash","focus-blast","toxic","earthquake","dig","stomping-tantrum","bulldoze","mud-slap","zen-headbutt","dream-eater","amnesia","rest","rock-slide","rock-tomb","rollout","sandstorm","lick","shadow-ball","dragon-tail","knock-off","brutal-swing","thief","steel-roller","iron-tail","gyro-ball"],
+  },
+  {
+    id: "rhyperior", name: "Rhyperior", types: ["Ground","Rock"], baseStats: s(115, 140, 130, 55, 55, 40),
+    description: "Drill Pokémon",
+    learnset: ["giga-impact","horn-drill","double-edge","mega-kick","rock-climb","take-down","body-slam","mega-punch","strength","chip-away","facade","headbutt","secret-power","horn-attack","stomp","frustration","return","cut","fury-attack","pay-day","tackle","hyper-beam","uproar","tera-blast","hidden-power","round","snore","confide","double-team","protect","scary-face","swords-dance","tail-whip","fire-punch","temper-flare","fire-fang","heat-crash","fire-blast","flamethrower","incinerate","sunny-day","aqua-tail","hydro-pump","surf","whirlpool","rain-dance","supercell-slam","thunder-punch","thunder-fang","thunder","thunderbolt","shock-wave","ice-punch","ice-fang","avalanche","blizzard","ice-beam","icy-wind","focus-punch","superpower","hammer-arm","body-press","brick-break","reversal","power-up-punch","rock-smash","focus-blast","poison-jab","toxic","earthquake","high-horsepower","dig","drill-run","stomping-tantrum","bulldoze","earth-power","scorching-sands","mud-shot","mud-slap","rest","megahorn","fury-cutter","rock-wrecker","stone-edge","rock-blast","rock-slide","rock-tomb","smack-down","rollout","meteor-beam","ancient-power","rock-polish","sandstorm","shadow-claw","outrage","dragon-rush","breaking-swipe","dragon-tail","dragon-pulse","crunch","brutal-swing","thief","payback","iron-tail","iron-head","smart-strike","heavy-slam","metal-claw","flash-cannon","iron-defense"],
+  },
+  {
+    id: "tangrowth", name: "Tangrowth", types: ["Grass"], baseStats: s(100, 100, 125, 110, 50, 50),
+    description: "Vine Pokémon",
+    learnset: ["giga-impact","body-slam","slam","strength","double-hit","facade","headbutt","secret-power","frustration","return","cut","bind","constrict","hyper-beam","hidden-power","round","wring-out","snore","confide","double-team","flash","growth","protect","swords-dance","tickle","sunny-day","shock-wave","solar-blade","power-whip","seed-bomb","bullet-seed","grassy-glide","vine-whip","leaf-storm","solar-beam","energy-ball","giga-drain","grass-knot","mega-drain","absorb","sleep-powder","stun-spore","synthesis","brick-break","rock-smash","focus-blast","poison-jab","sludge-bomb","acid-spray","poison-powder","toxic","earthquake","stomping-tantrum","bulldoze","mud-slap","aerial-ace","amnesia","reflect","rest","infestation","rock-slide","rock-tomb","ancient-power","knock-off","brutal-swing","thief","payback"],
+  },
+  {
+    id: "electivire", name: "Electivire", types: ["Electric"], baseStats: s(75, 123, 67, 95, 85, 95),
+    description: "Thunderbolt Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","rock-climb","take-down","body-slam","mega-punch","strength","facade","headbutt","secret-power","covet","frustration","return","quick-attack","hyper-beam","uproar","tera-blast","hidden-power","round","swift","snore","weather-ball","confide","double-team","flash","leer","protect","screech","fire-punch","flamethrower","rain-dance","supercell-slam","wild-charge","thunder-punch","spark","thunder","thunderbolt","discharge","rising-voltage","volt-switch","electro-ball","shock-wave","electroweb","charge-beam","thunder-shock","charge","eerie-impulse","thunder-wave","trailblaze","ice-punch","focus-punch","brick-break","low-sweep","low-kick","power-up-punch","rock-smash","focus-blast","bulk-up","toxic","earthquake","dig","stomping-tantrum","bulldoze","mud-slap","psychic","light-screen","reflect","rest","signal-beam","rock-slide","rock-tomb","dual-chop","darkest-lariat","knock-off","thief","iron-tail","metal-sound"],
+  },
+  {
+    id: "magmortar", name: "Magmortar", types: ["Fire"], baseStats: s(75, 95, 67, 125, 95, 83),
+    description: "Blast Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","rock-climb","take-down","body-slam","mega-punch","strength","facade","headbutt","secret-power","covet","frustration","return","tackle","hyper-beam","hyper-voice","uproar","tera-blast","hidden-power","round","snore","weather-ball","confide","double-team","leer","protect","scary-face","screech","smokescreen","flare-blitz","fire-punch","temper-flare","flame-wheel","heat-crash","flame-charge","overheat","fire-blast","heat-wave","flamethrower","lava-plume","mystical-fire","burning-jealousy","flame-burst","incinerate","ember","fire-spin","sunny-day","will-o-wisp","thunder-punch","thunderbolt","solar-beam","focus-punch","brick-break","low-sweep","low-kick","power-up-punch","rock-smash","focus-blast","poison-jab","clear-smog","acid-spray","smog","poison-gas","toxic","earthquake","stomping-tantrum","bulldoze","scorching-sands","mud-slap","psychic","rest","rock-slide","rock-tomb","confuse-ray","dual-chop","knock-off","feint-attack","thief","iron-tail"],
+  },
+  {
+    id: "togekiss", name: "Togekiss", types: ["Fairy","Flying"], baseStats: s(85, 50, 95, 120, 115, 80),
+    description: "Jubilee Pokémon",
+    learnset: ["giga-impact","last-resort","double-edge","mega-kick","body-slam","extreme-speed","mega-punch","facade","headbutt","retaliate","secret-power","covet","frustration","return","pound","tackle","hyper-beam","hyper-voice","uproar","tri-attack","hidden-power","round","swift","snore","echoed-voice","confide","double-team","flash","growl","protect","wish","work-up","yawn","fire-blast","heat-wave","flamethrower","mystical-fire","incinerate","sunny-day","water-pulse","rain-dance","shock-wave","thunder-wave","solar-beam","grass-knot","magical-leaf","focus-punch","brick-break","drain-punch","rock-smash","aura-sphere","toxic","mud-slap","sky-attack","fly","dual-wingbeat","aerial-ace","pluck","air-slash","air-cutter","roost","zen-headbutt","future-sight","dream-eater","psychic","extrasensory","psyshock","stored-power","amnesia","calm-mind","light-screen","reflect","rest","signal-beam","silver-wind","rollout","ancient-power","shadow-ball","ominous-wind","twister","nasty-plot","smart-strike","steel-wing","play-rough","moonblast","dazzling-gleam","draining-kiss","fairy-wind","baby-doll-eyes","charm","sweet-kiss"],
+  },
+  {
+    id: "yanmega", name: "Yanmega", types: ["Bug","Flying"], baseStats: s(86, 76, 86, 116, 56, 95),
+    description: "Ogre Darner Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","facade","headbutt","secret-power","slash","frustration","return","quick-attack","tackle","feint","hyper-beam","uproar","tera-blast","hidden-power","round","swift","snore","sonic-boom","confide","double-team","flash","protect","scary-face","screech","supersonic","swords-dance","sunny-day","solar-beam","giga-drain","reversal","detect","toxic","mud-slap","dual-wingbeat","aerial-ace","wing-attack","air-slash","air-cutter","gust","roost","dream-eater","psychic","psychic-noise","hypnosis","rest","leech-life","lunge","skitter-smack","u-turn","bug-bite","pounce","bug-buzz","signal-beam","silver-wind","struggle-bug","string-shot","ancient-power","shadow-ball","ominous-wind","crunch","night-slash","thief","pursuit","steel-wing"],
+  },
+  {
+    id: "leafeon", name: "Leafeon", types: ["Grass"], baseStats: s(65, 110, 130, 60, 65, 95),
+    description: "Verdant Pokémon",
+    learnset: ["giga-impact","last-resort","skull-bash","double-edge","take-down","body-slam","strength","facade","headbutt","retaliate","secret-power","covet","flail","frustration","return","pay-day","quick-attack","tackle","hyper-beam","hyper-voice","tera-blast","hidden-power","round","swift","snore","weather-ball","echoed-voice","confide","double-team","flash","growl","protect","swords-dance","tail-whip","tickle","wish","work-up","yawn","sunny-day","rain-dance","solar-blade","leaf-blade","seed-bomb","bullet-seed","grassy-glide","razor-leaf","trailblaze","leafage","leaf-storm","petal-dance","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","grass-whistle","synthesis","rock-smash","detect","toxic","dig","mud-shot","mud-slap","sand-attack","aerial-ace","stored-power","calm-mind","rest","x-scissor","fury-cutter","shadow-ball","knock-off","bite","fake-tears","iron-tail","alluring-voice","disarming-voice","baby-doll-eyes","charm"],
+  },
+  {
+    id: "glaceon", name: "Glaceon", types: ["Ice"], baseStats: s(65, 60, 110, 130, 95, 65),
+    description: "Fresh Snow Pokémon",
+    learnset: ["giga-impact","last-resort","skull-bash","double-edge","take-down","body-slam","strength","facade","headbutt","retaliate","secret-power","covet","flail","frustration","return","pay-day","quick-attack","tackle","hyper-beam","hyper-voice","tera-blast","hidden-power","round","swift","snore","weather-ball","echoed-voice","confide","double-team","growl","protect","tail-whip","tickle","wish","work-up","yawn","sunny-day","aqua-tail","water-pulse","chilling-water","rain-dance","trailblaze","icicle-spear","ice-fang","avalanche","triple-axel","ice-shard","sheer-cold","blizzard","ice-beam","freeze-dry","frost-breath","icy-wind","powder-snow","hail","rock-smash","detect","toxic","dig","mud-shot","mud-slap","sand-attack","stored-power","barrier","calm-mind","rest","signal-beam","shadow-ball","bite","fake-tears","iron-tail","alluring-voice","disarming-voice","baby-doll-eyes","charm"],
+  },
+  {
+    id: "gliscor", name: "Gliscor", types: ["Ground","Flying"], baseStats: s(75, 95, 125, 45, 75, 95),
+    description: "Fang Scorpion Pokémon",
+    learnset: ["giga-impact","guillotine","double-edge","take-down","strength","facade","headbutt","secret-power","slash","frustration","return","cut","false-swipe","quick-attack","feint","hyper-beam","tera-blast","hidden-power","round","swift","snore","confide","double-team","harden","protect","scary-face","screech","swords-dance","fire-fang","sunny-day","crabhammer","aqua-tail","rain-dance","thunder-fang","power-whip","ice-fang","sky-uppercut","brick-break","rock-smash","gunk-shot","poison-jab","cross-poison","poison-tail","poison-sting","sludge-bomb","venoshock","toxic","earthquake","high-horsepower","dig","bulldoze","sand-tomb","earth-power","mud-bomb","mud-shot","mud-slap","sand-attack","sky-attack","dual-wingbeat","aerial-ace","acrobatics","roost","psychic-fangs","agility","rest","lunge","x-scissor","pin-missile","skitter-smack","u-turn","bug-bite","fury-cutter","struggle-bug","stone-edge","rock-slide","rock-tomb","rock-polish","sandstorm","scale-shot","breaking-swipe","crunch","throat-chop","night-slash","knock-off","assurance","brutal-swing","feint-attack","thief","payback","dark-pulse","hone-claws","iron-tail","steel-wing","metal-claw"],
+  },
+  {
+    id: "mamoswine", name: "Mamoswine", types: ["Ice","Ground"], baseStats: s(110, 130, 80, 70, 60, 80),
+    description: "Twin Tusk Pokémon",
+    learnset: ["giga-impact","double-edge","thrash","rock-climb","take-down","body-slam","strength","double-hit","facade","headbutt","secret-power","flail","frustration","return","fury-attack","tackle","hyper-beam","tera-blast","hidden-power","round","snore","confide","double-team","protect","scary-face","rain-dance","trailblaze","icicle-crash","icicle-spear","ice-fang","avalanche","ice-shard","blizzard","ice-beam","freeze-dry","icy-wind","powder-snow","hail","superpower","body-press","reversal","rock-smash","toxic","fissure","earthquake","high-horsepower","dig","stomping-tantrum","bulldoze","sand-tomb","earth-power","mud-bomb","mud-shot","mud-slap","peck","amnesia","light-screen","reflect","rest","fury-cutter","stone-edge","rock-blast","rock-slide","rock-tomb","smack-down","ancient-power","sandstorm","throat-chop","knock-off","bite","iron-head","hard-press","heavy-slam","baby-doll-eyes","charm"],
+  },
+  {
+    id: "porygon-z", name: "Porygon-Z", types: ["Normal"], baseStats: s(85, 80, 70, 135, 75, 90),
+    description: "Virtual Pokémon",
+    learnset: ["self-destruct","giga-impact","last-resort","skull-bash","double-edge","take-down","facade","headbutt","secret-power","frustration","return","tackle","hyper-beam","uproar","tera-blast","tri-attack","hidden-power","round","swift","snore","confide","defense-curl","double-team","flash","protect","recover","sunny-day","rain-dance","spark","zap-cannon","thunder","thunderbolt","discharge","volt-switch","shock-wave","electroweb","charge-beam","thunder-shock","charge","eerie-impulse","thunder-wave","solar-beam","blizzard","ice-beam","icy-wind","toxic","aerial-ace","zen-headbutt","dream-eater","psychic","psyshock","psybeam","agility","reflect","rest","signal-beam","shadow-ball","ominous-wind","confuse-ray","foul-play","thief","dark-pulse","nasty-plot","iron-tail","magnet-bomb","flash-cannon","metal-sound"],
+  },
+  {
+    id: "gallade", name: "Gallade", types: ["Psychic","Fighting"], baseStats: s(68, 125, 65, 65, 115, 80),
+    description: "Blade Pokémon",
+    learnset: ["giga-impact","mega-kick","take-down","body-slam","mega-punch","strength","facade","headbutt","retaliate","secret-power","slash","frustration","return","comet-punch","cut","false-swipe","feint","hyper-beam","hyper-voice","razor-wind","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","double-team","flash","growl","leer","protect","swords-dance","work-up","fire-punch","mystical-fire","sunny-day","will-o-wisp","aqua-cutter","rain-dance","thunder-punch","thunderbolt","shock-wave","charge-beam","thunder-wave","solar-blade","leaf-blade","energy-ball","grass-knot","magical-leaf","ice-punch","triple-axel","ice-beam","icy-wind","focus-punch","close-combat","sacred-sword","brick-break","drain-punch","low-sweep","upper-hand","revenge","reversal","low-kick","power-up-punch","rock-smash","focus-blast","aura-sphere","vacuum-wave","bulk-up","poison-jab","toxic","earthquake","bulldoze","mud-slap","aerial-ace","air-slash","zen-headbutt","psycho-cut","future-sight","dream-eater","psychic","expanding-force","psyshock","psybeam","confusion","stored-power","agility","calm-mind","heal-pulse","hypnosis","light-screen","reflect","rest","x-scissor","fury-cutter","signal-beam","stone-edge","rock-slide","rock-tomb","shadow-claw","shadow-sneak","shadow-ball","hex","night-shade","confuse-ray","dual-chop","throat-chop","night-slash","knock-off","thief","memento","alluring-voice","dazzling-gleam","draining-kiss","disarming-voice","charm"],
+  },
+  {
+    id: "probopass", name: "Probopass", types: ["Rock","Steel"], baseStats: s(60, 55, 145, 75, 150, 40),
+    description: "Compass Pokémon",
+    learnset: ["explosion","giga-impact","double-edge","take-down","body-slam","strength","facade","headbutt","secret-power","frustration","return","tackle","hyper-beam","tera-blast","tri-attack","hidden-power","round","snore","confide","double-team","harden","protect","fire-punch","sunny-day","supercell-slam","thunder-punch","spark","zap-cannon","thunder","thunderbolt","discharge","volt-switch","shock-wave","thunder-wave","ice-punch","body-press","rock-smash","toxic","earthquake","high-horsepower","stomping-tantrum","bulldoze","sand-tomb","earth-power","mud-slap","rest","stone-edge","rock-blast","rock-slide","rock-tomb","rock-throw","smack-down","rollout","meteor-beam","power-gem","ancient-power","rock-polish","sandstorm","iron-head","hard-press","heavy-slam","magnet-bomb","steel-beam","flash-cannon","iron-defense","metal-sound","dazzling-gleam"],
+  },
+  {
+    id: "dusknoir", name: "Dusknoir", types: ["Ghost"], baseStats: s(45, 100, 135, 65, 135, 45),
+    description: "Gripper Pokémon",
+    learnset: ["giga-impact","mega-kick","body-slam","mega-punch","strength","facade","headbutt","secret-power","frustration","return","bind","hyper-beam","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","leer","protect","fire-punch","sunny-day","will-o-wisp","rain-dance","thunder-punch","charge-beam","absorb","ice-punch","blizzard","ice-beam","icy-wind","focus-punch","brick-break","revenge","power-up-punch","rock-smash","focus-blast","toxic","earthquake","bulldoze","mud-slap","future-sight","dream-eater","psychic","calm-mind","rest","leech-life","skitter-smack","infestation","rock-slide","rock-tomb","poltergeist","phantom-force","shadow-punch","shadow-sneak","astonish","shadow-ball","hex","ominous-wind","night-shade","confuse-ray","darkest-lariat","sucker-punch","thief","payback","pursuit","dark-pulse","hard-press"],
+  },
+  {
+    id: "froslass", name: "Froslass", types: ["Ice","Ghost"], baseStats: s(70, 80, 70, 80, 70, 110),
+    description: "Snow Land Pokémon",
+    learnset: ["giga-impact","take-down","body-slam","facade","headbutt","secret-power","frustration","return","hyper-beam","tera-blast","hidden-power","round","snore","weather-ball","confide","double-team","flash","leer","protect","scary-face","will-o-wisp","water-pulse","chilling-water","rain-dance","thunder","thunderbolt","shock-wave","thunder-wave","trailblaze","petal-dance","icicle-crash","ice-spinner","ice-punch","icicle-spear","ice-fang","avalanche","triple-axel","ice-shard","sheer-cold","blizzard","ice-beam","frost-breath","icy-wind","powder-snow","hail","wake-up-slap","toxic","mud-slap","dream-eater","psychic","light-screen","reflect","rest","signal-beam","rollout","poltergeist","phantom-force","astonish","shadow-ball","hex","ominous-wind","night-shade","confuse-ray","crunch","sucker-punch","bite","payback","fake-tears","nasty-plot","draining-kiss","charm"],
+  },
+  {
+    id: "rotom", name: "Rotom", types: ["Electric","Ghost"], baseStats: s(50, 50, 77, 95, 77, 91),
+    description: "Plasma Pokémon",
+    learnset: ["facade","secret-power","frustration","return","hyper-beam","hyper-voice","uproar","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","protect","sunny-day","will-o-wisp","rain-dance","thunder","thunderbolt","discharge","rising-voltage","volt-switch","parabolic-charge","electro-ball","shock-wave","electroweb","charge-beam","thunder-shock","charge","eerie-impulse","thunder-wave","toxic","mud-slap","dream-eater","psybeam","stored-power","agility","light-screen","reflect","rest","signal-beam","poltergeist","astonish","shadow-ball","hex","ominous-wind","night-shade","confuse-ray","foul-play","sucker-punch","thief","dark-pulse","nasty-plot","magnet-bomb"],
+  },
+  {
+    id: "uxie", name: "Uxie", types: ["Psychic"], baseStats: s(75, 75, 130, 75, 130, 95),
+    description: "Knowledge Pokémon",
+    learnset: ["giga-impact","double-hit","facade","headbutt","secret-power","flail","frustration","return","hyper-beam","tera-blast","tri-attack","hidden-power","round","swift","snore","confide","double-team","flash","protect","yawn","fire-punch","sunny-day","water-pulse","rain-dance","thunder-punch","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","solar-beam","energy-ball","giga-drain","grass-knot","ice-punch","drain-punch","power-up-punch","toxic","mud-slap","acrobatics","zen-headbutt","psycho-cut","future-sight","dream-eater","psychic","expanding-force","extrasensory","psyshock","psychic-noise","mystical-power","psybeam","confusion","stored-power","amnesia","calm-mind","hypnosis","light-screen","reflect","rest","u-turn","signal-beam","sandstorm","shadow-ball","confuse-ray","foul-play","knock-off","memento","nasty-plot","iron-tail","play-rough","dazzling-gleam","draining-kiss"],
+  },
+  {
+    id: "mesprit", name: "Mesprit", types: ["Psychic"], baseStats: s(80, 105, 105, 105, 105, 80),
+    description: "Emotion Pokémon",
+    learnset: ["giga-impact","double-edge","double-hit","facade","headbutt","secret-power","frustration","return","hyper-beam","tera-blast","tri-attack","hidden-power","round","swift","snore","confide","double-team","flash","protect","recover","fire-punch","sunny-day","water-pulse","rain-dance","thunder-punch","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","energy-ball","grass-knot","ice-punch","blizzard","ice-beam","drain-punch","power-up-punch","toxic","mud-slap","acrobatics","zen-headbutt","psycho-cut","future-sight","dream-eater","psychic","expanding-force","extrasensory","psyshock","psychic-noise","mystical-power","psybeam","confusion","stored-power","calm-mind","light-screen","reflect","rest","u-turn","signal-beam","sandstorm","shadow-ball","confuse-ray","knock-off","nasty-plot","iron-tail","play-rough","dazzling-gleam","draining-kiss","charm"],
+  },
+  {
+    id: "azelf", name: "Azelf", types: ["Psychic"], baseStats: s(75, 125, 70, 125, 70, 115),
+    description: "Willpower Pokémon",
+    learnset: ["explosion","self-destruct","giga-impact","last-resort","double-edge","double-hit","facade","headbutt","secret-power","frustration","return","hyper-beam","uproar","tera-blast","tri-attack","hidden-power","round","swift","snore","confide","double-team","flash","protect","fire-punch","fire-blast","flamethrower","incinerate","sunny-day","water-pulse","rain-dance","thunder-punch","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","energy-ball","grass-knot","ice-punch","drain-punch","power-up-punch","detect","toxic","mud-slap","acrobatics","zen-headbutt","psycho-cut","future-sight","dream-eater","psychic","expanding-force","extrasensory","psyshock","mystical-power","psybeam","confusion","stored-power","calm-mind","light-screen","reflect","rest","u-turn","signal-beam","sandstorm","shadow-ball","knock-off","assurance","payback","nasty-plot","iron-tail","play-rough","dazzling-gleam","draining-kiss"],
+  },
+  {
+    id: "dialga", name: "Dialga", types: ["Steel","Dragon"], baseStats: s(100, 120, 120, 150, 100, 90),
+    description: "Temporal Pokémon",
+    learnset: ["giga-impact","take-down","body-slam","strength","facade","headbutt","secret-power","slash","frustration","return","cut","hyper-beam","hyper-voice","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","double-team","flash","protect","scary-face","overheat","fire-blast","flamethrower","incinerate","sunny-day","rain-dance","thunder","thunderbolt","shock-wave","thunder-wave","blizzard","ice-beam","body-press","brick-break","rock-smash","focus-blast","aura-sphere","bulk-up","toxic","earthquake","stomping-tantrum","bulldoze","earth-power","mud-slap","aerial-ace","rest","fury-cutter","stone-edge","rock-slide","rock-tomb","power-gem","ancient-power","sandstorm","shadow-claw","outrage","dragon-claw","scale-shot","breaking-swipe","dragon-tail","roar-of-time","draco-meteor","dragon-pulse","dragon-breath","twister","hone-claws","iron-tail","iron-head","heavy-slam","metal-claw","steel-beam","flash-cannon","iron-defense","metal-sound"],
+  },
+  {
+    id: "palkia", name: "Palkia", types: ["Water","Dragon"], baseStats: s(90, 120, 100, 150, 120, 100),
+    description: "Spatial Pokémon",
+    learnset: ["giga-impact","take-down","body-slam","strength","facade","headbutt","secret-power","slash","frustration","return","cut","hyper-beam","hyper-voice","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","double-team","protect","scary-face","fire-blast","flamethrower","incinerate","sunny-day","aqua-tail","liquidation","dive","waterfall","hydro-pump","surf","brine","water-pulse","chilling-water","whirlpool","rain-dance","thunder","thunderbolt","shock-wave","thunder-wave","avalanche","blizzard","ice-beam","icy-wind","hail","focus-punch","body-press","brick-break","rock-smash","focus-blast","aura-sphere","bulk-up","toxic","earthquake","stomping-tantrum","bulldoze","earth-power","mud-slap","dual-wingbeat","aerial-ace","rest","fury-cutter","stone-edge","rock-slide","rock-tomb","power-gem","ancient-power","sandstorm","shadow-claw","outrage","dragon-claw","scale-shot","breaking-swipe","dragon-tail","draco-meteor","spacial-rend","dragon-pulse","dragon-breath","twister","hone-claws","heavy-slam"],
+  },
+  {
+    id: "heatran", name: "Heatran", types: ["Fire","Steel"], baseStats: s(91, 90, 106, 130, 106, 77),
+    description: "Lava Dome Pokémon",
+    learnset: ["explosion","self-destruct","giga-impact","rock-climb","take-down","body-slam","strength","facade","headbutt","secret-power","frustration","return","hyper-beam","uproar","tera-blast","hidden-power","round","snore","confide","double-team","leer","protect","scary-face","flare-blitz","fire-fang","heat-crash","flame-charge","overheat","fire-blast","magma-storm","heat-wave","flamethrower","lava-plume","burning-jealousy","incinerate","ember","fire-spin","sunny-day","will-o-wisp","solar-beam","body-press","rock-smash","toxic","earthquake","dig","stomping-tantrum","bulldoze","earth-power","scorching-sands","mud-slap","rest","first-impression","lunge","bug-bite","pounce","stone-edge","rock-blast","rock-slide","rock-tomb","power-gem","ancient-power","sandstorm","dragon-pulse","crunch","payback","dark-pulse","steel-roller","iron-head","hard-press","heavy-slam","metal-claw","steel-beam","flash-cannon","iron-defense","metal-sound"],
+  },
+  {
+    id: "regigigas", name: "Regigigas", types: ["Normal"], baseStats: s(110, 160, 110, 80, 110, 100),
+    description: "Colossal Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","rock-climb","body-slam","mega-punch","strength","dizzy-punch","facade","headbutt","retaliate","secret-power","stomp","crush-grip","frustration","return","pound","tackle","hyper-beam","tera-blast","hidden-power","round","snore","terrain-pulse","confide","double-team","protect","fire-punch","heat-crash","sunny-day","rain-dance","thunder-punch","thunder","thunderbolt","shock-wave","thunder-wave","ice-punch","avalanche","icy-wind","focus-punch","superpower","hammer-arm","body-press","brick-break","drain-punch","revenge","power-up-punch","rock-smash","focus-blast","toxic","earthquake","high-horsepower","stomping-tantrum","bulldoze","earth-power","mud-slap","aerial-ace","zen-headbutt","rest","stone-edge","rock-slide","rock-tomb","smack-down","ancient-power","rock-polish","confuse-ray","darkest-lariat","knock-off","payback","iron-head","hard-press","heavy-slam"],
+  },
+  {
+    id: "giratina-altered", name: "Giratina", types: ["Ghost","Dragon"], baseStats: s(150, 100, 120, 100, 120, 90),
+    description: "Renegade Pokémon",
+    learnset: ["giga-impact","rock-climb","take-down","body-slam","strength","facade","headbutt","secret-power","slash","frustration","return","cut","hyper-beam","hyper-voice","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","double-team","protect","scary-face","sunny-day","will-o-wisp","aqua-tail","rain-dance","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","energy-ball","icy-wind","rock-smash","aura-sphere","toxic","earthquake","bulldoze","earth-power","mud-slap","fly","dual-wingbeat","aerial-ace","air-cutter","dream-eater","psychic","calm-mind","rest","skitter-smack","fury-cutter","silver-wind","stone-edge","ancient-power","shadow-force","poltergeist","phantom-force","shadow-claw","shadow-sneak","shadow-ball","hex","ominous-wind","confuse-ray","outrage","dragon-claw","breaking-swipe","dragon-tail","draco-meteor","dragon-pulse","dragon-breath","twister","brutal-swing","payback","dark-pulse","hone-claws","iron-tail","iron-head","steel-wing"],
+  },
+  {
+    id: "cresselia", name: "Cresselia", types: ["Psychic"], baseStats: s(120, 70, 110, 75, 120, 85),
+    description: "Lunar Pokémon",
+    learnset: ["giga-impact","body-slam","facade","secret-power","slash","frustration","return","tackle","hyper-beam","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","protect","recover","scary-face","sunny-day","rain-dance","thunder","thunderbolt","charge-beam","thunder-wave","solar-beam","energy-ball","grass-knot","ice-beam","aurora-beam","icy-wind","toxic","mud-slap","zen-headbutt","psycho-cut","future-sight","dream-eater","psychic","expanding-force","psyshock","psybeam","confusion","stored-power","calm-mind","light-screen","reflect","rest","fury-cutter","signal-beam","power-gem","shadow-ball","confuse-ray","moonblast","dazzling-gleam","moonlight"],
+  },
+  {
+    id: "phione", name: "Phione", types: ["Water"], baseStats: s(80, 80, 80, 80, 80, 80),
+    description: "Sea Drifter Pokémon",
+    learnset: ["last-resort","facade","secret-power","covet","frustration","return","uproar","tera-blast","hidden-power","round","swift","snore","weather-ball","confide","double-team","protect","supersonic","liquidation","dive","waterfall","flip-turn","hydro-pump","surf","scald","brine","bubble-beam","water-pulse","chilling-water","bubble","water-gun","whirlpool","rain-dance","grass-knot","blizzard","ice-beam","icy-wind","hail","acid-armor","toxic","mud-slap","bounce","zen-headbutt","confusion","calm-mind","rest","u-turn","signal-beam","ancient-power","knock-off","moonblast","alluring-voice","dazzling-gleam","disarming-voice","charm"],
+  },
+  {
+    id: "manaphy", name: "Manaphy", types: ["Water"], baseStats: s(100, 100, 100, 100, 100, 100),
+    description: "Seafaring Pokémon",
+    learnset: ["giga-impact","last-resort","facade","secret-power","covet","frustration","return","hyper-beam","uproar","tera-blast","hidden-power","round","swift","snore","weather-ball","confide","double-team","flash","protect","supersonic","liquidation","dive","waterfall","flip-turn","hydro-pump","surf","scald","brine","bubble-beam","water-pulse","chilling-water","bubble","water-gun","whirlpool","rain-dance","energy-ball","grass-knot","blizzard","ice-beam","icy-wind","hail","acid-armor","toxic","mud-slap","bounce","zen-headbutt","psychic","psybeam","confusion","stored-power","calm-mind","light-screen","reflect","rest","u-turn","signal-beam","tail-glow","ancient-power","shadow-ball","knock-off","fake-tears","moonblast","alluring-voice","dazzling-gleam","disarming-voice","charm"],
+  },
+  {
+    id: "darkrai", name: "Darkrai", types: ["Dark"], baseStats: s(70, 90, 90, 135, 90, 125),
+    description: "Pitch-Black Pokémon",
+    learnset: ["giga-impact","last-resort","rock-climb","strength","facade","headbutt","retaliate","secret-power","frustration","return","cut","quick-attack","hyper-beam","razor-wind","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","protect","scary-face","swords-dance","incinerate","sunny-day","will-o-wisp","rain-dance","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","icicle-spear","blizzard","ice-beam","icy-wind","focus-punch","brick-break","drain-punch","power-up-punch","rock-smash","focus-blast","vacuum-wave","poison-jab","sludge-bomb","toxic","mud-slap","aerial-ace","future-sight","dream-eater","psychic","psyshock","psybeam","confusion","calm-mind","hypnosis","rest","x-scissor","rock-slide","rock-tomb","phantom-force","shadow-claw","shadow-punch","shadow-sneak","shadow-ball","hex","ominous-wind","night-shade","confuse-ray","foul-play","crunch","throat-chop","lash-out","sucker-punch","knock-off","brutal-swing","feint-attack","thief","payback","pursuit","dark-pulse","snarl","dark-void","nasty-plot"],
+  },
+  {
+    id: "shaymin-land", name: "Shaymin", types: ["Grass"], baseStats: s(100, 100, 100, 100, 100, 100),
+    description: "Gratitude Pokémon",
+    learnset: ["giga-impact","last-resort","double-edge","take-down","facade","headbutt","secret-power","covet","frustration","return","quick-attack","hyper-beam","tera-blast","hidden-power","round","swift","snore","confide","defense-curl","double-team","flash","growth","protect","recover","sweet-scent","swords-dance","sunny-day","petal-blizzard","seed-bomb","bullet-seed","grassy-glide","trailblaze","leafage","leaf-storm","seed-flare","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","grass-whistle","sleep-powder","synthesis","toxic","earth-power","mud-slap","aerial-ace","air-slash","air-cutter","zen-headbutt","psychic","rest","ominous-wind","play-rough","dazzling-gleam","disarming-voice","baby-doll-eyes","sweet-kiss"],
+  },
+  {
+    id: "arceus", name: "Arceus", types: ["Normal"], baseStats: s(120, 120, 120, 120, 120, 120),
+    description: "Alpha Pokémon",
+    learnset: ["giga-impact","last-resort","double-edge","rock-climb","take-down","body-slam","extreme-speed","strength","facade","headbutt","retaliate","secret-power","frustration","return","cut","quick-attack","hyper-beam","judgment","hyper-voice","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","double-team","flash","protect","recover","scary-face","swords-dance","work-up","flare-blitz","overheat","fire-blast","heat-wave","flamethrower","mystical-fire","incinerate","sunny-day","will-o-wisp","aqua-tail","liquidation","dive","waterfall","hydro-pump","surf","brine","water-pulse","chilling-water","whirlpool","rain-dance","supercell-slam","wild-charge","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","bullet-seed","trailblaze","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","avalanche","blizzard","ice-beam","icy-wind","hail","body-press","brick-break","seismic-toss","rock-smash","focus-blast","aura-sphere","bulk-up","gunk-shot","poison-jab","sludge-bomb","acid-spray","toxic","earthquake","stomping-tantrum","bulldoze","earth-power","scorching-sands","mud-slap","fly","aerial-ace","hurricane","air-slash","zen-headbutt","future-sight","dream-eater","psychic","extrasensory","psyshock","confusion","stored-power","agility","calm-mind","cosmic-power","light-screen","reflect","rest","x-scissor","fury-cutter","bug-buzz","signal-beam","silver-wind","stone-edge","rock-slide","rock-tomb","meteor-beam","power-gem","ancient-power","sandstorm","phantom-force","shadow-claw","shadow-ball","hex","ominous-wind","confuse-ray","outrage","dragon-claw","dragon-tail","draco-meteor","dragon-pulse","twister","dragon-dance","foul-play","punishment","payback","dark-pulse","snarl","hone-claws","iron-tail","iron-head","heavy-slam","steel-beam","flash-cannon","iron-defense","dazzling-gleam"],
+  },
+  {
+    id: "victini", name: "Victini", types: ["Psychic","Fire"], baseStats: s(100, 100, 100, 100, 100, 100),
+    description: "Victory Pokémon",
+    learnset: ["giga-impact","last-resort","double-edge","mega-kick","mega-punch","facade","headbutt","secret-power","frustration","return","quick-attack","hyper-beam","uproar","hidden-power","round","swift","snore","confide","double-team","flash","protect","work-up","v-create","flare-blitz","blaze-kick","fire-punch","flame-charge","overheat","fire-blast","inferno","searing-shot","heat-wave","flamethrower","mystical-fire","flame-burst","incinerate","fire-spin","sunny-day","will-o-wisp","wild-charge","thunder-punch","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","solar-beam","energy-ball","grass-knot","brick-break","reversal","power-up-punch","rock-smash","focus-blast","final-gambit","toxic","scorching-sands","bounce","zen-headbutt","future-sight","psychic","expanding-force","psyshock","confusion","stored-power","light-screen","rest","u-turn","signal-beam","shadow-ball","dazzling-gleam"],
+  },
+  {
+    id: "snivy", name: "Snivy", types: ["Grass"], baseStats: s(45, 45, 55, 45, 55, 63),
+    description: "Grass Snake Pokémon",
+    learnset: ["double-edge","take-down","slam","facade","secret-power","frustration","return","cut","tackle","bind","wrap","tera-blast","hidden-power","round","swift","wring-out","snore","confide","double-team","flash","glare","growth","leer","protect","sweet-scent","swords-dance","work-up","sunny-day","aqua-tail","leaf-blade","petal-blizzard","seed-bomb","bullet-seed","grassy-glide","trailblaze","vine-whip","leaf-storm","solar-beam","energy-ball","grass-pledge","giga-drain","leaf-tornado","grass-knot","magical-leaf","mega-drain","synthesis","coil","toxic","aerial-ace","calm-mind","light-screen","reflect","rest","twister","knock-off","pursuit","iron-tail"],
+  },
+  {
+    id: "servine", name: "Servine", types: ["Grass"], baseStats: s(60, 60, 75, 60, 75, 83),
+    description: "Grass Snake Pokémon",
+    learnset: ["double-edge","take-down","slam","facade","secret-power","frustration","return","cut","tackle","bind","wrap","tera-blast","hidden-power","round","swift","wring-out","snore","confide","double-team","flash","growth","leer","protect","swords-dance","work-up","sunny-day","aqua-tail","leaf-blade","petal-blizzard","seed-bomb","bullet-seed","grassy-glide","trailblaze","vine-whip","leaf-storm","solar-beam","energy-ball","grass-pledge","giga-drain","leaf-tornado","grass-knot","magical-leaf","mega-drain","synthesis","coil","toxic","aerial-ace","calm-mind","light-screen","reflect","rest","knock-off","iron-tail"],
+  },
+  {
+    id: "serperior", name: "Serperior", types: ["Grass"], baseStats: s(75, 75, 95, 75, 95, 113),
+    description: "Regal Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","body-slam","slam","strength","facade","secret-power","frustration","return","cut","tackle","bind","wrap","hyper-beam","tera-blast","hidden-power","round","swift","wring-out","snore","confide","double-team","flash","glare","growth","leer","protect","scary-face","sweet-scent","swords-dance","work-up","sunny-day","aqua-tail","leaf-blade","petal-blizzard","seed-bomb","bullet-seed","grassy-glide","trailblaze","vine-whip","frenzy-plant","leaf-storm","solar-beam","energy-ball","grass-pledge","giga-drain","leaf-tornado","grass-knot","magical-leaf","mega-drain","synthesis","rock-smash","coil","toxic","aerial-ace","calm-mind","light-screen","reflect","rest","outrage","scale-shot","breaking-swipe","dragon-tail","dragon-pulse","knock-off","brutal-swing","iron-tail"],
+  },
+  {
+    id: "tepig", name: "Tepig", types: ["Fire"], baseStats: s(65, 63, 45, 45, 45, 45),
+    description: "Fire Pig Pokémon",
+    learnset: ["double-edge","thrash","take-down","body-slam","strength","facade","headbutt","secret-power","covet","frustration","return","tackle","tera-blast","hidden-power","round","snore","echoed-voice","confide","defense-curl","double-team","protect","smokescreen","tail-whip","work-up","yawn","flare-blitz","fire-punch","temper-flare","flame-wheel","heat-crash","flame-charge","burn-up","overheat","fire-blast","heat-wave","flamethrower","fire-pledge","incinerate","ember","fire-spin","sunny-day","will-o-wisp","wild-charge","trailblaze","solar-beam","grass-knot","superpower","rock-smash","smog","toxic","dig","stomping-tantrum","magnitude","mud-slap","zen-headbutt","rest","head-smash","rock-tomb","rollout","sucker-punch","assurance","iron-tail","gyro-ball","heavy-slam"],
+  },
+  {
+    id: "pignite", name: "Pignite", types: ["Fire","Fighting"], baseStats: s(90, 93, 55, 70, 55, 55),
+    description: "Fire Pig Pokémon",
+    learnset: ["double-edge","take-down","body-slam","strength","facade","headbutt","secret-power","covet","frustration","return","tackle","tera-blast","hidden-power","round","snore","echoed-voice","confide","defense-curl","double-team","protect","scary-face","smokescreen","tail-whip","work-up","flare-blitz","fire-punch","temper-flare","flame-wheel","heat-crash","flame-charge","overheat","fire-blast","heat-wave","flamethrower","fire-pledge","incinerate","ember","fire-spin","sunny-day","will-o-wisp","wild-charge","thunder-punch","trailblaze","solar-beam","grass-knot","focus-punch","close-combat","superpower","brick-break","drain-punch","low-sweep","reversal","low-kick","arm-thrust","power-up-punch","rock-smash","focus-blast","bulk-up","poison-jab","smog","toxic","high-horsepower","dig","stomping-tantrum","bulldoze","mud-slap","zen-headbutt","rest","head-smash","stone-edge","rock-slide","rock-tomb","rollout","knock-off","assurance","iron-tail","gyro-ball","heavy-slam"],
+  },
+  {
+    id: "emboar", name: "Emboar", types: ["Fire","Fighting"], baseStats: s(110, 123, 65, 100, 65, 65),
+    description: "Mega Fire Pig Pokémon",
+    learnset: ["giga-impact","double-edge","thrash","take-down","body-slam","strength","facade","headbutt","secret-power","covet","frustration","return","comet-punch","tackle","hyper-beam","tera-blast","hidden-power","round","snore","echoed-voice","confide","defense-curl","double-team","protect","scary-face","smokescreen","tail-whip","work-up","yawn","flare-blitz","fire-punch","temper-flare","flame-wheel","heat-crash","flame-charge","blast-burn","burn-up","overheat","fire-blast","heat-wave","flamethrower","fire-pledge","incinerate","ember","fire-spin","sunny-day","will-o-wisp","scald","wild-charge","thunder-punch","solar-blade","trailblaze","solar-beam","grass-knot","focus-punch","close-combat","superpower","hammer-arm","body-press","brick-break","drain-punch","low-sweep","circle-throw","reversal","storm-throw","low-kick","arm-thrust","power-up-punch","rock-smash","focus-blast","vacuum-wave","bulk-up","poison-jab","smog","toxic","earthquake","high-horsepower","dig","stomping-tantrum","bulldoze","scorching-sands","mud-slap","zen-headbutt","rest","head-smash","stone-edge","rock-slide","rock-tomb","smack-down","rollout","dual-chop","sucker-punch","knock-off","assurance","iron-tail","iron-head","gyro-ball","hard-press","heavy-slam"],
+  },
+  {
+    id: "oshawott", name: "Oshawott", types: ["Water"], baseStats: s(55, 55, 45, 63, 45, 45),
+    description: "Sea Otter Pokémon",
+    learnset: ["take-down","facade","retaliate","secret-power","slash","covet","frustration","return","cut","false-swipe","tackle","tera-blast","hidden-power","round","swift","trump-card","snore","confide","double-team","protect","screech","swords-dance","tail-whip","work-up","aqua-tail","liquidation","dive","waterfall","razor-shell","aqua-cutter","flip-turn","aqua-jet","hydro-pump","surf","scald","water-pledge","brine","water-pulse","chilling-water","water-gun","whirlpool","rain-dance","grass-knot","avalanche","blizzard","ice-beam","icy-wind","hail","sacred-sword","revenge","rock-smash","detect","toxic","dig","aerial-ace","air-slash","rest","x-scissor","fury-cutter","night-slash","knock-off","assurance","thief","iron-tail"],
+  },
+  {
+    id: "dewott", name: "Dewott", types: ["Water"], baseStats: s(75, 75, 60, 83, 60, 60),
+    description: "Discipline Pokémon",
+    learnset: ["take-down","facade","retaliate","secret-power","slash","covet","frustration","return","cut","false-swipe","tackle","tera-blast","hidden-power","round","swift","snore","confide","double-team","protect","swords-dance","tail-whip","work-up","aqua-tail","liquidation","dive","waterfall","razor-shell","flip-turn","aqua-jet","hydro-pump","surf","scald","water-pledge","water-pulse","chilling-water","water-gun","whirlpool","rain-dance","grass-knot","avalanche","blizzard","ice-beam","icy-wind","hail","brick-break","revenge","rock-smash","vacuum-wave","toxic","dig","aerial-ace","air-slash","rest","x-scissor","fury-cutter","knock-off","thief","iron-tail"],
+  },
+  {
+    id: "samurott", name: "Samurott", types: ["Water"], baseStats: s(95, 100, 85, 108, 70, 70),
+    description: "Formidable Pokémon",
+    learnset: ["giga-impact","take-down","body-slam","strength","facade","retaliate","secret-power","slash","covet","frustration","return","cut","false-swipe","tackle","hyper-beam","tera-blast","hidden-power","round","swift","snore","confide","double-team","protect","scary-face","screech","swords-dance","tail-whip","work-up","aqua-tail","liquidation","dive","waterfall","razor-shell","aqua-cutter","flip-turn","aqua-jet","hydro-cannon","hydro-pump","surf","scald","water-pledge","water-pulse","chilling-water","water-gun","whirlpool","rain-dance","grass-knot","avalanche","blizzard","ice-beam","icy-wind","hail","superpower","sacred-sword","brick-break","upper-hand","revenge","rock-smash","vacuum-wave","detect","toxic","dig","drill-run","bulldoze","aerial-ace","air-slash","rest","megahorn","x-scissor","fury-cutter","dragon-tail","night-slash","knock-off","assurance","thief","iron-tail","smart-strike"],
+  },
+  {
+    id: "patrat", name: "Patrat", types: ["Normal"], baseStats: s(45, 55, 39, 35, 39, 42),
+    description: "Scout Pokémon",
+    learnset: ["last-resort","super-fang","hyper-fang","slam","facade","retaliate","secret-power","covet","flail","frustration","return","cut","tackle","hidden-power","round","snore","confide","double-team","leer","protect","screech","swords-dance","tearful-look","work-up","sunny-day","aqua-tail","rain-dance","thunderbolt","shock-wave","seed-bomb","bullet-seed","grass-knot","revenge","low-kick","detect","gunk-shot","toxic","dig","mud-shot","sand-attack","zen-headbutt","hypnosis","rest","shadow-ball","crunch","assurance","bite","pursuit","nasty-plot","iron-tail"],
+  },
+  {
+    id: "watchog", name: "Watchog", types: ["Normal"], baseStats: s(60, 85, 69, 60, 69, 77),
+    description: "Lookout Pokémon",
+    learnset: ["giga-impact","last-resort","skull-bash","double-edge","super-fang","take-down","hyper-fang","slam","strength","facade","retaliate","secret-power","covet","frustration","return","cut","tackle","hyper-beam","hidden-power","round","swift","snore","confide","double-team","flash","leer","protect","screech","swords-dance","work-up","fire-punch","flamethrower","sunny-day","aqua-tail","rain-dance","thunder-punch","thunder","thunderbolt","shock-wave","thunder-wave","seed-bomb","bullet-seed","trailblaze","grass-knot","ice-punch","focus-punch","low-kick","power-up-punch","rock-smash","focus-blast","detect","gunk-shot","toxic","dig","stomping-tantrum","mud-shot","sand-attack","zen-headbutt","dream-eater","hypnosis","light-screen","rest","signal-beam","shadow-ball","confuse-ray","crunch","knock-off","assurance","bite","nasty-plot","iron-tail"],
+  },
+  {
+    id: "lillipup", name: "Lillipup", types: ["Normal"], baseStats: s(45, 60, 45, 25, 45, 55),
+    description: "Puppy Pokémon",
+    learnset: ["giga-impact","last-resort","take-down","facade","retaliate","secret-power","covet","frustration","return","tackle","hyper-voice","uproar","hidden-power","round","snore","confide","double-team","howl","leer","protect","work-up","yawn","fire-fang","sunny-day","rain-dance","wild-charge","thunder-fang","thunderbolt","shock-wave","thunder-wave","ice-fang","reversal","rock-smash","toxic","dig","mud-slap","sand-attack","aerial-ace","psychic-fangs","rest","rock-tomb","lick","shadow-ball","crunch","bite","payback","pursuit","snarl","play-rough","baby-doll-eyes","charm"],
+  },
+  {
+    id: "herdier", name: "Herdier", types: ["Normal"], baseStats: s(65, 80, 65, 35, 65, 60),
+    description: "Loyal Dog Pokémon",
+    learnset: ["giga-impact","last-resort","take-down","strength","facade","retaliate","secret-power","covet","frustration","return","tackle","hyper-voice","uproar","hidden-power","round","snore","confide","double-team","leer","protect","work-up","fire-fang","sunny-day","surf","rain-dance","wild-charge","thunder-fang","thunderbolt","shock-wave","thunder-wave","ice-fang","reversal","rock-smash","toxic","dig","aerial-ace","psychic-fangs","rest","rock-tomb","shadow-ball","crunch","bite","payback","snarl","play-rough","baby-doll-eyes","charm"],
+  },
+  {
+    id: "stoutland", name: "Stoutland", types: ["Normal"], baseStats: s(85, 110, 90, 45, 90, 80),
+    description: "Big-Hearted Pokémon",
+    learnset: ["giga-impact","last-resort","take-down","strength","facade","retaliate","secret-power","covet","frustration","return","tackle","hyper-beam","hyper-voice","uproar","hidden-power","round","snore","confide","double-team","leer","protect","work-up","fire-fang","sunny-day","surf","rain-dance","wild-charge","thunder-fang","thunder","thunderbolt","shock-wave","thunder-wave","ice-fang","superpower","reversal","rock-smash","toxic","dig","stomping-tantrum","aerial-ace","psychic-fangs","rest","rock-tomb","shadow-ball","crunch","bite","payback","snarl","iron-head","play-rough","baby-doll-eyes","charm"],
+  },
+  {
+    id: "purrloin", name: "Purrloin", types: ["Dark"], baseStats: s(41, 50, 37, 50, 37, 66),
+    description: "Devious Pokémon",
+    learnset: ["double-hit","facade","secret-power","slash","covet","frustration","return","fury-swipes","cut","fake-out","pay-day","quick-attack","scratch","hyper-voice","hidden-power","round","swift","snore","echoed-voice","confide","double-team","growl","protect","screech","yawn","sunny-day","rain-dance","thunder-wave","seed-bomb","grass-knot","gunk-shot","toxic","sand-attack","aerial-ace","dream-eater","agility","rest","first-impression","u-turn","shadow-claw","lick","shadow-ball","foul-play","lash-out","night-slash","sucker-punch","knock-off","assurance","bite","feint-attack","thief","payback","pursuit","dark-pulse","snarl","fake-tears","hone-claws","nasty-plot","iron-tail","play-rough","charm"],
+  },
+  {
+    id: "liepard", name: "Liepard", types: ["Dark"], baseStats: s(64, 88, 50, 88, 50, 106),
+    description: "Cruel Pokémon",
+    learnset: ["giga-impact","double-hit","facade","secret-power","slash","covet","frustration","return","fury-swipes","cut","fake-out","pay-day","quick-attack","scratch","hyper-beam","hyper-voice","hidden-power","round","swift","snore","echoed-voice","confide","double-team","growl","protect","screech","swords-dance","yawn","fire-fang","burning-jealousy","sunny-day","rain-dance","thunder-fang","thunder-wave","seed-bomb","trailblaze","grass-knot","ice-fang","rock-smash","gunk-shot","toxic","sand-attack","aerial-ace","psychic-fangs","psycho-cut","dream-eater","agility","rest","first-impression","x-scissor","skitter-smack","u-turn","shadow-claw","lick","shadow-ball","foul-play","crunch","throat-chop","lash-out","night-slash","sucker-punch","knock-off","assurance","bite","thief","payback","pursuit","dark-pulse","snarl","fake-tears","hone-claws","nasty-plot","iron-tail","play-rough","charm"],
+  },
+  {
+    id: "pansage", name: "Pansage", types: ["Grass"], baseStats: s(50, 53, 48, 53, 48, 64),
+    description: "Grass Monkey Pokémon",
+    learnset: ["facade","headbutt","secret-power","covet","frustration","return","fury-swipes","cut","scratch","tackle","uproar","hidden-power","round","swift","snore","confide","double-team","flash","leer","play-nice","protect","tickle","work-up","sunny-day","seed-bomb","bullet-seed","trailblaze","vine-whip","leaf-storm","solar-beam","energy-ball","grass-pledge","giga-drain","grass-knot","magical-leaf","grass-whistle","spiky-shield","synthesis","focus-punch","brick-break","low-sweep","low-kick","power-up-punch","rock-smash","focus-blast","gunk-shot","toxic","dig","mud-shot","acrobatics","rest","rock-slide","rock-tomb","shadow-claw","astonish","lick","crunch","knock-off","bite","thief","payback","hone-claws","nasty-plot","iron-tail","disarming-voice"],
+  },
+  {
+    id: "simisage", name: "Simisage", types: ["Grass"], baseStats: s(75, 98, 63, 98, 63, 101),
+    description: "Thorn Monkey Pokémon",
+    learnset: ["giga-impact","facade","headbutt","secret-power","covet","frustration","return","fury-swipes","cut","fake-out","tackle","hyper-beam","uproar","hidden-power","round","swift","snore","confide","double-team","flash","leer","protect","work-up","sunny-day","solar-blade","seed-bomb","bullet-seed","grassy-glide","trailblaze","vine-whip","leaf-storm","solar-beam","energy-ball","grass-pledge","giga-drain","grass-knot","magical-leaf","synthesis","focus-punch","superpower","brick-break","drain-punch","low-sweep","low-kick","power-up-punch","rock-smash","focus-blast","gunk-shot","belch","toxic","dig","mud-shot","acrobatics","rest","rock-slide","rock-tomb","shadow-claw","lick","crunch","throat-chop","knock-off","bite","thief","payback","hone-claws","nasty-plot","iron-tail"],
+  },
+  {
+    id: "pansear", name: "Pansear", types: ["Fire"], baseStats: s(50, 53, 48, 53, 48, 64),
+    description: "High Temp Pokémon",
+    learnset: ["facade","headbutt","secret-power","covet","frustration","return","fury-swipes","cut","scratch","tackle","uproar","hidden-power","round","swift","snore","confide","double-team","leer","play-nice","protect","tickle","work-up","yawn","flare-blitz","fire-punch","flame-wheel","flame-charge","overheat","fire-blast","heat-wave","flamethrower","fire-pledge","flame-burst","incinerate","ember","fire-spin","sunny-day","will-o-wisp","solar-beam","grass-knot","focus-punch","brick-break","low-sweep","low-kick","power-up-punch","rock-smash","focus-blast","gunk-shot","belch","toxic","dig","mud-shot","acrobatics","amnesia","rest","rock-slide","rock-tomb","shadow-claw","astonish","lick","crunch","knock-off","bite","thief","payback","hone-claws","nasty-plot","iron-tail","disarming-voice"],
+  },
+  {
+    id: "simisear", name: "Simisear", types: ["Fire"], baseStats: s(75, 98, 63, 98, 63, 101),
+    description: "Ember Pokémon",
+    learnset: ["giga-impact","facade","headbutt","secret-power","covet","frustration","return","fury-swipes","cut","fake-out","tackle","hyper-beam","uproar","hidden-power","round","swift","snore","confide","double-team","leer","protect","work-up","yawn","flare-blitz","blaze-kick","fire-punch","temper-flare","flame-wheel","flame-charge","overheat","fire-blast","heat-wave","flamethrower","fire-pledge","burning-jealousy","flame-burst","incinerate","ember","fire-spin","sunny-day","will-o-wisp","solar-beam","grass-knot","focus-punch","superpower","brick-break","low-sweep","low-kick","power-up-punch","rock-smash","focus-blast","gunk-shot","belch","toxic","dig","scorching-sands","mud-shot","acrobatics","amnesia","rest","rock-slide","rock-tomb","shadow-claw","lick","crunch","throat-chop","knock-off","bite","thief","payback","hone-claws","nasty-plot","iron-tail"],
+  },
+  {
+    id: "panpour", name: "Panpour", types: ["Water"], baseStats: s(50, 53, 48, 53, 48, 64),
+    description: "Spray Pokémon",
+    learnset: ["facade","headbutt","secret-power","covet","frustration","return","fury-swipes","cut","scratch","tackle","uproar","hidden-power","round","swift","snore","confide","double-team","leer","play-nice","protect","tickle","work-up","aqua-tail","dive","waterfall","flip-turn","hydro-pump","surf","scald","water-pledge","brine","bubble-beam","water-pulse","chilling-water","water-gun","rain-dance","grass-knot","ice-punch","blizzard","ice-beam","icy-wind","hail","focus-punch","brick-break","low-sweep","low-kick","power-up-punch","rock-smash","focus-blast","gunk-shot","toxic","dig","mud-shot","acrobatics","rest","rock-slide","rock-tomb","shadow-claw","astonish","lick","crunch","knock-off","bite","thief","payback","hone-claws","nasty-plot","iron-tail","disarming-voice"],
+  },
+  {
+    id: "simipour", name: "Simipour", types: ["Water"], baseStats: s(75, 98, 63, 98, 63, 101),
+    description: "Geyser Pokémon",
+    learnset: ["giga-impact","facade","headbutt","secret-power","covet","frustration","return","fury-swipes","cut","fake-out","tackle","hyper-beam","uproar","hidden-power","round","swift","snore","confide","double-team","leer","protect","work-up","aqua-tail","liquidation","dive","waterfall","flip-turn","hydro-pump","surf","scald","water-pledge","bubble-beam","water-pulse","chilling-water","water-gun","rain-dance","grass-knot","ice-punch","blizzard","ice-beam","icy-wind","hail","focus-punch","superpower","brick-break","low-sweep","low-kick","power-up-punch","rock-smash","focus-blast","gunk-shot","belch","toxic","dig","mud-shot","acrobatics","rest","rock-slide","rock-tomb","shadow-claw","lick","crunch","throat-chop","knock-off","bite","thief","payback","hone-claws","nasty-plot","iron-tail"],
+  },
+  {
+    id: "munna", name: "Munna", types: ["Psychic"], baseStats: s(76, 25, 45, 67, 55, 24),
+    description: "Dream Eater Pokémon",
+    learnset: ["facade","secret-power","frustration","return","tri-attack","hidden-power","round","swift","snore","sonic-boom","confide","defense-curl","double-team","flash","protect","yawn","rain-dance","shock-wave","charge-beam","thunder-wave","energy-ball","toxic","zen-headbutt","future-sight","synchronoise","dream-eater","psychic","expanding-force","psyshock","psybeam","psywave","stored-power","amnesia","barrier","calm-mind","hypnosis","light-screen","reflect","rest","signal-beam","silver-wind","rock-slide","rock-tomb","shadow-ball","ominous-wind","gyro-ball","moonblast","dazzling-gleam","charm","moonlight"],
+  },
+  {
+    id: "musharna", name: "Musharna", types: ["Psychic"], baseStats: s(116, 55, 85, 107, 95, 29),
+    description: "Drowsing Pokémon",
+    learnset: ["giga-impact","facade","secret-power","frustration","return","hyper-beam","tri-attack","hidden-power","round","swift","snore","confide","defense-curl","double-team","flash","protect","yawn","rain-dance","shock-wave","charge-beam","thunder-wave","energy-ball","toxic","zen-headbutt","future-sight","dream-eater","psychic","expanding-force","psyshock","psybeam","stored-power","amnesia","calm-mind","hypnosis","light-screen","reflect","rest","signal-beam","silver-wind","rock-slide","rock-tomb","shadow-ball","ominous-wind","gyro-ball","misty-explosion","moonblast","dazzling-gleam","charm","moonlight"],
+  },
+  {
+    id: "pidove", name: "Pidove", types: ["Normal","Flying"], baseStats: s(50, 55, 50, 36, 30, 43),
+    description: "Tiny Pigeon Pokémon",
+    learnset: ["facade","secret-power","frustration","return","quick-attack","uproar","razor-wind","hidden-power","round","swift","snore","echoed-voice","confide","double-team","growl","leer","morning-sun","protect","wish","work-up","heat-wave","sunny-day","rain-dance","detect","toxic","sky-attack","fly","dual-wingbeat","aerial-ace","pluck","air-slash","air-cutter","gust","feather-dance","roost","agility","hypnosis","rest","u-turn","night-slash","steel-wing"],
+  },
+  {
+    id: "tranquill", name: "Tranquill", types: ["Normal","Flying"], baseStats: s(62, 77, 62, 50, 42, 65),
+    description: "Wild Pigeon Pokémon",
+    learnset: ["facade","secret-power","frustration","return","quick-attack","uproar","razor-wind","hidden-power","round","swift","snore","echoed-voice","confide","double-team","growl","leer","protect","work-up","heat-wave","sunny-day","rain-dance","detect","toxic","sky-attack","fly","dual-wingbeat","aerial-ace","pluck","air-slash","air-cutter","gust","feather-dance","roost","agility","rest","u-turn","steel-wing"],
+  },
+  {
+    id: "unfezant", name: "Unfezant", types: ["Normal","Flying"], baseStats: s(80, 115, 80, 65, 55, 93),
+    description: "Proud Pokémon",
+    learnset: ["giga-impact","facade","secret-power","frustration","return","quick-attack","hyper-beam","uproar","razor-wind","hidden-power","round","swift","snore","echoed-voice","confide","double-team","growl","leer","protect","work-up","heat-wave","sunny-day","rain-dance","detect","toxic","sky-attack","brave-bird","fly","dual-wingbeat","aerial-ace","pluck","hurricane","air-slash","air-cutter","gust","feather-dance","roost","agility","rest","u-turn","steel-wing"],
+  },
+  {
+    id: "blitzle", name: "Blitzle", types: ["Electric"], baseStats: s(45, 60, 32, 50, 32, 76),
+    description: "Electrified Pokémon",
+    learnset: ["double-edge","thrash","take-down","body-slam","facade","secret-power","stomp","frustration","return","quick-attack","feint","uproar","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","protect","screech","tail-whip","flame-charge","sunny-day","rain-dance","supercell-slam","wild-charge","spark","thunder","thunderbolt","discharge","volt-switch","electro-ball","shock-wave","electroweb","charge-beam","charge","eerie-impulse","thunder-wave","trailblaze","double-kick","low-kick","toxic","sand-attack","bounce","agility","light-screen","rest","signal-beam","pursuit","smart-strike"],
+  },
+  {
+    id: "zebstrika", name: "Zebstrika", types: ["Electric"], baseStats: s(75, 100, 63, 80, 63, 116),
+    description: "Thunderbolt Pokémon",
+    learnset: ["giga-impact","double-edge","thrash","take-down","body-slam","facade","secret-power","stomp","frustration","return","quick-attack","hyper-beam","uproar","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","protect","tail-whip","flame-charge","overheat","sunny-day","rain-dance","supercell-slam","wild-charge","spark","thunder","thunderbolt","discharge","volt-switch","electro-ball","shock-wave","electroweb","charge-beam","charge","eerie-impulse","thunder-wave","trailblaze","low-kick","rock-smash","toxic","high-horsepower","bulldoze","bounce","agility","light-screen","rest","signal-beam","pursuit","smart-strike"],
+  },
+  {
+    id: "roggenrola", name: "Roggenrola", types: ["Rock"], baseStats: s(55, 75, 85, 25, 25, 15),
+    description: "Mantle Pokémon",
+    learnset: ["explosion","take-down","strength","facade","headbutt","secret-power","frustration","return","tackle","hidden-power","round","snore","confide","double-team","harden","protect","body-press","rock-smash","toxic","earthquake","bulldoze","magnitude","sand-tomb","earth-power","mud-slap","sand-attack","rest","stone-edge","rock-blast","rock-slide","rock-tomb","smack-down","meteor-beam","rock-polish","sandstorm","heavy-slam","flash-cannon","autotomize","iron-defense"],
+  },
+  {
+    id: "boldore", name: "Boldore", types: ["Rock"], baseStats: s(70, 105, 105, 50, 40, 20),
+    description: "Ore Pokémon",
+    learnset: ["explosion","strength","facade","headbutt","secret-power","frustration","return","tackle","hidden-power","round","snore","confide","double-team","harden","protect","body-press","rock-smash","toxic","earthquake","stomping-tantrum","bulldoze","sand-tomb","earth-power","mud-slap","sand-attack","rest","stone-edge","rock-blast","rock-slide","rock-tomb","smack-down","meteor-beam","power-gem","rock-polish","sandstorm","heavy-slam","flash-cannon","iron-defense"],
+  },
+  {
+    id: "gigalith", name: "Gigalith", types: ["Rock"], baseStats: s(85, 135, 130, 60, 80, 25),
+    description: "Compressed Pokémon",
+    learnset: ["explosion","self-destruct","giga-impact","strength","facade","headbutt","secret-power","frustration","return","tackle","hyper-beam","hidden-power","round","snore","weather-ball","confide","double-team","harden","protect","solar-beam","superpower","body-press","rock-smash","toxic","earthquake","stomping-tantrum","bulldoze","sand-tomb","earth-power","mud-slap","sand-attack","rest","stone-edge","rock-blast","rock-slide","rock-tomb","smack-down","meteor-beam","power-gem","rock-polish","sandstorm","throat-chop","iron-head","heavy-slam","flash-cannon","iron-defense"],
+  },
+  {
+    id: "woobat", name: "Woobat", types: ["Psychic","Flying"], baseStats: s(65, 45, 43, 55, 43, 72),
+    description: "Bat Pokémon",
+    learnset: ["super-fang","facade","secret-power","frustration","return","uproar","hidden-power","round","swift","snore","confide","double-team","flash","protect","supersonic","heat-wave","rain-dance","shock-wave","charge-beam","thunder-wave","energy-ball","giga-drain","toxic","fly","dual-wingbeat","aerial-ace","pluck","acrobatics","air-slash","air-cutter","gust","roost","zen-headbutt","psycho-cut","heart-stamp","future-sight","synchronoise","dream-eater","psychic","expanding-force","psyshock","confusion","stored-power","amnesia","calm-mind","light-screen","reflect","rest","u-turn","signal-beam","shadow-ball","knock-off","assurance","thief","fake-tears","nasty-plot","steel-wing","gyro-ball","charm"],
+  },
+  {
+    id: "swoobat", name: "Swoobat", types: ["Psychic","Flying"], baseStats: s(67, 57, 55, 77, 55, 114),
+    description: "Courting Pokémon",
+    learnset: ["giga-impact","super-fang","facade","secret-power","frustration","return","hyper-beam","uproar","hidden-power","round","swift","snore","confide","double-team","flash","protect","heat-wave","rain-dance","shock-wave","charge-beam","thunder-wave","energy-ball","giga-drain","toxic","sky-attack","fly","dual-wingbeat","aerial-ace","pluck","acrobatics","air-slash","air-cutter","gust","roost","psychic-fangs","zen-headbutt","psycho-cut","heart-stamp","future-sight","dream-eater","psychic","expanding-force","psyshock","confusion","stored-power","amnesia","calm-mind","light-screen","reflect","rest","u-turn","signal-beam","shadow-ball","knock-off","assurance","thief","fake-tears","nasty-plot","steel-wing","gyro-ball","charm"],
+  },
+  {
+    id: "drilbur", name: "Drilbur", types: ["Ground"], baseStats: s(60, 85, 40, 30, 45, 68),
+    description: "Mole Pokémon",
+    learnset: ["skull-bash","double-edge","rock-climb","take-down","strength","crush-claw","facade","secret-power","slash","frustration","return","fury-swipes","cut","rapid-spin","scratch","tackle","tera-blast","hidden-power","round","snore","confide","double-team","leer","protect","swords-dance","sunny-day","submission","brick-break","rock-smash","poison-jab","sludge-bomb","toxic","fissure","earthquake","high-horsepower","dig","drill-run","stomping-tantrum","bulldoze","sand-tomb","earth-power","scorching-sands","mud-shot","mud-slap","aerial-ace","agility","rest","x-scissor","rock-slide","rock-tomb","sandstorm","shadow-claw","hone-claws","metal-claw","iron-defense","metal-sound"],
+  },
+  {
+    id: "excadrill", name: "Excadrill", types: ["Ground","Steel"], baseStats: s(110, 135, 60, 50, 65, 88),
+    description: "Subterrene Pokémon",
+    learnset: ["giga-impact","horn-drill","skull-bash","double-edge","take-down","body-slam","strength","crush-claw","facade","secret-power","slash","frustration","return","fury-swipes","cut","rapid-spin","scratch","tackle","hyper-beam","tera-blast","hidden-power","round","snore","confide","double-team","leer","protect","scary-face","swords-dance","sunny-day","brick-break","rock-smash","focus-blast","poison-jab","sludge-bomb","toxic","fissure","earthquake","high-horsepower","dig","drill-run","stomping-tantrum","bulldoze","sand-tomb","earth-power","scorching-sands","mud-shot","mud-slap","aerial-ace","agility","rest","megahorn","x-scissor","rock-blast","rock-slide","rock-tomb","sandstorm","shadow-claw","throat-chop","brutal-swing","hone-claws","iron-head","smart-strike","metal-claw","steel-beam","iron-defense","metal-sound"],
+  },
+  {
+    id: "audino", name: "Audino", types: ["Normal"], baseStats: s(103, 60, 86, 60, 86, 50),
+    description: "Hearing Pokémon",
+    learnset: ["giga-impact","last-resort","double-edge","mega-kick","take-down","body-slam","mega-punch","facade","retaliate","secret-power","covet","frustration","return","double-slap","pound","tackle","hyper-beam","hyper-voice","uproar","tri-attack","hidden-power","round","snore","echoed-voice","confide","double-team","flash","growl","play-nice","protect","wish","work-up","yawn","fire-punch","fire-blast","flamethrower","incinerate","sunny-day","surf","chilling-water","rain-dance","wild-charge","thunder-punch","thunder","thunderbolt","charge-beam","thunder-wave","solar-beam","grass-knot","ice-punch","blizzard","ice-beam","icy-wind","focus-punch","drain-punch","low-kick","power-up-punch","toxic","dig","stomping-tantrum","zen-headbutt","dream-eater","psychic","psyshock","amnesia","calm-mind","heal-pulse","light-screen","reflect","rest","signal-beam","shadow-ball","throat-chop","knock-off","iron-tail","dazzling-gleam","draining-kiss","disarming-voice","baby-doll-eyes","sweet-kiss"],
+  },
+  {
+    id: "timburr", name: "Timburr", types: ["Fighting"], baseStats: s(75, 80, 55, 25, 35, 35),
+    description: "Muscular Pokémon",
+    learnset: ["double-edge","mega-kick","take-down","mega-punch","slam","strength","chip-away","facade","retaliate","secret-power","smelling-salts","frustration","return","comet-punch","pound","tera-blast","hidden-power","round","snore","confide","double-team","leer","protect","scary-face","work-up","fire-punch","sunny-day","rain-dance","thunder-punch","grass-knot","ice-punch","focus-punch","close-combat","superpower","dynamic-punch","hammer-arm","brick-break","drain-punch","wake-up-slap","low-sweep","force-palm","revenge","reversal","low-kick","mach-punch","power-up-punch","rock-smash","focus-blast","bulk-up","detect","poison-jab","toxic","dig","rest","stone-edge","rock-slide","rock-tomb","rock-throw","smack-down","knock-off","brutal-swing","thief","payback"],
+  },
+  {
+    id: "gurdurr", name: "Gurdurr", types: ["Fighting"], baseStats: s(85, 105, 85, 40, 50, 40),
+    description: "Muscular Pokémon",
+    learnset: ["double-edge","mega-kick","take-down","mega-punch","slam","strength","chip-away","facade","retaliate","secret-power","frustration","return","pound","tera-blast","hidden-power","round","snore","confide","double-team","leer","protect","scary-face","work-up","fire-punch","sunny-day","rain-dance","thunder-punch","grass-knot","ice-punch","focus-punch","close-combat","superpower","dynamic-punch","hammer-arm","brick-break","drain-punch","wake-up-slap","low-sweep","revenge","reversal","low-kick","power-up-punch","rock-smash","focus-blast","bulk-up","poison-jab","toxic","high-horsepower","dig","rest","stone-edge","rock-slide","rock-tomb","rock-throw","smack-down","knock-off","brutal-swing","thief","payback"],
+  },
+  {
+    id: "conkeldurr", name: "Conkeldurr", types: ["Fighting"], baseStats: s(105, 140, 95, 55, 65, 45),
+    description: "Muscular Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","take-down","body-slam","mega-punch","slam","strength","chip-away","facade","retaliate","secret-power","frustration","return","pound","hyper-beam","tera-blast","hidden-power","round","snore","confide","double-team","leer","protect","scary-face","work-up","fire-punch","sunny-day","rain-dance","thunder-punch","grass-knot","ice-punch","focus-punch","close-combat","superpower","dynamic-punch","hammer-arm","brick-break","drain-punch","wake-up-slap","low-sweep","upper-hand","revenge","reversal","low-kick","mach-punch","power-up-punch","rock-smash","focus-blast","bulk-up","detect","poison-jab","toxic","earthquake","high-horsepower","dig","stomping-tantrum","bulldoze","rest","stone-edge","rock-blast","rock-slide","rock-tomb","rock-throw","smack-down","knock-off","brutal-swing","thief","payback","hard-press"],
+  },
+  {
+    id: "tympole", name: "Tympole", types: ["Water"], baseStats: s(50, 50, 40, 50, 40, 64),
+    description: "Tadpole Pokémon",
+    learnset: ["facade","secret-power","flail","frustration","return","hyper-voice","uproar","hidden-power","round","snore","weather-ball","echoed-voice","confide","double-team","growl","protect","screech","supersonic","hydro-pump","muddy-water","surf","scald","bubble-beam","water-pulse","bubble","rain-dance","icy-wind","hail","sludge-wave","sludge-bomb","acid","toxic","earth-power","mud-bomb","mud-shot","mud-slap","bounce","rest","infestation"],
+  },
+  {
+    id: "palpitoad", name: "Palpitoad", types: ["Water","Ground"], baseStats: s(75, 65, 55, 65, 55, 69),
+    description: "Vibration Pokémon",
+    learnset: ["facade","secret-power","flail","frustration","return","hyper-voice","uproar","hidden-power","round","snore","weather-ball","echoed-voice","confide","double-team","growl","protect","screech","supersonic","hydro-pump","muddy-water","surf","scald","bubble-beam","water-pulse","bubble","rain-dance","power-whip","icy-wind","hail","focus-punch","rock-smash","sludge-wave","sludge-bomb","acid","toxic","bulldoze","earth-power","mud-shot","bounce","rest","infestation"],
+  },
+  {
+    id: "seismitoad", name: "Seismitoad", types: ["Water","Ground"], baseStats: s(105, 95, 75, 85, 75, 74),
+    description: "Vibration Pokémon",
+    learnset: ["giga-impact","mega-kick","mega-punch","strength","facade","secret-power","flail","frustration","return","hyper-beam","hyper-voice","uproar","hidden-power","round","snore","weather-ball","echoed-voice","confide","double-team","growl","protect","screech","supersonic","liquidation","dive","hydro-pump","muddy-water","surf","scald","bubble-beam","water-pulse","bubble","rain-dance","power-whip","grass-knot","ice-punch","icy-wind","hail","focus-punch","brick-break","drain-punch","low-kick","power-up-punch","rock-smash","focus-blast","poison-jab","sludge-wave","sludge-bomb","venoshock","acid","toxic","earthquake","dig","stomping-tantrum","bulldoze","earth-power","mud-shot","bounce","rest","infestation","rock-slide","rock-tomb","knock-off","payback"],
+  },
+  {
+    id: "throh", name: "Throh", types: ["Fighting"], baseStats: s(120, 100, 85, 30, 85, 45),
+    description: "Judo Pokémon",
+    learnset: ["giga-impact","skull-bash","mega-kick","body-slam","mega-punch","strength","facade","retaliate","secret-power","frustration","return","bind","hidden-power","round","snore","confide","double-team","leer","protect","scary-face","work-up","fire-punch","sunny-day","rain-dance","thunder-punch","seed-bomb","grass-knot","ice-punch","focus-punch","close-combat","superpower","dynamic-punch","brick-break","vital-throw","low-sweep","circle-throw","revenge","reversal","storm-throw","low-kick","seismic-toss","power-up-punch","rock-smash","focus-blast","bulk-up","gunk-shot","poison-jab","toxic","earthquake","dig","stomping-tantrum","bulldoze","zen-headbutt","amnesia","rest","stone-edge","rock-blast","rock-slide","rock-tomb","rollout","outrage","knock-off","brutal-swing","payback","iron-head","iron-defense"],
+  },
+  {
+    id: "sawk", name: "Sawk", types: ["Fighting"], baseStats: s(75, 125, 75, 30, 75, 85),
+    description: "Karate Pokémon",
+    learnset: ["giga-impact","mega-kick","body-slam","mega-punch","strength","facade","retaliate","secret-power","frustration","return","comet-punch","hidden-power","round","snore","confide","double-team","leer","protect","scary-face","swords-dance","work-up","blaze-kick","fire-punch","sunny-day","rain-dance","thunder-punch","grass-knot","ice-punch","focus-punch","close-combat","superpower","dynamic-punch","brick-break","drain-punch","low-sweep","double-kick","revenge","reversal","karate-chop","low-kick","mach-punch","power-up-punch","rock-smash","focus-blast","bulk-up","detect","poison-jab","toxic","earthquake","dig","bulldoze","zen-headbutt","rest","stone-edge","rock-slide","rock-tomb","outrage","dual-chop","throat-chop","knock-off","payback","iron-head"],
+  },
+  {
+    id: "sewaddle", name: "Sewaddle", types: ["Bug","Grass"], baseStats: s(45, 53, 70, 40, 60, 42),
+    description: "Sewing Pokémon",
+    learnset: ["take-down","facade","secret-power","flail","frustration","return","cut","tackle","razor-wind","tera-blast","hidden-power","round","snore","confide","double-team","flash","protect","screech","sunny-day","rain-dance","electroweb","seed-bomb","grassy-glide","razor-leaf","trailblaze","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","synthesis","toxic","air-slash","dream-eater","agility","calm-mind","light-screen","rest","lunge","skitter-smack","bug-bite","pounce","bug-buzz","signal-beam","silver-wind","struggle-bug","string-shot","payback","iron-defense","charm"],
+  },
+  {
+    id: "swadloon", name: "Swadloon", types: ["Bug","Grass"], baseStats: s(55, 63, 90, 50, 80, 42),
+    description: "Leaf-Wrapped Pokémon",
+    learnset: ["take-down","facade","secret-power","flail","frustration","return","cut","tackle","tera-blast","hidden-power","round","snore","confide","double-team","flash","protect","sunny-day","rain-dance","electroweb","seed-bomb","grassy-glide","razor-leaf","trailblaze","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","grass-whistle","synthesis","toxic","dream-eater","calm-mind","light-screen","rest","lunge","skitter-smack","bug-bite","pounce","bug-buzz","signal-beam","struggle-bug","string-shot","payback","iron-defense","charm"],
+  },
+  {
+    id: "leavanny", name: "Leavanny", types: ["Bug","Grass"], baseStats: s(75, 103, 80, 70, 80, 92),
+    description: "Nurturing Pokémon",
+    learnset: ["giga-impact","take-down","facade","retaliate","secret-power","slash","frustration","return","cut","false-swipe","tackle","hyper-beam","tera-blast","hidden-power","round","snore","confide","double-team","flash","protect","swords-dance","sunny-day","rain-dance","electroweb","leaf-blade","seed-bomb","bullet-seed","grassy-glide","razor-leaf","trailblaze","leaf-storm","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","synthesis","triple-axel","low-kick","poison-jab","toxic","aerial-ace","air-slash","dream-eater","agility","calm-mind","light-screen","reflect","rest","lunge","x-scissor","skitter-smack","bug-bite","fell-stinger","pounce","bug-buzz","pollen-puff","signal-beam","struggle-bug","string-shot","shadow-claw","throat-chop","knock-off","payback","hone-claws","steel-wing","iron-defense","charm"],
+  },
+  {
+    id: "venipede", name: "Venipede", types: ["Bug","Poison"], baseStats: s(30, 45, 59, 30, 39, 57),
+    description: "Centipede Pokémon",
+    learnset: ["double-edge","rock-climb","take-down","facade","secret-power","frustration","return","hidden-power","round","snore","confide","defense-curl","double-team","leer","protect","screech","sunny-day","solar-beam","rock-smash","poison-jab","poison-tail","poison-sting","sludge-bomb","venoshock","toxic","agility","rest","pin-missile","skitter-smack","steamroller","bug-bite","twineedle","fury-cutter","signal-beam","struggle-bug","infestation","rock-tomb","rollout","hex","bite","payback","pursuit","steel-roller","gyro-ball","iron-defense"],
+  },
+  {
+    id: "whirlipede", name: "Whirlipede", types: ["Bug","Poison"], baseStats: s(40, 55, 99, 40, 79, 47),
+    description: "Curlipede Pokémon",
+    learnset: ["double-edge","rock-climb","take-down","facade","secret-power","frustration","return","hidden-power","round","snore","confide","defense-curl","double-team","leer","protect","screech","sunny-day","solar-beam","rock-smash","poison-jab","poison-tail","mortal-spin","poison-sting","sludge-bomb","venoshock","toxic","agility","rest","pin-missile","skitter-smack","steamroller","bug-bite","signal-beam","struggle-bug","infestation","rock-tomb","rollout","hex","payback","pursuit","steel-roller","gyro-ball","iron-defense"],
+  },
+  {
+    id: "scolipede", name: "Scolipede", types: ["Bug","Poison"], baseStats: s(60, 100, 89, 55, 69, 112),
+    description: "Megapede Pokémon",
+    learnset: ["giga-impact","skull-bash","double-edge","rock-climb","take-down","strength","double-hit","facade","secret-power","frustration","return","cut","hyper-beam","hidden-power","round","snore","confide","defense-curl","double-team","leer","protect","screech","swords-dance","sunny-day","aqua-tail","trailblaze","solar-beam","superpower","rock-smash","gunk-shot","poison-jab","cross-poison","poison-tail","mortal-spin","poison-sting","sludge-bomb","venoshock","acid-spray","toxic","earthquake","dig","stomping-tantrum","bulldoze","agility","rest","megahorn","first-impression","leech-life","x-scissor","pin-missile","skitter-smack","u-turn","steamroller","bug-bite","pounce","signal-beam","struggle-bug","infestation","rock-slide","rock-tomb","rollout","hex","throat-chop","assurance","bite","payback","pursuit","steel-roller","iron-tail","smart-strike","gyro-ball","iron-defense"],
+  },
+  {
+    id: "cottonee", name: "Cottonee", types: ["Grass","Fairy"], baseStats: s(40, 27, 60, 37, 50, 66),
+    description: "Cotton Puff Pokémon",
+    learnset: ["facade","secret-power","covet","frustration","return","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","growth","protect","tickle","sunny-day","seed-bomb","grassy-glide","razor-leaf","solar-beam","energy-ball","giga-drain","grass-knot","mega-drain","absorb","cotton-guard","cotton-spore","grass-whistle","stun-spore","poison-powder","toxic","dream-eater","rest","knock-off","beat-up","fake-tears","memento","dazzling-gleam","fairy-wind","charm"],
+  },
+  {
+    id: "whimsicott", name: "Whimsicott", types: ["Grass","Fairy"], baseStats: s(60, 67, 85, 77, 75, 116),
+    description: "Windveiled Pokémon",
+    learnset: ["giga-impact","facade","secret-power","covet","frustration","return","hyper-beam","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","growth","protect","tickle","sunny-day","seed-bomb","grassy-glide","razor-leaf","solar-beam","energy-ball","giga-drain","grass-knot","mega-drain","absorb","cotton-guard","cotton-spore","stun-spore","poison-powder","toxic","hurricane","gust","dream-eater","psychic","light-screen","rest","u-turn","shadow-ball","knock-off","thief","beat-up","fake-tears","memento","play-rough","moonblast","dazzling-gleam","fairy-wind","charm"],
+  },
+  {
+    id: "petilil", name: "Petilil", types: ["Grass"], baseStats: s(45, 35, 50, 70, 50, 30),
+    description: "Bulb Pokémon",
+    learnset: ["facade","secret-power","covet","frustration","return","cut","tera-blast","hidden-power","round","snore","confide","double-team","flash","growth","protect","recover","sweet-scent","sunny-day","seed-bomb","bullet-seed","grassy-glide","trailblaze","leafage","leaf-storm","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","mega-drain","absorb","grass-whistle","sleep-powder","stun-spore","synthesis","poison-powder","toxic","dream-eater","rest","pollen-puff","baby-doll-eyes","charm"],
+  },
+  {
+    id: "lilligant", name: "Lilligant", types: ["Grass"], baseStats: s(70, 60, 75, 110, 75, 90),
+    description: "Flowering Pokémon",
+    learnset: ["giga-impact","facade","secret-power","covet","frustration","return","cut","hyper-beam","tera-blast","hidden-power","round","snore","weather-ball","confide","double-team","flash","growth","protect","swords-dance","teeter-dance","sunny-day","solar-blade","leaf-blade","petal-blizzard","seed-bomb","bullet-seed","grassy-glide","trailblaze","leaf-storm","petal-dance","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","mega-drain","absorb","sleep-powder","stun-spore","synthesis","toxic","dream-eater","light-screen","rest","pollen-puff","quiver-dance","alluring-voice","charm"],
+  },
+  {
+    id: "basculin-red-striped", name: "Basculin", types: ["Water"], baseStats: s(70, 92, 65, 80, 55, 98),
+    description: "Hostile Pokémon",
+    learnset: ["giga-impact","double-edge","thrash","take-down","chip-away","facade","headbutt","secret-power","flail","frustration","return","cut","tackle","hyper-beam","uproar","tera-blast","hidden-power","round","swift","snore","confide","double-team","protect","scary-face","tail-whip","wave-crash","aqua-tail","liquidation","dive","waterfall","flip-turn","aqua-jet","hydro-pump","muddy-water","surf","scald","brine","bubble-beam","water-pulse","chilling-water","water-gun","whirlpool","rain-dance","ice-fang","blizzard","ice-beam","icy-wind","hail","superpower","revenge","reversal","final-gambit","toxic","mud-shot","bounce","psychic-fangs","zen-headbutt","agility","rest","head-smash","scale-shot","crunch","assurance","bite"],
+  },
+  {
+    id: "sandile", name: "Sandile", types: ["Ground","Dark"], baseStats: s(50, 72, 35, 35, 35, 65),
+    description: "Desert Croc Pokémon",
+    learnset: ["double-edge","thrash","rock-climb","take-down","body-slam","facade","retaliate","secret-power","frustration","return","cut","tackle","uproar","tera-blast","hidden-power","round","snore","confide","double-team","leer","protect","scary-face","fire-fang","incinerate","aqua-tail","thunder-fang","grass-knot","brick-break","sludge-bomb","toxic","earthquake","dig","stomping-tantrum","bulldoze","sand-tomb","earth-power","scorching-sands","mud-shot","mud-slap","sand-attack","aerial-ace","rest","skitter-smack","stone-edge","rock-slide","rock-tomb","sandstorm","shadow-claw","dragon-claw","foul-play","crunch","lash-out","assurance","bite","thief","payback","pursuit","beat-up","power-trip","dark-pulse","snarl","hone-claws","iron-tail"],
+  },
+  {
+    id: "krokorok", name: "Krokorok", types: ["Ground","Dark"], baseStats: s(60, 82, 45, 45, 45, 74),
+    description: "Desert Croc Pokémon",
+    learnset: ["double-edge","mega-kick","thrash","take-down","body-slam","mega-punch","strength","facade","retaliate","secret-power","frustration","return","cut","tackle","uproar","tera-blast","hidden-power","round","snore","confide","double-team","leer","protect","scary-face","fire-fang","incinerate","aqua-tail","thunder-fang","grass-knot","focus-punch","brick-break","low-sweep","revenge","low-kick","power-up-punch","rock-smash","sludge-bomb","toxic","earthquake","dig","stomping-tantrum","bulldoze","sand-tomb","earth-power","scorching-sands","mud-shot","mud-slap","sand-attack","aerial-ace","rest","skitter-smack","stone-edge","rock-slide","rock-tomb","sandstorm","shadow-claw","dragon-claw","scale-shot","breaking-swipe","dragon-tail","foul-play","crunch","lash-out","knock-off","assurance","bite","brutal-swing","thief","payback","beat-up","power-trip","dark-pulse","snarl","hone-claws","iron-tail"],
+  },
+  {
+    id: "krookodile", name: "Krookodile", types: ["Ground","Dark"], baseStats: s(95, 117, 80, 65, 70, 92),
+    description: "Intimidation Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","thrash","take-down","body-slam","mega-punch","strength","facade","retaliate","secret-power","frustration","return","cut","tackle","hyper-beam","uproar","tera-blast","hidden-power","round","snore","confide","double-team","leer","protect","scary-face","fire-fang","incinerate","aqua-tail","thunder-fang","grass-knot","focus-punch","close-combat","superpower","brick-break","low-sweep","revenge","low-kick","power-up-punch","rock-smash","focus-blast","bulk-up","gunk-shot","sludge-bomb","toxic","fissure","earthquake","high-horsepower","dig","stomping-tantrum","bulldoze","sand-tomb","earth-power","scorching-sands","mud-shot","mud-slap","sand-attack","aerial-ace","rest","skitter-smack","stone-edge","rock-slide","rock-tomb","smack-down","sandstorm","shadow-claw","outrage","dragon-claw","scale-shot","breaking-swipe","dragon-tail","dragon-pulse","foul-play","darkest-lariat","crunch","throat-chop","lash-out","knock-off","assurance","bite","brutal-swing","thief","payback","beat-up","power-trip","dark-pulse","snarl","hone-claws","iron-tail","iron-head"],
+  },
+  {
+    id: "darumaka", name: "Darumaka", types: ["Fire"], baseStats: s(70, 90, 45, 15, 45, 50),
+    description: "Zen Charm Pokémon",
+    learnset: ["mega-kick","thrash","take-down","mega-punch","strength","facade","headbutt","secret-power","frustration","return","tackle","uproar","hidden-power","round","snore","confide","double-team","protect","work-up","yawn","flare-blitz","fire-punch","fire-fang","flame-wheel","flame-charge","overheat","fire-blast","heat-wave","flamethrower","incinerate","ember","fire-spin","sunny-day","will-o-wisp","solar-beam","grass-knot","focus-punch","superpower","hammer-arm","brick-break","power-up-punch","rock-smash","toxic","dig","zen-headbutt","extrasensory","rest","u-turn","rock-slide","rock-tomb","rollout","bite","thief","gyro-ball"],
+  },
+  {
+    id: "darmanitan-standard", name: "Darmanitan", types: ["Fire"], baseStats: s(105, 140, 55, 30, 55, 95),
+    description: "Blazing Pokémon",
+    learnset: ["giga-impact","mega-kick","thrash","body-slam","mega-punch","strength","facade","headbutt","secret-power","frustration","return","tackle","hyper-beam","uproar","hidden-power","round","snore","confide","double-team","protect","work-up","flare-blitz","fire-punch","fire-fang","flame-charge","overheat","fire-blast","heat-wave","flamethrower","mystical-fire","burning-jealousy","incinerate","ember","fire-spin","sunny-day","will-o-wisp","solar-beam","grass-knot","focus-punch","superpower","hammer-arm","body-press","brick-break","reversal","power-up-punch","rock-smash","focus-blast","bulk-up","toxic","earthquake","dig","bulldoze","zen-headbutt","future-sight","psychic","expanding-force","rest","u-turn","stone-edge","rock-slide","rock-tomb","smack-down","rollout","lash-out","bite","thief","payback","iron-head","gyro-ball","iron-defense"],
+  },
+  {
+    id: "maractus", name: "Maractus", types: ["Grass"], baseStats: s(75, 86, 67, 106, 67, 60),
+    description: "Cactus Pokémon",
+    learnset: ["facade","secret-power","frustration","return","hyper-voice","uproar","hidden-power","round","snore","weather-ball","confide","double-team","growth","protect","screech","sweet-scent","sunny-day","rain-dance","wood-hammer","petal-blizzard","seed-bomb","bullet-seed","needle-arm","grassy-glide","leaf-storm","petal-dance","solar-beam","energy-ball","giga-drain","grass-knot","mega-drain","absorb","cotton-guard","cotton-spore","grass-whistle","spiky-shield","synthesis","drain-punch","poison-jab","toxic","bounce","aerial-ace","peck","rest","pin-missile","throat-chop","sucker-punch","knock-off","assurance"],
+  },
+  {
+    id: "dwebble", name: "Dwebble", types: ["Bug","Rock"], baseStats: s(50, 65, 85, 35, 35, 55),
+    description: "Rock Inn Pokémon",
+    learnset: ["strength","facade","secret-power","slash","flail","frustration","return","cut","hidden-power","round","snore","confide","double-team","protect","shell-smash","swords-dance","withdraw","solar-beam","rock-smash","poison-jab","toxic","earthquake","dig","bulldoze","sand-tomb","sand-attack","aerial-ace","rest","x-scissor","skitter-smack","bug-bite","fury-cutter","struggle-bug","rock-wrecker","stone-edge","rock-blast","rock-slide","rock-tomb","smack-down","rock-polish","sandstorm","shadow-claw","night-slash","knock-off","feint-attack","hone-claws","iron-defense"],
+  },
+  {
+    id: "crustle", name: "Crustle", types: ["Bug","Rock"], baseStats: s(70, 105, 125, 65, 75, 45),
+    description: "Stone Home Pokémon",
+    learnset: ["giga-impact","strength","facade","secret-power","slash","flail","frustration","return","cut","hyper-beam","hidden-power","round","snore","confide","double-team","protect","shell-smash","swords-dance","withdraw","solar-blade","solar-beam","body-press","rock-smash","poison-jab","toxic","earthquake","dig","stomping-tantrum","bulldoze","sand-tomb","sand-attack","aerial-ace","rest","x-scissor","skitter-smack","bug-bite","fury-cutter","struggle-bug","rock-wrecker","stone-edge","rock-blast","rock-slide","rock-tomb","smack-down","meteor-beam","rock-polish","sandstorm","shadow-claw","knock-off","feint-attack","hone-claws","heavy-slam","iron-defense"],
+  },
+  {
+    id: "scraggy", name: "Scraggy", types: ["Dark","Fighting"], baseStats: s(50, 75, 70, 35, 70, 48),
+    description: "Shedding Pokémon",
+    learnset: ["double-edge","mega-kick","rock-climb","super-fang","take-down","mega-punch","strength","chip-away","facade","headbutt","retaliate","secret-power","frustration","return","fake-out","tackle","uproar","tera-blast","hidden-power","round","snore","confide","double-team","leer","protect","scary-face","work-up","fire-punch","incinerate","sunny-day","rain-dance","thunder-punch","trailblaze","grass-knot","ice-punch","focus-punch","high-jump-kick","close-combat","dynamic-punch","brick-break","drain-punch","low-sweep","upper-hand","revenge","low-kick","power-up-punch","rock-smash","focus-blast","bulk-up","detect","poison-jab","sludge-bomb","acid-spray","toxic","dig","sand-attack","zen-headbutt","amnesia","rest","head-smash","stone-edge","rock-slide","rock-tomb","smack-down","dragon-claw","dual-chop","dragon-tail","dragon-pulse","dragon-dance","foul-play","crunch","throat-chop","lash-out","knock-off","assurance","feint-attack","thief","payback","beat-up","dark-pulse","snarl","fake-tears","iron-tail","iron-head","iron-defense"],
+  },
+  {
+    id: "scrafty", name: "Scrafty", types: ["Dark","Fighting"], baseStats: s(65, 90, 115, 45, 115, 58),
+    description: "Hoodlum Pokémon",
+    learnset: ["giga-impact","skull-bash","double-edge","mega-kick","rock-climb","super-fang","take-down","body-slam","mega-punch","strength","chip-away","facade","headbutt","retaliate","secret-power","frustration","return","fake-out","tackle","hyper-beam","uproar","tera-blast","hidden-power","round","snore","confide","double-team","leer","protect","scary-face","swords-dance","work-up","fire-punch","incinerate","sunny-day","rain-dance","thunder-punch","trailblaze","grass-knot","ice-punch","focus-punch","high-jump-kick","close-combat","dynamic-punch","brick-break","drain-punch","low-sweep","upper-hand","revenge","reversal","low-kick","power-up-punch","rock-smash","focus-blast","bulk-up","detect","poison-jab","sludge-bomb","acid-spray","toxic","dig","sand-attack","zen-headbutt","amnesia","rest","head-smash","stone-edge","rock-slide","rock-tomb","smack-down","outrage","dragon-claw","dual-chop","dragon-tail","dragon-pulse","dragon-dance","foul-play","crunch","throat-chop","lash-out","knock-off","assurance","feint-attack","thief","payback","beat-up","dark-pulse","snarl","fake-tears","iron-tail","iron-head","iron-defense"],
+  },
+  {
+    id: "sigilyph", name: "Sigilyph", types: ["Psychic","Flying"], baseStats: s(72, 58, 80, 103, 80, 97),
+    description: "Avianoid Pokémon",
+    learnset: ["giga-impact","facade","secret-power","frustration","return","hyper-beam","hidden-power","round","swift","snore","confide","double-team","flash","protect","heat-wave","rain-dance","shock-wave","charge-beam","thunder-wave","solar-beam","energy-ball","ice-beam","icy-wind","toxic","sky-attack","fly","dual-wingbeat","aerial-ace","pluck","air-slash","air-cutter","gust","roost","zen-headbutt","psycho-cut","future-sight","synchronoise","dream-eater","psychic","expanding-force","psyshock","psybeam","confusion","psywave","stored-power","calm-mind","cosmic-power","hypnosis","light-screen","reflect","rest","signal-beam","smack-down","ancient-power","shadow-ball","thief","dark-pulse","steel-wing","flash-cannon","dazzling-gleam"],
+  },
+  {
+    id: "yamask", name: "Yamask", types: ["Ghost"], baseStats: s(38, 30, 85, 55, 65, 30),
+    description: "Spirit Pokémon",
+    learnset: ["self-destruct","facade","secret-power","frustration","return","hidden-power","round","snore","confide","double-team","flash","protect","will-o-wisp","rain-dance","shock-wave","thunder-wave","energy-ball","toxic","mud-shot","zen-headbutt","dream-eater","psychic","psyshock","confusion","calm-mind","rest","infestation","poltergeist","phantom-force","shadow-claw","shadow-punch","astonish","shadow-ball","hex","ominous-wind","night-shade","confuse-ray","knock-off","thief","payback","dark-pulse","fake-tears","memento","nasty-plot","iron-defense"],
+  },
+  {
+    id: "cofagrigus", name: "Cofagrigus", types: ["Ghost"], baseStats: s(58, 50, 145, 95, 105, 30),
+    description: "Coffin Pokémon",
+    learnset: ["self-destruct","giga-impact","facade","secret-power","frustration","return","hyper-beam","hidden-power","round","snore","confide","double-team","flash","protect","scary-face","will-o-wisp","rain-dance","shock-wave","thunder-wave","energy-ball","giga-drain","grass-knot","icy-wind","body-press","revenge","toxic","mud-shot","zen-headbutt","dream-eater","psychic","psyshock","confusion","calm-mind","rest","infestation","poltergeist","phantom-force","shadow-claw","shadow-punch","astonish","shadow-ball","hex","ominous-wind","night-shade","confuse-ray","knock-off","thief","payback","dark-pulse","fake-tears","memento","nasty-plot","iron-defense"],
+  },
+  {
+    id: "tirtouga", name: "Tirtouga", types: ["Water","Rock"], baseStats: s(54, 78, 103, 53, 45, 22),
+    description: "Prototurtle Pokémon",
+    learnset: ["body-slam","slam","strength","facade","secret-power","flail","frustration","return","hidden-power","round","snore","confide","double-team","protect","shell-smash","aqua-tail","liquidation","dive","waterfall","aqua-jet","hydro-pump","muddy-water","surf","scald","brine","water-pulse","water-gun","whirlpool","rain-dance","withdraw","blizzard","ice-beam","icy-wind","rock-smash","toxic","earthquake","dig","bulldoze","earth-power","mud-shot","zen-headbutt","rest","stone-edge","rock-blast","rock-slide","rock-tomb","rock-throw","smack-down","rollout","meteor-beam","ancient-power","rock-polish","sandstorm","crunch","knock-off","bite","iron-tail","iron-defense"],
+  },
+  {
+    id: "carracosta", name: "Carracosta", types: ["Water","Rock"], baseStats: s(74, 108, 133, 83, 65, 32),
+    description: "Prototurtle Pokémon",
+    learnset: ["giga-impact","body-slam","strength","facade","secret-power","frustration","return","hyper-beam","hidden-power","round","snore","confide","double-team","protect","shell-smash","aqua-tail","liquidation","dive","waterfall","razor-shell","aqua-jet","hydro-pump","muddy-water","surf","scald","brine","water-pulse","water-gun","whirlpool","rain-dance","withdraw","blizzard","ice-beam","icy-wind","superpower","low-kick","rock-smash","focus-blast","toxic","earthquake","dig","bulldoze","earth-power","mud-shot","zen-headbutt","rest","stone-edge","rock-blast","rock-slide","rock-tomb","smack-down","rollout","meteor-beam","ancient-power","rock-polish","sandstorm","crunch","knock-off","bite","iron-tail","iron-head","iron-defense"],
+  },
+  {
+    id: "archen", name: "Archen", types: ["Rock","Flying"], baseStats: s(55, 112, 45, 74, 45, 70),
+    description: "First Bird Pokémon",
+    learnset: ["thrash","facade","secret-power","frustration","return","cut","quick-attack","uproar","hidden-power","round","swift","snore","confide","double-team","leer","protect","scary-face","heat-wave","aqua-tail","rock-smash","toxic","earthquake","dig","bulldoze","earth-power","bounce","dual-wingbeat","aerial-ace","pluck","wing-attack","acrobatics","roost","zen-headbutt","agility","rest","u-turn","head-smash","stone-edge","rock-blast","rock-slide","rock-tomb","rock-throw","smack-down","meteor-beam","ancient-power","rock-polish","sandstorm","shadow-claw","dragon-claw","dragon-pulse","dragon-breath","crunch","lash-out","knock-off","assurance","bite","hone-claws","iron-tail","steel-wing","iron-defense"],
+  },
+  {
+    id: "archeops", name: "Archeops", types: ["Rock","Flying"], baseStats: s(75, 140, 65, 112, 65, 110),
+    description: "First Bird Pokémon",
+    learnset: ["giga-impact","thrash","facade","secret-power","frustration","return","cut","quick-attack","hyper-beam","uproar","hidden-power","round","swift","snore","confide","double-team","leer","protect","scary-face","heat-wave","aqua-tail","rock-smash","focus-blast","toxic","earthquake","dig","bulldoze","earth-power","sky-attack","fly","bounce","dual-wingbeat","aerial-ace","pluck","wing-attack","acrobatics","air-slash","roost","zen-headbutt","agility","rest","u-turn","stone-edge","rock-blast","rock-slide","rock-tomb","rock-throw","smack-down","meteor-beam","ancient-power","rock-polish","sandstorm","shadow-claw","outrage","dragon-claw","dragon-tail","dragon-pulse","dragon-breath","crunch","lash-out","knock-off","assurance","hone-claws","iron-tail","steel-wing","iron-defense"],
+  },
+  {
+    id: "trubbish", name: "Trubbish", types: ["Poison"], baseStats: s(50, 50, 62, 40, 62, 65),
+    description: "Trash Bag Pokémon",
+    learnset: ["explosion","self-destruct","take-down","facade","headbutt","secret-power","frustration","return","double-slap","pound","hidden-power","round","snore","confide","double-team","protect","smokescreen","sunny-day","rain-dance","seed-bomb","bullet-seed","giga-drain","drain-punch","gunk-shot","poison-jab","belch","sludge-wave","sludge-bomb","sludge","venoshock","clear-smog","acid-spray","corrosive-gas","poison-gas","toxic","mud-shot","sand-attack","amnesia","rest","infestation","rock-blast","rollout","brutal-swing","thief","payback","dark-pulse","autotomize"],
+  },
+  {
+    id: "garbodor", name: "Garbodor", types: ["Poison"], baseStats: s(80, 95, 82, 60, 82, 75),
+    description: "Trash Heap Pokémon",
+    learnset: ["explosion","self-destruct","giga-impact","take-down","body-slam","facade","headbutt","secret-power","frustration","return","double-slap","pound","hyper-beam","hidden-power","round","snore","confide","double-team","protect","screech","smokescreen","sunny-day","rain-dance","thunderbolt","seed-bomb","bullet-seed","solar-beam","giga-drain","body-press","drain-punch","focus-blast","gunk-shot","poison-jab","cross-poison","belch","sludge-wave","sludge-bomb","sludge","venoshock","clear-smog","acid-spray","corrosive-gas","poison-gas","toxic","stomping-tantrum","mud-shot","psychic","amnesia","rest","infestation","rock-blast","smack-down","rollout","ancient-power","rock-polish","brutal-swing","thief","payback","dark-pulse","magnet-bomb","metal-claw"],
+  },
+  {
+    id: "zorua", name: "Zorua", types: ["Dark"], baseStats: s(40, 65, 40, 80, 40, 65),
+    description: "Tricky Fox Pokémon",
+    learnset: ["take-down","facade","retaliate","secret-power","covet","frustration","return","fury-swipes","cut","scratch","hyper-voice","uproar","tera-blast","hidden-power","round","swift","snore","confide","double-team","leer","protect","scary-face","swords-dance","burning-jealousy","incinerate","sunny-day","rain-dance","grass-knot","revenge","detect","sludge-bomb","toxic","dig","bounce","aerial-ace","extrasensory","agility","calm-mind","rest","skitter-smack","u-turn","shadow-claw","shadow-ball","hex","night-shade","confuse-ray","foul-play","lash-out","sucker-punch","knock-off","assurance","feint-attack","punishment","thief","payback","pursuit","night-daze","dark-pulse","snarl","fake-tears","hone-claws","memento","nasty-plot"],
+  },
+  {
+    id: "zoroark", name: "Zoroark", types: ["Dark"], baseStats: s(60, 105, 60, 120, 60, 105),
+    description: "Illusion Fox Pokémon",
+    learnset: ["giga-impact","mega-kick","take-down","body-slam","mega-punch","facade","retaliate","secret-power","covet","frustration","return","fury-swipes","cut","scratch","hyper-beam","hyper-voice","uproar","tera-blast","hidden-power","round","swift","snore","confide","double-team","leer","protect","scary-face","swords-dance","flamethrower","burning-jealousy","incinerate","sunny-day","rain-dance","grass-knot","brick-break","low-sweep","revenge","low-kick","rock-smash","focus-blast","detect","sludge-bomb","toxic","dig","bounce","aerial-ace","psychic","extrasensory","agility","calm-mind","rest","skitter-smack","u-turn","shadow-claw","shadow-ball","hex","night-shade","confuse-ray","foul-play","crunch","throat-chop","lash-out","night-slash","sucker-punch","knock-off","assurance","feint-attack","punishment","thief","payback","pursuit","night-daze","dark-pulse","snarl","fake-tears","hone-claws","memento","nasty-plot"],
+  },
+  {
+    id: "minccino", name: "Minccino", types: ["Normal"], baseStats: s(55, 50, 40, 40, 40, 75),
+    description: "Chinchilla Pokémon",
+    learnset: ["last-resort","super-fang","take-down","slam","tail-slap","facade","retaliate","secret-power","covet","flail","frustration","return","double-slap","pound","hyper-voice","uproar","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","double-team","growl","protect","sing","tail-whip","tickle","work-up","sunny-day","aqua-tail","chilling-water","rain-dance","thunderbolt","shock-wave","thunder-wave","seed-bomb","bullet-seed","trailblaze","grass-knot","triple-axel","wake-up-slap","gunk-shot","toxic","dig","mud-slap","calm-mind","rest","u-turn","knock-off","thief","fake-tears","iron-tail","play-rough","alluring-voice","dazzling-gleam","baby-doll-eyes","charm"],
+  },
+  {
+    id: "cinccino", name: "Cinccino", types: ["Normal"], baseStats: s(75, 95, 60, 65, 60, 115),
+    description: "Scarf Pokémon",
+    learnset: ["giga-impact","last-resort","double-edge","super-fang","take-down","slam","tail-slap","facade","retaliate","secret-power","covet","frustration","return","pound","hyper-beam","hyper-voice","uproar","tera-blast","hidden-power","round","swift","snore","echoed-voice","confide","double-team","protect","sing","tickle","work-up","sunny-day","aqua-tail","chilling-water","rain-dance","thunder","thunderbolt","shock-wave","thunder-wave","seed-bomb","bullet-seed","trailblaze","grass-knot","ice-spinner","triple-axel","focus-blast","gunk-shot","toxic","dig","mud-slap","calm-mind","light-screen","rest","u-turn","rock-blast","knock-off","thief","fake-tears","iron-tail","play-rough","alluring-voice","dazzling-gleam","baby-doll-eyes","charm"],
+  },
+  {
+    id: "gothita", name: "Gothita", types: ["Psychic"], baseStats: s(45, 30, 50, 55, 65, 45),
+    description: "Fixation Pokémon",
+    learnset: ["facade","secret-power","covet","frustration","return","double-slap","fake-out","pound","uproar","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","play-nice","protect","tickle","rain-dance","thunderbolt","shock-wave","charge-beam","thunder-wave","energy-ball","grass-knot","toxic","zen-headbutt","future-sight","dream-eater","psychic","expanding-force","psyshock","psychic-noise","psybeam","confusion","stored-power","calm-mind","heal-pulse","hypnosis","light-screen","reflect","rest","signal-beam","rock-slide","rock-tomb","shadow-ball","foul-play","feint-attack","thief","payback","dark-pulse","fake-tears","nasty-plot","charm"],
+  },
+  {
+    id: "gothorita", name: "Gothorita", types: ["Psychic"], baseStats: s(60, 45, 70, 75, 85, 55),
+    description: "Manipulate Pokémon",
+    learnset: ["facade","secret-power","covet","frustration","return","double-slap","pound","uproar","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","play-nice","protect","tickle","rain-dance","thunderbolt","shock-wave","charge-beam","thunder-wave","energy-ball","grass-knot","toxic","zen-headbutt","future-sight","dream-eater","psychic","expanding-force","psyshock","psychic-noise","psybeam","confusion","stored-power","calm-mind","hypnosis","light-screen","reflect","rest","signal-beam","rock-slide","rock-tomb","shadow-ball","foul-play","feint-attack","thief","payback","dark-pulse","fake-tears","nasty-plot","charm"],
+  },
+  {
+    id: "gothitelle", name: "Gothitelle", types: ["Psychic"], baseStats: s(70, 55, 95, 95, 110, 65),
+    description: "Astral Body Pokémon",
+    learnset: ["giga-impact","body-slam","facade","secret-power","covet","frustration","return","double-slap","pound","hyper-beam","uproar","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","play-nice","protect","tickle","rain-dance","thunderbolt","shock-wave","charge-beam","thunder-wave","energy-ball","grass-knot","brick-break","low-sweep","power-up-punch","focus-blast","toxic","zen-headbutt","future-sight","dream-eater","psychic","expanding-force","psyshock","psychic-noise","psybeam","confusion","stored-power","calm-mind","cosmic-power","hypnosis","light-screen","reflect","rest","signal-beam","rock-slide","rock-tomb","shadow-ball","foul-play","feint-attack","thief","payback","dark-pulse","fake-tears","nasty-plot","charm"],
+  },
+  {
+    id: "solosis", name: "Solosis", types: ["Psychic"], baseStats: s(45, 30, 40, 105, 50, 20),
+    description: "Cell Pokémon",
+    learnset: ["explosion","facade","secret-power","frustration","return","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","protect","recover","sunny-day","rain-dance","thunder","shock-wave","thunder-wave","energy-ball","acid-armor","toxic","zen-headbutt","future-sight","dream-eater","psychic","expanding-force","psyshock","psybeam","confusion","psywave","stored-power","calm-mind","light-screen","reflect","rest","signal-beam","infestation","rock-slide","rock-tomb","rollout","astonish","shadow-ball","night-shade","confuse-ray","steel-roller","gyro-ball","flash-cannon","iron-defense","charm"],
+  },
+  {
+    id: "duosion", name: "Duosion", types: ["Psychic"], baseStats: s(65, 40, 50, 125, 60, 30),
+    description: "Mitosis Pokémon",
+    learnset: ["explosion","facade","secret-power","frustration","return","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","protect","recover","sunny-day","rain-dance","thunder","shock-wave","thunder-wave","energy-ball","toxic","zen-headbutt","future-sight","dream-eater","psychic","expanding-force","psyshock","psybeam","confusion","psywave","stored-power","calm-mind","light-screen","reflect","rest","signal-beam","infestation","rock-slide","rock-tomb","rollout","shadow-ball","night-shade","confuse-ray","steel-roller","gyro-ball","flash-cannon","iron-defense","charm"],
+  },
+  {
+    id: "reuniclus", name: "Reuniclus", types: ["Psychic"], baseStats: s(110, 65, 75, 125, 85, 30),
+    description: "Multiplying Pokémon",
+    learnset: ["explosion","giga-impact","body-slam","mega-punch","strength","dizzy-punch","facade","secret-power","frustration","return","hyper-beam","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","protect","recover","fire-punch","sunny-day","rain-dance","thunder-punch","thunder","shock-wave","thunder-wave","energy-ball","grass-knot","ice-punch","focus-punch","superpower","hammer-arm","drain-punch","power-up-punch","rock-smash","focus-blast","acid-armor","toxic","zen-headbutt","future-sight","dream-eater","psychic","expanding-force","psyshock","psychic-noise","psybeam","confusion","psywave","stored-power","calm-mind","light-screen","reflect","rest","signal-beam","infestation","rock-slide","rock-tomb","rollout","shadow-ball","night-shade","confuse-ray","knock-off","steel-roller","gyro-ball","flash-cannon","iron-defense","charm"],
+  },
+  {
+    id: "ducklett", name: "Ducklett", types: ["Water","Flying"], baseStats: s(62, 44, 50, 44, 50, 55),
+    description: "Water Bird Pokémon",
+    learnset: ["double-edge","facade","secret-power","frustration","return","uproar","tera-blast","hidden-power","round","swift","snore","confide","double-team","protect","liquidation","dive","aqua-jet","surf","scald","brine","bubble-beam","water-pulse","chilling-water","water-gun","whirlpool","rain-dance","trailblaze","ice-beam","icy-wind","hail","toxic","brave-bird","fly","aerial-ace","pluck","wing-attack","hurricane","air-slash","air-cutter","gust","feather-dance","roost","rest","steel-wing","disarming-voice"],
+  },
+  {
+    id: "swanna", name: "Swanna", types: ["Water","Flying"], baseStats: s(75, 87, 63, 87, 63, 98),
+    description: "White Bird Pokémon",
+    learnset: ["giga-impact","double-edge","facade","secret-power","frustration","return","hyper-beam","uproar","tera-blast","hidden-power","round","swift","snore","weather-ball","confide","double-team","protect","liquidation","dive","flip-turn","hydro-pump","surf","scald","bubble-beam","water-pulse","chilling-water","water-gun","whirlpool","rain-dance","trailblaze","ice-beam","icy-wind","hail","toxic","sky-attack","brave-bird","fly","aerial-ace","pluck","wing-attack","acrobatics","hurricane","air-slash","air-cutter","feather-dance","roost","rest","knock-off","steel-wing","alluring-voice","disarming-voice"],
+  },
+  {
+    id: "vanillite", name: "Vanillite", types: ["Ice"], baseStats: s(36, 50, 50, 65, 60, 44),
+    description: "Fresh Snow Pokémon",
+    learnset: ["explosion","self-destruct","facade","secret-power","frustration","return","tackle","hyper-voice","uproar","hidden-power","round","snore","confide","double-team","harden","protect","water-pulse","rain-dance","icicle-crash","icicle-spear","avalanche","ice-shard","sheer-cold","blizzard","ice-beam","frost-breath","icy-wind","powder-snow","hail","acid-armor","toxic","light-screen","rest","signal-beam","astonish","flash-cannon","mirror-shot","autotomize","iron-defense"],
+  },
+  {
+    id: "vanillish", name: "Vanillish", types: ["Ice"], baseStats: s(51, 65, 65, 80, 75, 59),
+    description: "Icy Snow Pokémon",
+    learnset: ["explosion","self-destruct","facade","secret-power","frustration","return","tackle","hyper-voice","uproar","hidden-power","round","snore","confide","double-team","harden","protect","water-pulse","rain-dance","icicle-crash","icicle-spear","avalanche","sheer-cold","blizzard","ice-beam","frost-breath","icy-wind","hail","acid-armor","toxic","light-screen","rest","signal-beam","astonish","flash-cannon","mirror-shot","iron-defense"],
+  },
+  {
+    id: "vanilluxe", name: "Vanilluxe", types: ["Ice"], baseStats: s(71, 95, 85, 110, 95, 79),
+    description: "Snowstorm Pokémon",
+    learnset: ["explosion","self-destruct","giga-impact","facade","secret-power","frustration","return","tackle","hyper-beam","hyper-voice","uproar","hidden-power","round","snore","weather-ball","confide","double-team","harden","protect","water-pulse","chilling-water","rain-dance","icicle-crash","ice-spinner","icicle-spear","avalanche","ice-shard","sheer-cold","blizzard","ice-beam","freeze-dry","frost-breath","icy-wind","hail","acid-armor","toxic","light-screen","rest","signal-beam","astonish","beat-up","flash-cannon","mirror-shot","iron-defense"],
+  },
+  {
+    id: "deerling", name: "Deerling", types: ["Normal","Grass"], baseStats: s(60, 60, 50, 40, 50, 75),
+    description: "Season Pokémon",
+    learnset: ["last-resort","double-edge","take-down","body-slam","facade","headbutt","retaliate","secret-power","frustration","return","tackle","tera-blast","hidden-power","round","snore","echoed-voice","confide","double-team","flash","growl","protect","work-up","sunny-day","rain-dance","wild-charge","thunder-wave","seed-bomb","bullet-seed","grassy-glide","trailblaze","leaf-storm","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","grass-whistle","synthesis","jump-kick","double-kick","toxic","dig","bulldoze","sand-attack","bounce","zen-headbutt","agility","light-screen","rest","shadow-ball","feint-attack","fake-tears","play-rough","charm"],
+  },
+  {
+    id: "sawsbuck", name: "Sawsbuck", types: ["Normal","Grass"], baseStats: s(80, 100, 70, 60, 70, 95),
+    description: "Season Pokémon",
+    learnset: ["giga-impact","last-resort","double-edge","take-down","body-slam","facade","retaliate","secret-power","frustration","return","cut","tackle","hyper-beam","tera-blast","hidden-power","round","snore","echoed-voice","confide","double-team","flash","growl","protect","swords-dance","work-up","sunny-day","rain-dance","wild-charge","thunder-wave","petal-blizzard","seed-bomb","bullet-seed","horn-leech","grassy-glide","trailblaze","leaf-storm","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","synthesis","jump-kick","double-kick","rock-smash","toxic","high-horsepower","dig","stomping-tantrum","bulldoze","sand-attack","bounce","zen-headbutt","agility","light-screen","rest","megahorn","shadow-ball","throat-chop","feint-attack","fake-tears","smart-strike","play-rough","charm"],
+  },
+  {
+    id: "emolga", name: "Emolga", types: ["Electric","Flying"], baseStats: s(55, 75, 60, 75, 60, 103),
+    description: "Sky Squirrel Pokémon",
+    learnset: ["last-resort","facade","secret-power","covet","frustration","return","cut","quick-attack","razor-wind","hidden-power","round","swift","snore","confide","double-team","flash","protect","tail-whip","tickle","rain-dance","wild-charge","spark","nuzzle","thunder","thunderbolt","discharge","rising-voltage","volt-switch","electro-ball","shock-wave","electroweb","charge-beam","thunder-shock","charge","eerie-impulse","thunder-wave","solar-beam","energy-ball","toxic","dual-wingbeat","aerial-ace","wing-attack","acrobatics","air-slash","roost","agility","light-screen","rest","u-turn","pounce","signal-beam","astonish","knock-off","pursuit","iron-tail","charm"],
+  },
+  {
+    id: "karrablast", name: "Karrablast", types: ["Bug"], baseStats: s(50, 75, 45, 40, 45, 60),
+    description: "Clamping Pokémon",
+    learnset: ["double-edge","take-down","facade","headbutt","secret-power","slash","horn-attack","flail","frustration","return","cut","fury-attack","false-swipe","hidden-power","round","snore","confide","double-team","leer","protect","scary-face","screech","swords-dance","rain-dance","energy-ball","giga-drain","poison-jab","acid-spray","toxic","drill-run","aerial-ace","peck","rest","megahorn","x-scissor","bug-bite","fury-cutter","bug-buzz","signal-beam","struggle-bug","infestation","night-slash","knock-off","feint-attack","pursuit","iron-defense"],
+  },
+  {
+    id: "escavalier", name: "Escavalier", types: ["Bug","Steel"], baseStats: s(70, 135, 105, 60, 105, 20),
+    description: "Cavalry Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","facade","headbutt","secret-power","slash","flail","frustration","return","cut","fury-attack","false-swipe","hyper-beam","hidden-power","round","snore","confide","double-team","leer","protect","scary-face","screech","swords-dance","razor-shell","rain-dance","energy-ball","giga-drain","close-combat","revenge","reversal","rock-smash","focus-blast","poison-jab","acid-spray","toxic","drill-run","aerial-ace","peck","agility","rest","megahorn","x-scissor","bug-bite","fell-stinger","twineedle","fury-cutter","bug-buzz","signal-beam","struggle-bug","infestation","knock-off","brutal-swing","iron-head","smart-strike","steel-beam","iron-defense"],
+  },
+  {
+    id: "foongus", name: "Foongus", types: ["Grass","Poison"], baseStats: s(69, 55, 45, 55, 55, 15),
+    description: "Mushroom Pokémon",
+    learnset: ["skull-bash","body-slam","facade","secret-power","frustration","return","tera-blast","hidden-power","round","snore","confide","defense-curl","double-team","flash","growth","protect","sweet-scent","sunny-day","rain-dance","seed-bomb","bullet-seed","leaf-storm","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","mega-drain","absorb","spore","stun-spore","synthesis","sludge-bomb","venoshock","clear-smog","poison-powder","toxic","mud-shot","rest","first-impression","pollen-puff","rollout","astonish","foul-play","feint-attack","payback","dazzling-gleam"],
+  },
+  {
+    id: "amoonguss", name: "Amoonguss", types: ["Grass","Poison"], baseStats: s(114, 85, 70, 85, 80, 30),
+    description: "Mushroom Pokémon",
+    learnset: ["giga-impact","skull-bash","body-slam","facade","secret-power","frustration","return","hyper-beam","tera-blast","hidden-power","round","snore","confide","double-team","flash","growth","protect","scary-face","sweet-scent","sunny-day","rain-dance","seed-bomb","bullet-seed","leaf-storm","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","mega-drain","absorb","spore","stun-spore","synthesis","sludge-bomb","venoshock","clear-smog","toxic","stomping-tantrum","mud-shot","rest","first-impression","pollen-puff","rollout","astonish","hex","foul-play","feint-attack","payback","dazzling-gleam"],
+  },
+  {
+    id: "frillish-male", name: "Frillish", types: ["Water","Ghost"], baseStats: s(55, 40, 50, 65, 85, 40),
+    description: "Floating Pokémon",
+    learnset: ["facade","secret-power","frustration","return","bind","constrict","hidden-power","round","wring-out","snore","confide","double-team","flash","protect","recover","will-o-wisp","dive","waterfall","water-spout","hydro-pump","surf","scald","brine","bubble-beam","water-pulse","bubble","water-gun","whirlpool","rain-dance","shock-wave","energy-ball","giga-drain","absorb","blizzard","ice-beam","icy-wind","hail","poison-sting","sludge-wave","sludge-bomb","acid-armor","toxic","dream-eater","psychic","rest","poltergeist","shadow-ball","hex","ominous-wind","night-shade","confuse-ray","dark-pulse","dazzling-gleam"],
+  },
+  {
+    id: "jellicent-male", name: "Jellicent", types: ["Water","Ghost"], baseStats: s(100, 60, 70, 85, 105, 60),
+    description: "Floating Pokémon",
+    learnset: ["giga-impact","facade","secret-power","frustration","return","bind","hyper-beam","hidden-power","round","wring-out","snore","confide","double-team","flash","protect","recover","will-o-wisp","dive","waterfall","water-spout","hydro-pump","muddy-water","surf","scald","brine","bubble-beam","water-pulse","bubble","water-gun","whirlpool","rain-dance","shock-wave","energy-ball","giga-drain","absorb","blizzard","ice-beam","icy-wind","hail","poison-sting","sludge-wave","sludge-bomb","acid-armor","toxic","dream-eater","psychic","rest","poltergeist","shadow-ball","hex","ominous-wind","night-shade","dark-pulse","dazzling-gleam"],
+  },
+  {
+    id: "alomomola", name: "Alomomola", types: ["Water"], baseStats: s(165, 75, 80, 40, 45, 65),
+    description: "Caring Pokémon",
+    learnset: ["giga-impact","take-down","body-slam","facade","secret-power","frustration","return","double-slap","pound","hyper-beam","tera-blast","hidden-power","round","snore","confide","double-team","play-nice","protect","tickle","wish","liquidation","dive","waterfall","flip-turn","aqua-jet","hydro-pump","surf","scald","brine","water-pulse","chilling-water","whirlpool","rain-dance","blizzard","ice-beam","icy-wind","hail","wake-up-slap","toxic","bounce","acrobatics","zen-headbutt","psychic","calm-mind","heal-pulse","light-screen","rest","shadow-ball","scale-shot","knock-off","play-rough","alluring-voice"],
+  },
+  {
+    id: "joltik", name: "Joltik", types: ["Bug","Electric"], baseStats: s(50, 47, 50, 57, 50, 65),
+    description: "Attaching Pokémon",
+    learnset: ["rock-climb","facade","secret-power","slash","frustration","return","cut","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","protect","screech","rain-dance","wild-charge","thunder","thunderbolt","discharge","rising-voltage","volt-switch","electro-ball","shock-wave","electroweb","charge-beam","thunder-wave","energy-ball","giga-drain","absorb","poison-jab","cross-poison","poison-sting","toxic","bounce","agility","light-screen","rest","leech-life","lunge","x-scissor","pin-missile","skitter-smack","bug-bite","pounce","fury-cutter","bug-buzz","signal-beam","struggle-bug","infestation","string-shot","sucker-punch","feint-attack","thief","pursuit"],
+  },
+  {
+    id: "galvantula", name: "Galvantula", types: ["Bug","Electric"], baseStats: s(70, 77, 60, 97, 60, 108),
+    description: "EleSpider Pokémon",
+    learnset: ["giga-impact","facade","secret-power","slash","frustration","return","cut","hyper-beam","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","protect","screech","rain-dance","wild-charge","thunder","thunderbolt","discharge","rising-voltage","volt-switch","electro-ball","shock-wave","electroweb","charge-beam","charge","thunder-wave","energy-ball","giga-drain","absorb","poison-jab","cross-poison","toxic","bounce","agility","light-screen","rest","leech-life","lunge","x-scissor","pin-missile","skitter-smack","bug-bite","pounce","fury-cutter","bug-buzz","signal-beam","struggle-bug","infestation","string-shot","throat-chop","sucker-punch","thief"],
+  },
+  {
+    id: "ferroseed", name: "Ferroseed", types: ["Grass","Steel"], baseStats: s(44, 50, 91, 24, 86, 10),
+    description: "Thorn Seed Pokémon",
+    learnset: ["explosion","self-destruct","rock-climb","facade","secret-power","frustration","return","tackle","hidden-power","round","snore","confide","double-team","flash","harden","protect","sunny-day","thunderbolt","thunder-wave","seed-bomb","bullet-seed","solar-beam","energy-ball","giga-drain","revenge","rock-smash","poison-jab","acid-spray","toxic","rest","pin-missile","rollout","rock-polish","knock-off","assurance","payback","hone-claws","steel-roller","iron-head","gyro-ball","metal-claw","steel-beam","flash-cannon","mirror-shot","iron-defense"],
+  },
+  {
+    id: "ferrothorn", name: "Ferrothorn", types: ["Grass","Steel"], baseStats: s(74, 94, 131, 54, 116, 20),
+    description: "Thorn Pod Pokémon",
+    learnset: ["explosion","self-destruct","giga-impact","rock-climb","strength","facade","secret-power","frustration","return","cut","tackle","hyper-beam","hidden-power","round","snore","confide","double-team","flash","harden","protect","swords-dance","sunny-day","thunder","thunderbolt","thunder-wave","power-whip","seed-bomb","bullet-seed","solar-beam","energy-ball","giga-drain","grass-knot","body-press","revenge","rock-smash","poison-jab","toxic","bulldoze","aerial-ace","rest","pin-missile","rollout","rock-polish","sandstorm","shadow-claw","knock-off","assurance","brutal-swing","payback","hone-claws","steel-roller","iron-head","gyro-ball","heavy-slam","metal-claw","steel-beam","flash-cannon","mirror-shot","iron-defense"],
+  },
+  {
+    id: "klink", name: "Klink", types: ["Steel"], baseStats: s(40, 55, 70, 45, 60, 30),
+    description: "Gear Pokémon",
+    learnset: ["facade","secret-power","frustration","return","vice-grip","bind","hyper-beam","uproar","hidden-power","round","snore","confide","double-team","protect","screech","wild-charge","zap-cannon","thunderbolt","discharge","rising-voltage","volt-switch","shock-wave","charge-beam","thunder-shock","charge","thunder-wave","rock-smash","toxic","rest","signal-beam","power-gem","rock-polish","sandstorm","assurance","steel-roller","gear-grind","steel-beam","flash-cannon","mirror-shot","autotomize","iron-defense","metal-sound","shift-gear"],
+  },
+  {
+    id: "klang", name: "Klang", types: ["Steel"], baseStats: s(60, 80, 95, 70, 85, 50),
+    description: "Gear Pokémon",
+    learnset: ["facade","secret-power","frustration","return","vice-grip","bind","hyper-beam","uproar","hidden-power","round","snore","confide","double-team","protect","screech","wild-charge","zap-cannon","thunderbolt","discharge","rising-voltage","volt-switch","shock-wave","charge-beam","thunder-shock","charge","thunder-wave","rock-smash","toxic","rest","signal-beam","power-gem","rock-polish","sandstorm","assurance","steel-roller","gear-grind","steel-beam","flash-cannon","mirror-shot","autotomize","iron-defense","metal-sound","shift-gear"],
+  },
+  {
+    id: "klinklang", name: "Klinklang", types: ["Steel"], baseStats: s(60, 100, 115, 70, 85, 90),
+    description: "Gear Pokémon",
+    learnset: ["giga-impact","facade","secret-power","frustration","return","vice-grip","bind","hyper-beam","uproar","hidden-power","round","snore","confide","double-team","protect","screech","wild-charge","zap-cannon","thunder","thunderbolt","discharge","rising-voltage","volt-switch","shock-wave","charge-beam","thunder-shock","charge","thunder-wave","rock-smash","toxic","rest","signal-beam","power-gem","rock-polish","sandstorm","assurance","steel-roller","gear-grind","steel-beam","flash-cannon","mirror-shot","autotomize","iron-defense","metal-sound","shift-gear"],
+  },
+  {
+    id: "tynamo", name: "Tynamo", types: ["Electric"], baseStats: s(35, 55, 40, 45, 40, 60),
+    description: "EleFish Pokémon",
+    learnset: ["facade","tackle","tera-blast","protect","spark","thunder","thunderbolt","discharge","charge-beam","charge","thunder-wave","knock-off"],
+  },
+  {
+    id: "eelektrik", name: "Eelektrik", types: ["Electric"], baseStats: s(65, 85, 70, 75, 70, 40),
+    description: "EleFish Pokémon",
+    learnset: ["thrash","super-fang","take-down","body-slam","facade","headbutt","secret-power","frustration","return","tackle","bind","tera-blast","hidden-power","round","snore","confide","double-team","flash","protect","scary-face","aqua-tail","rain-dance","wild-charge","spark","thunder-fang","zap-cannon","thunder","thunderbolt","discharge","volt-switch","electro-ball","shock-wave","electroweb","charge-beam","charge","eerie-impulse","thunder-wave","giga-drain","acid","acid-spray","coil","toxic","bounce","acrobatics","light-screen","rest","lunge","u-turn","signal-beam","crunch","throat-chop","knock-off","iron-tail","flash-cannon"],
+  },
+  {
+    id: "eelektross", name: "Eelektross", types: ["Electric"], baseStats: s(85, 115, 80, 105, 80, 50),
+    description: "EleFish Pokémon",
+    learnset: ["giga-impact","thrash","super-fang","take-down","body-slam","strength","crush-claw","facade","headbutt","secret-power","frustration","return","comet-punch","cut","tackle","bind","hyper-beam","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","protect","scary-face","fire-punch","flamethrower","sunny-day","aqua-tail","liquidation","waterfall","muddy-water","rain-dance","supercell-slam","wild-charge","thunder-punch","spark","thunder-fang","zap-cannon","thunder","thunderbolt","discharge","rising-voltage","volt-switch","electro-ball","shock-wave","electroweb","charge-beam","charge","eerie-impulse","thunder-wave","giga-drain","grass-knot","focus-punch","close-combat","superpower","body-press","brick-break","drain-punch","power-up-punch","rock-smash","bulk-up","poison-fang","acid","acid-spray","coil","toxic","stomping-tantrum","bulldoze","bounce","acrobatics","psychic-fangs","zen-headbutt","light-screen","rest","lunge","u-turn","signal-beam","rock-slide","rock-tomb","hex","confuse-ray","outrage","dragon-claw","dragon-tail","dragon-pulse","crunch","throat-chop","knock-off","hone-claws","iron-tail","heavy-slam","flash-cannon"],
+  },
+  {
+    id: "elgyem", name: "Elgyem", types: ["Psychic"], baseStats: s(55, 55, 55, 85, 55, 30),
+    description: "Cerebral Pokémon",
+    learnset: ["facade","headbutt","secret-power","frustration","return","uproar","hidden-power","round","snore","echoed-voice","confide","double-team","flash","growl","protect","recover","screech","rain-dance","thunderbolt","shock-wave","charge-beam","thunder-wave","energy-ball","toxic","zen-headbutt","synchronoise","dream-eater","psychic","expanding-force","psyshock","psybeam","confusion","stored-power","agility","barrier","calm-mind","cosmic-power","light-screen","reflect","rest","signal-beam","rock-slide","rock-tomb","meteor-beam","astonish","shadow-ball","thief","dark-pulse","nasty-plot","steel-wing"],
+  },
+  {
+    id: "beheeyem", name: "Beheeyem", types: ["Psychic"], baseStats: s(75, 75, 75, 125, 95, 40),
+    description: "Cerebral Pokémon",
+    learnset: ["giga-impact","facade","headbutt","secret-power","frustration","return","hyper-beam","uproar","tri-attack","hidden-power","round","snore","echoed-voice","confide","double-team","flash","growl","protect","recover","screech","rain-dance","thunderbolt","shock-wave","charge-beam","thunder-wave","energy-ball","toxic","zen-headbutt","future-sight","synchronoise","dream-eater","psychic","expanding-force","psyshock","psybeam","confusion","stored-power","agility","calm-mind","cosmic-power","light-screen","reflect","rest","signal-beam","rock-slide","rock-tomb","meteor-beam","shadow-ball","thief","dark-pulse","nasty-plot","steel-wing","flash-cannon"],
+  },
+  {
+    id: "litwick", name: "Litwick", types: ["Ghost","Fire"], baseStats: s(50, 30, 55, 65, 55, 20),
+    description: "Candle Pokémon",
+    learnset: ["facade","secret-power","frustration","return","tera-blast","hidden-power","round","snore","confide","double-team","flash","minimize","protect","smokescreen","flare-blitz","temper-flare","flame-wheel","flame-charge","overheat","fire-blast","inferno","heat-wave","flamethrower","mystical-fire","burning-jealousy","flame-burst","incinerate","ember","fire-spin","sunny-day","will-o-wisp","shock-wave","solar-beam","energy-ball","clear-smog","acid","smog","acid-armor","toxic","dream-eater","psychic","calm-mind","rest","skitter-smack","poltergeist","astonish","shadow-ball","hex","night-shade","confuse-ray","thief","payback","dark-pulse","memento"],
+  },
+  {
+    id: "lampent", name: "Lampent", types: ["Ghost","Fire"], baseStats: s(60, 40, 60, 95, 60, 55),
+    description: "Lamp Pokémon",
+    learnset: ["facade","secret-power","frustration","return","tera-blast","hidden-power","round","snore","confide","double-team","flash","minimize","protect","smokescreen","flare-blitz","temper-flare","flame-wheel","flame-charge","overheat","fire-blast","inferno","heat-wave","flamethrower","mystical-fire","burning-jealousy","flame-burst","incinerate","ember","fire-spin","sunny-day","will-o-wisp","shock-wave","solar-beam","energy-ball","smog","acid-armor","toxic","dream-eater","psychic","calm-mind","rest","skitter-smack","poltergeist","astonish","shadow-ball","hex","ominous-wind","night-shade","confuse-ray","lash-out","thief","payback","dark-pulse","memento"],
+  },
+  {
+    id: "chandelure", name: "Chandelure", types: ["Ghost","Fire"], baseStats: s(60, 55, 90, 145, 90, 80),
+    description: "Luring Pokémon",
+    learnset: ["giga-impact","facade","secret-power","frustration","return","hyper-beam","tera-blast","hidden-power","round","snore","confide","double-team","flash","minimize","protect","smokescreen","flare-blitz","temper-flare","flame-wheel","flame-charge","overheat","fire-blast","inferno","heat-wave","flamethrower","mystical-fire","burning-jealousy","flame-burst","incinerate","ember","fire-spin","sunny-day","will-o-wisp","shock-wave","trailblaze","solar-beam","energy-ball","clear-smog","acid-spray","smog","acid-armor","toxic","dream-eater","psychic","calm-mind","rest","skitter-smack","poltergeist","astonish","shadow-ball","hex","ominous-wind","night-shade","confuse-ray","lash-out","thief","payback","dark-pulse","memento"],
+  },
+  {
+    id: "axew", name: "Axew", types: ["Dragon"], baseStats: s(46, 87, 60, 30, 40, 57),
+    description: "Tusk Pokémon",
+    learnset: ["giga-impact","guillotine","double-edge","take-down","strength","facade","secret-power","slash","frustration","return","cut","false-swipe","scratch","razor-wind","tera-blast","hidden-power","round","swift","snore","confide","double-team","harden","leer","protect","scary-face","swords-dance","incinerate","sunny-day","aqua-tail","surf","rain-dance","shock-wave","trailblaze","superpower","brick-break","reversal","rock-smash","poison-jab","toxic","dig","stomping-tantrum","bulldoze","aerial-ace","rest","first-impression","x-scissor","rock-tomb","shadow-claw","outrage","dragon-claw","dual-chop","scale-shot","breaking-swipe","dragon-tail","draco-meteor","dragon-pulse","dragon-rage","dragon-dance","crunch","night-slash","assurance","bite","payback","snarl","hone-claws","iron-tail","iron-head"],
+  },
+  {
+    id: "fraxure", name: "Fraxure", types: ["Dragon"], baseStats: s(66, 117, 70, 40, 50, 67),
+    description: "Axe Jaw Pokémon",
+    learnset: ["giga-impact","guillotine","double-edge","take-down","strength","facade","secret-power","slash","frustration","return","cut","false-swipe","scratch","tera-blast","hidden-power","round","swift","snore","confide","double-team","leer","protect","scary-face","swords-dance","incinerate","sunny-day","aqua-tail","surf","rain-dance","shock-wave","trailblaze","superpower","brick-break","reversal","low-kick","rock-smash","poison-jab","toxic","dig","stomping-tantrum","bulldoze","aerial-ace","rest","x-scissor","rock-tomb","shadow-claw","outrage","dragon-claw","dual-chop","scale-shot","breaking-swipe","dragon-tail","draco-meteor","dragon-pulse","dragon-rage","dragon-dance","crunch","assurance","bite","payback","snarl","hone-claws","iron-tail","iron-head"],
+  },
+  {
+    id: "haxorus", name: "Haxorus", types: ["Dragon"], baseStats: s(76, 147, 90, 60, 70, 97),
+    description: "Axe Jaw Pokémon",
+    learnset: ["giga-impact","guillotine","double-edge","take-down","body-slam","strength","facade","secret-power","slash","frustration","return","cut","false-swipe","scratch","hyper-beam","tera-blast","hidden-power","round","swift","snore","confide","double-team","leer","protect","scary-face","swords-dance","incinerate","sunny-day","aqua-tail","surf","rain-dance","shock-wave","trailblaze","grass-knot","close-combat","superpower","brick-break","low-sweep","reversal","low-kick","rock-smash","focus-blast","poison-jab","toxic","earthquake","dig","stomping-tantrum","bulldoze","aerial-ace","psycho-cut","rest","x-scissor","rock-slide","rock-tomb","shadow-claw","outrage","dragon-claw","dual-chop","scale-shot","breaking-swipe","dragon-tail","draco-meteor","dragon-pulse","dragon-rage","dragon-dance","crunch","assurance","bite","brutal-swing","payback","snarl","hone-claws","iron-tail","iron-head"],
+  },
+  {
+    id: "cubchoo", name: "Cubchoo", types: ["Ice"], baseStats: s(55, 70, 40, 60, 40, 40),
+    description: "Chill Pokémon",
+    learnset: ["mega-kick","thrash","take-down","body-slam","mega-punch","strength","facade","secret-power","slash","covet","flail","frustration","return","fury-swipes","cut","tera-blast","hidden-power","round","snore","echoed-voice","confide","double-team","growl","play-nice","protect","yawn","liquidation","surf","brine","water-pulse","chilling-water","rain-dance","trailblaze","grass-knot","ice-punch","icicle-spear","ice-fang","avalanche","sheer-cold","blizzard","ice-beam","frost-breath","icy-wind","powder-snow","hail","focus-punch","superpower","body-press","low-kick","power-up-punch","rock-smash","toxic","dig","bulldoze","mud-shot","mud-slap","aerial-ace","rest","x-scissor","rock-slide","rock-tomb","shadow-claw","crunch","night-slash","assurance","thief","snarl","hone-claws","heavy-slam","metal-claw","play-rough","charm"],
+  },
+  {
+    id: "beartic", name: "Beartic", types: ["Ice"], baseStats: s(95, 130, 80, 70, 80, 50),
+    description: "Freezing Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","thrash","take-down","body-slam","mega-punch","strength","facade","secret-power","slash","covet","flail","frustration","return","fury-swipes","cut","hyper-beam","tera-blast","hidden-power","round","snore","echoed-voice","confide","double-team","growl","play-nice","protect","scary-face","swords-dance","yawn","liquidation","dive","aqua-jet","surf","brine","water-pulse","chilling-water","rain-dance","trailblaze","grass-knot","icicle-crash","ice-punch","icicle-spear","ice-fang","avalanche","sheer-cold","blizzard","ice-beam","frost-breath","icy-wind","powder-snow","hail","focus-punch","close-combat","superpower","body-press","brick-break","reversal","low-kick","power-up-punch","rock-smash","focus-blast","bulk-up","toxic","earthquake","dig","bulldoze","mud-shot","mud-slap","aerial-ace","rest","x-scissor","stone-edge","rock-slide","rock-tomb","shadow-claw","crunch","throat-chop","night-slash","assurance","thief","snarl","hone-claws","hard-press","heavy-slam","metal-claw","play-rough","charm"],
+  },
+  {
+    id: "cryogonal", name: "Cryogonal", types: ["Ice"], baseStats: s(80, 50, 50, 95, 135, 105),
+    description: "Crystallizing Pokémon",
+    learnset: ["explosion","self-destruct","giga-impact","take-down","body-slam","facade","secret-power","slash","frustration","return","rapid-spin","bind","hyper-beam","tera-blast","hidden-power","round","snore","confide","double-team","protect","recover","scary-face","sharpen","water-pulse","chilling-water","rain-dance","solar-beam","ice-spinner","icicle-spear","avalanche","triple-axel","ice-shard","sheer-cold","blizzard","ice-beam","freeze-dry","aurora-beam","frost-breath","icy-wind","hail","poison-jab","acid-armor","toxic","acrobatics","light-screen","reflect","rest","signal-beam","ancient-power","confuse-ray","night-slash","knock-off","flash-cannon","iron-defense"],
+  },
+  {
+    id: "shelmet", name: "Shelmet", types: ["Bug"], baseStats: s(50, 40, 85, 40, 65, 25),
+    description: "Snail Pokémon",
+    learnset: ["double-edge","body-slam","facade","secret-power","frustration","return","feint","hidden-power","round","snore","confide","double-team","protect","recover","yawn","rain-dance","energy-ball","giga-drain","mega-drain","absorb","final-gambit","sludge-bomb","venoshock","acid","acid-armor","toxic","mud-shot","mud-slap","rest","leech-life","skitter-smack","bug-bite","bug-buzz","signal-beam","struggle-bug","infestation","pursuit"],
+  },
+  {
+    id: "accelgor", name: "Accelgor", types: ["Bug"], baseStats: s(80, 70, 40, 100, 60, 145),
+    description: "Shell Out Pokémon",
+    learnset: ["giga-impact","body-slam","facade","secret-power","frustration","return","quick-attack","hyper-beam","hidden-power","round","swift","snore","confide","double-team","protect","recover","yawn","water-shuriken","rain-dance","energy-ball","giga-drain","mega-drain","absorb","drain-punch","reversal","focus-blast","final-gambit","sludge-bomb","venoshock","acid","acid-spray","acid-armor","toxic","mud-shot","agility","rest","leech-life","skitter-smack","u-turn","bug-bite","bug-buzz","signal-beam","struggle-bug","infestation","sandstorm","knock-off"],
+  },
+  {
+    id: "stunfisk", name: "Stunfisk", types: ["Ground","Electric"], baseStats: s(109, 66, 84, 81, 99, 32),
+    description: "Trap Pokémon",
+    learnset: ["facade","secret-power","flail","frustration","return","tackle","uproar","hidden-power","round","snore","confide","double-team","flash","protect","yawn","aqua-tail","muddy-water","surf","scald","water-pulse","water-gun","rain-dance","spark","thunder","thunderbolt","discharge","shock-wave","electroweb","thunder-shock","charge","eerie-impulse","thunder-wave","revenge","sludge-wave","sludge-bomb","toxic","fissure","earthquake","dig","stomping-tantrum","bulldoze","earth-power","mud-bomb","mud-shot","mud-slap","bounce","rest","infestation","stone-edge","rock-slide","rock-tomb","sandstorm","astonish","foul-play","lash-out","sucker-punch","payback"],
+  },
+  {
+    id: "mienfoo", name: "Mienfoo", types: ["Fighting"], baseStats: s(45, 85, 50, 55, 50, 65),
+    description: "Martial Arts Pokémon",
+    learnset: ["mega-kick","take-down","mega-punch","strength","facade","retaliate","secret-power","smelling-salts","frustration","return","fury-swipes","double-slap","fake-out","pound","feint","tera-blast","hidden-power","round","swift","snore","confide","double-team","protect","swords-dance","work-up","sunny-day","rain-dance","trailblaze","grass-knot","focus-punch","high-jump-kick","close-combat","jump-kick","brick-break","drain-punch","vital-throw","low-sweep","upper-hand","force-palm","revenge","reversal","low-kick","power-up-punch","rock-smash","focus-blast","aura-sphere","bulk-up","detect","poison-jab","toxic","dig","bounce","aerial-ace","acrobatics","agility","calm-mind","meditate","reflect","rest","u-turn","stone-edge","rock-slide","rock-tomb","dual-chop","knock-off","payback","hone-claws"],
+  },
+  {
+    id: "mienshao", name: "Mienshao", types: ["Fighting"], baseStats: s(65, 125, 60, 95, 60, 105),
+    description: "Martial Arts Pokémon",
+    learnset: ["giga-impact","double-edge","mega-kick","take-down","mega-punch","strength","facade","retaliate","secret-power","frustration","return","fury-swipes","double-slap","fake-out","pound","hyper-beam","tera-blast","hidden-power","round","swift","snore","confide","double-team","protect","swords-dance","work-up","blaze-kick","sunny-day","rain-dance","trailblaze","grass-knot","ice-spinner","triple-axel","focus-punch","high-jump-kick","close-combat","jump-kick","brick-break","drain-punch","low-sweep","upper-hand","force-palm","revenge","reversal","low-kick","power-up-punch","rock-smash","focus-blast","aura-sphere","vacuum-wave","bulk-up","detect","poison-jab","toxic","dig","bounce","aerial-ace","acrobatics","agility","calm-mind","meditate","reflect","rest","u-turn","stone-edge","rock-slide","rock-tomb","dual-chop","knock-off","assurance","brutal-swing","payback","hone-claws"],
+  },
+  {
+    id: "druddigon", name: "Druddigon", types: ["Dragon"], baseStats: s(77, 120, 90, 60, 90, 48),
+    description: "Cave Pokémon",
+    learnset: ["giga-impact","rock-climb","body-slam","mega-punch","strength","crush-claw","chip-away","facade","retaliate","secret-power","slash","frustration","return","cut","scratch","hyper-beam","hidden-power","round","snore","confide","double-team","glare","leer","protect","scary-face","fire-punch","fire-fang","heat-wave","flamethrower","incinerate","sunny-day","aqua-tail","surf","rain-dance","thunder-punch","thunder-fang","shock-wave","charge-beam","superpower","revenge","power-up-punch","rock-smash","focus-blast","gunk-shot","poison-tail","sludge-bomb","toxic","earthquake","dig","stomping-tantrum","bulldoze","dual-wingbeat","aerial-ace","rest","rock-slide","rock-tomb","smack-down","shadow-claw","outrage","dragon-claw","scale-shot","dragon-tail","draco-meteor","dragon-pulse","dragon-rage","crunch","lash-out","night-slash","sucker-punch","bite","feint-attack","payback","pursuit","dark-pulse","snarl","hone-claws","iron-tail","iron-head","metal-claw","flash-cannon"],
+  },
+  {
+    id: "golett", name: "Golett", types: ["Ground","Ghost"], baseStats: s(59, 74, 50, 35, 50, 35),
+    description: "Automaton Pokémon",
+    learnset: ["self-destruct","double-edge","mega-kick","take-down","body-slam","mega-punch","strength","facade","secret-power","frustration","return","comet-punch","pound","tackle","tera-blast","hidden-power","round","snore","confide","defense-curl","double-team","flash","harden","protect","fire-punch","sunny-day","rain-dance","thunder-punch","shock-wave","grass-knot","ice-punch","ice-beam","icy-wind","focus-punch","superpower","dynamic-punch","hammer-arm","brick-break","drain-punch","low-sweep","low-kick","power-up-punch","rock-smash","focus-blast","toxic","earthquake","dig","stomping-tantrum","bulldoze","magnitude","earth-power","scorching-sands","mud-shot","mud-slap","psychic","reflect","rest","signal-beam","rock-slide","rock-tomb","smack-down","rollout","rock-polish","sandstorm","poltergeist","phantom-force","shadow-punch","astonish","shadow-ball","hex","night-shade","confuse-ray","knock-off","thief","iron-head","gyro-ball","heavy-slam","magnet-bomb","iron-defense"],
+  },
+  {
+    id: "golurk", name: "Golurk", types: ["Ground","Ghost"], baseStats: s(89, 124, 80, 55, 80, 55),
+    description: "Automaton Pokémon",
+    learnset: ["self-destruct","giga-impact","skull-bash","double-edge","mega-kick","take-down","body-slam","mega-punch","strength","facade","secret-power","frustration","return","comet-punch","pound","tackle","hyper-beam","tera-blast","hidden-power","round","snore","confide","defense-curl","double-team","flash","harden","protect","fire-punch","heat-crash","sunny-day","rain-dance","thunder-punch","thunderbolt","shock-wave","charge-beam","solar-beam","grass-knot","ice-punch","ice-beam","icy-wind","focus-punch","close-combat","superpower","dynamic-punch","hammer-arm","body-press","brick-break","drain-punch","low-sweep","low-kick","power-up-punch","rock-smash","focus-blast","toxic","fissure","headlong-rush","earthquake","high-horsepower","dig","stomping-tantrum","bulldoze","magnitude","earth-power","scorching-sands","mud-shot","mud-slap","fly","zen-headbutt","psychic","reflect","rest","signal-beam","stone-edge","rock-slide","rock-tomb","smack-down","rollout","rock-polish","sandstorm","poltergeist","phantom-force","shadow-punch","astonish","shadow-ball","hex","night-shade","confuse-ray","darkest-lariat","knock-off","thief","iron-head","gyro-ball","hard-press","heavy-slam","magnet-bomb","flash-cannon","iron-defense"],
+  },
+  {
+    id: "pawniard", name: "Pawniard", types: ["Dark","Steel"], baseStats: s(45, 85, 70, 40, 40, 60),
+    description: "Sharp Blade Pokémon",
+    learnset: ["guillotine","take-down","facade","headbutt","retaliate","secret-power","slash","frustration","return","cut","false-swipe","scratch","tera-blast","hidden-power","round","snore","confide","double-team","leer","protect","scary-face","screech","swords-dance","rain-dance","thunder-wave","grass-knot","brick-break","low-sweep","revenge","low-kick","power-up-punch","rock-smash","poison-jab","toxic","dig","aerial-ace","air-slash","psycho-cut","rest","x-scissor","fury-cutter","stone-edge","rock-tomb","rock-polish","sandstorm","shadow-claw","dual-chop","foul-play","lash-out","night-slash","sucker-punch","knock-off","assurance","feint-attack","thief","payback","pursuit","beat-up","dark-pulse","snarl","hone-claws","iron-head","metal-claw","steel-beam","flash-cannon","iron-defense","metal-sound"],
+  },
+  {
+    id: "bisharp", name: "Bisharp", types: ["Dark","Steel"], baseStats: s(65, 125, 100, 60, 70, 70),
+    description: "Sword Blade Pokémon",
+    learnset: ["giga-impact","guillotine","take-down","facade","retaliate","secret-power","slash","frustration","return","cut","false-swipe","scratch","hyper-beam","tera-blast","hidden-power","round","snore","confide","double-team","leer","protect","scary-face","screech","swords-dance","rain-dance","thunder-wave","grass-knot","brick-break","low-sweep","revenge","reversal","low-kick","power-up-punch","rock-smash","focus-blast","poison-jab","toxic","dig","aerial-ace","air-slash","psycho-cut","rest","x-scissor","fury-cutter","stone-edge","rock-tomb","rock-polish","sandstorm","shadow-claw","dual-chop","foul-play","throat-chop","lash-out","night-slash","knock-off","assurance","feint-attack","thief","payback","beat-up","dark-pulse","snarl","hone-claws","iron-head","metal-claw","steel-beam","flash-cannon","iron-defense","metal-sound"],
+  },
+  {
+    id: "bouffalant", name: "Bouffalant", types: ["Normal"], baseStats: s(95, 110, 95, 40, 95, 55),
+    description: "Bash Buffalo Pokémon",
+    learnset: ["giga-impact","skull-bash","head-charge","thrash","rock-climb","body-slam","strength","facade","headbutt","retaliate","secret-power","horn-attack","stomp","frustration","return","cut","fury-attack","tackle","uproar","hidden-power","round","snore","confide","double-team","leer","protect","scary-face","swords-dance","work-up","sunny-day","surf","rain-dance","wild-charge","cotton-guard","close-combat","superpower","revenge","reversal","rock-smash","poison-jab","belch","toxic","earthquake","high-horsepower","stomping-tantrum","bulldoze","mud-shot","mud-slap","aerial-ace","zen-headbutt","amnesia","rest","megahorn","stone-edge","rock-slide","rock-tomb","outrage","throat-chop","lash-out","assurance","payback","pursuit","iron-head","smart-strike"],
+  },
+  {
+    id: "rufflet", name: "Rufflet", types: ["Normal","Flying"], baseStats: s(70, 83, 50, 37, 50, 60),
+    description: "Eaglet Pokémon",
+    learnset: ["double-edge","thrash","take-down","body-slam","strength","crush-claw","facade","retaliate","secret-power","slash","frustration","return","cut","fury-attack","quick-attack","tera-blast","hidden-power","round","swift","snore","confide","double-team","leer","protect","scary-face","work-up","heat-wave","sunny-day","rain-dance","close-combat","superpower","rock-smash","bulk-up","toxic","brave-bird","fly","dual-wingbeat","aerial-ace","pluck","sky-drop","wing-attack","acrobatics","peck","hurricane","air-slash","air-cutter","feather-dance","roost","zen-headbutt","agility","rest","u-turn","rock-slide","rock-tomb","shadow-claw","ominous-wind","twister","assurance","hone-claws","steel-wing"],
+  },
+  {
+    id: "braviary", name: "Braviary", types: ["Normal","Flying"], baseStats: s(100, 123, 75, 57, 75, 80),
+    description: "Valiant Pokémon",
+    learnset: ["giga-impact","double-edge","thrash","take-down","body-slam","strength","crush-claw","facade","retaliate","secret-power","slash","frustration","return","cut","fury-attack","hyper-beam","tera-blast","hidden-power","round","swift","snore","confide","double-team","leer","protect","scary-face","work-up","heat-wave","sunny-day","rain-dance","close-combat","superpower","reversal","rock-smash","bulk-up","toxic","sky-attack","brave-bird","fly","dual-wingbeat","aerial-ace","pluck","sky-drop","wing-attack","acrobatics","peck","hurricane","air-slash","air-cutter","feather-dance","roost","zen-headbutt","agility","rest","u-turn","rock-slide","rock-tomb","shadow-claw","assurance","hone-claws","iron-head","steel-wing","metal-claw"],
+  },
+  {
+    id: "vullaby", name: "Vullaby", types: ["Dark","Flying"], baseStats: s(70, 55, 75, 45, 65, 60),
+    description: "Diapered Pokémon",
+    learnset: ["double-edge","take-down","facade","retaliate","secret-power","frustration","return","cut","fury-attack","uproar","tera-blast","hidden-power","round","swift","snore","confide","double-team","leer","protect","scary-face","heat-wave","incinerate","sunny-day","rain-dance","rock-smash","toxic","brave-bird","fly","dual-wingbeat","aerial-ace","pluck","air-slash","air-cutter","gust","feather-dance","roost","rest","u-turn","rock-tomb","shadow-ball","foul-play","throat-chop","lash-out","knock-off","assurance","feint-attack","punishment","thief","payback","dark-pulse","snarl","fake-tears","nasty-plot","steel-wing","iron-defense"],
+  },
+  {
+    id: "mandibuzz", name: "Mandibuzz", types: ["Dark","Flying"], baseStats: s(110, 65, 105, 55, 95, 80),
+    description: "Bone Vulture Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","facade","retaliate","secret-power","frustration","return","cut","fury-attack","hyper-beam","uproar","tera-blast","hidden-power","round","swift","snore","confide","double-team","leer","protect","scary-face","heat-wave","incinerate","sunny-day","rain-dance","rock-smash","toxic","bone-rush","sky-attack","brave-bird","fly","dual-wingbeat","aerial-ace","pluck","acrobatics","hurricane","air-slash","air-cutter","gust","feather-dance","roost","rest","u-turn","rock-tomb","sandstorm","shadow-ball","foul-play","throat-chop","lash-out","knock-off","assurance","feint-attack","punishment","thief","payback","dark-pulse","snarl","fake-tears","nasty-plot","steel-wing","iron-defense"],
+  },
+  {
+    id: "heatmor", name: "Heatmor", types: ["Fire"], baseStats: s(85, 97, 66, 105, 66, 65),
+    description: "Anteater Pokémon",
+    learnset: ["giga-impact","body-slam","facade","secret-power","slash","frustration","return","fury-swipes","cut","tackle","bind","wrap","hidden-power","round","snore","confide","double-team","protect","tickle","flare-blitz","fire-lash","fire-punch","overheat","fire-blast","inferno","heat-wave","flamethrower","burning-jealousy","flame-burst","incinerate","fire-spin","sunny-day","will-o-wisp","rain-dance","thunder-punch","solar-beam","giga-drain","focus-punch","superpower","drain-punch","low-kick","power-up-punch","rock-smash","focus-blast","belch","toxic","dig","stomping-tantrum","scorching-sands","aerial-ace","amnesia","rest","bug-bite","rock-tomb","shadow-claw","lick","throat-chop","night-slash","sucker-punch","knock-off","brutal-swing","feint-attack","thief","pursuit","hone-claws"],
+  },
+  {
+    id: "durant", name: "Durant", types: ["Bug","Steel"], baseStats: s(58, 109, 112, 48, 48, 109),
+    description: "Iron Ant Pokémon",
+    learnset: ["giga-impact","guillotine","rock-climb","strength","facade","retaliate","secret-power","flail","frustration","return","vice-grip","cut","hidden-power","round","snore","confide","double-team","protect","screech","thunder-fang","thunder-wave","energy-ball","superpower","rock-smash","toxic","dig","stomping-tantrum","sand-attack","aerial-ace","agility","rest","first-impression","x-scissor","skitter-smack","bug-bite","fury-cutter","struggle-bug","infestation","stone-edge","rock-slide","rock-tomb","rock-polish","sandstorm","shadow-claw","crunch","bite","feint-attack","beat-up","hone-claws","iron-head","metal-claw","steel-beam","flash-cannon","iron-defense","metal-sound"],
+  },
+  {
+    id: "deino", name: "Deino", types: ["Dark","Dragon"], baseStats: s(52, 65, 50, 45, 50, 38),
+    description: "Irate Pokémon",
+    learnset: ["take-down","body-slam","slam","strength","double-hit","facade","headbutt","secret-power","frustration","return","tackle","hyper-voice","uproar","tera-blast","hidden-power","round","snore","confide","double-team","protect","scary-face","screech","work-up","fire-fang","incinerate","sunny-day","aqua-tail","rain-dance","thunder-fang","shock-wave","thunder-wave","ice-fang","superpower","rock-smash","belch","toxic","earth-power","zen-headbutt","rest","head-smash","astonish","outrage","dragon-rush","dragon-tail","draco-meteor","dragon-pulse","dragon-breath","dragon-rage","crunch","assurance","bite","thief","dark-pulse","snarl","nasty-plot"],
+  },
+  {
+    id: "zweilous", name: "Zweilous", types: ["Dark","Dragon"], baseStats: s(72, 85, 70, 65, 70, 58),
+    description: "Hostile Pokémon",
+    learnset: ["take-down","body-slam","slam","strength","double-hit","facade","headbutt","secret-power","frustration","return","tackle","hyper-voice","uproar","tera-blast","hidden-power","round","snore","confide","double-team","protect","scary-face","screech","work-up","fire-fang","incinerate","sunny-day","aqua-tail","rain-dance","thunder-fang","shock-wave","thunder-wave","ice-fang","superpower","rock-smash","toxic","stomping-tantrum","earth-power","zen-headbutt","rest","outrage","dragon-rush","dragon-tail","draco-meteor","dragon-pulse","dragon-breath","dragon-rage","crunch","lash-out","assurance","bite","thief","beat-up","dark-pulse","snarl","nasty-plot"],
+  },
+  {
+    id: "hydreigon", name: "Hydreigon", types: ["Dark","Dragon"], baseStats: s(92, 105, 90, 125, 90, 98),
+    description: "Brutal Pokémon",
+    learnset: ["giga-impact","take-down","body-slam","slam","strength","double-hit","facade","headbutt","secret-power","frustration","return","tackle","hyper-beam","hyper-voice","uproar","tera-blast","tri-attack","hidden-power","round","snore","echoed-voice","confide","double-team","protect","scary-face","screech","work-up","fire-fang","fire-blast","heat-wave","flamethrower","incinerate","fire-spin","sunny-day","aqua-tail","hydro-pump","surf","rain-dance","thunder-fang","shock-wave","charge-beam","thunder-wave","ice-fang","superpower","rock-smash","focus-blast","belch","toxic","earthquake","stomping-tantrum","bulldoze","earth-power","fly","dual-wingbeat","acrobatics","roost","zen-headbutt","reflect","rest","u-turn","signal-beam","head-smash","stone-edge","rock-slide","rock-tomb","outrage","dragon-rush","scale-shot","breaking-swipe","dragon-tail","draco-meteor","dragon-pulse","dragon-breath","dragon-rage","dragon-dance","crunch","throat-chop","lash-out","assurance","bite","brutal-swing","thief","payback","beat-up","dark-pulse","snarl","nasty-plot","iron-tail","steel-wing","flash-cannon"],
+  },
+  {
+    id: "larvesta", name: "Larvesta", types: ["Bug","Fire"], baseStats: s(55, 85, 55, 50, 55, 60),
+    description: "Torch Pokémon",
+    learnset: ["double-edge","thrash","take-down","body-slam","facade","secret-power","frustration","return","tera-blast","hidden-power","round","snore","confide","double-team","harden","morning-sun","protect","screech","flare-blitz","flame-wheel","flame-charge","overheat","fire-blast","heat-wave","flamethrower","incinerate","ember","fire-spin","sunny-day","will-o-wisp","wild-charge","trailblaze","solar-beam","giga-drain","absorb","toxic","acrobatics","zen-headbutt","psychic","amnesia","calm-mind","light-screen","rest","leech-life","lunge","skitter-smack","u-turn","bug-bite","pounce","bug-buzz","signal-beam","struggle-bug","string-shot"],
+  },
+  {
+    id: "volcarona", name: "Volcarona", types: ["Bug","Fire"], baseStats: s(85, 60, 65, 135, 105, 100),
+    description: "Sun Pokémon",
+    learnset: ["giga-impact","double-edge","thrash","take-down","body-slam","facade","secret-power","frustration","return","hyper-beam","tera-blast","hidden-power","round","snore","confide","double-team","morning-sun","protect","screech","flare-blitz","flame-wheel","flame-charge","overheat","fire-blast","heat-wave","flamethrower","fiery-dance","mystical-fire","incinerate","ember","fire-spin","sunny-day","will-o-wisp","rain-dance","wild-charge","trailblaze","solar-beam","giga-drain","absorb","poison-jab","toxic","fly","dual-wingbeat","aerial-ace","acrobatics","hurricane","air-slash","air-cutter","gust","roost","zen-headbutt","psychic","amnesia","calm-mind","light-screen","rest","leech-life","lunge","skitter-smack","u-turn","bug-bite","pounce","bug-buzz","signal-beam","silver-wind","struggle-bug","quiver-dance","string-shot"],
+  },
+  {
+    id: "cobalion", name: "Cobalion", types: ["Steel","Fighting"], baseStats: s(91, 90, 129, 90, 72, 108),
+    description: "Iron Will Pokémon",
+    learnset: ["giga-impact","skull-bash","double-edge","take-down","body-slam","strength","facade","headbutt","retaliate","secret-power","frustration","return","cut","false-swipe","quick-attack","hyper-beam","tera-blast","hidden-power","round","swift","snore","confide","double-team","leer","protect","scary-face","swords-dance","work-up","sunny-day","rain-dance","volt-switch","thunder-wave","close-combat","superpower","sacred-sword","body-press","brick-break","upper-hand","double-kick","revenge","reversal","rock-smash","focus-blast","aura-sphere","vacuum-wave","poison-jab","toxic","bounce","aerial-ace","air-slash","zen-headbutt","calm-mind","reflect","rest","megahorn","x-scissor","stone-edge","rock-polish","sandstorm","hone-claws","iron-head","smart-strike","heavy-slam","metal-claw","steel-beam","flash-cannon","iron-defense","metal-sound"],
+  },
+  {
+    id: "terrakion", name: "Terrakion", types: ["Rock","Fighting"], baseStats: s(91, 129, 90, 72, 90, 108),
+    description: "Cavern Pokémon",
+    learnset: ["giga-impact","skull-bash","double-edge","take-down","body-slam","strength","facade","headbutt","retaliate","secret-power","frustration","return","cut","false-swipe","quick-attack","hyper-beam","tera-blast","hidden-power","round","swift","snore","confide","double-team","leer","protect","scary-face","swords-dance","work-up","close-combat","superpower","sacred-sword","brick-break","upper-hand","double-kick","revenge","reversal","rock-smash","focus-blast","aura-sphere","poison-jab","toxic","earthquake","high-horsepower","stomping-tantrum","bulldoze","earth-power","aerial-ace","air-slash","zen-headbutt","calm-mind","reflect","rest","megahorn","x-scissor","head-smash","stone-edge","rock-blast","rock-slide","rock-tomb","rock-throw","smack-down","rock-polish","sandstorm","iron-head","smart-strike","heavy-slam"],
+  },
+  {
+    id: "virizion", name: "Virizion", types: ["Grass","Fighting"], baseStats: s(91, 90, 72, 90, 129, 108),
+    description: "Grassland Pokémon",
+    learnset: ["giga-impact","skull-bash","double-edge","take-down","body-slam","strength","facade","headbutt","retaliate","secret-power","frustration","return","cut","false-swipe","quick-attack","hyper-beam","tera-blast","hidden-power","round","swift","snore","confide","double-team","flash","leer","protect","scary-face","swords-dance","work-up","sunny-day","solar-blade","leaf-blade","seed-bomb","bullet-seed","horn-leech","grassy-glide","trailblaze","leaf-storm","solar-beam","energy-ball","giga-drain","grass-knot","magical-leaf","synthesis","close-combat","superpower","sacred-sword","brick-break","upper-hand","double-kick","revenge","reversal","rock-smash","focus-blast","aura-sphere","vacuum-wave","poison-jab","toxic","bounce","aerial-ace","air-slash","zen-headbutt","calm-mind","light-screen","reflect","rest","megahorn","x-scissor","stone-edge","smart-strike","iron-defense"],
+  },
+  {
+    id: "tornadus-incarnate", name: "Tornadus", types: ["Flying"], baseStats: s(79, 115, 70, 125, 80, 111),
+    description: "Cyclone Pokémon",
+    learnset: ["giga-impact","thrash","take-down","body-slam","strength","facade","secret-power","frustration","return","tackle","hyper-beam","uproar","tera-blast","hidden-power","round","snore","weather-ball","confide","double-team","leer","protect","scary-face","heat-wave","incinerate","sunny-day","chilling-water","rain-dance","grass-knot","icy-wind","superpower","hammer-arm","brick-break","revenge","reversal","rock-smash","focus-blast","bulk-up","sludge-wave","sludge-bomb","toxic","fly","aerial-ace","sky-drop","acrobatics","hurricane","bleakwind-storm","air-slash","air-cutter","gust","psychic","extrasensory","agility","rest","u-turn","smack-down","sandstorm","astonish","twister","foul-play","crunch","lash-out","knock-off","assurance","bite","brutal-swing","thief","payback","dark-pulse","nasty-plot","iron-tail"],
+  },
+  {
+    id: "thundurus-incarnate", name: "Thundurus", types: ["Electric","Flying"], baseStats: s(79, 115, 70, 125, 80, 111),
+    description: "Bolt Strike Pokémon",
+    learnset: ["giga-impact","thrash","take-down","body-slam","strength","facade","secret-power","frustration","return","tackle","hyper-beam","uproar","tera-blast","hidden-power","round","snore","weather-ball","confide","double-team","leer","protect","scary-face","incinerate","sunny-day","rain-dance","supercell-slam","wild-charge","thunder-punch","spark","thunder","wildbolt-storm","thunderbolt","discharge","rising-voltage","volt-switch","electro-ball","shock-wave","electroweb","charge-beam","thunder-shock","charge","eerie-impulse","thunder-wave","grass-knot","superpower","hammer-arm","brick-break","revenge","rock-smash","focus-blast","bulk-up","sludge-wave","sludge-bomb","toxic","fly","sky-drop","acrobatics","zen-headbutt","psychic","extrasensory","agility","rest","u-turn","smack-down","astonish","twister","foul-play","crunch","lash-out","knock-off","assurance","bite","brutal-swing","thief","payback","dark-pulse","snarl","nasty-plot","iron-tail","smart-strike","flash-cannon"],
+  },
+  {
+    id: "reshiram", name: "Reshiram", types: ["Dragon","Fire"], baseStats: s(100, 120, 100, 150, 120, 90),
+    description: "Vast White Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","body-slam","strength","facade","secret-power","slash","frustration","return","cut","hyper-beam","hyper-voice","tera-blast","hidden-power","round","swift","snore","weather-ball","echoed-voice","confide","double-team","noble-roar","protect","scary-face","flare-blitz","fire-fang","heat-crash","flame-charge","blue-flare","overheat","fire-blast","fusion-flare","heat-wave","flamethrower","mystical-fire","incinerate","fire-spin","sunny-day","will-o-wisp","rain-dance","solar-beam","body-press","rock-smash","focus-blast","toxic","earth-power","scorching-sands","fly","dual-wingbeat","roost","zen-headbutt","psychic","extrasensory","light-screen","reflect","rest","stone-edge","rock-slide","rock-tomb","ancient-power","shadow-claw","shadow-ball","outrage","dragon-claw","scale-shot","breaking-swipe","dragon-tail","draco-meteor","dragon-pulse","dragon-breath","dragon-rage","dragon-dance","crunch","brutal-swing","payback","hone-claws","steel-wing"],
+  },
+  {
+    id: "zekrom", name: "Zekrom", types: ["Dragon","Electric"], baseStats: s(100, 150, 120, 120, 100, 90),
+    description: "Deep Black Pokémon",
+    learnset: ["giga-impact","double-edge","take-down","body-slam","strength","facade","secret-power","slash","frustration","return","cut","hyper-beam","hyper-voice","tera-blast","hidden-power","round","swift","snore","weather-ball","echoed-voice","confide","double-team","flash","noble-roar","protect","scary-face","sunny-day","rain-dance","bolt-strike","fusion-bolt","supercell-slam","wild-charge","thunder-punch","thunder-fang","thunder","thunderbolt","rising-voltage","volt-switch","electro-ball","shock-wave","charge-beam","charge","thunder-wave","focus-punch","body-press","brick-break","rock-smash","focus-blast","toxic","earth-power","fly","dual-wingbeat","roost","zen-headbutt","psychic","light-screen","reflect","rest","signal-beam","stone-edge","rock-slide","rock-tomb","ancient-power","shadow-claw","shadow-ball","outrage","dragon-claw","scale-shot","breaking-swipe","dragon-tail","draco-meteor","dragon-pulse","dragon-breath","dragon-rage","dragon-dance","crunch","brutal-swing","payback","hone-claws","steel-wing","flash-cannon"],
+  },
+  {
+    id: "landorus-incarnate", name: "Landorus", types: ["Ground","Flying"], baseStats: s(89, 125, 90, 115, 80, 101),
+    description: "Abundance Pokémon",
+    learnset: ["explosion","self-destruct","giga-impact","take-down","body-slam","strength","facade","secret-power","frustration","return","tackle","hyper-beam","tera-blast","hidden-power","round","snore","weather-ball","confide","double-team","leer","protect","scary-face","swords-dance","sunny-day","rain-dance","grass-knot","superpower","hammer-arm","brick-break","rock-smash","focus-blast","bulk-up","sludge-wave","sludge-bomb","toxic","fissure","earthquake","dig","stomping-tantrum","bulldoze","sand-tomb","sandsear-storm","earth-power","scorching-sands","mud-shot","mud-slap","fly","psychic","extrasensory","calm-mind","rest","u-turn","stone-edge","rock-slide","rock-tomb","rock-throw","smack-down","rock-polish","sandstorm","outrage","twister","crunch","knock-off","bite","brutal-swing","punishment","payback","nasty-plot","iron-tail"],
+  },
+  {
+    id: "kyurem", name: "Kyurem", types: ["Dragon","Ice"], baseStats: s(125, 130, 90, 130, 90, 95),
+    description: "Boundary Pokémon",
+    learnset: ["giga-impact","take-down","body-slam","strength","facade","secret-power","slash","frustration","return","cut","hyper-beam","hyper-voice","tera-blast","hidden-power","round","swift","snore","weather-ball","echoed-voice","confide","double-team","noble-roar","protect","scary-face","sunny-day","rain-dance","icicle-spear","ice-fang","avalanche","sheer-cold","blizzard","ice-beam","freeze-dry","glaciate","icy-wind","hail","body-press","rock-smash","focus-blast","toxic","earth-power","fly","dual-wingbeat","aerial-ace","roost","zen-headbutt","psychic","light-screen","reflect","rest","signal-beam","stone-edge","rock-slide","rock-tomb","ancient-power","shadow-claw","shadow-ball","outrage","dragon-claw","scale-shot","breaking-swipe","dragon-tail","draco-meteor","dragon-pulse","dragon-breath","dragon-rage","dragon-dance","brutal-swing","payback","hone-claws","iron-head","steel-wing","flash-cannon"],
+  },
+  {
+    id: "keldeo-ordinary", name: "Keldeo", types: ["Water","Fighting"], baseStats: s(91, 72, 90, 129, 90, 108),
+    description: "Colt Pokémon",
+    learnset: ["giga-impact","last-resort","skull-bash","double-edge","take-down","body-slam","strength","facade","headbutt","retaliate","secret-power","covet","frustration","return","cut","false-swipe","hyper-beam","tera-blast","hidden-power","round","swift","snore","confide","double-team","leer","protect","swords-dance","work-up","sunny-day","aqua-tail","liquidation","waterfall","flip-turn","aqua-jet","hydro-pump","muddy-water","surf","scald","bubble-beam","water-pulse","chilling-water","whirlpool","rain-dance","trailblaze","ice-beam","icy-wind","hail","close-combat","superpower","sacred-sword","brick-break","upper-hand","double-kick","revenge","reversal","low-kick","rock-smash","focus-blast","secret-sword","aura-sphere","vacuum-wave","poison-jab","toxic","earth-power","bounce","aerial-ace","air-slash","zen-headbutt","calm-mind","light-screen","reflect","rest","megahorn","x-scissor","stone-edge","smart-strike"],
+  },
+  {
+    id: "meloetta-aria", name: "Meloetta", types: ["Normal","Psychic"], baseStats: s(100, 77, 77, 128, 128, 90),
+    description: "Melody Pokémon",
+    learnset: ["giga-impact","last-resort","strength","facade","retaliate","secret-power","covet","frustration","return","comet-punch","quick-attack","hyper-beam","hyper-voice","uproar","tera-blast","relic-song","hidden-power","round","swift","snore","echoed-voice","confide","double-team","flash","protect","sing","swords-dance","teeter-dance","work-up","fire-punch","sunny-day","flip-turn","rain-dance","thunder-punch","thunder","thunderbolt","shock-wave","charge-beam","thunder-wave","petal-dance","energy-ball","grass-knot","ice-punch","triple-axel","focus-punch","close-combat","brick-break","drain-punch","wake-up-slap","low-sweep","reversal","low-kick","power-up-punch","rock-smash","focus-blast","toxic","acrobatics","zen-headbutt","dream-eater","psychic","psyshock","psybeam","confusion","agility","calm-mind","light-screen","rest","u-turn","signal-beam","stone-edge","power-gem","shadow-claw","shadow-ball","dual-chop","knock-off","payback","fake-tears","hone-claws","play-rough","alluring-voice","dazzling-gleam","disarming-voice","charm"],
+  },
+  {
+    id: "genesect", name: "Genesect", types: ["Bug","Steel"], baseStats: s(71, 120, 95, 120, 95, 99),
+    description: "Paleozoic Pokémon",
+    learnset: ["explosion","self-destruct","giga-impact","last-resort","skull-bash","facade","secret-power","slash","frustration","return","quick-attack","hyper-beam","techno-blast","tri-attack","hidden-power","round","swift","snore","confide","double-team","flash","protect","screech","blaze-kick","flame-charge","flamethrower","zap-cannon","thunder","thunderbolt","shock-wave","electroweb","charge-beam","thunder-wave","solar-beam","energy-ball","giga-drain","blizzard","ice-beam","gunk-shot","toxic","fly","aerial-ace","zen-headbutt","psychic","light-screen","reflect","rest","leech-life","lunge","x-scissor","u-turn","bug-bite","fell-stinger","fury-cutter","bug-buzz","signal-beam","struggle-bug","infestation","ancient-power","rock-polish","shadow-claw","shadow-ball","assurance","dark-pulse","hone-claws","iron-head","magnet-bomb","metal-claw","steel-beam","flash-cannon","iron-defense","metal-sound"],
+  },
 ];
 
 export const CREATURES: Record<string, Species> = Object.fromEntries(CREATURE_LIST.map((c) => [c.id, c]));
