@@ -37,8 +37,10 @@ export type TestServer = Awaited<ReturnType<typeof startServer>>;
 export async function registerWithTeam(srv: TestServer, username: string, seed = 1) {
   const r = await srv.api('POST', '/register', { username, password: 'secret123' });
   const token = r.body.token as string;
-  const team = await srv.api('POST', '/teams', randomTeam(DEX, seed, `${username} team`), token);
-  return { token, teamId: team.body.id as string };
+  const team = randomTeam(DEX, seed, `${username} team`, { blockLegendary: true, blockMythical: true });
+  const teamRes = await srv.api('POST', '/teams', team, token);
+  if (teamRes.status !== 200 && teamRes.status !== 201) throw new Error(`registerWithTeam: ${JSON.stringify(teamRes.body)}`);
+  return { token, teamId: teamRes.body.id as string };
 }
 
 /** Minimal WebSocket test client with a message inbox. */

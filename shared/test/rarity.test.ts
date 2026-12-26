@@ -22,8 +22,8 @@ function teamWith(species: string): TeamSet {
 
 describe('legendary and mythical creatures', () => {
   it('exist in the roster and are classified as requested', () => {
-    expect([...LEGENDARY_IDS]).toEqual(['articuno', 'zapdos', 'moltres', 'raikou', 'entei', 'suicune', 'regirock', 'regice', 'registeel', 'latias', 'latios', 'uxie', 'mesprit', 'azelf', 'heatran', 'regigigas', 'cresselia', 'phione', 'manaphy', 'cobalion', 'terrakion', 'virizion', 'tornadus-incarnate', 'thundurus-incarnate', 'landorus-incarnate']);
-    expect([...MYTHICAL_IDS]).toEqual(['mew', 'mewtwo', 'lugia', 'ho-oh', 'celebi', 'kyogre', 'groudon', 'rayquaza', 'jirachi', 'deoxys-normal', 'dialga', 'palkia', 'giratina-altered', 'darkrai', 'shaymin-land', 'arceus', 'victini', 'keldeo-ordinary', 'meloetta-aria', 'genesect']);
+    expect([...LEGENDARY_IDS]).toEqual(['articuno', 'zapdos', 'moltres', 'raikou', 'entei', 'suicune', 'regirock', 'regice', 'registeel', 'latias', 'latios', 'uxie', 'mesprit', 'azelf', 'heatran', 'regigigas', 'cresselia', 'phione', 'manaphy', 'cobalion', 'terrakion', 'virizion', 'tornadus-incarnate', 'thundurus-incarnate', 'landorus-incarnate', 'zygarde-50', 'type-null', 'silvally', 'tapu-koko', 'tapu-lele', 'tapu-bulu', 'tapu-fini', 'cosmog', 'cosmoem', 'nihilego', 'buzzwole', 'pheromosa', 'xurkitree', 'celesteela', 'kartana', 'guzzlord', 'poipole', 'naganadel', 'stakataka', 'blacephalon']);
+    expect([...MYTHICAL_IDS]).toEqual(['mew', 'mewtwo', 'lugia', 'ho-oh', 'celebi', 'kyogre', 'groudon', 'rayquaza', 'jirachi', 'deoxys-normal', 'dialga', 'palkia', 'giratina-altered', 'darkrai', 'shaymin-land', 'arceus', 'victini', 'keldeo-ordinary', 'meloetta-aria', 'genesect', 'xerneas', 'yveltal', 'diancie', 'hoopa', 'volcanion', 'solgaleo', 'lunala', 'necrozma', 'magearna', 'marshadow', 'zeraora', 'meltan', 'melmetal']);
     for (const id of [...LEGENDARY_IDS, ...MYTHICAL_IDS]) expect(DEX.species[id], id).toBeDefined();
     expect(speciesClass('zapdos')).toBe('legendary');
     expect(speciesClass('mew')).toBe('mythical');

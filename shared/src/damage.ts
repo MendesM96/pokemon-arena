@@ -92,6 +92,10 @@ export function calcDamage(input: DamageInput): DamageResult {
   }
   // Technician boosts moves of 60 power or less.
   if (attacker.ability === 'technician' && power <= 60) power = Math.floor(power * 1.5);
+  // Tough Claws boosts physical moves; Defeatist halves everything below half HP;
+  // Neuroforce amplifies super-effective damage.
+  if (attacker.ability === 'tough-claws' && physical) power = Math.floor(power * 1.3);
+  if (attacker.ability === 'defeatist' && attacker.hp !== undefined && attacker.maxHp !== undefined && attacker.hp * 2 <= attacker.maxHp) power = Math.floor(power * 0.5);
   // Blaze / Overgrow / Torrent / Swarm: 1.5x same-type damage below 1/3 HP.
   const PINCH_BOOST: Record<string, TypeName> = { blaze: 'Fire', overgrow: 'Grass', torrent: 'Water', swarm: 'Bug' };
   const pinchType = attacker.ability ? PINCH_BOOST[attacker.ability] : undefined;
@@ -102,6 +106,12 @@ export function calcDamage(input: DamageInput): DamageResult {
   if (!move.typeless) {
     if (defender.ability === 'thick-fat' && (move.type === 'Fire' || move.type === 'Ice')) power = Math.floor(power * 0.5);
     if (defender.ability === 'heatproof' && move.type === 'Fire') power = Math.floor(power * 0.5);
+    if (defender.ability === 'fluffy') {
+      if (physical) power = Math.floor(power * 2);
+      if (move.type === 'Fire') power = Math.floor(power * 0.5);
+    }
+    if (defender.ability === 'fur-coat' && physical) power = Math.floor(power * 0.5);
+    if (defender.ability === 'prism-armor' && effectiveness > 1) power = Math.floor(power * 0.5);
   }
 
   const levelFactor = Math.floor((2 * attacker.level) / 5) + 2;
@@ -124,6 +134,8 @@ export function calcDamage(input: DamageInput): DamageResult {
   if (itemEff?.kind === 'powerRecoil') damage = Math.floor(damage * itemEff.multiplier);
 
   if (effectiveness === 0) return { damage: 0, effectiveness, stab };
+  // Neuroforce amplifies super-effective damage.
+  if (attacker.ability === 'neuroforce' && effectiveness > 1) damage = Math.floor(damage * 1.25);
   // Muscle Band / Wise Glasses / Expert Belt amplify the final damage.
   if (itemEff?.kind === 'damageAmp' && (!itemEff.category || itemEff.category === (physical ? 'physical' : 'special'))) {
     if (itemEff.when !== 'supereffective' || effectiveness > 1) damage = Math.floor(damage * itemEff.multiplier);

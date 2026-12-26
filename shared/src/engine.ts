@@ -425,8 +425,10 @@ function resolveTurn(ctx: Ctx, choices: [SideChoice, SideChoice]) {
   for (const a of moves) {
     const c = ctx.creature(a.pos)!;
     a.priority = selectedMove(ctx, c, a.choice).priority;
-    // Prankster: status moves gain +1 priority.
-    if (c.ability === 'prankster' && selectedMove(ctx, c, a.choice).category === 'status') a.priority += 1;
+    // Prankster: status moves gain +1 priority. Gale Wings: Flying moves at full HP too.
+    const sel = selectedMove(ctx, c, a.choice);
+    if (c.ability === 'prankster' && sel.category === 'status') a.priority += 1;
+    if (c.ability === 'gale-wings' && sel.type === 'Flying' && c.hp === c.maxHp) a.priority += 1;
     // Custap Berry: while the holder is at 1/4 max HP or less, its move gains priority once.
     if (ctx.item(c)?.effect.kind === 'custapBerry' && c.hp * 4 <= c.maxHp) {
       a.priority += 1;
@@ -807,8 +809,8 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
       });
       let dmg = result.damage;
       if (berryHalved) dmg = Math.floor(dmg / 2);
-      // Multiscale halves damage at full HP; Sturdy survives a KO from full HP (repeatable).
-      if (target.ability === 'multiscale' && target.hp === target.maxHp) {
+      // Multiscale/Shadow Shield halve damage at full HP; Sturdy survives a KO from full HP (repeatable).
+      if ((target.ability === 'multiscale' || target.ability === 'shadow-shield') && target.hp === target.maxHp) {
         dmg = Math.floor(dmg / 2);
         target.revealed.ability = true;
       }
@@ -869,11 +871,13 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
         ctx.ev.push({ t: 'cure', target: tpos, status: 'freeze' });
       }
       if (checkFaint(ctx, target, tpos)) {
-        // Moxie: +1 Attack per knockout.
-        if (user.ability === 'moxie' && !user.fainted) {
+        // Moxie: +1 Attack per knockout. Beast Boost: +1 highest offensive stat.
+        if (!user.fainted && (user.ability === 'moxie' || user.ability === 'beast-boost')) {
+          const boost: Partial<Boosts> = user.ability === 'moxie' ? { atk: 1 }
+            : user.stats.spa >= user.stats.atk ? { spa: 1 } : { atk: 1 };
           user.revealed.ability = true;
-          ctx.ev.push({ t: 'ability', pos, ability: 'moxie', name: 'Moxie' });
-          applyBoosts(ctx, user, pos, { atk: 1 }, true);
+          ctx.ev.push({ t: 'ability', pos, ability: user.ability, name: ABILITY_NAME(user.ability) });
+          applyBoosts(ctx, user, pos, boost, true);
         }
         continue;
       }
@@ -885,6 +889,14 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
           target.revealed.ability = true;
           ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: 'Stamina' });
           applyBoosts(ctx, target, tpos, { def: 1 }, false);
+        } else if (hitAbility === 'berserk' && target.hp * 2 <= target.maxHp) {
+          target.revealed.ability = true;
+          ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: 'Berserk' });
+          applyBoosts(ctx, target, tpos, { spa: 1 }, false);
+        } else if (hitAbility === 'water-compaction' && move.type === 'Water') {
+          target.revealed.ability = true;
+          ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: 'Water Compaction' });
+          applyBoosts(ctx, target, tpos, { def: 2 }, false);
         } else if (hitAbility === 'weak-armor' && move.category === 'physical') {
           target.revealed.ability = true;
           ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: 'Weak Armor' });

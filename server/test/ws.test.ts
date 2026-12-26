@@ -172,7 +172,7 @@ describe('online play', () => {
   it('rules are chosen per battle request and enforced on the team', async () => {
     const token = (await srv.api('POST', '/register', { username: 'picky', password: 'password1' })).body.token;
     const user = (await srv.store.getUserByName('picky'))!;
-    const team = randomTeam(DEX, 8, 'Old');
+    const team = randomTeam(DEX, 8, 'Old', { blockLegendary: true, blockMythical: true });
     team.members[0] = { species: 'mewtwo', moves: DEX.species.mewtwo.learnset.slice(0, 4), item: team.members[0].item };
     team.members = team.members.filter((m, i) => i === 0 || m.species !== 'mewtwo');
     const now = Date.now();

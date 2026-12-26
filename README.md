@@ -23,8 +23,8 @@ does not implement (flinch, confusion, variable power, trapping, badly-poisoned 
 switch-outs), the closest existing effect is used and the move description says so. See the header
 of `shared/src/data/moves.ts` and `tools/make-kanto-data.ts`.
 
-- 649 Pokémon (Gen 1–5), 538 real moves, 113 real held items/berries, 61 battle abilities,
-  the standard 18-type chart, 4 weathers
+- 809 Pokémon (Gen 1–7: Kanto, Johto, Hoenn, Sinnoh, Unova, Kalos, Alola), 570 real moves,
+  113 real held items/berries, 72 battle abilities, the standard 18-type chart, 4 weathers
   (the engine's Heatwave / Downpour / Duststorm / Frostfall are started by Sunny Day / Rain Dance /
   Sandstorm / Hail; no Gen-1 Pokémon is Dark-typed, and no Gen-1 move protects — Protect and Detect
   were added)
@@ -201,7 +201,7 @@ WebSockets pass through cloudflared automatically. The client connects to `wss:/
 ## Battle rules (summary)
 
 - Level 50, max IVs, no EVs, neutral nature.
-- **Abilities**: each creature can choose one of its real abilities (61 battle-relevant ones are
+- **Abilities**: each creature can choose one of its real abilities (72 battle-relevant ones are
   implemented — weather setters and speed doublers, immunities like Levitate and Flash Fire,
   Intimidate, Sturdy, Huge Power, Technician, Adaptability, Speed Boost, Poison Heal, Magic Guard,
   Wonder Guard, Prankster, Moxie, ...). Hidden from the opponent until it first activates;

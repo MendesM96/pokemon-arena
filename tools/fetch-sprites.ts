@@ -10,6 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { CREATURE_LIST } from '../shared/src/index';
+import { ITEM_ICON_SECTION } from './item-icons-lib';
 import { writeSpriteHashes } from './write-sprite-hashes';
 
 const ROOT = path.resolve(import.meta.dirname, '..');

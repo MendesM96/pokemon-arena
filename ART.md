@@ -17,7 +17,7 @@ They are used in this private, non-commercial game only.
   run `npm run sprites -- --force` (chunky 32×32 pixel art scaled 3×, made by `tools/make-sprites.ts`) —
   note that it also rewrites this file and overwrites the downloaded sprites.
 
-## Files (1298)
+## Files (1618)
 
 | File | Creature (dex no.) | View | Size |
 | --- | --- | --- | --- |
@@ -1319,15 +1319,336 @@ They are used in this private, non-commercial game only.
 | `client/public/assets/creatures/meloetta-aria-back.png` | Meloetta (#648) | back | 96×96 |
 | `client/public/assets/creatures/genesect-front.png` | Genesect (#649) | front | 96×96 |
 | `client/public/assets/creatures/genesect-back.png` | Genesect (#649) | back | 96×96 |
+| `client/public/assets/creatures/chespin-front.png` | Chespin (#650) | front | 96×96 |
+| `client/public/assets/creatures/chespin-back.png` | Chespin (#650) | back | 96×96 |
+| `client/public/assets/creatures/quilladin-front.png` | Quilladin (#651) | front | 96×96 |
+| `client/public/assets/creatures/quilladin-back.png` | Quilladin (#651) | back | 96×96 |
+| `client/public/assets/creatures/chesnaught-front.png` | Chesnaught (#652) | front | 96×96 |
+| `client/public/assets/creatures/chesnaught-back.png` | Chesnaught (#652) | back | 96×96 |
+| `client/public/assets/creatures/fennekin-front.png` | Fennekin (#653) | front | 96×96 |
+| `client/public/assets/creatures/fennekin-back.png` | Fennekin (#653) | back | 96×96 |
+| `client/public/assets/creatures/braixen-front.png` | Braixen (#654) | front | 96×96 |
+| `client/public/assets/creatures/braixen-back.png` | Braixen (#654) | back | 96×96 |
+| `client/public/assets/creatures/delphox-front.png` | Delphox (#655) | front | 96×96 |
+| `client/public/assets/creatures/delphox-back.png` | Delphox (#655) | back | 96×96 |
+| `client/public/assets/creatures/froakie-front.png` | Froakie (#656) | front | 96×96 |
+| `client/public/assets/creatures/froakie-back.png` | Froakie (#656) | back | 96×96 |
+| `client/public/assets/creatures/frogadier-front.png` | Frogadier (#657) | front | 96×96 |
+| `client/public/assets/creatures/frogadier-back.png` | Frogadier (#657) | back | 96×96 |
+| `client/public/assets/creatures/greninja-front.png` | Greninja (#658) | front | 96×96 |
+| `client/public/assets/creatures/greninja-back.png` | Greninja (#658) | back | 96×96 |
+| `client/public/assets/creatures/bunnelby-front.png` | Bunnelby (#659) | front | 96×96 |
+| `client/public/assets/creatures/bunnelby-back.png` | Bunnelby (#659) | back | 96×96 |
+| `client/public/assets/creatures/diggersby-front.png` | Diggersby (#660) | front | 96×96 |
+| `client/public/assets/creatures/diggersby-back.png` | Diggersby (#660) | back | 96×96 |
+| `client/public/assets/creatures/fletchling-front.png` | Fletchling (#661) | front | 96×96 |
+| `client/public/assets/creatures/fletchling-back.png` | Fletchling (#661) | back | 96×96 |
+| `client/public/assets/creatures/fletchinder-front.png` | Fletchinder (#662) | front | 96×96 |
+| `client/public/assets/creatures/fletchinder-back.png` | Fletchinder (#662) | back | 96×96 |
+| `client/public/assets/creatures/talonflame-front.png` | Talonflame (#663) | front | 96×96 |
+| `client/public/assets/creatures/talonflame-back.png` | Talonflame (#663) | back | 96×96 |
+| `client/public/assets/creatures/scatterbug-front.png` | Scatterbug (#664) | front | 96×96 |
+| `client/public/assets/creatures/scatterbug-back.png` | Scatterbug (#664) | back | 96×96 |
+| `client/public/assets/creatures/spewpa-front.png` | Spewpa (#665) | front | 96×96 |
+| `client/public/assets/creatures/spewpa-back.png` | Spewpa (#665) | back | 96×96 |
+| `client/public/assets/creatures/vivillon-front.png` | Vivillon (#666) | front | 96×96 |
+| `client/public/assets/creatures/vivillon-back.png` | Vivillon (#666) | back | 96×96 |
+| `client/public/assets/creatures/litleo-front.png` | Litleo (#667) | front | 96×96 |
+| `client/public/assets/creatures/litleo-back.png` | Litleo (#667) | back | 96×96 |
+| `client/public/assets/creatures/pyroar-male-front.png` | Pyroar (#668) | front | 96×96 |
+| `client/public/assets/creatures/pyroar-male-back.png` | Pyroar (#668) | back | 96×96 |
+| `client/public/assets/creatures/flabebe-front.png` | Flabébé (#669) | front | 96×96 |
+| `client/public/assets/creatures/flabebe-back.png` | Flabébé (#669) | back | 96×96 |
+| `client/public/assets/creatures/floette-front.png` | Floette (#670) | front | 96×96 |
+| `client/public/assets/creatures/floette-back.png` | Floette (#670) | back | 96×96 |
+| `client/public/assets/creatures/florges-front.png` | Florges (#671) | front | 96×96 |
+| `client/public/assets/creatures/florges-back.png` | Florges (#671) | back | 96×96 |
+| `client/public/assets/creatures/skiddo-front.png` | Skiddo (#672) | front | 96×96 |
+| `client/public/assets/creatures/skiddo-back.png` | Skiddo (#672) | back | 96×96 |
+| `client/public/assets/creatures/gogoat-front.png` | Gogoat (#673) | front | 96×96 |
+| `client/public/assets/creatures/gogoat-back.png` | Gogoat (#673) | back | 96×96 |
+| `client/public/assets/creatures/pancham-front.png` | Pancham (#674) | front | 96×96 |
+| `client/public/assets/creatures/pancham-back.png` | Pancham (#674) | back | 96×96 |
+| `client/public/assets/creatures/pangoro-front.png` | Pangoro (#675) | front | 96×96 |
+| `client/public/assets/creatures/pangoro-back.png` | Pangoro (#675) | back | 96×96 |
+| `client/public/assets/creatures/furfrou-front.png` | Furfrou (#676) | front | 96×96 |
+| `client/public/assets/creatures/furfrou-back.png` | Furfrou (#676) | back | 96×96 |
+| `client/public/assets/creatures/espurr-front.png` | Espurr (#677) | front | 96×96 |
+| `client/public/assets/creatures/espurr-back.png` | Espurr (#677) | back | 96×96 |
+| `client/public/assets/creatures/meowstic-male-front.png` | Meowstic (#678) | front | 96×96 |
+| `client/public/assets/creatures/meowstic-male-back.png` | Meowstic (#678) | back | 96×96 |
+| `client/public/assets/creatures/honedge-front.png` | Honedge (#679) | front | 96×96 |
+| `client/public/assets/creatures/honedge-back.png` | Honedge (#679) | back | 96×96 |
+| `client/public/assets/creatures/doublade-front.png` | Doublade (#680) | front | 96×96 |
+| `client/public/assets/creatures/doublade-back.png` | Doublade (#680) | back | 96×96 |
+| `client/public/assets/creatures/aegislash-shield-front.png` | Aegislash (#681) | front | 96×96 |
+| `client/public/assets/creatures/aegislash-shield-back.png` | Aegislash (#681) | back | 96×96 |
+| `client/public/assets/creatures/spritzee-front.png` | Spritzee (#682) | front | 96×96 |
+| `client/public/assets/creatures/spritzee-back.png` | Spritzee (#682) | back | 96×96 |
+| `client/public/assets/creatures/aromatisse-front.png` | Aromatisse (#683) | front | 96×96 |
+| `client/public/assets/creatures/aromatisse-back.png` | Aromatisse (#683) | back | 96×96 |
+| `client/public/assets/creatures/swirlix-front.png` | Swirlix (#684) | front | 96×96 |
+| `client/public/assets/creatures/swirlix-back.png` | Swirlix (#684) | back | 96×96 |
+| `client/public/assets/creatures/slurpuff-front.png` | Slurpuff (#685) | front | 96×96 |
+| `client/public/assets/creatures/slurpuff-back.png` | Slurpuff (#685) | back | 96×96 |
+| `client/public/assets/creatures/inkay-front.png` | Inkay (#686) | front | 96×96 |
+| `client/public/assets/creatures/inkay-back.png` | Inkay (#686) | back | 96×96 |
+| `client/public/assets/creatures/malamar-front.png` | Malamar (#687) | front | 96×96 |
+| `client/public/assets/creatures/malamar-back.png` | Malamar (#687) | back | 96×96 |
+| `client/public/assets/creatures/binacle-front.png` | Binacle (#688) | front | 96×96 |
+| `client/public/assets/creatures/binacle-back.png` | Binacle (#688) | back | 96×96 |
+| `client/public/assets/creatures/barbaracle-front.png` | Barbaracle (#689) | front | 96×96 |
+| `client/public/assets/creatures/barbaracle-back.png` | Barbaracle (#689) | back | 96×96 |
+| `client/public/assets/creatures/skrelp-front.png` | Skrelp (#690) | front | 96×96 |
+| `client/public/assets/creatures/skrelp-back.png` | Skrelp (#690) | back | 96×96 |
+| `client/public/assets/creatures/dragalge-front.png` | Dragalge (#691) | front | 96×96 |
+| `client/public/assets/creatures/dragalge-back.png` | Dragalge (#691) | back | 96×96 |
+| `client/public/assets/creatures/clauncher-front.png` | Clauncher (#692) | front | 96×96 |
+| `client/public/assets/creatures/clauncher-back.png` | Clauncher (#692) | back | 96×96 |
+| `client/public/assets/creatures/clawitzer-front.png` | Clawitzer (#693) | front | 96×96 |
+| `client/public/assets/creatures/clawitzer-back.png` | Clawitzer (#693) | back | 96×96 |
+| `client/public/assets/creatures/helioptile-front.png` | Helioptile (#694) | front | 96×96 |
+| `client/public/assets/creatures/helioptile-back.png` | Helioptile (#694) | back | 96×96 |
+| `client/public/assets/creatures/heliolisk-front.png` | Heliolisk (#695) | front | 96×96 |
+| `client/public/assets/creatures/heliolisk-back.png` | Heliolisk (#695) | back | 96×96 |
+| `client/public/assets/creatures/tyrunt-front.png` | Tyrunt (#696) | front | 96×96 |
+| `client/public/assets/creatures/tyrunt-back.png` | Tyrunt (#696) | back | 96×96 |
+| `client/public/assets/creatures/tyrantrum-front.png` | Tyrantrum (#697) | front | 96×96 |
+| `client/public/assets/creatures/tyrantrum-back.png` | Tyrantrum (#697) | back | 96×96 |
+| `client/public/assets/creatures/amaura-front.png` | Amaura (#698) | front | 96×96 |
+| `client/public/assets/creatures/amaura-back.png` | Amaura (#698) | back | 96×96 |
+| `client/public/assets/creatures/aurorus-front.png` | Aurorus (#699) | front | 96×96 |
+| `client/public/assets/creatures/aurorus-back.png` | Aurorus (#699) | back | 96×96 |
+| `client/public/assets/creatures/sylveon-front.png` | Sylveon (#700) | front | 96×96 |
+| `client/public/assets/creatures/sylveon-back.png` | Sylveon (#700) | back | 96×96 |
+| `client/public/assets/creatures/hawlucha-front.png` | Hawlucha (#701) | front | 96×96 |
+| `client/public/assets/creatures/hawlucha-back.png` | Hawlucha (#701) | back | 96×96 |
+| `client/public/assets/creatures/dedenne-front.png` | Dedenne (#702) | front | 96×96 |
+| `client/public/assets/creatures/dedenne-back.png` | Dedenne (#702) | back | 96×96 |
+| `client/public/assets/creatures/carbink-front.png` | Carbink (#703) | front | 96×96 |
+| `client/public/assets/creatures/carbink-back.png` | Carbink (#703) | back | 96×96 |
+| `client/public/assets/creatures/goomy-front.png` | Goomy (#704) | front | 96×96 |
+| `client/public/assets/creatures/goomy-back.png` | Goomy (#704) | back | 96×96 |
+| `client/public/assets/creatures/sliggoo-front.png` | Sliggoo (#705) | front | 96×96 |
+| `client/public/assets/creatures/sliggoo-back.png` | Sliggoo (#705) | back | 96×96 |
+| `client/public/assets/creatures/goodra-front.png` | Goodra (#706) | front | 96×96 |
+| `client/public/assets/creatures/goodra-back.png` | Goodra (#706) | back | 96×96 |
+| `client/public/assets/creatures/klefki-front.png` | Klefki (#707) | front | 96×96 |
+| `client/public/assets/creatures/klefki-back.png` | Klefki (#707) | back | 96×96 |
+| `client/public/assets/creatures/phantump-front.png` | Phantump (#708) | front | 96×96 |
+| `client/public/assets/creatures/phantump-back.png` | Phantump (#708) | back | 96×96 |
+| `client/public/assets/creatures/trevenant-front.png` | Trevenant (#709) | front | 96×96 |
+| `client/public/assets/creatures/trevenant-back.png` | Trevenant (#709) | back | 96×96 |
+| `client/public/assets/creatures/pumpkaboo-average-front.png` | Pumpkaboo (#710) | front | 96×96 |
+| `client/public/assets/creatures/pumpkaboo-average-back.png` | Pumpkaboo (#710) | back | 96×96 |
+| `client/public/assets/creatures/gourgeist-average-front.png` | Gourgeist (#711) | front | 96×96 |
+| `client/public/assets/creatures/gourgeist-average-back.png` | Gourgeist (#711) | back | 96×96 |
+| `client/public/assets/creatures/bergmite-front.png` | Bergmite (#712) | front | 96×96 |
+| `client/public/assets/creatures/bergmite-back.png` | Bergmite (#712) | back | 96×96 |
+| `client/public/assets/creatures/avalugg-front.png` | Avalugg (#713) | front | 96×96 |
+| `client/public/assets/creatures/avalugg-back.png` | Avalugg (#713) | back | 96×96 |
+| `client/public/assets/creatures/noibat-front.png` | Noibat (#714) | front | 96×96 |
+| `client/public/assets/creatures/noibat-back.png` | Noibat (#714) | back | 96×96 |
+| `client/public/assets/creatures/noivern-front.png` | Noivern (#715) | front | 96×96 |
+| `client/public/assets/creatures/noivern-back.png` | Noivern (#715) | back | 96×96 |
+| `client/public/assets/creatures/xerneas-front.png` | Xerneas (#716) | front | 96×96 |
+| `client/public/assets/creatures/xerneas-back.png` | Xerneas (#716) | back | 96×96 |
+| `client/public/assets/creatures/yveltal-front.png` | Yveltal (#717) | front | 96×96 |
+| `client/public/assets/creatures/yveltal-back.png` | Yveltal (#717) | back | 96×96 |
+| `client/public/assets/creatures/zygarde-50-front.png` | Zygarde (#718) | front | 96×96 |
+| `client/public/assets/creatures/zygarde-50-back.png` | Zygarde (#718) | back | 96×96 |
+| `client/public/assets/creatures/diancie-front.png` | Diancie (#719) | front | 96×96 |
+| `client/public/assets/creatures/diancie-back.png` | Diancie (#719) | back | 96×96 |
+| `client/public/assets/creatures/hoopa-front.png` | Hoopa (#720) | front | 96×96 |
+| `client/public/assets/creatures/hoopa-back.png` | Hoopa (#720) | back | 96×96 |
+| `client/public/assets/creatures/volcanion-front.png` | Volcanion (#721) | front | 96×96 |
+| `client/public/assets/creatures/volcanion-back.png` | Volcanion (#721) | back | 96×96 |
+| `client/public/assets/creatures/rowlet-front.png` | Rowlet (#722) | front | 96×96 |
+| `client/public/assets/creatures/rowlet-back.png` | Rowlet (#722) | back | 96×96 |
+| `client/public/assets/creatures/dartrix-front.png` | Dartrix (#723) | front | 96×96 |
+| `client/public/assets/creatures/dartrix-back.png` | Dartrix (#723) | back | 96×96 |
+| `client/public/assets/creatures/decidueye-front.png` | Decidueye (#724) | front | 96×96 |
+| `client/public/assets/creatures/decidueye-back.png` | Decidueye (#724) | back | 96×96 |
+| `client/public/assets/creatures/litten-front.png` | Litten (#725) | front | 96×96 |
+| `client/public/assets/creatures/litten-back.png` | Litten (#725) | back | 96×96 |
+| `client/public/assets/creatures/torracat-front.png` | Torracat (#726) | front | 96×96 |
+| `client/public/assets/creatures/torracat-back.png` | Torracat (#726) | back | 96×96 |
+| `client/public/assets/creatures/incineroar-front.png` | Incineroar (#727) | front | 96×96 |
+| `client/public/assets/creatures/incineroar-back.png` | Incineroar (#727) | back | 96×96 |
+| `client/public/assets/creatures/popplio-front.png` | Popplio (#728) | front | 96×96 |
+| `client/public/assets/creatures/popplio-back.png` | Popplio (#728) | back | 96×96 |
+| `client/public/assets/creatures/brionne-front.png` | Brionne (#729) | front | 96×96 |
+| `client/public/assets/creatures/brionne-back.png` | Brionne (#729) | back | 96×96 |
+| `client/public/assets/creatures/primarina-front.png` | Primarina (#730) | front | 96×96 |
+| `client/public/assets/creatures/primarina-back.png` | Primarina (#730) | back | 96×96 |
+| `client/public/assets/creatures/pikipek-front.png` | Pikipek (#731) | front | 96×96 |
+| `client/public/assets/creatures/pikipek-back.png` | Pikipek (#731) | back | 96×96 |
+| `client/public/assets/creatures/trumbeak-front.png` | Trumbeak (#732) | front | 96×96 |
+| `client/public/assets/creatures/trumbeak-back.png` | Trumbeak (#732) | back | 96×96 |
+| `client/public/assets/creatures/toucannon-front.png` | Toucannon (#733) | front | 96×96 |
+| `client/public/assets/creatures/toucannon-back.png` | Toucannon (#733) | back | 96×96 |
+| `client/public/assets/creatures/yungoos-front.png` | Yungoos (#734) | front | 96×96 |
+| `client/public/assets/creatures/yungoos-back.png` | Yungoos (#734) | back | 96×96 |
+| `client/public/assets/creatures/gumshoos-front.png` | Gumshoos (#735) | front | 96×96 |
+| `client/public/assets/creatures/gumshoos-back.png` | Gumshoos (#735) | back | 96×96 |
+| `client/public/assets/creatures/grubbin-front.png` | Grubbin (#736) | front | 96×96 |
+| `client/public/assets/creatures/grubbin-back.png` | Grubbin (#736) | back | 96×96 |
+| `client/public/assets/creatures/charjabug-front.png` | Charjabug (#737) | front | 96×96 |
+| `client/public/assets/creatures/charjabug-back.png` | Charjabug (#737) | back | 96×96 |
+| `client/public/assets/creatures/vikavolt-front.png` | Vikavolt (#738) | front | 96×96 |
+| `client/public/assets/creatures/vikavolt-back.png` | Vikavolt (#738) | back | 96×96 |
+| `client/public/assets/creatures/crabrawler-front.png` | Crabrawler (#739) | front | 96×96 |
+| `client/public/assets/creatures/crabrawler-back.png` | Crabrawler (#739) | back | 96×96 |
+| `client/public/assets/creatures/crabominable-front.png` | Crabominable (#740) | front | 96×96 |
+| `client/public/assets/creatures/crabominable-back.png` | Crabominable (#740) | back | 96×96 |
+| `client/public/assets/creatures/oricorio-baile-front.png` | Oricorio (#741) | front | 96×96 |
+| `client/public/assets/creatures/oricorio-baile-back.png` | Oricorio (#741) | back | 96×96 |
+| `client/public/assets/creatures/cutiefly-front.png` | Cutiefly (#742) | front | 96×96 |
+| `client/public/assets/creatures/cutiefly-back.png` | Cutiefly (#742) | back | 96×96 |
+| `client/public/assets/creatures/ribombee-front.png` | Ribombee (#743) | front | 96×96 |
+| `client/public/assets/creatures/ribombee-back.png` | Ribombee (#743) | back | 96×96 |
+| `client/public/assets/creatures/rockruff-front.png` | Rockruff (#744) | front | 96×96 |
+| `client/public/assets/creatures/rockruff-back.png` | Rockruff (#744) | back | 96×96 |
+| `client/public/assets/creatures/lycanroc-midday-front.png` | Lycanroc (#745) | front | 96×96 |
+| `client/public/assets/creatures/lycanroc-midday-back.png` | Lycanroc (#745) | back | 96×96 |
+| `client/public/assets/creatures/wishiwashi-solo-front.png` | Wishiwashi (#746) | front | 96×96 |
+| `client/public/assets/creatures/wishiwashi-solo-back.png` | Wishiwashi (#746) | back | 96×96 |
+| `client/public/assets/creatures/mareanie-front.png` | Mareanie (#747) | front | 96×96 |
+| `client/public/assets/creatures/mareanie-back.png` | Mareanie (#747) | back | 96×96 |
+| `client/public/assets/creatures/toxapex-front.png` | Toxapex (#748) | front | 96×96 |
+| `client/public/assets/creatures/toxapex-back.png` | Toxapex (#748) | back | 96×96 |
+| `client/public/assets/creatures/mudbray-front.png` | Mudbray (#749) | front | 96×96 |
+| `client/public/assets/creatures/mudbray-back.png` | Mudbray (#749) | back | 96×96 |
+| `client/public/assets/creatures/mudsdale-front.png` | Mudsdale (#750) | front | 96×96 |
+| `client/public/assets/creatures/mudsdale-back.png` | Mudsdale (#750) | back | 96×96 |
+| `client/public/assets/creatures/dewpider-front.png` | Dewpider (#751) | front | 96×96 |
+| `client/public/assets/creatures/dewpider-back.png` | Dewpider (#751) | back | 96×96 |
+| `client/public/assets/creatures/araquanid-front.png` | Araquanid (#752) | front | 96×96 |
+| `client/public/assets/creatures/araquanid-back.png` | Araquanid (#752) | back | 96×96 |
+| `client/public/assets/creatures/fomantis-front.png` | Fomantis (#753) | front | 96×96 |
+| `client/public/assets/creatures/fomantis-back.png` | Fomantis (#753) | back | 96×96 |
+| `client/public/assets/creatures/lurantis-front.png` | Lurantis (#754) | front | 96×96 |
+| `client/public/assets/creatures/lurantis-back.png` | Lurantis (#754) | back | 96×96 |
+| `client/public/assets/creatures/morelull-front.png` | Morelull (#755) | front | 96×96 |
+| `client/public/assets/creatures/morelull-back.png` | Morelull (#755) | back | 96×96 |
+| `client/public/assets/creatures/shiinotic-front.png` | Shiinotic (#756) | front | 96×96 |
+| `client/public/assets/creatures/shiinotic-back.png` | Shiinotic (#756) | back | 96×96 |
+| `client/public/assets/creatures/salandit-front.png` | Salandit (#757) | front | 96×96 |
+| `client/public/assets/creatures/salandit-back.png` | Salandit (#757) | back | 96×96 |
+| `client/public/assets/creatures/salazzle-front.png` | Salazzle (#758) | front | 96×96 |
+| `client/public/assets/creatures/salazzle-back.png` | Salazzle (#758) | back | 96×96 |
+| `client/public/assets/creatures/stufful-front.png` | Stufful (#759) | front | 96×96 |
+| `client/public/assets/creatures/stufful-back.png` | Stufful (#759) | back | 96×96 |
+| `client/public/assets/creatures/bewear-front.png` | Bewear (#760) | front | 96×96 |
+| `client/public/assets/creatures/bewear-back.png` | Bewear (#760) | back | 96×96 |
+| `client/public/assets/creatures/bounsweet-front.png` | Bounsweet (#761) | front | 96×96 |
+| `client/public/assets/creatures/bounsweet-back.png` | Bounsweet (#761) | back | 96×96 |
+| `client/public/assets/creatures/steenee-front.png` | Steenee (#762) | front | 96×96 |
+| `client/public/assets/creatures/steenee-back.png` | Steenee (#762) | back | 96×96 |
+| `client/public/assets/creatures/tsareena-front.png` | Tsareena (#763) | front | 96×96 |
+| `client/public/assets/creatures/tsareena-back.png` | Tsareena (#763) | back | 96×96 |
+| `client/public/assets/creatures/comfey-front.png` | Comfey (#764) | front | 96×96 |
+| `client/public/assets/creatures/comfey-back.png` | Comfey (#764) | back | 96×96 |
+| `client/public/assets/creatures/oranguru-front.png` | Oranguru (#765) | front | 96×96 |
+| `client/public/assets/creatures/oranguru-back.png` | Oranguru (#765) | back | 96×96 |
+| `client/public/assets/creatures/passimian-front.png` | Passimian (#766) | front | 96×96 |
+| `client/public/assets/creatures/passimian-back.png` | Passimian (#766) | back | 96×96 |
+| `client/public/assets/creatures/wimpod-front.png` | Wimpod (#767) | front | 96×96 |
+| `client/public/assets/creatures/wimpod-back.png` | Wimpod (#767) | back | 96×96 |
+| `client/public/assets/creatures/golisopod-front.png` | Golisopod (#768) | front | 96×96 |
+| `client/public/assets/creatures/golisopod-back.png` | Golisopod (#768) | back | 96×96 |
+| `client/public/assets/creatures/sandygast-front.png` | Sandygast (#769) | front | 96×96 |
+| `client/public/assets/creatures/sandygast-back.png` | Sandygast (#769) | back | 96×96 |
+| `client/public/assets/creatures/palossand-front.png` | Palossand (#770) | front | 96×96 |
+| `client/public/assets/creatures/palossand-back.png` | Palossand (#770) | back | 96×96 |
+| `client/public/assets/creatures/pyukumuku-front.png` | Pyukumuku (#771) | front | 96×96 |
+| `client/public/assets/creatures/pyukumuku-back.png` | Pyukumuku (#771) | back | 96×96 |
+| `client/public/assets/creatures/type-null-front.png` | Type: Null (#772) | front | 96×96 |
+| `client/public/assets/creatures/type-null-back.png` | Type: Null (#772) | back | 96×96 |
+| `client/public/assets/creatures/silvally-front.png` | Silvally (#773) | front | 96×96 |
+| `client/public/assets/creatures/silvally-back.png` | Silvally (#773) | back | 96×96 |
+| `client/public/assets/creatures/minior-red-meteor-front.png` | Minior (#774) | front | 96×96 |
+| `client/public/assets/creatures/minior-red-meteor-back.png` | Minior (#774) | back | 96×96 |
+| `client/public/assets/creatures/komala-front.png` | Komala (#775) | front | 96×96 |
+| `client/public/assets/creatures/komala-back.png` | Komala (#775) | back | 96×96 |
+| `client/public/assets/creatures/turtonator-front.png` | Turtonator (#776) | front | 96×96 |
+| `client/public/assets/creatures/turtonator-back.png` | Turtonator (#776) | back | 96×96 |
+| `client/public/assets/creatures/togedemaru-front.png` | Togedemaru (#777) | front | 96×96 |
+| `client/public/assets/creatures/togedemaru-back.png` | Togedemaru (#777) | back | 96×96 |
+| `client/public/assets/creatures/mimikyu-disguised-front.png` | Mimikyu (#778) | front | 96×96 |
+| `client/public/assets/creatures/mimikyu-disguised-back.png` | Mimikyu (#778) | back | 96×96 |
+| `client/public/assets/creatures/bruxish-front.png` | Bruxish (#779) | front | 96×96 |
+| `client/public/assets/creatures/bruxish-back.png` | Bruxish (#779) | back | 96×96 |
+| `client/public/assets/creatures/drampa-front.png` | Drampa (#780) | front | 96×96 |
+| `client/public/assets/creatures/drampa-back.png` | Drampa (#780) | back | 96×96 |
+| `client/public/assets/creatures/dhelmise-front.png` | Dhelmise (#781) | front | 96×96 |
+| `client/public/assets/creatures/dhelmise-back.png` | Dhelmise (#781) | back | 96×96 |
+| `client/public/assets/creatures/jangmo-o-front.png` | Jangmo-o (#782) | front | 96×96 |
+| `client/public/assets/creatures/jangmo-o-back.png` | Jangmo-o (#782) | back | 96×96 |
+| `client/public/assets/creatures/hakamo-o-front.png` | Hakamo-o (#783) | front | 96×96 |
+| `client/public/assets/creatures/hakamo-o-back.png` | Hakamo-o (#783) | back | 96×96 |
+| `client/public/assets/creatures/kommo-o-front.png` | Kommo-o (#784) | front | 96×96 |
+| `client/public/assets/creatures/kommo-o-back.png` | Kommo-o (#784) | back | 96×96 |
+| `client/public/assets/creatures/tapu-koko-front.png` | Tapu Koko (#785) | front | 96×96 |
+| `client/public/assets/creatures/tapu-koko-back.png` | Tapu Koko (#785) | back | 96×96 |
+| `client/public/assets/creatures/tapu-lele-front.png` | Tapu Lele (#786) | front | 96×96 |
+| `client/public/assets/creatures/tapu-lele-back.png` | Tapu Lele (#786) | back | 96×96 |
+| `client/public/assets/creatures/tapu-bulu-front.png` | Tapu Bulu (#787) | front | 96×96 |
+| `client/public/assets/creatures/tapu-bulu-back.png` | Tapu Bulu (#787) | back | 96×96 |
+| `client/public/assets/creatures/tapu-fini-front.png` | Tapu Fini (#788) | front | 96×96 |
+| `client/public/assets/creatures/tapu-fini-back.png` | Tapu Fini (#788) | back | 96×96 |
+| `client/public/assets/creatures/cosmog-front.png` | Cosmog (#789) | front | 96×96 |
+| `client/public/assets/creatures/cosmog-back.png` | Cosmog (#789) | back | 96×96 |
+| `client/public/assets/creatures/cosmoem-front.png` | Cosmoem (#790) | front | 96×96 |
+| `client/public/assets/creatures/cosmoem-back.png` | Cosmoem (#790) | back | 96×96 |
+| `client/public/assets/creatures/solgaleo-front.png` | Solgaleo (#791) | front | 96×96 |
+| `client/public/assets/creatures/solgaleo-back.png` | Solgaleo (#791) | back | 96×96 |
+| `client/public/assets/creatures/lunala-front.png` | Lunala (#792) | front | 96×96 |
+| `client/public/assets/creatures/lunala-back.png` | Lunala (#792) | back | 96×96 |
+| `client/public/assets/creatures/nihilego-front.png` | Nihilego (#793) | front | 96×96 |
+| `client/public/assets/creatures/nihilego-back.png` | Nihilego (#793) | back | 96×96 |
+| `client/public/assets/creatures/buzzwole-front.png` | Buzzwole (#794) | front | 96×96 |
+| `client/public/assets/creatures/buzzwole-back.png` | Buzzwole (#794) | back | 96×96 |
+| `client/public/assets/creatures/pheromosa-front.png` | Pheromosa (#795) | front | 96×96 |
+| `client/public/assets/creatures/pheromosa-back.png` | Pheromosa (#795) | back | 96×96 |
+| `client/public/assets/creatures/xurkitree-front.png` | Xurkitree (#796) | front | 96×96 |
+| `client/public/assets/creatures/xurkitree-back.png` | Xurkitree (#796) | back | 96×96 |
+| `client/public/assets/creatures/celesteela-front.png` | Celesteela (#797) | front | 96×96 |
+| `client/public/assets/creatures/celesteela-back.png` | Celesteela (#797) | back | 96×96 |
+| `client/public/assets/creatures/kartana-front.png` | Kartana (#798) | front | 96×96 |
+| `client/public/assets/creatures/kartana-back.png` | Kartana (#798) | back | 96×96 |
+| `client/public/assets/creatures/guzzlord-front.png` | Guzzlord (#799) | front | 96×96 |
+| `client/public/assets/creatures/guzzlord-back.png` | Guzzlord (#799) | back | 96×96 |
+| `client/public/assets/creatures/necrozma-front.png` | Necrozma (#800) | front | 96×96 |
+| `client/public/assets/creatures/necrozma-back.png` | Necrozma (#800) | back | 96×96 |
+| `client/public/assets/creatures/magearna-front.png` | Magearna (#801) | front | 96×96 |
+| `client/public/assets/creatures/magearna-back.png` | Magearna (#801) | back | 96×96 |
+| `client/public/assets/creatures/marshadow-front.png` | Marshadow (#802) | front | 96×96 |
+| `client/public/assets/creatures/marshadow-back.png` | Marshadow (#802) | back | 96×96 |
+| `client/public/assets/creatures/poipole-front.png` | Poipole (#803) | front | 96×96 |
+| `client/public/assets/creatures/poipole-back.png` | Poipole (#803) | back | 96×96 |
+| `client/public/assets/creatures/naganadel-front.png` | Naganadel (#804) | front | 96×96 |
+| `client/public/assets/creatures/naganadel-back.png` | Naganadel (#804) | back | 96×96 |
+| `client/public/assets/creatures/stakataka-front.png` | Stakataka (#805) | front | 96×96 |
+| `client/public/assets/creatures/stakataka-back.png` | Stakataka (#805) | back | 96×96 |
+| `client/public/assets/creatures/blacephalon-front.png` | Blacephalon (#806) | front | 96×96 |
+| `client/public/assets/creatures/blacephalon-back.png` | Blacephalon (#806) | back | 96×96 |
+| `client/public/assets/creatures/zeraora-front.png` | Zeraora (#807) | front | 96×96 |
+| `client/public/assets/creatures/zeraora-back.png` | Zeraora (#807) | back | 96×96 |
+| `client/public/assets/creatures/meltan-front.png` | Meltan (#808) | front | 96×96 |
+| `client/public/assets/creatures/meltan-back.png` | Meltan (#808) | back | 96×96 |
+| `client/public/assets/creatures/melmetal-front.png` | Melmetal (#809) | front | 96×96 |
+| `client/public/assets/creatures/melmetal-back.png` | Melmetal (#809) | back | 96×96 |
 
-Other assets: no image files besides the creature sprites. UI, type badges and backgrounds are drawn in code;
-sound effects are synthesized at runtime with the Web Audio API (`client/src/sound.ts`).
+Other assets: creature sprites only. Item icons are generated by `tools/make-item-icons.ts`.
 
 <!-- item-icons:start -->
 ## Item icons
 
-`client/public/assets/items/<id>.png` are the **official Pokémon item sprites** (Nintendo / Game Freak /
-Creatures), fetched from the [PokeAPI sprites](https://github.com/PokeAPI/sprites) project with
-`tools/fetch-item-icons.ts` (`npm run fetch-item-icons`). Private, non-commercial use only.
-Re-run `npm run item-icons` to fall back to the original generated pixel icons.
+`client/public/assets/items/<id>.png` are generated **24×24 pixel icons** by
+`tools/make-item-icons.ts` (`npm run item-icons`): one per held item, shape by item kind and colour
+by type (boosters, plates, incenses, resist berries) or a fixed palette. They are original art.
 <!-- item-icons:end -->
+
+UI, type badges and backgrounds are drawn in code;
+sound effects are synthesized at runtime with the Web Audio API (`client/src/sound.ts`).

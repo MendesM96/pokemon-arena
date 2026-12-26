@@ -33,6 +33,8 @@ export const GENERATIONS: Generation[] = [
   { id: 'hoenn', name: 'Hoenn', first: 251, last: 385 },
   { id: 'sinnoh', name: 'Sinnoh', first: 386, last: 492 },
   { id: 'unova', name: 'Unova', first: 493, last: 648 },
+  { id: 'kalos', name: 'Kalos', first: 649, last: 721 },
+  { id: 'alola', name: 'Alola', first: 722, last: 808 },
 ];
 
 /** The region a creature belongs to, or null when out of range. */

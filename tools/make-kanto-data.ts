@@ -5,8 +5,8 @@
 // types.csv, pokemon_stats.csv, moves.csv, pokemon_moves.csv, move_flavor_text.csv.
 //
 // Rules:
-// - The species are pokemon ids 1..649: all of Gen 1 (Kanto), Gen 2 (Johto), Gen 3 (Hoenn),
-//   Gen 4 (Sinnoh) and Gen 5 (Unova), with their modern canonical types and base stats
+// - The species are pokemon ids 1..809: all of Gen 1-7 (Kanto, Johto, Hoenn, Sinnoh, Unova,
+//   Kalos and Alola), with their modern canonical types and base stats
 //   (type chart and stats as they are in the current games; Gen-1-era stat values are not used).
 // - The move list is every move that appears in the Red/Blue (version group 1) learnsets of those
 //   151 species, plus a small set of additions (weather moves, Protect/Detect, Fairy moves and
@@ -443,7 +443,7 @@ const typeName = (id: number): TypeName => {
   const idf = types.find((r) => +r.id === id)!.identifier;
   return (idf[0]!.toUpperCase() + idf.slice(1)) as TypeName;
 };
-const pokemon = table('pokemon.csv').filter((r) => +r.id >= 1 && +r.id <= 649);
+const pokemon = table('pokemon.csv').filter((r) => +r.id >= 1 && +r.id <= 809);
 const speciesNames = table('pokemon_species_names.csv').filter((r) => +r.local_language_id === 9);
 const pokemonTypes = table('pokemon_types.csv');
 const pokemonStats = table('pokemon_stats.csv');
@@ -455,7 +455,7 @@ const FLAVOR_VG = [27, 26, 25, 24, 23, 20, 19, 18, 17, 16, 15, 14, 11, 10, 9, 8,
 // ---------------------------------------------------------------- build move list
 // Every move any of the 151 species can learn in ANY game (Gen 1 through the latest), so the
 // movepools include modern staples like Dragon Dance, Outrage, Shadow Ball and Energy Ball.
-const include = new Set(pokemonMoves.filter((r) => +r.pokemon_id >= 1 && +r.pokemon_id <= 649).map((r) => +r.move_id));
+const include = new Set(pokemonMoves.filter((r) => +r.pokemon_id >= 1 && +r.pokemon_id <= 809).map((r) => +r.move_id));
 const byId = new Map(movesCsv.map((r) => [+r.id, r]));
 const TARGET_MAP: Record<string, MoveData['target'] | null> = {
   '10': 'opponent', '2': 'opponent', '8': 'opponent', '1': 'opponent', // selected / me-first / random / specific-move
@@ -648,6 +648,18 @@ const ABILITY_DEFS: Record<string, AbilityDef> = {
   overgrow: { name: 'Overgrow', description: 'Grass moves deal 1.5x damage while the creature is below 1/3 HP.' },
   torrent: { name: 'Torrent', description: 'Water moves deal 1.5x damage while the creature is below 1/3 HP.' },
   swarm: { name: 'Swarm', description: 'Bug moves deal 1.5x damage while the creature is below 1/3 HP.' },
+  // Gen 6/7 additions
+  'tough-claws': { name: 'Tough Claws', description: 'Physical moves deal 1.3x damage. (Contact-only in the real games; approximated as all physical hits.)' },
+  'gale-wings': { name: 'Gale Wings', description: 'Flying moves gain +1 priority while the creature is at full HP.' },
+  defeatist: { name: 'Defeatist', description: 'Moves deal half damage while the creature is below half HP.' },
+  'fur-coat': { name: 'Fur Coat', description: 'Physical moves deal half damage to this creature.' },
+  fluffy: { name: 'Fluffy', description: 'Physical moves deal double damage to this creature, but Fire moves deal half. (Contact-only in the real games; approximated as all physical hits.)' },
+  berserk: { name: 'Berserk', description: 'Sp. Attack rises by one stage when the creature drops below half HP.' },
+  'water-compaction': { name: 'Water Compaction', description: 'Defense rises by two stages when hit by a Water move.' },
+  'shadow-shield': { name: 'Shadow Shield', description: 'Damage from incoming hits is halved while the creature is at full HP.' },
+  'prism-armor': { name: 'Prism Armor', description: 'Super-effective moves deal half damage to this creature.' },
+  neuroforce: { name: 'Neuroforce', description: 'Super-effective moves deal 1.25x damage.' },
+  'beast-boost': { name: 'Beast Boost', description: 'Its highest offensive stat rises by one stage whenever it knocks another creature out.' },
 };
 
 const ABILITIES: Record<string, AbilityDef> = ABILITY_DEFS;
@@ -660,7 +672,7 @@ const pokemonAbilities = table('pokemon_abilities.csv');
 const abilitiesByPokemon = new Map<number, string[]>();
 for (const r of pokemonAbilities) {
   const pid = +r.pokemon_id;
-  if (pid < 1 || pid > 649) continue;
+  if (pid < 1 || pid > 809) continue;
   const idf = abilitiesById.get(+r.ability_id)?.identifier;
   if (!idf || !implementedAbility(idf)) continue;
   if (!abilitiesByPokemon.has(pid)) abilitiesByPokemon.set(pid, []);
@@ -700,6 +712,8 @@ const PAD: Record<string, string[]> = {
   cascoon: ['bug-bite', 'electroweb', 'harden', 'iron-defense', 'poison-sting', 'string-shot', 'tackle', 'headbutt', 'confusion', 'poison-powder', 'protect'],
   burmy: ['bug-bite', 'electroweb', 'hidden-power', 'protect', 'snore', 'string-shot', 'struggle-bug', 'tackle', 'confusion', 'gust'],
   tynamo: ['charge', 'charge-beam', 'facade', 'knock-off', 'protect', 'spark', 'tackle', 'tera-blast', 'thunder-wave', 'thunderbolt', 'thunder', 'discharge'],
+  cosmog: ['splash', 'cosmic-power', 'light-screen', 'reflect', 'protect', 'rest', 'double-team', 'confusion', 'psybeam', 'hidden-power'],
+  cosmoem: ['cosmic-power', 'light-screen', 'reflect', 'protect', 'rest', 'double-team', 'confusion', 'psybeam', 'hidden-power', 'amnesia'],
 };
 
 const typeNameById = (id: number) => typeName(id);
@@ -714,7 +728,7 @@ const moveById = new Map(moveList.map((m) => [m.id, m]));
 const allByPokemon = new Map<number, Set<string>>();
 for (const r of pokemonMoves) {
   const pid = +r.pokemon_id;
-  if (pid < 1 || pid > 649) continue;
+  if (pid < 1 || pid > 809) continue;
   const idf = byId.get(+r.move_id)!.identifier;
   if (!allByPokemon.has(pid)) allByPokemon.set(pid, new Set());
   allByPokemon.get(pid)!.add(idf);
@@ -779,7 +793,7 @@ for (const m of moveList) if (!learned.has(m.id)) throw new Error(`move ${m.id} 
 const seenType = new Set(creatures.flatMap((c) => c.types));
 const missingTypes = TYPE_LIST.filter((t) => !seenType.has(t));
 if (missingPad.length) throw new Error(`species below 10 moves without PAD entries:\n  ${missingPad.join('\n  ')}`);
-if (creatures.length !== 649) throw new Error(`expected 649 creatures, got ${creatures.length}`);
+if (creatures.length !== 809) throw new Error(`expected 809 creatures, got ${creatures.length}`);
 console.log(`moves: ${moveList.length}, creatures: ${creatures.length}, types covered: ${seenType.size}/18 (missing: ${missingTypes.join(', ') || 'none'})`);
 console.log(`padded species: ${padded.join(', ')}`);
 console.log(`priority+power moves: ${moveList.filter((m) => m.priority > 0 && m.power > 0).length}`);
