@@ -87,9 +87,9 @@ sed "s/{{ARENA_PASSWORD}}/$PASS/" deploy/clickhouse-init.sql | docker exec -i cl
 - ClickHouse has no unique constraints: the server keeps usernames unique (case-insensitive) by serializing
   sign-ups and checking the name before inserting.
 
-**Stale rows:** teams (and any match logs) saved before the roster swap still reference the retired original
-creature ids. They stay in ClickHouse untouched (no destructive SQL was run, the schema is unchanged); such
-teams are simply no longer valid for new battles and are best deleted by their owner in the UI.
+**Stale rows:** teams (and any match logs) saved before the roster/item swaps still reference the retired
+original creature or item ids. They stay in ClickHouse untouched (no destructive SQL was run, the schema is
+unchanged); such teams are simply no longer valid for new battles and are best deleted by their owner in the UI.
 
 ## Development
 
@@ -205,9 +205,15 @@ WebSockets pass through cloudflared automatically. The client connects to `wss:/
 - Move targets: one opponent, all opponents, all adjacent (ally included), self, ally, whole field.
 - Weathers (5 turns): Heatwave (Fire 1.5x, Water 0.5x, no freezing), Downpour (Water 1.5x, Fire 0.5x),
   Duststorm (1/16 chip to non Rock/Ground/Steel, Rock Sp. Def 1.5x), Frostfall (1/16 chip to non-Ice, Ice Def 1.5x).
-- Held items: Moss Cloak (heal 1/16 per turn), Iron Gauntlet (Attack 1.5x, locked into one move),
-  Overdrive Core (1.3x damage, 1/10 HP recoil), Last Stand Pin (survive a KO hit from full HP at 1 HP, once),
-  Mender Berry (heal 1/4 once below half HP), and eight 1.2x type boosters.
+- Held items (all real): Leftovers (heal 1/16 per turn), Choice Band / Choice Specs / Choice Scarf
+  (Attack / Sp. Atk / Speed 1.5x, locked into one move until it switches out), Life Orb (1.3x damage,
+  1/10 HP recoil per hit), Focus Sash (survive a KO hit from full HP at 1 HP, once), Sitrus Berry
+  (heal 1/4 once below half HP), Assault Vest (Sp. Def 1.5x, no status moves), and the eighteen
+  1.2x type boosters (Silk Scarf, Charcoal, Mystic Water, Magnet, Miracle Seed, Never-Melt Ice,
+  Black Belt, Poison Barb, Soft Sand, Sharp Beak, Twisted Spoon, Silver Powder, Hard Stone,
+  Spell Tag, Dragon Fang, Black Glasses, Metal Coat, Pixie Plate). Real items whose mechanics the
+  engine does not implement (Rocky Helmet, Lum Berry, Focus Band, Black Sludge, Expert Belt, Wide
+  Lens, Leppa/Oran berries, King's Rock, Shell Bell, ...) are not in the game.
 - A player loses when all 6 creatures faint, or on forfeit. The battle engine uses a seeded RNG.
 
 ## Adding a creature
