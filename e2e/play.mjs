@@ -21,7 +21,7 @@ for (const [n, p] of [['A', A], ['B', B]]) {
   await p.addInitScript(() => localStorage.setItem('arena.speed', '6'));
 }
 // Missing art must not break the game: window B never gets these sprites.
-await B.route(/\/assets\/creatures\/(emberpup|tidekit)-(front|back)\.png$/, (r) => r.fulfill({ status: 404, body: '' }));
+await B.route(/\/assets\/creatures\/(charizard|blastoise)-(front|back)\.png$/, (r) => r.fulfill({ status: 404, body: '' }));
 
 async function register(p, name) {
   await p.goto(base);
@@ -41,12 +41,12 @@ log('registered', nameA, nameB);
 await A.click('text=My teams');
 await A.click('#btn-new-team');
 const picks = [
-  ['emberpup', ['flame_lash', 'blaze_wave', 'rush_strike', 'bulwark'], 'ember_coal'],
-  ['tidekit', ['torrent_beam', 'surging_wave', 'rain_call', 'second_wind'], 'tide_pearl'],
-  ['sproutle', ['leaf_edge', 'sap_drain', 'photosynth', 'slumber_spores'], 'moss_cloak'],
-  ['voltail', ['arc_bolt', 'voltage_surge', 'shock_net', 'rush_strike'], 'volt_coil'],
-  ['brawlox', ['brave_rush', 'swift_palm', 'tremor_quake', 'bulwark'], 'iron_gauntlet'],
-  ['seerling', ['mind_pulse', 'glimmer_burst', 'soothing_glow', 'moon_mend'], 'last_stand_pin'],
+  ['charizard', ['flamethrower', 'fire-blast', 'earthquake', 'swords-dance'], 'ember_coal'],
+  ['blastoise', ['hydro-pump', 'surf', 'ice-beam', 'rain-dance'], 'tide_pearl'],
+  ['venusaur', ['solar-beam', 'razor-leaf', 'sleep-powder', 'sunny-day'], 'thorn_seed'],
+  ['pikachu', ['thunderbolt', 'thunder-wave', 'quick-attack', 'agility'], 'volt_coil'],
+  ['gengar', ['psychic', 'hypnosis', 'dream-eater', 'shadow-sneak'], 'shade_lantern'],
+  ['snorlax', ['body-slam', 'hyper-beam', 'rest', 'double-edge'], 'iron_gauntlet'],
 ];
 for (let i = 0; i < picks.length; i++) {
   const [sp, moves, item] = picks[i];

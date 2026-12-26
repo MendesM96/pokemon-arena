@@ -2,14 +2,22 @@ import { describe, expect, it } from 'vitest';
 import { CREATURE_LIST, DEX, ITEMS, MOVES } from '../src/data';
 import { TYPES } from '../src/types';
 
+const byId = Object.fromEntries(CREATURE_LIST.map((c) => [c.id, c]));
+
 describe('creature data', () => {
-  it('has 30 creatures with unique ids and names', () => {
-    expect(CREATURE_LIST).toHaveLength(30);
-    expect(new Set(CREATURE_LIST.map((c) => c.id)).size).toBe(30);
-    expect(new Set(CREATURE_LIST.map((c) => c.name)).size).toBe(30);
+  it('has the 151 Gen-1 Kanto Pokémon with unique ids and names', () => {
+    expect(CREATURE_LIST).toHaveLength(151);
+    expect(new Set(CREATURE_LIST.map((c) => c.id)).size).toBe(151);
+    expect(new Set(CREATURE_LIST.map((c) => c.name)).size).toBe(151);
+  });
+  it('lists them in Kanto dex order', () => {
+    expect(CREATURE_LIST.slice(0, 9).map((c) => c.id)).toEqual([
+      'bulbasaur', 'ivysaur', 'venusaur', 'charmander', 'charmeleon', 'charizard', 'squirtle', 'wartortle', 'blastoise',
+    ]);
+    expect(CREATURE_LIST[150]!.id).toBe('mew');
   });
   it.each(CREATURE_LIST.map((c) => [c.id, c] as const))('%s is well formed', (_id, c) => {
-    expect(c.id).toMatch(/^[a-z][a-z0-9_]*$/);
+    expect(c.id).toMatch(/^[a-z][a-z0-9-]*$/);
     expect(c.types.length).toBeGreaterThanOrEqual(1);
     expect(c.types.length).toBeLessThanOrEqual(2);
     expect(new Set(c.types).size).toBe(c.types.length);
@@ -24,9 +32,38 @@ describe('creature data', () => {
     expect(new Set(c.learnset).size).toBe(c.learnset.length);
     for (const m of c.learnset) expect(MOVES[m], `${c.id} learns unknown move ${m}`).toBeDefined();
   });
-  it('covers all 18 types', () => {
+  it('matches the real Kanto base stats and types (dataset spot checks)', () => {
+    expect(byId['bulbasaur']!.types).toEqual(['Grass', 'Poison']);
+    expect(byId['bulbasaur']!.baseStats).toEqual({ hp: 45, atk: 49, def: 49, spa: 65, spd: 65, spe: 45 });
+    expect(byId['charizard']!.types).toEqual(['Fire', 'Flying']);
+    expect(byId['charizard']!.baseStats).toEqual({ hp: 78, atk: 84, def: 78, spa: 109, spd: 85, spe: 100 });
+    expect(byId['pikachu']!.baseStats).toEqual({ hp: 35, atk: 55, def: 40, spa: 50, spd: 50, spe: 90 });
+    expect(byId['mewtwo']!.baseStats).toEqual({ hp: 106, atk: 110, def: 90, spa: 154, spd: 90, spe: 130 });
+    expect(byId['magikarp']!.baseStats.hp).toBe(20);
+    expect(byId['mew']!.baseStats).toEqual({ hp: 100, atk: 100, def: 100, spa: 100, spd: 100, spe: 100 });
+  });
+  it('uses the modern canonical types (Magnemite is Steel, Clefairy is Fairy)', () => {
+    expect(byId['magnemite']!.types).toEqual(['Electric', 'Steel']);
+    expect(byId['clefairy']!.types).toEqual(['Fairy']);
+  });
+  it('covers 17 of the 18 types (no Gen-1 Pokémon is Dark)', () => {
     const seen = new Set(CREATURE_LIST.flatMap((c) => c.types));
-    expect(seen.size).toBe(18);
+    expect(seen.size).toBe(17);
+    expect(seen.has('Dark')).toBe(false);
+    // Dark moves still exist in the game (Bite became Dark in later generations).
+    expect(Object.values(MOVES).some((m) => m.type === 'Dark')).toBe(true);
+  });
+  it('uses authentic learnsets (spot checks, including later-game additions)', () => {
+    expect(byId['charizard']!.learnset).toContain('flamethrower');
+    expect(byId['squirtle']!.learnset).toContain('surf');
+    expect(byId['pikachu']!.learnset).toContain('thunderbolt');
+    expect(byId['magikarp']!.learnset).toContain('splash');
+    expect(byId['mewtwo']!.learnset).toContain('psychic');
+    // Later-generation additions: weather, protection and Fairy moves.
+    expect(byId['charizard']!.learnset).toContain('sunny-day');
+    expect(byId['blastoise']!.learnset).toContain('rain-dance');
+    expect(byId['snorlax']!.learnset).toContain('protect');
+    expect(byId['clefable']!.learnset).toContain('moonblast');
   });
 });
 
@@ -48,10 +85,33 @@ describe('move data', () => {
     expect(m.pp).toBeGreaterThan(0);
     expect(['opponent', 'allOpponents', 'allAdjacent', 'self', 'ally', 'field']).toContain(m.target);
     if (m.target === 'field') expect(m.weather).toBeDefined();
+    if (m.statusChance !== undefined) {
+      expect(m.statusChance).toBeGreaterThan(0);
+      expect(m.statusChance).toBeLessThanOrEqual(100);
+    }
   });
   it('every move is learnable by at least one creature', () => {
     const learnable = new Set(CREATURE_LIST.flatMap((c) => c.learnset));
     for (const m of moves) expect(learnable.has(m.id), `${m.id} is never learned`).toBe(true);
+  });
+  it('has the full Gen-1 move inventory plus the additions', () => {
+    expect(moves.length).toBeGreaterThanOrEqual(160);
+    for (const id of ['tackle', 'ember', 'thunderbolt', 'psychic', 'earthquake', 'ice-beam', 'body-slam', 'hyper-beam', 'swords-dance']) {
+      expect(MOVES[id], `${id} is missing`).toBeDefined();
+    }
+  });
+  it('iconic moves use the real power/accuracy/PP', () => {
+    expect(MOVES['flamethrower']!.power).toBe(90);
+    expect(MOVES['flamethrower']!.pp).toBe(15);
+    expect(MOVES['thunderbolt']!.status).toBe('paralysis');
+    expect(MOVES['thunderbolt']!.statusChance).toBe(10);
+    expect(MOVES['earthquake']!.target).toBe('allAdjacent');
+    expect(MOVES['ice-beam']!.power).toBe(90);
+    expect(MOVES['body-slam']!.power).toBe(85);
+    expect(MOVES['hyper-beam']!.power).toBe(150);
+    expect(MOVES['swords-dance']!.selfBoosts).toEqual({ atk: 2 });
+    expect(MOVES['recover']!.heal).toBe(0.5);
+    expect(MOVES['explosion']!.recoil).toBe(1);
   });
   it('includes protect, priority, spread, healing and weather moves', () => {
     expect(moves.some((m) => m.protect)).toBe(true);
@@ -76,25 +136,9 @@ describe('item data', () => {
   });
 });
 
-describe('originality guard', () => {
-  // A small list of franchise names that must never appear in our data.
-  const banned = [
-    'pikachu', 'charizard', 'bulbasaur', 'squirtle', 'eevee', 'mewtwo', 'pokemon', 'pokémon', 'pokeball',
-    'flamethrower', 'thunderbolt', 'hydro pump', 'earthquake', 'protect', 'surf', 'leftovers', 'choice band',
-    'life orb', 'focus sash', 'sitrus', 'quick attack', 'tackle', 'ember', 'water gun', 'thunder wave',
-    'swords dance', 'rock slide', 'heat wave', 'dragon claw', 'shadow ball', 'moonblast', 'close combat',
-  ];
-  it('uses no franchise names', () => {
-    const names = [
-      ...CREATURE_LIST.map((c) => c.name), ...Object.values(MOVES).map((m) => m.name), ...Object.values(ITEMS).map((i) => i.name),
-    ].map((n) => n.toLowerCase());
-    for (const n of names) for (const b of banned) expect(n === b || n.includes(b) && b.length > 5, `${n} ~ ${b}`).toBe(false);
-  });
-});
-
 describe('dex', () => {
   it('exposes species, moves and items', () => {
-    expect(Object.keys(DEX.species)).toHaveLength(30);
+    expect(Object.keys(DEX.species)).toHaveLength(151);
     expect(DEX.moves).toBe(MOVES);
   });
 });

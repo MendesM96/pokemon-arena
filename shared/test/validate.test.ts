@@ -7,12 +7,12 @@ import type { TeamSet } from '../src/types';
 const good = (): TeamSet => ({
   name: 'My Team',
   members: [
-    { species: 'emberpup', moves: ['flame_lash', 'blaze_wave', 'rush_strike', 'bulwark'], item: 'ember_coal' },
-    { species: 'tidekit', moves: ['torrent_beam', 'surging_wave', 'rain_call', 'bulwark'], item: 'tide_pearl' },
-    { species: 'sproutle', moves: ['leaf_edge', 'sap_drain', 'photosynth', 'slumber_spores'], item: 'moss_cloak' },
-    { species: 'voltail', moves: ['arc_bolt', 'voltage_surge', 'shock_net', 'overcharge'], item: 'volt_coil' },
-    { species: 'brawlox', moves: ['brave_rush', 'swift_palm', 'muscle_flex', 'tremor_quake'], item: 'iron_gauntlet' },
-    { species: 'seerling', moves: ['mind_pulse', 'glimmer_burst', 'soothing_glow', 'moon_mend'], item: 'last_stand_pin' },
+    { species: 'charizard', moves: ['flamethrower', 'fire-blast', 'earthquake', 'swords-dance'], item: 'ember_coal' },
+    { species: 'blastoise', moves: ['hydro-pump', 'surf', 'ice-beam', 'rain-dance'], item: 'tide_pearl' },
+    { species: 'venusaur', moves: ['solar-beam', 'razor-leaf', 'sleep-powder', 'sunny-day'], item: 'thorn_seed' },
+    { species: 'pikachu', moves: ['thunderbolt', 'thunder-wave', 'quick-attack', 'agility'], item: 'volt_coil' },
+    { species: 'gengar', moves: ['psychic', 'hypnosis', 'dream-eater', 'shadow-sneak'], item: 'shade_lantern' },
+    { species: 'snorlax', moves: ['body-slam', 'hyper-beam', 'rest', 'double-edge'], item: 'iron_gauntlet' },
   ],
 });
 const errs = (t: unknown) => {
@@ -32,7 +32,7 @@ describe('team validation', () => {
     t.members.pop();
     expect(errs(t).join()).toMatch(/exactly 6/);
     const t2 = good();
-    t2.members.push({ ...t2.members[0], species: 'cindrake', item: 'drake_scale' });
+    t2.members.push({ ...t2.members[0], species: 'mew', item: 'drake_scale' });
     expect(errs(t2).join()).toMatch(/exactly 6/);
   });
   it('rejects repeated creatures', () => {
@@ -47,7 +47,7 @@ describe('team validation', () => {
   });
   it('rejects moves outside the learnset, wrong counts and duplicates', () => {
     const t = good();
-    t.members[0].moves[0] = 'comet_fury';
+    t.members[0].moves[0] = 'surf'; // Charizard cannot learn Surf
     expect(errs(t).join()).toMatch(/cannot learn/);
     const t2 = good();
     t2.members[0].moves.pop();
