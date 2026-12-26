@@ -1,0 +1,256 @@
+import type { Game } from 'phaser';
+import { DEX, type BattlePayload, type SideChoice, type SlotChoice, type SideId } from '@arena/shared';
+import StartGame, { battleScene } from '../game/main';
+import type { BattleScene } from '../game/scenes/BattleScene';
+import { sfx } from '../sound';
+import { spriteImg, TYPE_COLORS } from '../sprites';
+import type { App } from './app';
+import { TARGET_LABEL } from './editor';
+import { confirmBox, h, mount } from './h';
+
+const animSpeed = () => Math.max(0.5, Math.min(10, Number(localStorage.getItem('arena.speed')) || 1));
+
+// One Phaser game is created lazily and reused across battles (its parent div moves between screens).
+let game: Game | null = null;
+const canvasHost = h('div', { id: 'battle-canvas' });
+
+/** Battle screen: Phaser field + DOM controls. Sends only choices; the server decides everything. */
+export class BattleController {
+  el: HTMLElement;
+  private scene: BattleScene | null = null;
+  private latest: BattlePayload | null = null;
+  private queue: Promise<void> = Promise.resolve();
+  private animating = 0;
+  private controls = h('div', { class: 'controls', id: 'controls' });
+  private header = h('div', { class: 'row' });
+  private banner = h('div');
+  private log = h('div', { class: 'log', id: 'battle-log' });
+  private timer = h('span', { class: 'timer', id: 'timer' });
+  private tick: number;
+  private picks: SlotChoice[] = [];
+  private result: { winner: SideId | null; reason: string } | null = null;
+  private oppDeadline: number | null = null;
+  private sentTurn: string | null = null;
+
+  constructor(private app: App, public id: string) {
+    this.el = h('div', { class: 'battle' }, this.header, this.banner, canvasHost, this.controls, h('details', null, h('summary', { class: 'muted small' }, 'Battle log'), this.log));
+    this.tick = window.setInterval(() => this.paintTimer(), 250);
+  }
+
+  destroy() {
+    window.clearInterval(this.tick);
+  }
+
+  private async ensureScene(): Promise<BattleScene> {
+    if (!game) game = StartGame(canvasHost);
+    else requestAnimationFrame(() => game!.scale.refresh());
+    if (!this.scene) {
+      this.scene = await battleScene(game);
+      this.scene.speed = animSpeed();
+      this.scene.onLog = (line, isTurn) => {
+        this.log.appendChild(h('div', { class: isTurn ? 'turn' : '' }, line));
+        this.log.scrollTop = this.log.scrollHeight;
+      };
+    }
+    return this.scene;
+  }
+
+  // ------------------------------------------------------------------ server messages
+
+  onStart(p: BattlePayload & { resumed?: boolean }) {
+    this.latest = p;
+    this.result = null;
+    this.oppDeadline = p.opponentReconnectDeadline;
+    this.paintHeader();
+    this.paintBanner();
+    this.enqueue(async () => {
+      const scene = await this.ensureScene();
+      scene.show(p);
+      if (p.events.length) {
+        // Fresh start: animate the send-outs from an empty field.
+        await scene.play(p.events, p.view);
+      }
+    });
+  }
+
+  onUpdate(p: BattlePayload) {
+    const hadEvents = p.events.length > 0;
+    this.latest = p;
+    if (!hadEvents) {
+      if (!this.animating) this.paintControls();
+      return;
+    }
+    this.picks = [];
+    this.enqueue(async () => {
+      const scene = await this.ensureScene();
+      await scene.play(p.events, p.view);
+    });
+  }
+
+  onOpponentStatus(connected: boolean, deadline: number | null) {
+    this.oppDeadline = connected ? null : deadline;
+    this.paintBanner();
+  }
+
+  /** The server rejected something (e.g. a stale choice): let the player choose again. */
+  onError() {
+    this.sentTurn = null;
+    this.picks = [];
+    if (!this.animating) this.paintControls();
+  }
+
+  onEnd(winner: SideId | null, reason: string) {
+    this.result = { winner, reason };
+    this.enqueue(async () => {});
+  }
+
+  private enqueue(fn: () => Promise<void>) {
+    this.animating++;
+    this.paintControls();
+    this.queue = this.queue.then(fn).catch((e) => console.error(e)).finally(() => {
+      this.animating--;
+      if (!this.animating) this.paintControls();
+    });
+  }
+
+  // ------------------------------------------------------------------ UI
+
+  private paintHeader() {
+    const p = this.latest!;
+    mount(this.header,
+      h('h2', { class: 'grow' }, `${p.names[p.you]} vs ${p.names[1 - p.you]}`, h('span', { class: 'muted small' }, ` · ${p.format === 'doubles' ? 'Doubles' : 'Singles'}`)),
+      h('button', {
+        class: 'ghost small', id: 'btn-speed', title: 'Animation speed',
+        onclick: (e: Event) => {
+          const next = animSpeed() >= 2 ? 1 : 2;
+          localStorage.setItem('arena.speed', String(next));
+          if (this.scene) this.scene.speed = next;
+          (e.target as HTMLElement).textContent = `${next}x`;
+        },
+      }, `${animSpeed()}x`),
+      h('button', {
+        class: 'ghost small', id: 'btn-forfeit',
+        onclick: async () => {
+          if (this.result) return this.app.leaveBattle();
+          if (await confirmBox('Forfeit this battle?', 'Forfeit')) this.app.socket?.send({ t: 'forfeit', battleId: this.id });
+        },
+      }, 'Forfeit'));
+  }
+
+  private paintBanner() {
+    mount(this.banner, this.oppDeadline && !this.result
+      ? h('div', { class: 'panel', style: 'border-color:var(--bad);padding:8px' }, 'Your opponent disconnected. They forfeit in ', h('b', { id: 'opp-countdown' }, ''), ' unless they come back.')
+      : null);
+  }
+
+  private paintTimer() {
+    const d = this.latest?.deadline;
+    const left = d ? Math.max(0, Math.ceil((d - Date.now()) / 1000)) : null;
+    this.timer.textContent = left === null ? '' : `${left}s`;
+    this.timer.className = `timer${left !== null && left <= 10 ? ' low' : ''}`;
+    const oc = document.getElementById('opp-countdown');
+    if (oc && this.oppDeadline) oc.textContent = `${Math.max(0, Math.ceil((this.oppDeadline - Date.now()) / 1000))}s`;
+  }
+
+  private paintControls() {
+    const p = this.latest;
+    if (!p) return;
+    // Let the last animations finish before revealing the result.
+    if (this.animating) {
+      mount(this.controls, h('div', { class: 'prompt muted' }, h('span', null, '...'), this.timer));
+      return;
+    }
+    if (this.result) {
+      const { winner, reason } = this.result;
+      const won = winner === p.you;
+      mount(this.controls,
+        h('div', { class: 'prompt' }, h('span', { id: 'result', class: won ? 'ok' : winner === null ? '' : 'err' },
+          winner === null ? "It's a draw!" : won ? `You won!${reason === 'forfeit' ? ' (opponent forfeited)' : ''}` : `You lost${reason === 'forfeit' ? ' (forfeit)' : ''}.`)),
+        h('button', { id: 'btn-back-lobby', onclick: () => this.app.leaveBattle() }, 'Back to lobby'));
+      this.paintHeader();
+      return;
+    }
+    const req = p.request;
+    const turnKey = `${req.turn}:${req.phase}`;
+    if (req.wait || p.chosen || this.sentTurn === turnKey) {
+      mount(this.controls, h('div', { class: 'prompt muted', id: 'waiting' }, h('span', null, req.wait ? 'Waiting for your opponent...' : 'Choice sent. Waiting for your opponent...'), this.timer));
+      return;
+    }
+    // Next slot that still needs a choice.
+    const slotIdx = req.slots.findIndex((s, i) => s.needed && !this.picks[i]);
+    if (slotIdx < 0) return this.submit();
+    this.paintSlot(slotIdx);
+  }
+
+  private paintSlot(slotIdx: number) {
+    const p = this.latest!;
+    const req = p.request;
+    const slot = req.slots[slotIdx];
+    const mine = p.view.sides[p.you];
+    const c = mine.team.find((x) => x.teamIndex === slot.teamIndex);
+    const takenSwitches = new Set(this.picks.filter((x): x is Extract<SlotChoice, { type: 'switch' }> => x?.type === 'switch').map((x) => x.to));
+    const bench = req.switchTargets.filter((t) => !takenSwitches.has(t)).map((t) => mine.team.find((x) => x.teamIndex === t)!);
+    const back = this.picks.some(Boolean)
+      ? h('button', { class: 'ghost small', onclick: () => { this.picks = []; this.paintControls(); } }, 'Back')
+      : null;
+
+    const benchGrid = (title: string) => h('div', null,
+      h('div', { class: 'muted small', style: 'margin:6px 0' }, title),
+      h('div', { class: 'benchgrid' }, bench.map((b) => h('button', {
+        class: 'benchbtn', id: `switch-${b.species}`,
+        onclick: () => this.pick(slotIdx, { type: 'switch', to: b.teamIndex }),
+      }, spriteImg(b.species, 'front'), h('span', null, h('b', null, b.name), h('br'), h('span', { class: 'small' }, `${b.hp}/${b.maxHp}${b.status ? ' · ' + b.status : ''}`))))));
+
+    if (slot.forceSwitch) {
+      mount(this.controls,
+        h('div', { class: 'prompt' }, h('span', null, `Choose a creature to send in${req.slots.length > 1 ? ` (position ${slotIdx + 1})` : ''}`), h('span', { class: 'row' }, back, this.timer)),
+        benchGrid('Your team'));
+      return;
+    }
+
+    let showBench = false;
+    const moveGrid = slot.struggle
+      ? h('div', { class: 'movegrid' }, h('button', { class: 'movebtn', style: `background:${TYPE_COLORS.Normal}`, id: 'move-struggle', onclick: () => this.pick(slotIdx, { type: 'move', move: 0 }) }, 'Struggle', h('span', { class: 'meta' }, 'No PP left')))
+      : h('div', { class: 'movegrid' }, slot.moves.map((m) => {
+          const md = DEX.moves[m.id];
+          return h('button', {
+            class: 'movebtn', id: `move-${m.id}`, disabled: m.disabled,
+            style: `background:${TYPE_COLORS[md.type]}`,
+            title: md.description,
+            onclick: () => this.chooseMove(slotIdx, m.index),
+          }, h('span', null, m.name), h('span', { class: 'meta' }, `${md.type} · ${m.pp}/${m.maxPp} PP${md.power ? ` · ${md.power}` : ''} · ${TARGET_LABEL[md.target]}`));
+        }));
+    const benchHost = h('div');
+    const switchBtn = h('button', {
+      class: 'ghost', id: 'btn-switch', disabled: !bench.length,
+      onclick: () => {
+        showBench = !showBench;
+        mount(benchHost, showBench ? benchGrid('Switch to:') : null);
+      },
+    }, `Switch (${bench.length})`);
+    mount(this.controls,
+      h('div', { class: 'prompt' }, h('span', { id: 'prompt' }, `What will ${c?.name ?? 'your creature'} do?`), h('span', { class: 'row' }, back, this.timer)),
+      moveGrid,
+      h('div', { class: 'row', style: 'margin-top:8px' }, switchBtn),
+      benchHost);
+  }
+
+  private chooseMove(slotIdx: number, move: number) {
+    this.pick(slotIdx, { type: 'move', move });
+  }
+
+  private pick(slotIdx: number, choice: SlotChoice) {
+    sfx.click();
+    this.picks[slotIdx] = choice;
+    this.paintControls();
+  }
+
+  private submit() {
+    const p = this.latest!;
+    const choice: SideChoice = p.request.slots.map((s, i) => (s.needed ? this.picks[i] : { type: 'pass' }));
+    this.app.socket?.send({ t: 'choose', battleId: this.id, turn: p.request.turn, choice });
+    this.sentTurn = `${p.request.turn}:${p.request.phase}`;
+    this.picks = [];
+    this.paintControls();
+  }
+}

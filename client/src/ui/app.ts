@@ -1,0 +1,211 @@
+import type { Format, OnlineUser, SavedTeam, ServerMessage } from '@arena/shared';
+import { api, ApiError, session } from '../net/api';
+import { Socket } from '../net/socket';
+import { isMuted, setMuted, sfx } from '../sound';
+import { BattleController } from './battle';
+import { renderEditor } from './editor';
+import { h, mount, toast } from './h';
+import { renderLobby } from './lobby';
+import { renderLogin } from './login';
+import { renderTeams } from './teams';
+
+export type Screen = 'login' | 'lobby' | 'teams' | 'editor' | 'battle';
+
+/** Top-level client state and navigation. */
+export class App {
+  socket: Socket | null = null;
+  username: string | null = null;
+  teams: SavedTeam[] = [];
+  online: OnlineUser[] = [];
+  queued: Format | null = null;
+  outgoing: { to: string; format: Format } | null = null;
+  incoming: { from: string; format: Format }[] = [];
+  format: Format = (localStorage.getItem('arena.format') as Format) || 'singles';
+  selectedTeam: string | null = localStorage.getItem('arena.team');
+  battle: BattleController | null = null;
+  screen: Screen = 'login';
+  private refreshLobby: (() => void) | null = null;
+
+  constructor(public root: HTMLElement) {}
+
+  start() {
+    const mute = document.getElementById('mute')!;
+    const paintMute = () => (mute.textContent = isMuted() ? '🔇' : '🔊');
+    paintMute();
+    mute.addEventListener('click', () => {
+      setMuted(!isMuted());
+      paintMute();
+      sfx.click();
+    });
+    document.getElementById('logout')!.addEventListener('click', () => this.logout());
+    if (session.token) void this.enter();
+    else this.show('login');
+  }
+
+  /** Called after login / on page load with a stored token. */
+  async enter() {
+    try {
+      const me = await api.me();
+      this.username = me.username;
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) {
+        session.clear();
+        return this.show('login');
+      }
+      toast(e instanceof Error ? e.message : 'Cannot reach the server', true);
+      this.username = session.username;
+    }
+    document.getElementById('user')!.textContent = this.username ?? '';
+    document.getElementById('logout')!.hidden = false;
+    await this.loadTeams();
+    this.connect();
+    if (this.screen === 'login') this.show('lobby');
+  }
+
+  async loadTeams() {
+    try {
+      this.teams = await api.teams();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Could not load teams', true);
+    }
+    if (this.selectedTeam && !this.teams.some((t) => t.id === this.selectedTeam)) this.selectedTeam = null;
+    this.selectedTeam ??= this.teams[0]?.id ?? null;
+  }
+
+  connect() {
+    this.socket?.close();
+    const s = new Socket(session.token!);
+    this.socket = s;
+    const dot = document.getElementById('conn')!;
+    s.onStatus((on) => {
+      dot.className = on ? 'on' : 'off';
+      dot.title = on ? 'Connected' : 'Reconnecting...';
+    });
+    s.on((m) => this.onMessage(m));
+    s.connect();
+  }
+
+  logout() {
+    this.socket?.close();
+    this.socket = null;
+    this.battle?.destroy();
+    this.battle = null;
+    session.clear();
+    this.username = null;
+    this.teams = [];
+    document.getElementById('user')!.textContent = '';
+    document.getElementById('logout')!.hidden = true;
+    document.getElementById('conn')!.className = '';
+    this.show('login');
+  }
+
+  show(screen: Screen, arg?: unknown) {
+    this.screen = screen;
+    this.refreshLobby = null;
+    window.scrollTo(0, 0);
+    switch (screen) {
+      case 'login':
+        return mount(this.root, renderLogin(this));
+      case 'lobby': {
+        const { el, refresh } = renderLobby(this);
+        this.refreshLobby = refresh;
+        return mount(this.root, el);
+      }
+      case 'teams':
+        return mount(this.root, renderTeams(this));
+      case 'editor':
+        return mount(this.root, renderEditor(this, arg as SavedTeam | undefined));
+      case 'battle':
+        if (this.battle) mount(this.root, this.battle.el);
+        return;
+    }
+  }
+
+  setFormat(f: Format) {
+    this.format = f;
+    localStorage.setItem('arena.format', f);
+  }
+
+  setTeam(id: string | null) {
+    this.selectedTeam = id;
+    if (id) localStorage.setItem('arena.team', id);
+  }
+
+  private lobbyChanged() {
+    this.refreshLobby?.();
+  }
+
+  private onMessage(m: ServerMessage) {
+    switch (m.t) {
+      case 'authError':
+        toast(m.message, true);
+        return this.logout();
+      case 'online':
+        this.online = m.users;
+        return this.lobbyChanged();
+      case 'queued':
+        this.queued = m.format;
+        return this.lobbyChanged();
+      case 'unqueued':
+        this.queued = null;
+        return this.lobbyChanged();
+      case 'challengeReceived':
+        if (!this.incoming.some((c) => c.from === m.from)) this.incoming.push({ from: m.from, format: m.format });
+        sfx.notify();
+        toast(`${m.from} challenges you to ${m.format === 'doubles' ? 'Doubles' : 'Singles'}!`);
+        return this.lobbyChanged();
+      case 'challengeSent':
+        this.outgoing = { to: m.to, format: m.format };
+        this.queued = null;
+        return this.lobbyChanged();
+      case 'challengeClosed':
+        if (this.outgoing?.to.toLowerCase() === m.with.toLowerCase()) {
+          this.outgoing = null;
+          if (m.reason === 'declined') toast(`${m.with} declined your challenge.`);
+          if (m.reason === 'offline') toast(`${m.with} went offline.`);
+          if (m.reason === 'busy') toast(`${m.with} started another battle.`);
+        }
+        this.incoming = this.incoming.filter((c) => c.from.toLowerCase() !== m.with.toLowerCase());
+        return this.lobbyChanged();
+      case 'battle': {
+        this.queued = null;
+        this.outgoing = null;
+        this.incoming = [];
+        if (!this.battle || this.battle.id !== m.battleId) {
+          this.battle?.destroy();
+          this.battle = new BattleController(this, m.battleId);
+          if (!m.resumed) sfx.notify();
+        }
+        this.show('battle');
+        this.battle.onStart(m);
+        return;
+      }
+      case 'battleUpdate':
+        if (this.battle?.id === m.battleId) this.battle.onUpdate(m);
+        return;
+      case 'opponentStatus':
+        if (this.battle?.id === m.battleId) this.battle.onOpponentStatus(m.connected, m.reconnectDeadline);
+        return;
+      case 'battleEnd':
+        if (this.battle?.id === m.battleId) this.battle.onEnd(m.winner, m.reason);
+        return;
+      case 'error':
+        toast(m.message, true);
+        if (this.screen === 'battle') this.battle?.onError();
+        return;
+      case 'authed':
+      case 'pong':
+        return;
+    }
+  }
+
+  leaveBattle() {
+    this.battle?.destroy();
+    this.battle = null;
+    this.show('lobby');
+  }
+}
+
+export function backButton(app: App, label = '← Lobby') {
+  return h('button', { class: 'ghost small', onclick: () => app.show('lobby') }, label);
+}

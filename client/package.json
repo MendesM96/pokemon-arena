@@ -1,0 +1,20 @@
+{
+  "name": "@arena/client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Creature Arena browser client (Phaser + TypeScript + Vite), from the official Phaser template-vite-ts (Minimal).",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "sprites": "tsx ../tools/make-sprites.ts"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6"
+  },
+  "dependencies": {
+    "phaser": "^4.3.0"
+  }
+}

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/assets/creatures/emberpup-front.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#1d2033" />
+    <link rel="stylesheet" href="/style.css">
+    <title>Creature Arena</title>
+</head>
+
+<body>
+    <div id="app">
+        <header id="topbar">
+            <span class="brand">Creature Arena</span>
+            <span id="user"></span>
+            <span id="conn" title="Connection"></span>
+            <button id="mute" class="ghost small" title="Sound on/off">🔊</button>
+            <button id="logout" class="ghost small" hidden>Log out</button>
+        </header>
+        <main id="screen"></main>
+        <div id="toasts"></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,420 @@
+import { GameObjects, Scene, Textures } from 'phaser';
+import { CREATURE_LIST, DEX, WEATHER_NAMES, type BattleEvent, type BattlePayload, type BattleView, type Pos, type SideId, type StatusName } from '@arena/shared';
+import { sfx } from '../../sound';
+import { speciesColor, spriteUrl } from '../../sprites';
+import { describe, type NameCtx } from '../../text';
+
+export const W = 960;
+export const H = 540;
+const BAND_Y = 466;
+
+interface SlotDisplay {
+  pos: Pos;
+  uid: string | null;
+  species: string;
+  name: string;
+  hp: number;
+  maxHp: number;
+  status: StatusName | null;
+  sprite: GameObjects.Image;
+  shadow: GameObjects.Ellipse;
+  box: GameObjects.Container;
+  nameText: GameObjects.Text;
+  hpBar: GameObjects.Rectangle;
+  hpText: GameObjects.Text;
+  statusText: GameObjects.Text;
+  boostText: GameObjects.Text;
+  home: { x: number; y: number; scale: number };
+}
+
+const STATUS_TAG: Record<StatusName, [string, string]> = {
+  burn: ['BRN', '#ee8130'], poison: ['PSN', '#a33ea1'], paralysis: ['PAR', '#d4b000'], sleep: ['SLP', '#8a8fb0'], freeze: ['FRZ', '#5bc0d6'],
+};
+const WEATHER_TINT: Record<string, number> = { heatwave: 0xff9a3c, downpour: 0x3c6cff, duststorm: 0xc9a25a, frostfall: 0xbfefff };
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** Renders the battlefield and animates server events. Knows nothing about networking. */
+export class BattleScene extends Scene {
+  private slots = new Map<string, SlotDisplay>();
+  private you: SideId = 0;
+  private names: [string, string] = ['', ''];
+  private format: 'singles' | 'doubles' = 'singles';
+  private message!: GameObjects.Text;
+  private weatherText!: GameObjects.Text;
+  private weatherOverlay!: GameObjects.Rectangle;
+  private teamDots: GameObjects.Container[] = [];
+  private failed = new Set<string>();
+  private ready!: Promise<void>;
+  private markReady!: () => void;
+  /** Called with every log line (for the DOM battle log). */
+  onLog: (line: string, isTurn?: boolean) => void = () => {};
+  speed = 1;
+
+  constructor() {
+    super('Battle');
+    this.ready = new Promise((r) => (this.markReady = r));
+  }
+
+  whenReady() {
+    return this.ready;
+  }
+
+  preload() {
+    this.load.on('loaderror', (file: { key: string }) => this.failed.add(file.key));
+    for (const sp of CREATURE_LIST) {
+      for (const view of ['front', 'back'] as const) this.load.image(`${sp.id}-${view}`, spriteUrl(sp.id, view));
+    }
+  }
+
+  create() {
+    // Background: sky, horizon and two arenas.
+    this.add.rectangle(0, 0, W, H, 0x9fd3ff).setOrigin(0);
+    this.add.rectangle(0, 210, W, H - 210, 0x7cc46a).setOrigin(0);
+    this.add.rectangle(0, 205, W, 10, 0x5fa34f).setOrigin(0);
+    this.add.ellipse(700, 285, 360, 70, 0x6bb35b);
+    this.add.ellipse(260, 445, 420, 80, 0x6bb35b);
+    this.weatherOverlay = this.add.rectangle(0, 0, W, H, 0xffffff, 0).setOrigin(0).setDepth(5);
+    this.add.rectangle(0, BAND_Y, W, H - BAND_Y, 0x1d2033, 0.95).setOrigin(0).setDepth(10);
+    this.message = this.add.text(24, BAND_Y + 14, '', { fontFamily: 'system-ui, sans-serif', fontSize: '26px', color: '#ffffff', wordWrap: { width: W - 48 }, resolution: 2 }).setDepth(11);
+    this.weatherText = this.add.text(W - 16, 12, '', { fontFamily: 'system-ui, sans-serif', fontSize: '18px', color: '#1d2033', backgroundColor: '#ffffffcc', padding: { x: 8, y: 4 }, resolution: 2 }).setOrigin(1, 0).setDepth(12);
+    for (const key of this.textures.getTextureKeys()) this.textures.get(key).setFilter(Textures.FilterMode.NEAREST);
+    this.markReady();
+  }
+
+  // ------------------------------------------------------------------ textures
+
+  private textureFor(species: string, view: 'front' | 'back'): string {
+    const key = `${species}-${view}`;
+    if (this.textures.exists(key) && !this.failed.has(key)) return key;
+    const fb = `fallback-${key}`;
+    if (!this.textures.exists(fb)) {
+      // Missing art never breaks the game: draw a coloured placeholder.
+      const t = this.textures.createCanvas(fb, 96, 96)!;
+      const c = t.context;
+      c.fillStyle = speciesColor(species);
+      c.beginPath();
+      c.arc(48, 52, 38, 0, Math.PI * 2);
+      c.fill();
+      c.lineWidth = 4;
+      c.strokeStyle = '#00000066';
+      c.stroke();
+      c.fillStyle = '#ffffff';
+      c.font = 'bold 40px sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText((DEX.species[species]?.name ?? species)[0]?.toUpperCase() ?? '?', 48, 54);
+      t.refresh();
+    }
+    return fb;
+  }
+
+  // ------------------------------------------------------------------ layout
+
+  private layout(pos: Pos) {
+    const mine = pos.side === this.you;
+    if (this.format === 'singles') {
+      return mine
+        ? { x: 260, y: 360, scale: 2.2, box: { x: 580, y: 362 } }
+        : { x: 700, y: 190, scale: 2, box: { x: 40, y: 40 } };
+    }
+    return mine
+      ? { x: pos.slot === 0 ? 170 : 370, y: pos.slot === 0 ? 370 : 385, scale: 1.65, box: { x: 610, y: pos.slot === 0 ? 284 : 364 } }
+      : { x: pos.slot === 0 ? 610 : 810, y: pos.slot === 0 ? 185 : 200, scale: 1.45, box: { x: 20, y: pos.slot === 0 ? 20 : 100 } };
+  }
+
+  private key(pos: Pos) {
+    return `${pos.side}-${pos.slot}`;
+  }
+
+  private makeSlot(pos: Pos): SlotDisplay {
+    const L = this.layout(pos);
+    const mine = pos.side === this.you;
+    const shadow = this.add.ellipse(L.x, L.y + 44 * L.scale, 70 * L.scale, 16 * L.scale, 0x000000, 0.18);
+    const sprite = this.add.image(L.x, L.y, '__DEFAULT').setScale(L.scale).setVisible(false);
+    const box = this.add.container(L.box.x, L.box.y).setDepth(6);
+    const bg = this.add.rectangle(0, 0, 330, 74, 0xffffff, 0.92).setOrigin(0).setStrokeStyle(3, 0x1d2033);
+    const nameText = this.add.text(12, 6, '', { fontFamily: 'system-ui, sans-serif', fontSize: '20px', color: '#1d2033', fontStyle: 'bold', resolution: 2 });
+    const statusText = this.add.text(318, 8, '', { fontFamily: 'system-ui, sans-serif', fontSize: '14px', color: '#ffffff', fontStyle: 'bold', padding: { x: 5, y: 2 }, resolution: 2 }).setOrigin(1, 0);
+    this.add.existing(statusText);
+    const hpBack = this.add.rectangle(12, 38, 230, 12, 0x3a3f5c).setOrigin(0);
+    const hpBar = this.add.rectangle(12, 38, 230, 12, 0x5fd68a).setOrigin(0);
+    const hpText = this.add.text(250, 32, '', { fontFamily: 'system-ui, sans-serif', fontSize: '16px', color: '#1d2033', resolution: 2 });
+    const boostText = this.add.text(12, 52, '', { fontFamily: 'system-ui, sans-serif', fontSize: '13px', color: '#4a4f74', resolution: 2 });
+    box.add([bg, nameText, statusText, hpBack, hpBar, hpText, boostText]);
+    box.setVisible(false);
+    if (!mine) hpText.setVisible(true);
+    return { pos, uid: null, species: '', name: '', hp: 0, maxHp: 1, status: null, sprite, shadow, box, nameText, hpBar, hpText, statusText, boostText, home: { x: L.x, y: L.y, scale: L.scale } };
+  }
+
+  private slot(pos: Pos): SlotDisplay {
+    const k = this.key(pos);
+    let s = this.slots.get(k);
+    if (!s) {
+      s = this.makeSlot(pos);
+      this.slots.set(k, s);
+    }
+    return s;
+  }
+
+  nameAt = (pos: Pos) => this.slots.get(this.key(pos))?.name || 'creature';
+
+  private ctx(): NameCtx {
+    return { you: this.you, names: this.names, nameAt: this.nameAt };
+  }
+
+  // ------------------------------------------------------------------ state sync
+
+  /** Draws the field exactly as in a view (no animation). */
+  show(p: BattlePayload) {
+    const reset = this.you !== p.you || this.format !== p.format || this.names.join() !== p.names.join();
+    if (reset) {
+      for (const s of this.slots.values()) {
+        s.sprite.destroy();
+        s.shadow.destroy();
+        s.box.destroy();
+      }
+      this.slots.clear();
+    }
+    this.you = p.you;
+    this.names = p.names;
+    this.format = p.format;
+    this.sync(p.view);
+  }
+
+  sync(view: BattleView) {
+    for (const side of view.sides) {
+      for (let slot = 0; slot < (this.format === 'doubles' ? 2 : 1); slot++) {
+        const pos = { side: side.id, slot };
+        const s = this.slot(pos);
+        const idx = side.active[slot];
+        const c = idx === null ? undefined : side.team.find((x) => x.teamIndex === idx);
+        if (!c || c.fainted) {
+          s.uid = null;
+          s.sprite.setVisible(false);
+          s.shadow.setVisible(false);
+          s.box.setVisible(false);
+          continue;
+        }
+        this.setCreature(s, c.uid, c.species, c.name, c.hp, c.maxHp, c.status);
+        const b = Object.entries(c.boosts).filter(([, v]) => v !== 0).map(([k, v]) => `${k === 'accuracy' ? 'Acc' : k === 'evasion' ? 'Eva' : k[0].toUpperCase() + k.slice(1)} ${v > 0 ? '+' : ''}${v}`);
+        s.boostText.setText(b.join('  '));
+      }
+    }
+    this.setWeather(view.weather?.type ?? null, view.weather?.turns);
+    this.drawTeamDots(view);
+  }
+
+  private setCreature(s: SlotDisplay, uid: string, species: string, name: string, hp: number, maxHp: number, status: StatusName | null) {
+    const mine = s.pos.side === this.you;
+    s.uid = uid;
+    s.species = species;
+    s.name = name;
+    s.sprite.setTexture(this.textureFor(species, mine ? 'back' : 'front')).setVisible(true).setAlpha(1);
+    s.sprite.setPosition(s.home.x, s.home.y).setScale(s.home.scale);
+    s.shadow.setVisible(true);
+    s.box.setVisible(true).setAlpha(1);
+    s.nameText.setText(`${name}  Lv50`);
+    this.setHp(s, hp, maxHp);
+    this.setStatus(s, status);
+    s.boostText.setText('');
+  }
+
+  private setHp(s: SlotDisplay, hp: number, maxHp: number) {
+    s.hp = hp;
+    s.maxHp = maxHp;
+    const f = Math.max(0, Math.min(1, hp / maxHp));
+    s.hpBar.width = 230 * f;
+    s.hpBar.fillColor = f > 0.5 ? 0x5fd68a : f > 0.2 ? 0xf2c14e : 0xff6b6b;
+    s.hpText.setText(`${hp}/${maxHp}`);
+  }
+
+  private setStatus(s: SlotDisplay, st: StatusName | null) {
+    s.status = st;
+    if (!st) {
+      s.statusText.setText('').setBackgroundColor('transparent');
+      return;
+    }
+    const [tag, color] = STATUS_TAG[st];
+    s.statusText.setText(tag).setBackgroundColor(color);
+  }
+
+  private setWeather(w: string | null, turns?: number) {
+    this.weatherText.setText(w ? `${WEATHER_NAMES[w]}${turns ? ` (${turns})` : ''}` : '').setVisible(!!w);
+    this.weatherOverlay.fillColor = w ? WEATHER_TINT[w] ?? 0xffffff : 0xffffff;
+    this.weatherOverlay.fillAlpha = w ? 0.16 : 0;
+  }
+
+  private drawTeamDots(view: BattleView) {
+    for (const d of this.teamDots) d.destroy();
+    this.teamDots = [];
+    for (const side of view.sides) {
+      const mine = side.id === this.you;
+      const x0 = mine ? W - 16 - 6 * 22 : W - 16 - 6 * 22;
+      const y = mine ? BAND_Y - 18 : 52;
+      const cont = this.add.container(x0, y).setDepth(7);
+      const seen = side.team;
+      for (let i = 0; i < side.teamSize; i++) {
+        const c = mine ? side.team[i] : seen[i];
+        const color = !c ? 0xffffff : c.fainted ? 0x666a80 : c.status ? 0xf2c14e : 0xff5a5a;
+        const dot = this.add.circle(i * 22 + 9, 0, 8, color).setStrokeStyle(2, 0x1d2033);
+        if (!c) dot.setFillStyle(0xffffff, 0.6);
+        cont.add(dot);
+      }
+      this.teamDots.push(cont);
+    }
+  }
+
+  // ------------------------------------------------------------------ animation
+
+  private get instant() {
+    return document.hidden || this.speed <= 0;
+  }
+
+  private tween(cfg: Phaser.Types.Tweens.TweenBuilderConfig, ms: number): Promise<void> {
+    if (this.instant) {
+      const targets = Array.isArray(cfg.targets) ? cfg.targets : [cfg.targets];
+      for (const t of targets) {
+        for (const [k, v] of Object.entries(cfg)) {
+          if (['targets', 'duration', 'yoyo', 'ease', 'repeat', 'onComplete'].includes(k)) continue;
+          if (!cfg.yoyo && typeof v === 'number') (t as Record<string, number>)[k] = v;
+        }
+      }
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (!done) {
+          done = true;
+          resolve();
+        }
+      };
+      this.tweens.add({ ...cfg, duration: ms / this.speed, onComplete: finish });
+      setTimeout(finish, ms / this.speed + 400); // never hang
+    });
+  }
+
+  private async say(line: string) {
+    this.message.setText(line);
+    this.onLog(line);
+    if (!this.instant) await sleep(750 / this.speed);
+  }
+
+  /** Plays events in order, then snaps to the final view. */
+  async play(events: BattleEvent[], finalView: BattleView) {
+    for (const e of events) {
+      try {
+        await this.animate(e);
+      } catch (err) {
+        console.warn('animation error', err);
+      }
+    }
+    this.sync(finalView);
+  }
+
+  private async animate(e: BattleEvent) {
+    const ctx = this.ctx();
+    const lines = describe(e, ctx);
+    switch (e.t) {
+      case 'turn':
+        this.onLog(`Turn ${e.turn}`, true);
+        return;
+      case 'switch': {
+        const s = this.slot(e.pos);
+        if (s.uid && s.sprite.visible) {
+          await this.tween({ targets: s.sprite, alpha: 0, scale: s.home.scale * 0.6 }, 250);
+        }
+        this.setCreature(s, e.uid, e.species, e.name, e.hp, e.maxHp, e.status);
+        s.sprite.setAlpha(0).setScale(s.home.scale * 0.6);
+        sfx.click();
+        await this.tween({ targets: s.sprite, alpha: 1, scale: s.home.scale }, 300);
+        for (const l of lines) await this.say(l);
+        return;
+      }
+      case 'move': {
+        for (const l of lines) await this.say(l);
+        const s = this.slot(e.pos);
+        const dx = e.pos.side === this.you ? 30 : -30;
+        await this.tween({ targets: s.sprite, x: s.home.x + dx, yoyo: true, ease: 'Quad.easeOut' }, 160);
+        s.sprite.x = s.home.x;
+        return;
+      }
+      case 'damage': {
+        const s = this.slot(e.target);
+        if (e.source === 'move') {
+          const eff = e.effectiveness ?? 1;
+          (eff > 1 ? sfx.superHit : eff < 1 ? sfx.weakHit : sfx.hit)();
+          await this.tween({ targets: s.sprite, alpha: 0.2, yoyo: true, repeat: 1 }, 90);
+          s.sprite.setAlpha(1);
+        }
+        await this.tweenHp(s, e.hp, e.maxHp);
+        for (const l of lines) await this.say(l);
+        return;
+      }
+      case 'heal': {
+        const s = this.slot(e.target);
+        sfx.heal();
+        await this.tweenHp(s, e.hp, e.maxHp);
+        for (const l of lines) await this.say(l);
+        return;
+      }
+      case 'status': {
+        this.setStatus(this.slot(e.target), e.status);
+        sfx.status();
+        break;
+      }
+      case 'cure':
+        this.setStatus(this.slot(e.target), null);
+        break;
+      case 'boost':
+        (e.amount >= 0 ? sfx.boost : sfx.drop)();
+        break;
+      case 'weather':
+        this.setWeather(e.weather);
+        break;
+      case 'faint': {
+        const s = this.slot(e.pos);
+        sfx.faint();
+        for (const l of lines) await this.say(l);
+        await this.tween({ targets: s.sprite, y: s.home.y + 60, alpha: 0 }, 400);
+        s.sprite.setVisible(false);
+        s.shadow.setVisible(false);
+        s.box.setVisible(false);
+        s.uid = null;
+        return;
+      }
+      case 'end':
+        (e.winner === this.you ? sfx.win : sfx.lose)();
+        break;
+    }
+    for (const l of lines) await this.say(l);
+  }
+
+  private async tweenHp(s: SlotDisplay, hp: number, maxHp: number) {
+    const from = { v: s.hp };
+    if (this.instant) {
+      this.setHp(s, hp, maxHp);
+      return;
+    }
+    await new Promise<void>((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        this.setHp(s, hp, maxHp);
+        resolve();
+      };
+      this.tweens.add({
+        targets: from, v: hp, duration: 450 / this.speed,
+        onUpdate: () => this.setHp(s, Math.round(from.v), maxHp),
+        onComplete: finish,
+      });
+      setTimeout(finish, 450 / this.speed + 400);
+    });
+  }
+
+  setMessage(text: string) {
+    this.message?.setText(text);
+  }
+}

@@ -1,0 +1,87 @@
+import { DEX, WEATHER_NAMES, type BattleEvent, type BoostStat, type Pos, type SideId } from '@arena/shared';
+
+const STAT_NAMES: Record<BoostStat, string> = {
+  atk: 'Attack', def: 'Defense', spa: 'Sp. Atk', spd: 'Sp. Def', spe: 'Speed', accuracy: 'accuracy', evasion: 'evasiveness',
+};
+const STATUS_TEXT = { burn: 'was burned', poison: 'was poisoned', paralysis: 'is paralyzed', sleep: 'fell asleep', freeze: 'was frozen solid' };
+const WEATHER_START: Record<string, string> = {
+  heatwave: 'A scorching Heatwave began!', downpour: 'A heavy Downpour began!', duststorm: 'A Duststorm kicked up!', frostfall: 'Frostfall began to drift down!',
+};
+
+export interface NameCtx {
+  you: SideId;
+  names: [string, string];
+  /** Creature name at a position (as currently shown). */
+  nameAt: (pos: Pos) => string;
+}
+
+export function who(ctx: NameCtx, pos: Pos) {
+  const n = ctx.nameAt(pos);
+  return pos.side === ctx.you ? `Your ${n}` : `${ctx.names[pos.side]}'s ${n}`;
+}
+
+/** Human-readable lines for one battle event (may be empty). */
+export function describe(e: BattleEvent, ctx: NameCtx): string[] {
+  switch (e.t) {
+    case 'start':
+      return [`${ctx.names[0]} vs ${ctx.names[1]} — ${e.format === 'doubles' ? 'Doubles' : 'Singles'}!`];
+    case 'turn':
+      return [];
+    case 'switch':
+      return [e.pos.side === ctx.you ? `Go, ${e.name}!` : `${ctx.names[e.pos.side]} sent out ${e.name}!`];
+    case 'move':
+      return [`${who(ctx, e.pos)} used ${e.name}!`];
+    case 'cant':
+      return [e.reason === 'sleep' ? `${who(ctx, e.pos)} is fast asleep.` : e.reason === 'freeze' ? `${who(ctx, e.pos)} is frozen solid!` : `${who(ctx, e.pos)} is paralyzed! It can't move!`];
+    case 'fail':
+      return [e.reason === 'no target' ? 'But there was no target...' : e.reason === 'full HP' ? `${who(ctx, e.pos)}'s HP is already full!` : e.reason === 'immune' ? `It doesn't affect ${who(ctx, e.pos)}...` : 'But it failed!'];
+    case 'miss':
+      return [`${who(ctx, e.target)} avoided the attack!`];
+    case 'protect':
+      return [`${who(ctx, e.pos)} braced behind its Bulwark!`];
+    case 'protected':
+      return [`${who(ctx, e.target)} blocked the attack!`];
+    case 'immune':
+      return [`It doesn't affect ${who(ctx, e.target)}...`];
+    case 'damage': {
+      const out: string[] = [];
+      if (e.source === 'move') {
+        if (e.crit) out.push('A critical hit!');
+        if ((e.effectiveness ?? 1) > 1) out.push(`It's super effective on ${who(ctx, e.target)}!`);
+        else if ((e.effectiveness ?? 1) < 1) out.push(`It's not very effective on ${who(ctx, e.target)}...`);
+      } else if (e.source === 'recoil' || e.source === 'struggle') out.push(`${who(ctx, e.target)} is hit with recoil!`);
+      else if (e.source === 'burn') out.push(`${who(ctx, e.target)} is hurt by its burn!`);
+      else if (e.source === 'poison') out.push(`${who(ctx, e.target)} is hurt by poison!`);
+      else if (e.source === 'weather') out.push(`${who(ctx, e.target)} is buffeted by the weather!`);
+      return out;
+    }
+    case 'heal':
+      return e.source === 'drain' ? [`${who(ctx, e.target)} drained some energy.`] : e.source === 'move' ? [`${who(ctx, e.target)} restored HP.`] : [];
+    case 'status':
+      return [`${who(ctx, e.target)} ${STATUS_TEXT[e.status]}!`];
+    case 'cure':
+      return [e.status === 'sleep' ? `${who(ctx, e.target)} woke up!` : `${who(ctx, e.target)} thawed out!`];
+    case 'boost': {
+      const s = STAT_NAMES[e.stat];
+      if (e.amount === 0) return [`${who(ctx, e.target)}'s ${s} won't go any ${e.stage >= 6 ? 'higher' : 'lower'}!`];
+      const a = Math.abs(e.amount);
+      const how = e.amount > 0 ? (a === 1 ? 'rose' : a === 2 ? 'rose sharply' : 'rose drastically') : a === 1 ? 'fell' : a === 2 ? 'harshly fell' : 'severely fell';
+      return [`${who(ctx, e.target)}'s ${s} ${how}!`];
+    }
+    case 'weather':
+      return [e.reason === 'start' ? WEATHER_START[e.weather!] ?? `${WEATHER_NAMES[e.weather!]} began!` : 'The weather cleared.'];
+    case 'item': {
+      const n = DEX.items[e.item]?.name ?? e.name;
+      if (e.effect === 'heal') return [`${who(ctx, e.pos)} restored a little HP with its ${n}.`];
+      if (e.effect === 'survive') return [`${who(ctx, e.pos)} hung on using its ${n}!`];
+      if (e.effect === 'pinchHeal') return [`${who(ctx, e.pos)} ate its ${n}!`];
+      return [`${who(ctx, e.pos)} is hurt by its ${n}!`];
+    }
+    case 'faint':
+      return [`${who(ctx, e.pos)} fainted!`];
+    case 'forfeit':
+      return [e.side === ctx.you ? 'You forfeited.' : `${ctx.names[e.side]} forfeited.`];
+    case 'end':
+      return [e.winner === null ? "It's a draw!" : e.winner === ctx.you ? 'You won the battle!' : `${ctx.names[e.winner]} won the battle!`];
+  }
+}
