@@ -132,19 +132,27 @@ export function foeOf(side: SideId): SideId {
   return side === 0 ? 1 : 0;
 }
 
-export function effectiveSpeed(c: BattleCreature): number {
+export function effectiveSpeed(c: BattleCreature, dex?: Dex): number {
   let s = Math.floor(c.stats.spe * stageMultiplier(c.boosts.spe));
+  const item = c.item && dex ? dex.items[c.item] : undefined;
+  if (item?.effect.kind === 'choiceSpe') s = Math.floor(s * item.effect.multiplier);
   if (c.status === 'paralysis') s = Math.floor(s / 2);
   return s;
 }
 
-/** Which of a creature's moves can be selected right now. */
-export function usableMoves(c: BattleCreature): boolean[] {
-  return c.moves.map((m) => m.pp > 0 && (c.choiceLock === null || c.choiceLock === m.id));
+/** Which of a creature's moves can be selected right now. With a dex, Assault Vest also blocks status moves. */
+export function usableMoves(c: BattleCreature, dex?: Dex): boolean[] {
+  const av = !!(c.item && dex && dex.items[c.item]?.effect.kind === 'assaultVest');
+  return c.moves.map((m) => {
+    if (m.pp <= 0) return false;
+    if (c.choiceLock !== null && c.choiceLock !== m.id) return false;
+    if (av && dex && dex.moves[m.id]?.category === 'status') return false;
+    return true;
+  });
 }
 
-export function mustStruggle(c: BattleCreature): boolean {
-  return !usableMoves(c).some(Boolean);
+export function mustStruggle(c: BattleCreature, dex?: Dex): boolean {
+  return !usableMoves(c, dex).some(Boolean);
 }
 
 function switchTargets(state: BattleState, side: SideId): number[] {
@@ -176,7 +184,7 @@ export function getRequest(state: BattleState, dex: Dex, side: SideId): SideRequ
   const targets = switchTargets(state, side);
   const slots: SlotRequest[] = s.active.map((idx, slot) => {
     const c = idx === null ? null : s.team[idx];
-    const usable = c ? usableMoves(c) : [];
+    const usable = c ? usableMoves(c, dex) : [];
     let needed = false;
     let forceSwitch = false;
     if (state.phase === 'choose') needed = !!c && !c.fainted;
@@ -195,7 +203,7 @@ export function getRequest(state: BattleState, dex: Dex, side: SideId): SideRequ
             return { index: i, id: m.id, name: md.name, pp: m.pp, maxPp: m.maxPp, disabled: !usable[i], target: md.target, type: md.type, category: md.category, power: md.power };
           })
         : [],
-      struggle: !!c && mustStruggle(c),
+      struggle: !!c && mustStruggle(c, dex),
     };
   });
   return {
@@ -308,7 +316,7 @@ class Ctx {
   /** Active positions ordered by speed (random ties). */
   bySpeed(): Pos[] {
     return this.activePositions()
-      .map((p) => ({ p, spe: effectiveSpeed(this.creature(p)!), tie: this.rng.next() }))
+      .map((p) => ({ p, spe: effectiveSpeed(this.creature(p)!, this.dex), tie: this.rng.next() }))
       .sort((a, b) => b.spe - a.spe || a.tie - b.tie)
       .map((x) => x.p);
   }
@@ -374,7 +382,7 @@ function resolveTurn(ctx: Ctx, choices: [SideChoice, SideChoice]) {
   // 1. Switches first (faster creature switches first, random ties).
   const switches = actions.filter((a) => a.kind === 'switch');
   for (const a of switches) {
-    a.speed = effectiveSpeed(ctx.creature(a.pos)!);
+    a.speed = effectiveSpeed(ctx.creature(a.pos)!, ctx.dex);
     a.tie = ctx.rng.next();
   }
   switches.sort((a, b) => b.speed - a.speed || a.tie - b.tie);
@@ -387,7 +395,7 @@ function resolveTurn(ctx: Ctx, choices: [SideChoice, SideChoice]) {
   for (const a of moves) {
     const c = ctx.creature(a.pos)!;
     a.priority = selectedMove(ctx, c, a.choice).priority;
-    a.speed = effectiveSpeed(c);
+    a.speed = effectiveSpeed(c, ctx.dex);
     a.tie = ctx.rng.next();
   }
   moves.sort((a, b) => b.priority - a.priority || b.speed - a.speed || a.tie - b.tie);
@@ -429,7 +437,7 @@ function resolveTurn(ctx: Ctx, choices: [SideChoice, SideChoice]) {
 }
 
 function selectedMove(ctx: Ctx, c: BattleCreature, choice: SlotChoice): MoveData {
-  if (choice.type !== 'move' || mustStruggle(c)) return STRUGGLE;
+  if (choice.type !== 'move' || mustStruggle(c, ctx.dex)) return STRUGGLE;
   return ctx.dex.moves[c.moves[choice.move].id];
 }
 
@@ -520,14 +528,15 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
     }
   }
 
-  const struggling = mustStruggle(user);
+  const struggling = mustStruggle(user, ctx.dex);
   const move = struggling ? STRUGGLE : ctx.dex.moves[user.moves[choice.move].id];
   if (!struggling) {
     const bm = user.moves[choice.move];
     bm.pp = Math.max(0, bm.pp - 1);
     if (!user.revealed.moves.includes(bm.id)) user.revealed.moves.push(bm.id);
     const item = ctx.item(user);
-    if (item?.effect.kind === 'choiceAtk' && user.choiceLock === null) user.choiceLock = bm.id;
+    const lockable = item?.effect.kind === 'choiceAtk' || item?.effect.kind === 'choiceSpe' || item?.effect.kind === 'choiceSpa';
+    if (lockable && user.choiceLock === null) user.choiceLock = bm.id;
   }
 
   const targets = resolveTargets(ctx, pos, move, choice);

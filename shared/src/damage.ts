@@ -66,9 +66,13 @@ export function calcDamage(input: DamageInput): DamageResult {
   if (physical && attacker.item?.effect.kind === 'choiceAtk') {
     A = Math.floor(A * attacker.item.effect.multiplier);
   }
+  if (!physical && attacker.item?.effect.kind === 'choiceSpa') {
+    A = Math.floor(A * attacker.item.effect.multiplier);
+  }
   let D = Math.floor(defender.stats[defStat] * stageMultiplier(defStage));
   if (weather === 'duststorm' && !physical && defender.types.includes('Rock')) D = Math.floor(D * 1.5);
   if (weather === 'frostfall' && physical && defender.types.includes('Ice')) D = Math.floor(D * 1.5);
+  if (!physical && defender.item?.effect.kind === 'assaultVest') D = Math.floor(D * 1.5);
   D = Math.max(1, D);
 
   let power = move.power;

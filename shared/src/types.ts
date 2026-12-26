@@ -75,9 +75,12 @@ export interface MoveData {
 export type ItemEffect =
   | { kind: 'residualHeal'; fraction: number }
   | { kind: 'choiceAtk'; multiplier: number }
+  | { kind: 'choiceSpa'; multiplier: number }
+  | { kind: 'choiceSpe'; multiplier: number }
   | { kind: 'powerRecoil'; multiplier: number; recoil: number }
   | { kind: 'focusSurvive' }
   | { kind: 'pinchHeal'; fraction: number }
+  | { kind: 'assaultVest' }
   | { kind: 'typeBoost'; type: TypeName; multiplier: number };
 
 export interface ItemData {

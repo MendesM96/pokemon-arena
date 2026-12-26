@@ -2,7 +2,7 @@
 // It plays fair: it reads its own team, and about the opponent only what a human could see
 // (species, types, HP, status, stat stages, and the moves that were revealed by using them).
 import { calcDamage } from './damage';
-import { foeOf, getRequest, statusImmune, usableMoves } from './engine';
+import { effectiveSpeed, foeOf, getRequest, statusImmune, usableMoves } from './engine';
 import { Rng } from './rng';
 import type {
   BattleCreature, BattleState, Dex, MoveData, Pos, SideChoice, SideId, SlotChoice, TeamMemberSet, TeamSet, TypeName,
@@ -85,7 +85,7 @@ export function buildBotTeam(dex: Dex, seed: number, name = 'Bot Team', level: B
     const bulk = (x: TeamMemberSet) => { const s = dex.species[x.species].baseStats; return s.hp + s.def + s.spd; };
     return bulk(b) - bulk(a);
   });
-  const defensiveItems = ['last_stand_pin', 'moss_cloak', 'mender_berry'];
+  const defensiveItems = ['focus-sash', 'leftovers', 'sitrus-berry'];
   for (const m of byBulk.slice(0, 3)) for (const id of defensiveItems) if (give(m, id)) break;
   for (const m of members) {
     if (m.item) continue;
@@ -95,7 +95,10 @@ export function buildBotTeam(dex: Dex, seed: number, name = 'Bot Team', level: B
   }
   for (const m of members) {
     if (m.item) continue;
-    const any = Object.keys(dex.items).find((id) => !taken.has(id) && id !== 'iron_gauntlet') ?? Object.keys(dex.items).find((id) => !taken.has(id))!;
+    // Choice items lock the bot into one move and Assault Vest disables its utility move —
+    // both play badly in the bot's hands, so hand out a type booster instead.
+    const any = Object.keys(dex.items).find((id) => !taken.has(id) && !['choiceAtk', 'choiceSpa', 'choiceSpe', 'assaultVest'].includes(dex.items[id]!.effect.kind))
+      ?? Object.keys(dex.items).find((id) => !taken.has(id))!;
     give(m, any);
   }
   const team = { name, members };
@@ -195,10 +198,12 @@ export class Bot {
       }
       const ally = state.activeCount > 1 ? mine.team[mine.active[1 - i] ?? -1] : undefined;
       const allyOk = ally && !ally.fainted ? ally : undefined;
-      const usable = usableMoves(me);
+      const usable = usableMoves(me, dex);
       const threat = threatTo(state, dex, me, foes);
       const myHp = me.hp / me.maxHp;
-      const mySpeed = me.stats.spe * (me.boosts.spe >= 0 ? (2 + me.boosts.spe) / 2 : 2 / (2 - me.boosts.spe)) * (me.status === 'paralysis' ? 0.5 : 1);
+      // Own speed uses the real formula (stat stages, Choice Scarf, paralysis); the foe's item is
+      // unknown (hidden information), so its speed estimate ignores held items.
+      const mySpeed = effectiveSpeed(me, dex);
       const foeFaster = (f: Foe) => f.c.stats.spe * (f.c.boosts.spe >= 0 ? (2 + f.c.boosts.spe) / 2 : 2 / (2 - f.c.boosts.spe)) * (f.c.status === 'paralysis' ? 0.5 : 1) > mySpeed;
 
       let best: { score: number; choice: SlotChoice; plan?: [number, number][] } = { score: -Infinity, choice: { type: 'move', move: 0 } };

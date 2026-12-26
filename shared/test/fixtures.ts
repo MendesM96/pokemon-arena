@@ -61,6 +61,9 @@ export const dex: Dex = {
   items: {
     moss: { id: 'moss', name: 'Moss', description: '', effect: { kind: 'residualHeal', fraction: 1 / 16 } },
     gauntlet: { id: 'gauntlet', name: 'Gauntlet', description: '', effect: { kind: 'choiceAtk', multiplier: 1.5 } },
+    specs: { id: 'specs', name: 'Specs', description: '', effect: { kind: 'choiceSpa', multiplier: 1.5 } },
+    scarf: { id: 'scarf', name: 'Scarf', description: '', effect: { kind: 'choiceSpe', multiplier: 1.5 } },
+    vest: { id: 'vest', name: 'Vest', description: '', effect: { kind: 'assaultVest' } },
     core: { id: 'core', name: 'Core', description: '', effect: { kind: 'powerRecoil', multiplier: 1.3, recoil: 0.1 } },
     pin: { id: 'pin', name: 'Pin', description: '', effect: { kind: 'focusSurvive' } },
     seed: { id: 'seed', name: 'Seed', description: '', effect: { kind: 'pinchHeal', fraction: 0.25 } },

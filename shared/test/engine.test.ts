@@ -229,6 +229,37 @@ describe('held items', () => {
     s = turn(s, [S(0)], [M(3)]).state;
     expect(getRequest(s, dex, 0).slots[0].moves.every((m) => !m.disabled)).toBe(true);
   });
+  it('choice scarf multiplies speed and locks too', () => {
+    const ms2 = ['tackle', 'guard', 'rest', 'nuke'];
+    // sparky (spe 120) holds the scarf: 180 > swift's 130, so it moves first (it never would without it).
+    const s = start('singles', team([{ species: 'sparky', moves: ms2, item: 'scarf' }]), team([{ species: 'swift', moves: ms2 }]));
+    const r = turn(s, [M(0)], [M(0)]);
+    expect(of(r.events, 'move').map((e) => e.pos.side)).toEqual([0, 1]);
+    const req = getRequest(r.state, dex, 0);
+    expect(req.slots[0].moves.map((m) => m.disabled)).toEqual([false, true, true, true]);
+  });
+  it('choice specs boosts special damage', () => {
+    const atk = ['ember', 'sharpen', 'guard', 'rest'];
+    const s = start('singles', team([{ species: 'sparky', moves: atk, item: 'specs' }]), team(['sloth']));
+    const withSpecs = of(turn(s, [M(0)], [M(2)]).events, 'damage').find((e) => e.source === 'move')!.amount;
+    const s2 = start('singles', team([{ species: 'sparky', moves: atk }]), team(['sloth']));
+    const without = of(turn(s2, [M(0)], [M(2)]).events, 'damage').find((e) => e.source === 'move')!.amount;
+    expect(withSpecs).toBeGreaterThan(without);
+    expect(withSpecs / without).toBeGreaterThan(1.4);
+    expect(withSpecs / without).toBeLessThan(1.6);
+  });
+  it('assault vest blocks status moves (and forces Struggle when only those are left)', () => {
+    const ms2 = ['tackle', 'rest', 'guard', 'sharpen'];
+    const s = start('singles', team([{ species: 'sloth', moves: ms2, item: 'vest' }]), team(['swift']));
+    const req = getRequest(s, dex, 0);
+    expect(req.slots[0].moves.map((m) => m.disabled)).toEqual([false, true, true, true]);
+    expect(validateChoice(s, dex, 0, [M(1)])).toMatch(/cannot be used/);
+    const { events } = turn(s, [M(0)], [M(0)]);
+    expect(of(events, 'move').some((e) => e.move === 'tackle')).toBe(true);
+    const s2 = start('singles', team([{ species: 'sloth', moves: ['rest', 'guard', 'sharpen', 'snarl'], item: 'vest' }]), team(['swift']));
+    const { events: ev2 } = turn(s2, [M(0)], [M(0)]);
+    expect(of(ev2, 'move').find((e) => e.pos.side === 0)!.move).toBe('struggle');
+  });
   it('power item adds recoil of 1/10 max HP after damaging moves', () => {
     const s = start('singles', team([{ species: 'boulder', moves: ms, item: 'core' }]), team([{ species: 'steelix', moves: ms }]));
     const { events } = turn(s, [M(0)], [M(3)]);
