@@ -8,8 +8,10 @@ The roster is the **real first-generation 151 Kanto Pokémon** with **real moves
 Flamethrower, Thunderbolt, Body Slam, Earthquake, …). Species stats, types and learnsets come from the
 public [PokeAPI](https://pokeapi.co) dataset (https://github.com/PokeAPI/pokeapi, `data/v2/csv` —
 `pokemon.csv`, `pokemon_species_names.csv`, `pokemon_types.csv`, `pokemon_stats.csv`, `moves.csv`,
-`pokemon_moves.csv`, `move_flavor_text.csv`). Sprites, sounds and the 13 held items remain original
-placeholders/art from this repo. The battle engine is unchanged; where a real move has a mechanic the
+`pokemon_moves.csv`, `move_flavor_text.csv`). Sounds and the 13 held items are original to this repo; the
+battle sprites are the **official Pokémon sprites** (Nintendo / Game Freak / Creatures) fetched from
+[PokeAPI sprites](https://github.com/PokeAPI/sprites) with `npm run fetch-sprites` — fine for this private,
+non-commercial game only. The battle engine is unchanged; where a real move has a mechanic the
 engine does not implement (multi-hit, charging, one-hit KO, fixed damage, trapping, explosion, Rest,
 screens, flinch, confusion, badly-poisoned escalation), the closest existing effect is used and the
 move description says so. See the header of `shared/src/data/moves.ts` and `tools/make-kanto-data.ts`.
@@ -32,7 +34,7 @@ move description says so. See the header of `shared/src/data/moves.ts` and `tool
 | `shared/` | Pure TypeScript: types, game data (`src/data` — generated from PokeAPI by `tools/make-kanto-data.ts`), battle engine, team validation, per-player views, protocol. No Phaser, no Node APIs. |
 | `server/` | Node.js + TypeScript: Express REST API (`/api`), WebSocket hub (`/ws`), matchmaking, battle sessions, stores (memory / ClickHouse). |
 | `client/` | Phaser 4 + TypeScript + Vite (from the official `template-vite-ts`, Minimal). Phaser renders the battlefield; menus are plain HTML for easy text input and touch. |
-| `tools/` | `make-sprites.ts` generates placeholder sprites and `ART.md`. |
+| `tools/` | `make-kanto-data.ts` generates the Kanto data, `fetch-sprites.ts` downloads the official Pokémon sprites, `make-sprites.ts` can regenerate original placeholder sprites; all write `ART.md`. |
 | `e2e/` | `play.mjs`: two browser windows (desktop mouse + phone touch) play a full match. |
 | `deploy/` | ClickHouse setup SQL, systemd unit, cloudflared ingress snippet. |
 
@@ -209,8 +211,8 @@ WebSockets pass through cloudflared automatically. The client connects to `wss:/
 ## Adding a creature
 
 1. Add an entry to `shared/src/data/creatures.ts` (id, name, types, base stats, learnset of at least 10 move ids).
-2. Add `client/public/assets/creatures/<id>-front.png` and `<id>-back.png` (96×96), or run `npm run sprites`
-   to generate placeholders. Missing images never break the game.
+2. Add `client/public/assets/creatures/<id>-front.png` and `<id>-back.png` (96×96), or run `npm run fetch-sprites`
+   (official sprites) / `npm run sprites` (original placeholders). Missing images never break the game.
 3. `npm test && npm run build && npm run prod:restart`.
 
 New moves and items are also single data entries (`shared/src/data/moves.ts`, `items.ts`). See `ART.md` for the art files.
