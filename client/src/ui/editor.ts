@@ -157,11 +157,12 @@ export function renderEditor(app: App, existing?: SavedTeam) {
         h('button', { class: 'ghost small', onclick: () => { draft.members[active] = empty(); dirty = true; paintAll(); } }, 'Remove')),
       h('div', { id: 'change-host' }),
       h('h3', null, 'Ability'), sp.abilities.length
-        ? h('div', { class: 'regions' }, sp.abilities.map((a) => h('button', {
-            class: `region${m.ability === a ? ' on' : ''}`, id: `ability-${a}`,
-            title: ABILITIES[a]?.description ?? '',
+        ? h('div', { class: 'items' }, sp.abilities.map((a) => h('button', {
+            class: `move${m.ability === a ? ' on' : ''}`, id: `ability-${a}`,
             onclick: () => { m.ability = a; dirty = true; paintAll(); },
-          }, ABILITIES[a]?.name ?? a)))
+          },
+          h('span', null, ABILITIES[a]?.name ?? a, m.ability === a ? ' ✓' : ''),
+          h('span', { class: 'meta' }, ABILITIES[a]?.description ?? ''))))
         : h('span', { class: 'muted small' }, 'This creature has no battle ability.'),
       h('h3', null, `Moves (${m.moves.length}/${MOVES_PER_CREATURE})`), moveList,
       h('h3', { style: 'margin-top:12px' }, 'Held item'), itemTabs, itemList,

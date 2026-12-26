@@ -82,6 +82,8 @@ export function calcDamage(input: DamageInput): DamageResult {
   if (weather === 'duststorm' && !physical && defender.types.includes('Rock')) D = Math.floor(D * 1.5);
   if (weather === 'frostfall' && physical && defender.types.includes('Ice')) D = Math.floor(D * 1.5);
   if (!physical && defStat === 'spd' && defender.item?.effect.kind === 'assaultVest') D = Math.floor(D * 1.5);
+  // Marvel Scale: Defense x1.5 while statused.
+  if (defender.ability === 'marvel-scale' && defender.status) D = Math.floor(D * 1.5);
   D = Math.max(1, D);
   const effectiveness = move.typeless ? 1 : typeEffectiveness(move.type, defender.types);
 
@@ -92,6 +94,15 @@ export function calcDamage(input: DamageInput): DamageResult {
   }
   // Technician boosts moves of 60 power or less.
   if (attacker.ability === 'technician' && power <= 60) power = Math.floor(power * 1.5);
+  // Sheer Force: moves with additional effects deal 1.3x damage (the effects are skipped in the engine).
+  if (attacker.ability === 'sheer-force' && (move.status || move.boosts)) power = Math.floor(power * 1.3);
+  // Hustle: physical x1.5 (the accuracy drop is applied in the engine).
+  if (attacker.ability === 'hustle' && physical) power = Math.floor(power * 1.5);
+  // Steelworker / Sand Force / Flare & Toxic Boost.
+  if (attacker.ability === 'steelworker' && move.type === 'Steel') power = Math.floor(power * 1.5);
+  if (attacker.ability === 'sand-force' && weather === 'duststorm' && ['Ground', 'Rock', 'Steel'].includes(move.type)) power = Math.floor(power * 1.3);
+  if (attacker.ability === 'flare-boost' && attacker.status === 'burn' && atkStat === 'spa') A = Math.floor(A * 1.5);
+  if (attacker.ability === 'toxic-boost' && attacker.status === 'poison' && atkStat === 'atk') A = Math.floor(A * 1.5);
   // Tough Claws boosts physical moves; Defeatist halves everything below half HP;
   // Neuroforce amplifies super-effective damage.
   if (attacker.ability === 'tough-claws' && physical) power = Math.floor(power * 1.3);
@@ -112,6 +123,7 @@ export function calcDamage(input: DamageInput): DamageResult {
     }
     if (defender.ability === 'fur-coat' && physical) power = Math.floor(power * 0.5);
     if (defender.ability === 'prism-armor' && effectiveness > 1) power = Math.floor(power * 0.5);
+    if (defender.ability === 'dry-skin' && move.type === 'Fire') power = Math.floor(power * 1.25);
   }
 
   const levelFactor = Math.floor((2 * attacker.level) / 5) + 2;
@@ -125,11 +137,13 @@ export function calcDamage(input: DamageInput): DamageResult {
     if (move.type === 'Water') damage = Math.floor(damage * 1.5);
     else if (move.type === 'Fire') damage = Math.floor(damage * 0.5);
   }
-  if (crit) damage = Math.floor(damage * CRIT_MULTIPLIER);
+  if (crit) damage = Math.floor(damage * (attacker.ability === 'sniper' ? 2.25 : CRIT_MULTIPLIER));
   damage = Math.floor((damage * roll) / 100);
   const stab = isStab(move, attacker.types);
   if (stab) damage = Math.floor(damage * (attacker.ability === 'adaptability' ? 2 : STAB_MULTIPLIER));
   damage = Math.floor(damage * effectiveness);
+  // Tinted Lens doubles not-very-effective damage.
+  if (attacker.ability === 'tinted-lens' && effectiveness < 1 && effectiveness > 0) damage = Math.floor(damage * 2);
   if (physical && attacker.status === 'burn' && attacker.ability !== 'guts') damage = Math.floor(damage * 0.5);
   if (itemEff?.kind === 'powerRecoil') damage = Math.floor(damage * itemEff.multiplier);
 

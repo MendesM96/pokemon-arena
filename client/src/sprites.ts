@@ -1,4 +1,4 @@
-import { DEX, type TypeName } from '@arena/shared';
+import { DEX, ABILITIES, type TypeName } from '@arena/shared';
 import { SPRITE_HASHES } from './sprite-hashes';
 import { ITEM_ICON_HASHES } from './item-icon-hashes';
 import { h } from './ui/h';
@@ -43,11 +43,14 @@ export function itemIcon(id: string, cls = 'itemicon'): HTMLElement {
   return img;
 }
 
-/** Sprite + held item icon + item name, used on the team lists and the lobby. */
-export function memberChip(m: { species: string; item: string }) {
+/** Sprite + held item icon + item name + chosen ability, used on the team lists and the lobby. */
+export function memberChip(m: { species: string; item: string; ability?: string }) {
   const item = m.item ? DEX.items[m.item] : undefined;
+  const ability = m.ability ? ABILITIES[m.ability] : undefined;
   return h('div', { class: 'member' },
     spriteImg(m.species),
     h('div', { class: 'small memberitem' },
-      item ? [itemIcon(m.item), h('span', null, item.name)] : h('span', { class: 'muted' }, 'no item')));
+      item ? [itemIcon(m.item), h('span', null, item.name)] : h('span', { class: 'muted' }, 'no item')),
+    h('div', { class: 'small muted memberability' },
+      ability ? [h('span', { class: 'badge', style: 'background:var(--accent);color:#1d2033' }, 'AB'), h('span', null, ability.name)] : 'no ability'));
 }

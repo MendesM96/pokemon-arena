@@ -7,7 +7,7 @@ import { validateTeam } from '../src/validate';
 import type { BattleEvent, BattleState, Format, SideChoice, SideId, SlotChoice, TeamSet } from '../src/types';
 
 const M = (move: number, target?: number): SlotChoice => ({ type: 'move', move, target });
-const fixed = { forceCrit: false, forceRoll: 100, forceHit: true };
+const fixed = { forceCrit: false, forceRoll: 100, forceHit: true, forceSecondary: undefined as boolean | undefined };
 
 function battle(format: Format, t0: TeamSet, t1: TeamSet, seed = 7) {
   return createBattle(DEX, format, [t0, t1], ['A', 'B'], seed).state;
@@ -21,6 +21,12 @@ const set = (id: string, ability: string, moves?: string[]): TeamSet => ({
   name: 'x',
   members: [{ species: id, moves: moves ?? DEX.species[id]!.learnset.slice(0, 4), item: '', ability }],
 });
+/** Finds a move id for a species by predicate (must exist). */
+const mv2 = (id: string, pred: (mid: string) => boolean): string => {
+  const m = DEX.species[id]!.learnset.find(pred);
+  if (!m) throw new Error(`${id} has no matching move`);
+  return m;
+};
 const FILL_ITEMS = ['leftovers', 'choice-band', 'choice-specs', 'choice-scarf', 'life-orb', 'focus-sash'];
 const fill = (t: TeamSet): TeamSet => {
   const lead = t.members[0]?.species;
@@ -187,6 +193,52 @@ describe('ability mechanics', () => {
     c.ability = 'quick-feet';
     // ...but Quick Feet replaces the halving with a 1.5x boost.
     expect(effectiveSpeed(c, DEX, null)).toBe(Math.floor(healthy * 1.5));
+  });
+  it('sheer force boosts power and removes target-facing effects', () => {
+    const playRough = mv2('mawile', (m) => m === 'play-rough');
+    const s = battle('singles', fill(set('mawile', 'sheer-force', [playRough, firstDamaging('mawile'), firstDamaging('mawile'), firstDamaging('mawile')])), fill(set('snorlax', 'immunity')));
+    const r = turn(s, [M(0)], [M(1)], { ...fixed, forceSecondary: true });
+    expect(of(r.events, 'boost')).toHaveLength(0); // Play Rough's Attack drop removed
+    const s2 = battle('singles', fill(set('mawile', 'keen-eye', [playRough, firstDamaging('mawile'), firstDamaging('mawile'), firstDamaging('mawile')])), fill(set('snorlax', 'immunity')));
+    const r2 = turn(s2, [M(0)], [M(1)], { ...fixed, forceSecondary: true });
+    expect(of(r2.events, 'boost')).toHaveLength(1);
+    const withSF = of(r.events, 'damage').find((e) => e.source === 'move')!.amount;
+    const without = of(r2.events, 'damage').find((e) => e.source === 'move')!.amount;
+    expect(withSF).toBe(Math.floor(without * 1.3));
+  });
+  it('defiant punishes stat drops with +2 Attack', () => {
+    const s = battle('singles', fill(set('braviary', 'defiant', ['double-edge', 'tackle', 'retaliate', 'crush-grip'.replace('crush-grip', 'return')])), fill(set('rattata', 'guts', ['growl', 'tackle', 'quick-attack', 'bite'])));
+    const r = turn(s, [M(1)], [M(0)]);
+    expect(active(r.state, 0).boosts.atk).toBe(1); // -1 from Growl, +2 from Defiant
+    expect(of(r.events, 'ability').some((e) => e.ability === 'defiant')).toBe(true);
+  });
+  it('tinted lens doubles resisted damage', () => {
+    const lensUser = Object.values(DEX.species).find((sp) => sp.abilities.includes('tinted-lens') && sp.learnset.some((m) => DEX.moves[m]!.type === 'Water' && (DEX.moves[m]!.power ?? 0) > 0))!;
+    const waterMove = lensUser.learnset.find((m) => DEX.moves[m]!.type === 'Water' && (DEX.moves[m]!.power ?? 0) > 0)!;
+    const target = Object.values(DEX.species).find((sp) => sp.types.includes('Dragon') && !sp.abilities.includes('levitate'))!;
+    const s = battle('singles', fill(set(lensUser.id, 'tinted-lens', [waterMove, waterMove, waterMove, waterMove])), fill(set(target.id, 'immunity')));
+    const s2 = battle('singles', fill(set(lensUser.id, 'limber', [waterMove, waterMove, waterMove, waterMove])), fill(set(target.id, 'immunity')));
+    const resisted = of(turn(s, [M(0)], [M(1)]).events, 'damage').find((e) => e.source === 'move')!.effectiveness;
+    expect(resisted).toBeLessThan(1);
+    const withLens = of(turn(s, [M(0)], [M(1)]).events, 'damage').find((e) => e.source === 'move')!.amount;
+    const without = of(turn(s2, [M(0)], [M(1)]).events, 'damage').find((e) => e.source === 'move')!.amount;
+    expect(withLens).toBe(without * 2);
+  });
+  it('hydration cures status in the rain', () => {
+    const s = battle('singles', fill(set('vaporeon', 'hydration')), fill(set('snorlax', 'immunity', ['protect', firstDamaging('snorlax'), firstDamaging('snorlax'), firstDamaging('snorlax')])));
+    s.weather = { type: 'downpour', turns: 5 };
+    active(s, 0).status = 'poison';
+    const r = turn(s, [M(1)], [M(0)]);
+    expect(active(r.state, 0).status).toBeNull();
+    expect(of(r.events, 'ability').some((e) => e.ability === 'hydration')).toBe(true);
+  });
+  it('liquid ooze hurts the drainer', () => {
+    const s = battle('singles', fill(set('venusaur', 'chlorophyll', ['giga-drain', firstDamaging('venusaur'), firstDamaging('venusaur'), firstDamaging('venusaur')])), fill(set('tentacool', 'liquid-ooze')));
+    active(s, 0).hp = 50;
+    const r = turn(s, [M(0)], [M(1)]);
+    expect(DEX.species['tentacool']!.abilities).toContain('liquid-ooze');
+    expect(of(r.events, 'ability').some((e) => e.ability === 'liquid-ooze')).toBe(true);
+    expect(of(r.events, 'damage').some((e) => e.target.side === 0)).toBe(true);
   });
   it('regenerator heals on switch out', () => {
     const t = fill(set('alakazam', 'regenerator'));

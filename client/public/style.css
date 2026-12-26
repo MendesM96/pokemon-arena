@@ -59,8 +59,10 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
 .region.on { border-color: var(--accent); background: var(--accent); color: #1d2033; }
 .itemicon { width: 24px; height: 24px; image-rendering: pixelated; vertical-align: -7px; }
 .member { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.memberitem { display: flex; align-items: center; gap: 4px; max-width: 110px; }
-.memberitem span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.member { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.memberitem, .memberability { display: flex; align-items: center; gap: 4px; max-width: 110px; }
+.memberitem span, .memberability span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.memberability .badge { font-size: 8px; padding: 1px 4px; }
 .items { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; max-height: 420px; overflow: auto; }
 .items .move { align-items: center; }
 .items .itemicon { flex: none; }

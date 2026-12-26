@@ -663,10 +663,40 @@ const ABILITY_DEFS: Record<string, AbilityDef> = {
   // Primal abilities (their full "nullifies a move type" power is simplified to the weather they set).
   'desolate-land': { name: 'Desolate Land', description: 'Summons a Heatwave when this creature enters battle. (Its full power — evaporating Water moves — is not modeled.)' },
   'primordial-sea': { name: 'Primordial Sea', description: 'Summons a Downpour when this creature enters battle. (Its full power — dousing Fire moves — is not modeled.)' },
+  // wide-coverage additions
+  'sheer-force': { name: 'Sheer Force', description: 'Moves with additional effects deal 1.3x damage, but those effects (status and stat changes on the target) never occur.' },
+  hustle: { name: 'Hustle', description: 'Physical moves deal 1.5x damage but have 0.8x accuracy.' },
+  'tinted-lens': { name: 'Tinted Lens', description: 'Not-very-effective moves deal 2x damage.' },
+  sniper: { name: 'Sniper', description: 'Critical hits deal 2.25x damage instead of 1.5x.' },
+  steelworker: { name: 'Steelworker', description: 'Steel moves deal 1.5x damage.' },
+  'sand-force': { name: 'Sand Force', description: 'Ground, Rock and Steel moves deal 1.3x damage while a Duststorm is active.' },
+  'flare-boost': { name: 'Flare Boost', description: 'Sp. Attack x1.5 while the creature is burned.' },
+  'toxic-boost': { name: 'Toxic Boost', description: 'Attack x1.5 while the creature is poisoned.' },
+  'marvel-scale': { name: 'Marvel Scale', description: 'Defense x1.5 while the creature has any status.' },
+  'sand-veil': { name: 'Sand Veil', description: 'Incoming attacks have a 20% chance to miss while a Duststorm is active.' },
+  'snow-cloak': { name: 'Snow Cloak', description: 'Incoming attacks have a 20% chance to miss while a Frostfall is active.' },
+  'clear-body': { name: 'Clear Body', description: 'Its stat stages cannot be lowered by an opponent\'s move.' },
+  'white-smoke': { name: 'White Smoke', description: 'Its stat stages cannot be lowered by an opponent\'s move.' },
+  defiant: { name: 'Defiant', description: 'When a stat stage is lowered by an opponent, its Attack rises by two stages.' },
+  competitive: { name: 'Competitive', description: 'When a stat stage is lowered by an opponent, its Sp. Attack rises by two stages.' },
+  'anger-point': { name: 'Anger Point', description: 'When it takes a critical hit, its Attack is maximized.' },
+  'liquid-ooze': { name: 'Liquid Ooze', description: 'Drain moves hurt the attacker instead of healing it.' },
+  gooey: { name: 'Gooey', description: 'Attackers that hit it physically have their Speed lowered by one stage. (Contact-only in the real games; approximated as all physical hits.)' },
+  'bad-dreams': { name: 'Bad Dreams', description: 'Sleeping opponents lose 1/8 of their max HP at the end of every turn.' },
+  'early-bird': { name: 'Early Bird', description: 'Sleep lasts half as long.' },
+  hydration: { name: 'Hydration', description: 'Cures its own status at the end of every turn while a Downpour is active.' },
+  'leaf-guard': { name: 'Leaf Guard', description: 'Cannot be statused while a Heatwave is active.' },
+  'dry-skin': { name: 'Dry Skin', description: 'Immune to Water moves and heals 1/4 of its max HP instead; Fire moves deal 1.25x damage to it; it loses 1/8 of its max HP at the end of every turn while a Heatwave is active.' },
+  justified: { name: 'Justified', description: 'Attack rises by one stage when hit by a Dark move.' },
 };
 
 const ABILITIES: Record<string, AbilityDef> = ABILITY_DEFS;
 const implementedAbility = (idf: string) => ABILITIES[idf];
+
+// Historical extras: abilities the species had in earlier generations that the modern dataset omits.
+const EXTRA_ABILITIES: Record<number, string[]> = {
+  94: ['levitate'], // Gengar had Levitate through Gen 6
+};
 
 const abilityNames = table('ability_names.csv').filter((r) => +r.local_language_id === 9);
 const abilitiesCsv = table('abilities.csv');
@@ -680,6 +710,11 @@ for (const r of pokemonAbilities) {
   if (!idf || !implementedAbility(idf)) continue;
   if (!abilitiesByPokemon.has(pid)) abilitiesByPokemon.set(pid, []);
   abilitiesByPokemon.get(pid)!.push(idf);
+}
+for (const [pidStr, extras] of Object.entries(EXTRA_ABILITIES)) {
+  const pid = +pidStr;
+  if (!abilitiesByPokemon.has(pid)) abilitiesByPokemon.set(pid, []);
+  for (const a of extras) if (!abilitiesByPokemon.get(pid)!.includes(a)) abilitiesByPokemon.get(pid)!.unshift(a);
 }
 // dedupe, keep dataset order (slot 1/2 then hidden, as in the CSV)
 for (const [pid, list] of abilitiesByPokemon) {
