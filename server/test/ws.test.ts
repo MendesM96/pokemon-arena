@@ -120,6 +120,26 @@ describe('online play', () => {
     expect(last[0].view.phase).toBe('ended');
   }, 30_000);
 
+  it('random match: the doubles queue only pairs doubles players', async () => {
+    const a = await player('ivy', 11);
+    const b = await player('jon', 12);
+    const c = await player('kim', 13);
+    a.c.send({ t: 'queue', format: 'doubles', teamId: a.teamId });
+    await a.c.next('queued');
+    b.c.send({ t: 'queue', format: 'singles', teamId: b.teamId });
+    await b.c.next('queued');
+    c.c.send({ t: 'queue', format: 'doubles', teamId: c.teamId });
+    const [sa, sc] = await Promise.all([a.c.next('battle'), c.c.next('battle')]);
+    expect(sa.format).toBe('doubles');
+    expect(sa.battleId).toBe(sc.battleId);
+    // Doubles: two active creatures per side, and only the opponent's two leads are visible.
+    expect(sa.view.sides[sc.you].team).toHaveLength(2);
+    expect(sa.view.sides[sc.you].active).toEqual([0, 1]);
+    expect(b.c.inbox.some((m) => m.t === 'battle')).toBe(false);
+    const { last } = await playOut(a.c, c.c, [sa, sc]);
+    expect(last[0].view.phase).toBe('ended');
+  }, 30_000);
+
   it('cannot queue with a team that is not yours', async () => {
     const a = await player('erin', 7);
     const b = await player('finn', 8);

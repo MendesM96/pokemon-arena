@@ -229,14 +229,34 @@ export class BattleController {
       },
     }, `Switch (${bench.length})`);
     mount(this.controls,
-      h('div', { class: 'prompt' }, h('span', { id: 'prompt' }, `What will ${c?.name ?? 'your creature'} do?`), h('span', { class: 'row' }, back, this.timer)),
+      h('div', { class: 'prompt' }, h('span', { id: 'prompt' }, `What will ${c?.name ?? 'your creature'} do?${req.slots.length > 1 ? (slotIdx === 0 ? ' (left)' : ' (right)') : ''}`), h('span', { class: 'row' }, back, this.timer)),
       moveGrid,
       h('div', { class: 'row', style: 'margin-top:8px' }, switchBtn),
       benchHost);
   }
 
+  /** Doubles: a single-target move asks which opponent to aim at (when both are standing). */
   private chooseMove(slotIdx: number, move: number) {
-    this.pick(slotIdx, { type: 'move', move });
+    const p = this.latest!;
+    const m = p.request.slots[slotIdx].moves[move];
+    const foeSide = p.view.sides[1 - p.you];
+    const foes = foeSide.active
+      .map((idx, slot) => ({ slot, c: idx === null ? undefined : foeSide.team.find((x) => x.teamIndex === idx) }))
+      .filter((f) => f.c && !f.c.fainted);
+    if (p.format !== 'doubles' || m.target !== 'opponent' || foes.length < 2) {
+      this.pick(slotIdx, { type: 'move', move, target: foes[0]?.slot });
+      return;
+    }
+    sfx.click();
+    const md = DEX.moves[m.id];
+    mount(this.controls,
+      h('div', { class: 'prompt' }, h('span', { id: 'prompt' }, `${md.name}: choose a target`), h('span', { class: 'row' },
+        h('button', { class: 'ghost small', onclick: () => this.paintControls() }, 'Back'), this.timer)),
+      h('div', { class: 'benchgrid' }, foes.map((f) => h('button', {
+        class: 'benchbtn targetbtn', id: `target-${f.slot}`,
+        onclick: () => this.pick(slotIdx, { type: 'move', move, target: f.slot }),
+      }, spriteImg(f.c!.species, 'front'),
+      h('span', null, h('b', null, f.c!.name), h('br'), h('span', { class: 'small' }, `${f.slot === 0 ? 'Left' : 'Right'} · ${Math.round((100 * f.c!.hp) / f.c!.maxHp)}% HP`))))));
   }
 
   private pick(slotIdx: number, choice: SlotChoice) {
