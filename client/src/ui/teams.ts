@@ -1,6 +1,6 @@
 import { DEX, randomSeed, randomTeam } from '@arena/shared';
 import { api } from '../net/api';
-import { spriteImg } from '../sprites';
+import { memberChip } from '../sprites';
 import { backButton, type App } from './app';
 import { confirmBox, h, toast } from './h';
 
@@ -10,7 +10,7 @@ export function renderTeams(app: App) {
     list.replaceChildren(...(app.teams.length ? app.teams.map((t) => h('li', null,
       h('div', { class: 'grow' },
         h('div', null, h('b', null, t.name)),
-        h('div', { class: 'row' }, t.members.map((m) => spriteImg(m.species)))),
+        h('div', { class: 'row' }, t.members.map((m) => memberChip(m)))),
       h('button', { class: 'small', onclick: () => app.show('editor', t) }, 'Edit'),
       h('button', {
         class: 'danger small',

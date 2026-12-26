@@ -134,6 +134,8 @@ export interface ItemData {
   name: string;
   description: string;
   effect: ItemEffect;
+  /** Editor grouping: berries, choice, offense, defense, recovery, utility. */
+  category?: 'berries' | 'choice' | 'offense' | 'defense' | 'recovery' | 'utility';
 }
 
 export interface Dex {

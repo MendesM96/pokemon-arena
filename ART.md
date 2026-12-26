@@ -1322,3 +1322,11 @@ They are used in this private, non-commercial game only.
 
 Other assets: no image files besides the creature sprites. UI, type badges and backgrounds are drawn in code;
 sound effects are synthesized at runtime with the Web Audio API (`client/src/sound.ts`).
+
+<!-- item-icons:start -->
+## Item icons
+
+`client/public/assets/items/<id>.png` are generated **24×24 pixel icons** by
+`tools/make-item-icons.ts` (`npm run item-icons`): one per held item, shape by item kind and colour
+by type (boosters, plates, incenses, resist berries) or a fixed palette. They are original art.
+<!-- item-icons:end -->

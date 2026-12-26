@@ -182,6 +182,13 @@ describe('item data', () => {
     expect(ITEMS['sitrus-berry']!.effect).toEqual({ kind: 'pinchHeal', fraction: 0.25 });
     expect(ITEMS['assault-vest']!.effect).toEqual({ kind: 'assaultVest' });
   });
+  it('groups every item into an editor category', () => {
+    const cats = ['berries', 'choice', 'offense', 'defense', 'recovery', 'utility'] as const;
+    for (const it of items) expect(cats, `${it.id} has no category`).toContain(it.category);
+    expect(items.filter((i) => i.category === 'berries').length).toBeGreaterThanOrEqual(38);
+    expect(items.filter((i) => i.category === 'choice').length).toBe(3);
+    expect(items.filter((i) => i.category === 'offense').length).toBe(44); // 38 boosters + Life Orb, Expert Belt, bands, glasses, lens, claw
+  });
   it('has one or more 1.2x booster per type (classic items, plates and incenses)', () => {
     const boosters = items.filter((i) => i.effect.kind === 'typeBoost') as { effect: { type: TypeName; multiplier: number } }[];
     expect(boosters.length).toBeGreaterThanOrEqual(38);

@@ -17,6 +17,7 @@
     "dev:server": "npm run dev -w server",
     "dev:client": "npm run dev -w client",
     "sprites": "tsx tools/make-sprites.ts",
+    "item-icons": "tsx tools/make-item-icons.ts",
     "fetch-sprites": "tsx tools/fetch-sprites.ts",
     "kanto-data": "tsx tools/make-kanto-data.ts",
     "e2e": "node e2e/play.mjs",

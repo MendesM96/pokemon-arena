@@ -1,6 +1,6 @@
 import { calcStats, DEX, GENERATIONS, MOVES_PER_CREATURE, TEAM_SIZE, TYPES, speciesClass, validateTeam, type MoveTarget, type SavedTeam, type TeamMemberSet, type TypeName } from '@arena/shared';
 import { api, ApiError } from '../net/api';
-import { spriteImg, typeBadge } from '../sprites';
+import { spriteImg, itemIcon, typeBadge } from '../sprites';
 import type { App } from './app';
 import { confirmBox, h, mount, toast } from './h';
 
@@ -10,6 +10,12 @@ export const TARGET_LABEL: Record<MoveTarget, string> = {
 
 type Draft = { name: string; members: TeamMemberSet[] };
 const empty = (): TeamMemberSet => ({ species: '', moves: [], item: '' });
+/** Item picker tabs: '' = all. */
+const ITEM_TABS: { id: '' | 'berries' | 'choice' | 'offense' | 'defense' | 'recovery' | 'utility'; name: string }[] = [
+  { id: '', name: 'All' }, { id: 'berries', name: 'Berries' }, { id: 'choice', name: 'Choice' },
+  { id: 'offense', name: 'Offense' }, { id: 'defense', name: 'Defense' }, { id: 'recovery', name: 'Recovery' },
+  { id: 'utility', name: 'Utility' },
+];
 
 export function renderEditor(app: App, existing?: SavedTeam) {
   const draft: Draft = existing
@@ -22,6 +28,8 @@ export function renderEditor(app: App, existing?: SavedTeam) {
   let typeFilter: TypeName | '' = '';
   /** '' = all regions; otherwise a GENERATIONS id. */
   let region = '';
+  /** '' = all item tabs; otherwise an item category. */
+  let itemTab: '' | 'berries' | 'choice' | 'offense' | 'defense' | 'recovery' | 'utility' = '';
   let dirty = false;
 
   const slotsEl = h('div', { class: 'slots' });
@@ -38,7 +46,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
       return h('div', { class: `slot${i === active ? ' active' : ''}${sp ? '' : ' empty'}`, id: `slot-${i}`, onclick: () => ((active = i), paintAll()) },
         sp
           ? [spriteImg(sp.id), h('div', { class: 'name' }, sp.name),
-             h('div', { class: 'small muted' }, m.item ? DEX.items[m.item]?.name : 'no item'),
+             h('div', { class: 'small muted memberitem' }, m.item ? [itemIcon(m.item), h('span', null, DEX.items[m.item]?.name ?? '')] : 'no item'),
              h('div', { class: 'small muted' }, `${m.moves.length}/4 moves`)]
           : h('span', null, `+ Slot ${i + 1}`));
     }));
@@ -119,7 +127,9 @@ export function renderEditor(app: App, existing?: SavedTeam) {
       h('span', { class: 'meta' }, `${mv.category}${mv.power ? ` · ${mv.power} pow` : ''} · ${mv.accuracy === true ? '—' : mv.accuracy + '%'} acc · ${mv.pp} PP${mv.priority ? ` · priority ${mv.priority > 0 ? '+' : ''}${mv.priority}` : ''} · ${TARGET_LABEL[mv.target]}`),
       h('span', { class: 'meta' }, mv.description ?? ''));
     }));
-    const itemList = h('div', { class: 'moves' }, Object.values(DEX.items).map((it) => h('button', {
+    const itemList = h('div', { class: 'items' }, Object.values(DEX.items)
+      .filter((it) => !itemTab || it.category === itemTab)
+      .map((it) => h('button', {
       class: `move${m.item === it.id ? ' on' : ''}`, id: `item-${it.id}`,
       disabled: usedI.has(it.id), title: usedI.has(it.id) ? 'Another creature holds this item' : '',
       onclick: () => {
@@ -127,7 +137,9 @@ export function renderEditor(app: App, existing?: SavedTeam) {
         dirty = true;
         paintAll();
       },
-    }, h('span', null, it.name, m.item === it.id ? ' ✓' : ''), h('span', { class: 'meta' }, it.description))));
+    }, itemIcon(it.id), h('span', null, it.name, m.item === it.id ? ' ✓' : ''), h('span', { class: 'meta' }, it.description))));
+    const itemTabs = h('div', { class: 'regions' },
+      ITEM_TABS.map((t) => h('button', { class: `region${itemTab === t.id ? ' on' : ''}`, id: t.id ? `itemtab-${t.id}` : 'itemtab-all', onclick: () => { itemTab = t.id; paintDetail(); } }, t.name)));
 
     mount(detailEl,
       h('div', { class: 'row' },
@@ -142,7 +154,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
         h('button', { class: 'ghost small', onclick: () => { draft.members[active] = empty(); dirty = true; paintAll(); } }, 'Remove')),
       h('div', { id: 'change-host' }),
       h('h3', null, `Moves (${m.moves.length}/${MOVES_PER_CREATURE})`), moveList,
-      h('h3', { style: 'margin-top:12px' }, 'Held item'), itemList,
+      h('h3', { style: 'margin-top:12px' }, 'Held item'), itemTabs, itemList,
     );
     const paintDetailChanging = () => {
       const host = detailEl.querySelector('#change-host')!;

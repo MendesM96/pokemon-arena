@@ -1,6 +1,6 @@
 import { DEX, describeRules, validateTeam, type Format, type SavedTeam, type TeamRules } from '@arena/shared';
 import { api } from '../net/api';
-import { spriteImg } from '../sprites';
+import { memberChip } from '../sprites';
 import type { App } from './app';
 import { h, mount, toast } from './h';
 
@@ -46,7 +46,7 @@ export function renderLobby(app: App) {
     const chosen = app.teams.find((t) => t.id === app.selectedTeam);
     return h('div', null,
       h('label', { for: 'team-select' }, 'Team'), sel,
-      chosen ? h('div', { class: 'row', style: 'margin-top:6px' }, chosen.members.map((m) => spriteImg(m.species))) : null);
+      chosen ? h('div', { class: 'row', style: 'margin-top:6px' }, chosen.members.map((m) => memberChip(m))) : null);
   };
 
   const formatSeg = (f: Format, set: (f: Format) => void) => h('div', { class: 'seg' },

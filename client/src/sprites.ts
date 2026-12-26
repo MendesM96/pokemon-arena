@@ -33,3 +33,19 @@ export function spriteImg(species: string, view: 'front' | 'back' = 'front', cls
 export function typeBadge(t: TypeName) {
   return h('span', { class: 'badge', style: `background:${TYPE_COLORS[t]}` }, t);
 }
+
+/** <img> for a held item's 24x24 generated icon; degrades to nothing if missing. */
+export function itemIcon(id: string, cls = 'itemicon'): HTMLElement {
+  const img = h('img', { class: cls, src: `/assets/items/${id}.png`, alt: DEX.items[id]?.name ?? id, draggable: false });
+  img.addEventListener('error', () => img.remove(), { once: true });
+  return img;
+}
+
+/** Sprite + held item icon + item name, used on the team lists and the lobby. */
+export function memberChip(m: { species: string; item: string }) {
+  const item = m.item ? DEX.items[m.item] : undefined;
+  return h('div', { class: 'member' },
+    spriteImg(m.species),
+    h('div', { class: 'small memberitem' },
+      item ? [itemIcon(m.item), h('span', null, item.name)] : h('span', { class: 'muted' }, 'no item')));
+}
