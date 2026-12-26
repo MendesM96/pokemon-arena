@@ -52,6 +52,7 @@ export function describe(e: BattleEvent, ctx: NameCtx): string[] {
         if ((e.effectiveness ?? 1) > 1) out.push(`It's super effective on ${who(ctx, e.target)}!`);
         else if ((e.effectiveness ?? 1) < 1) out.push(`It's not very effective on ${who(ctx, e.target)}...`);
       } else if (e.source === 'recoil' || e.source === 'struggle') out.push(`${who(ctx, e.target)} is hit with recoil!`);
+      else if (e.source === 'item') out.push(`${who(ctx, e.target)} was hurt by the defender's item!`);
       else if (e.source === 'burn') out.push(`${who(ctx, e.target)} is hurt by its burn!`);
       else if (e.source === 'poison') out.push(`${who(ctx, e.target)} is hurt by poison!`);
       else if (e.source === 'weather') out.push(`${who(ctx, e.target)} is buffeted by the weather!`);
@@ -77,6 +78,12 @@ export function describe(e: BattleEvent, ctx: NameCtx): string[] {
       if (e.effect === 'heal') return [`${who(ctx, e.pos)} restored a little HP with its ${n}.`];
       if (e.effect === 'survive') return [`${who(ctx, e.pos)} hung on using its ${n}!`];
       if (e.effect === 'pinchHeal') return [`${who(ctx, e.pos)} ate its ${n}!`];
+      if (e.effect === 'cure') return [`${who(ctx, e.pos)}'s ${n} cured its troubles!`];
+      if (e.effect === 'resist') return [`${who(ctx, e.pos)} weakened the hit with its ${n}!`];
+      if (e.effect === 'pop') return [`${who(ctx, e.pos)}'s ${n} popped!`];
+      if (e.effect === 'boost') return [`${who(ctx, e.pos)}'s ${n} activated!`];
+      if (e.effect === 'custap') return [`${who(ctx, e.pos)} used its ${n} to move first!`];
+      if (e.effect === 'herb') return [`${who(ctx, e.pos)}'s ${n} activated!`];
       return [`${who(ctx, e.pos)} is hurt by its ${n}!`];
     }
     case 'faint':

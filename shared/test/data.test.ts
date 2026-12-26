@@ -182,11 +182,27 @@ describe('item data', () => {
     expect(ITEMS['sitrus-berry']!.effect).toEqual({ kind: 'pinchHeal', fraction: 0.25 });
     expect(ITEMS['assault-vest']!.effect).toEqual({ kind: 'assaultVest' });
   });
-  it('has one 1.2x booster per type', () => {
-    const boosters = items.filter((i) => i.effect.kind === 'typeBoost');
-    expect(boosters).toHaveLength(18);
-    expect(new Set(boosters.map((b) => (b.effect as { type: TypeName }).type))).toEqual(new Set(TYPES));
-    for (const b of boosters) expect((b.effect as { multiplier: number }).multiplier).toBe(1.2);
+  it('has one or more 1.2x booster per type (classic items, plates and incenses)', () => {
+    const boosters = items.filter((i) => i.effect.kind === 'typeBoost') as { effect: { type: TypeName; multiplier: number } }[];
+    expect(boosters.length).toBeGreaterThanOrEqual(38);
+    const perType = new Map<TypeName, number>();
+    for (const b of boosters) {
+      expect(b.effect.multiplier).toBe(1.2);
+      perType.set(b.effect.type, (perType.get(b.effect.type) ?? 0) + 1);
+    }
+    expect([...perType.keys()].sort()).toEqual([...TYPES].sort());
+    // Water/Psychic/Rock have booster + plate + incense; Fairy has plate + incense
+    // (Pixie Plate is the classic Fairy booster).
+    for (const t of ['Water', 'Psychic', 'Rock'] as TypeName[]) expect(perType.get(t)).toBe(3);
+    expect(perType.get('Fairy')).toBe(2);
+  });
+  it('adds the full modern item set with exact triggers', () => {
+    for (const id of ['rocky-helmet', 'focus-band', 'air-balloon', 'shell-bell', 'black-sludge', 'sticky-barb', 'flame-orb', 'toxic-orb',
+      'white-herb', 'clear-amulet', 'covert-cloak', 'wide-lens', 'bright-powder', 'big-root', 'power-herb', 'weakness-policy',
+      'lum-berry', 'oran-berry', 'leppa-berry', 'figy-berry', 'liechi-berry', 'custap-berry', 'enigma-berry', 'jaboca-berry', 'kee-berry',
+      'occa-berry', 'babiri-berry', 'flame-plate', 'sea-incense', 'berry-juice', 'safety-goggles', 'razor-claw']) {
+      expect(ITEMS[id], `${id} is missing`).toBeDefined();
+    }
   });
 });
 

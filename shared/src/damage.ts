@@ -80,6 +80,7 @@ export function calcDamage(input: DamageInput): DamageResult {
   if (itemEff?.kind === 'typeBoost' && itemEff.type === move.type && !move.typeless) {
     power = Math.floor(power * itemEff.multiplier);
   }
+  const effectiveness = move.typeless ? 1 : typeEffectiveness(move.type, defender.types);
 
   const levelFactor = Math.floor((2 * attacker.level) / 5) + 2;
   let damage = Math.floor(Math.floor((levelFactor * power * A) / D) / 50) + 2;
@@ -96,11 +97,14 @@ export function calcDamage(input: DamageInput): DamageResult {
   damage = Math.floor((damage * roll) / 100);
   const stab = isStab(move, attacker.types);
   if (stab) damage = Math.floor(damage * STAB_MULTIPLIER);
-  const effectiveness = move.typeless ? 1 : typeEffectiveness(move.type, defender.types);
   damage = Math.floor(damage * effectiveness);
   if (physical && attacker.status === 'burn') damage = Math.floor(damage * 0.5);
   if (itemEff?.kind === 'powerRecoil') damage = Math.floor(damage * itemEff.multiplier);
 
   if (effectiveness === 0) return { damage: 0, effectiveness, stab };
+  // Muscle Band / Wise Glasses / Expert Belt amplify the final damage.
+  if (itemEff?.kind === 'damageAmp' && (!itemEff.category || itemEff.category === (physical ? 'physical' : 'special'))) {
+    if (itemEff.when !== 'supereffective' || effectiveness > 1) damage = Math.floor(damage * itemEff.multiplier);
+  }
   return { damage: Math.max(1, damage), effectiveness, stab };
 }

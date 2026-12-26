@@ -97,9 +97,10 @@ export function buildBotTeam(dex: Dex, seed: number, name = 'Bot Team', level: B
   }
   for (const m of members) {
     if (m.item) continue;
-    // Choice items lock the bot into one move and Assault Vest disables its utility move —
-    // both play badly in the bot's hands, so hand out a type booster instead.
-    const any = Object.keys(dex.items).find((id) => !taken.has(id) && !['choiceAtk', 'choiceSpa', 'choiceSpe', 'assaultVest'].includes(dex.items[id]!.effect.kind))
+    // Choice items lock the bot into one move, Assault Vest disables its utility move, and
+    // self-damaging/healing items (Black Sludge on non-Poison, Sticky Barb, Flame/Toxic Orb)
+    // play badly in the bot's hands — hand out a type booster instead.
+    const any = Object.keys(dex.items).find((id) => !taken.has(id) && !['choiceAtk', 'choiceSpa', 'choiceSpe', 'assaultVest', 'stickyBarb', 'blackSludge', 'selfStatus'].includes(dex.items[id]!.effect.kind))
       ?? Object.keys(dex.items).find((id) => !taken.has(id))!;
     give(m, any);
   }

@@ -28,6 +28,8 @@ export interface EngineOptions {
   forceSecondary?: boolean;
   /** Force paralysis/freeze/sleep checks: true = creature acts, false = creature is stopped. */
   forceStatusAct?: boolean;
+  /** Force survival item checks (Focus Band): true = survives, false = fails. */
+  forceSurvive?: boolean;
 }
 
 export interface TurnResult {
@@ -397,6 +399,11 @@ function resolveTurn(ctx: Ctx, choices: [SideChoice, SideChoice]) {
   for (const a of moves) {
     const c = ctx.creature(a.pos)!;
     a.priority = selectedMove(ctx, c, a.choice).priority;
+    // Custap Berry: while the holder is at 1/4 max HP or less, its move gains priority once.
+    if (ctx.item(c)?.effect.kind === 'custapBerry' && c.hp * 4 <= c.maxHp) {
+      a.priority += 1;
+      consumeItem(ctx, c, a.pos, 'custap');
+    }
     a.speed = effectiveSpeed(c, ctx.dex);
     a.tie = ctx.rng.next();
   }
@@ -546,7 +553,19 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
     return;
   }
 
-  const struggling = mustStruggle(user, ctx.dex);
+  let struggling = mustStruggle(user, ctx.dex);
+  // Leppa Berry: when the holder would Struggle, the first empty move gains PP instead.
+  if (struggling) {
+    const uItem = ctx.item(user);
+    if (uItem?.effect.kind === 'leppaBerry') {
+      const empty = user.moves.find((m) => m.pp === 0 && m.maxPp > 0);
+      if (empty) {
+        consumeItem(ctx, user, pos, 'herb');
+        empty.pp = Math.min(empty.maxPp, empty.pp + uItem.effect.amount);
+        struggling = false;
+      }
+    }
+  }
   let move: MoveData;
   let release = false; // releasing a stored charge: PP was already spent on the charge turn
   if (struggling) {
@@ -570,8 +589,11 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
 
   if (!struggling && !release) {
     const bm = user.moves[choice.move];
-    // Charge moves: the first turn only charges (skipped in sunny weather for Solar Beam).
-    if (move.charge && !(move.sunSkip && ctx.s.weather?.type === 'heatwave')) {
+    // Charge moves: the first turn only charges (skipped in sunny weather for Solar Beam,
+    // or once per battle by a Power Herb).
+    const chargeTurn = !!move.charge && !(move.sunSkip && ctx.s.weather?.type === 'heatwave');
+    const powerHerb = chargeTurn && ctx.item(user)?.effect.kind === 'powerHerb';
+    if (chargeTurn && !powerHerb) {
       spend(bm);
       const targets = resolveTargets(ctx, pos, move, choice);
       ctx.ev.push({ t: 'move', pos, uid: user.uid, move: move.id, name: move.name, targets: targets ?? [] });
@@ -580,6 +602,7 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
       return;
     }
     spend(bm);
+    if (chargeTurn && powerHerb) consumeItem(ctx, user, pos, 'herb'); // the charge is skipped entirely
   }
 
   const targets = resolveTargets(ctx, pos, move, choice);
@@ -631,7 +654,11 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
     }
     if (!isSelf && move.accuracy !== true && !opts.forceHit) {
       const stage = clampStage(user.boosts.accuracy - target.boosts.evasion);
-      const acc = Math.floor(move.accuracy * accuracyStageMultiplier(stage));
+      const uItem = ctx.item(user);
+      const dItem = ctx.item(target);
+      const uAcc = uItem?.effect.kind === 'accuracyAmp' ? uItem.effect.multiplier : 1;
+      const dEvade = dItem?.effect.kind === 'evasion' ? dItem.effect.fraction : 1;
+      const acc = Math.floor(move.accuracy * accuracyStageMultiplier(stage) * uAcc * dEvade);
       if (ctx.rng.int(100) >= acc) {
         ctx.ev.push({ t: 'miss', pos, target: tpos });
         continue;
@@ -639,14 +666,29 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
     }
 
     if (damaging) {
-      const eff = move.typeless ? 1 : typeEffectiveness(move.type, target.types);
-      if (eff === 0) {
+      let eff = move.typeless ? 1 : typeEffectiveness(move.type, target.types);
+      // Air Balloon: immune to Ground moves while held; the balloon pops when hit (a Ground
+      // move pops it without dealing damage; non-Ground hits pop it after dealing damage).
+      const balloon = ctx.item(target)?.effect.kind === 'airBalloon';
+      if (eff === 0 || (balloon && move.type === 'Ground')) {
         ctx.ev.push({ t: 'immune', target: tpos });
+        if (balloon && move.type === 'Ground') consumeItem(ctx, target, tpos, 'pop');
         continue;
       }
-      const [cn, cd] = critOdds(move.critStage ?? 0);
+      const [cn, cd] = critOdds((move.critStage ?? 0) + (ctx.item(user)?.effect.kind === 'critBonus' ? 1 : 0));
       const crit = opts.forceCrit ?? ctx.rng.chance(cn, cd);
       const dmgRoll = opts.forceRoll ?? ctx.rng.range(85, 100);
+      // Resist berries (halve one super-effective hit) and Kee/Maranga (halve one physical/special hit)
+      // are consumed by the hit they weaken.
+      let berryHalved = false;
+      const tPre = ctx.item(target);
+      if (tPre?.effect.kind === 'resistBerry' && tPre.effect.type === move.type && eff > 1) {
+        consumeItem(ctx, target, tpos, 'resist');
+        berryHalved = true;
+      } else if (tPre?.effect.kind === 'onceHalf' && tPre.effect.side === (move.category === 'physical' ? 'physical' : 'special')) {
+        consumeItem(ctx, target, tpos, 'resist');
+        berryHalved = true;
+      }
       const result = calcDamage({
         attacker: { ...user, item: ctx.item(user) },
         defender: { ...target, item: ctx.item(target) },
@@ -657,11 +699,17 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
         weather: ctx.s.weather?.type ?? null,
       });
       let dmg = result.damage;
+      if (berryHalved) dmg = Math.floor(dmg / 2);
       const tItem = ctx.item(target);
       let survived = false;
       if (tItem?.effect.kind === 'focusSurvive' && target.hp === target.maxHp && dmg >= target.hp) {
         dmg = target.hp - 1;
         survived = true;
+      } else if (tItem?.effect.kind === 'chanceSurvive' && dmg >= target.hp
+        && roll(ctx, Math.round(tItem.effect.fraction * 100), 100, opts.forceSurvive)) {
+        dmg = target.hp - 1;
+        survived = false; // Focus Band is not consumed and can trigger again
+        ctx.ev.push({ t: 'item', pos: tpos, item: tItem.id, name: tItem.name, effect: 'survive' });
       }
       dmg = Math.min(dmg, target.hp);
       target.hp -= dmg;
@@ -671,6 +719,34 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
       if (survived) {
         consumeItem(ctx, target, tpos, 'survive');
       }
+      // The balloon pops on any hit that deals damage (after a non-Ground hit lands).
+      if (ctx.item(target)?.effect.kind === 'airBalloon' && dmg > 0) consumeItem(ctx, target, tpos, 'pop');
+      // Rocky Helmet (contact ≈ physical) and Jaboca/Rowap: the attacker loses max HP.
+      const after = ctx.item(target);
+      if (after?.effect.kind === 'hurtAttacker' && dmg > 0
+        && after.effect.side === (move.category === 'physical' ? 'physical' : 'special')) {
+        target.revealed.item = true;
+        hurt(ctx, user, pos, Math.max(1, Math.floor(user.maxHp * after.effect.fraction)), 'item');
+      }
+      // Enigma Berry: heal 1/4 max HP after a super-effective hit.
+      const enigma = ctx.item(target);
+      if (eff > 1 && enigma?.effect.kind === 'superEffectiveHeal') {
+        consumeItem(ctx, target, tpos, 'pinchHeal');
+        const amount = Math.min(target.maxHp - target.hp, Math.floor(target.maxHp * enigma.effect.fraction));
+        if (amount > 0) {
+          target.hp += amount;
+          ctx.ev.push({ t: 'heal', target: tpos, amount, hp: target.hp, maxHp: target.maxHp, source: 'item' });
+        }
+      }
+      // Weakness Policy / Absorb Bulb / Cell Battery / Luminous Moss: stat boosts after a matching hit.
+      const hitItem = ctx.item(target);
+      if (hitItem?.effect.kind === 'weaknessPolicy' && eff > 1) {
+        consumeItem(ctx, target, tpos, 'boost');
+        applyBoosts(ctx, target, tpos, hitItem.effect.boosts, false);
+      } else if (hitItem?.effect.kind === 'hitBoost' && hitItem.effect.type === move.type) {
+        consumeItem(ctx, target, tpos, 'boost');
+        applyBoosts(ctx, target, tpos, hitItem.effect.boosts, false);
+      }
       // A fire attack thaws a frozen target.
       if (target.status === 'freeze' && move.type === 'Fire' && target.hp > 0) {
         target.status = null;
@@ -678,19 +754,20 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
       }
       if (checkFaint(ctx, target, tpos)) continue;
       pinchCheck(ctx, target, tpos);
-      // Secondary effects.
-      if (move.status) {
+      // Secondary effects. Covert Cloak shields the holder from a move's additional effects.
+      const cloak = ctx.item(target)?.effect.kind === 'covertCloak';
+      if (move.status && !cloak) {
         const ch = move.statusChance ?? 100;
         if (roll(ctx, ch, 100, ch >= 100 ? true : opts.forceSecondary)) tryStatus(ctx, target, tpos, move.status, false);
       }
-      if (move.boosts) {
+      if (move.boosts && !cloak) {
         const ch = move.boostChance ?? 100;
-        if (roll(ctx, ch, 100, ch >= 100 ? true : opts.forceSecondary)) applyBoosts(ctx, target, tpos, move.boosts);
+        if (roll(ctx, ch, 100, ch >= 100 ? true : opts.forceSecondary)) applyBoosts(ctx, target, tpos, move.boosts, false);
       }
     } else {
       hitAny = true;
       if (move.status) tryStatus(ctx, target, tpos, move.status, true);
-      if (move.boosts) applyBoosts(ctx, target, tpos, move.boosts);
+      if (move.boosts) applyBoosts(ctx, target, tpos, move.boosts, false);
       if (move.heal) {
         const amount = Math.min(target.maxHp - target.hp, Math.floor(target.maxHp * move.heal));
         if (amount > 0) {
@@ -708,16 +785,29 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
   // After-move effects on the user.
   if (damaging && totalDamage > 0) {
     if (move.drain) {
-      const amount = Math.min(user.maxHp - user.hp, Math.max(1, Math.floor(totalDamage * move.drain)));
+      // Big Root amplifies drain moves by 30%.
+      const rootItem = ctx.item(user);
+      const bigRoot = rootItem?.effect.kind === 'drainAmp' ? rootItem.effect.multiplier : 1;
+      const amount = Math.min(user.maxHp - user.hp, Math.max(1, Math.floor(totalDamage * move.drain * bigRoot)));
       if (amount > 0) {
         user.hp += amount;
         ctx.ev.push({ t: 'heal', target: pos, amount, hp: user.hp, maxHp: user.maxHp, source: 'drain' });
       }
     }
     if (move.recoil) hurt(ctx, user, pos, Math.max(1, Math.floor(totalDamage * move.recoil)), 'recoil');
+    // Shell Bell: heals a fraction of the damage dealt that move.
+    const bell = ctx.item(user);
+    if (bell?.effect.kind === 'shellBell' && !user.fainted) {
+      const amount = Math.min(user.maxHp - user.hp, Math.max(1, Math.floor(totalDamage * bell.effect.fraction)));
+      if (amount > 0) {
+        user.hp += amount;
+        user.revealed.item = true;
+        ctx.ev.push({ t: 'heal', target: pos, amount, hp: user.hp, maxHp: user.maxHp, source: 'item' });
+      }
+    }
   }
   if (struggling && !user.fainted) hurt(ctx, user, pos, Math.max(1, Math.floor(user.maxHp / 4)), 'struggle');
-  if (hitAny && move.selfBoosts && !user.fainted) applyBoosts(ctx, user, pos, move.selfBoosts);
+  if (hitAny && move.selfBoosts && !user.fainted) applyBoosts(ctx, user, pos, move.selfBoosts, true);
   const uItem = ctx.item(user);
   if (damaging && totalDamage > 0 && uItem?.effect.kind === 'powerRecoil' && !user.fainted) {
     user.revealed.item = true;
@@ -774,7 +864,7 @@ function checkWin(ctx: Ctx) {
   ctx.ev.push({ t: 'end', winner: s.winner, reason: s.endReason });
 }
 
-function consumeItem(ctx: Ctx, c: BattleCreature, pos: Pos, effect: 'survive' | 'pinchHeal') {
+function consumeItem(ctx: Ctx, c: BattleCreature, pos: Pos, effect: 'survive' | 'pinchHeal' | 'cure' | 'resist' | 'pop' | 'boost' | 'custap' | 'herb') {
   const item = ctx.item(c);
   if (!item) return;
   c.item = null;
@@ -784,12 +874,24 @@ function consumeItem(ctx: Ctx, c: BattleCreature, pos: Pos, effect: 'survive' | 
 
 function pinchCheck(ctx: Ctx, c: BattleCreature, pos: Pos) {
   const item = ctx.item(c);
-  if (item?.effect.kind !== 'pinchHeal' || c.fainted) return;
-  if (c.hp * 2 >= c.maxHp) return;
-  const amount = Math.min(c.maxHp - c.hp, Math.floor(c.maxHp * item.effect.fraction));
-  consumeItem(ctx, c, pos, 'pinchHeal');
-  c.hp += amount;
-  ctx.ev.push({ t: 'heal', target: pos, amount, hp: c.hp, maxHp: c.maxHp, source: 'item' });
+  if (!item || c.fainted) return;
+  const heal = (amount: number, effect: 'pinchHeal') => {
+    const healed = Math.min(c.maxHp - c.hp, amount);
+    if (healed <= 0) return;
+    consumeItem(ctx, c, pos, effect);
+    c.hp += healed;
+    ctx.ev.push({ t: 'heal', target: pos, amount: healed, hp: c.hp, maxHp: c.maxHp, source: 'item' });
+  };
+  // HP berries trigger when the holder's HP drops below their threshold after damage.
+  const atOrBelow = (threshold: number) => c.hp * Math.round(1 / threshold) <= c.maxHp;
+  if (item.effect.kind === 'pinchHeal' && c.hp * 2 <= c.maxHp) heal(Math.floor(c.maxHp * item.effect.fraction), 'pinchHeal');
+  else if (item.effect.kind === 'healTrigger' && atOrBelow(item.effect.threshold)) heal(Math.floor(c.maxHp * item.effect.fraction), 'pinchHeal');
+  else if (item.effect.kind === 'healFixed' && atOrBelow(item.effect.threshold)) heal(item.effect.amount, 'pinchHeal');
+  // Stat-boost berries trigger when the holder's HP drops below their threshold.
+  if (item.effect.kind === 'pinchBoost' && atOrBelow(item.effect.threshold)) {
+    consumeItem(ctx, c, pos, 'boost');
+    applyBoosts(ctx, c, pos, item.effect.boosts, false);
+  }
 }
 
 export function statusImmune(c: BattleCreature, status: StatusName, weather: WeatherName | null): boolean {
@@ -816,13 +918,29 @@ function tryStatus(ctx: Ctx, c: BattleCreature, pos: Pos, status: StatusName, an
   c.status = status;
   if (status === 'sleep') c.sleepTurns = ctx.rng.range(1, 3);
   ctx.ev.push({ t: 'status', target: pos, status });
+  // Cure berries trigger the moment the status lands (before any end-of-turn chip damage).
+  const item = ctx.item(c);
+  if (item?.effect.kind === 'cureStatus' && (item.effect.status === 'any' || item.effect.status === status)) {
+    consumeItem(ctx, c, pos, 'cure');
+    c.status = null;
+    c.sleepTurns = 0;
+    ctx.ev.push({ t: 'cure', target: pos, status });
+  }
 }
 
-function applyBoosts(ctx: Ctx, c: BattleCreature, pos: Pos, boosts: Partial<Boosts>) {
+function applyBoosts(ctx: Ctx, c: BattleCreature, pos: Pos, boosts: Partial<Boosts>, fromSelf?: boolean) {
   if (c.fainted) return;
   for (const stat of BOOST_STATS) {
     const delta = boosts[stat as BoostStat];
     if (!delta) continue;
+    // White Herb undoes the first stat drop (even self-inflicted); Clear Amulet blocks drops
+    // caused by the opponent's moves.
+    const item = ctx.item(c);
+    if (delta < 0 && item?.effect.kind === 'whiteHerb') {
+      consumeItem(ctx, c, pos, 'cure');
+      continue;
+    }
+    if (delta < 0 && !fromSelf && item?.effect.kind === 'blockStatDrop') continue;
     const before = c.boosts[stat];
     c.boosts[stat] = clampStage(before + delta);
     ctx.ev.push({ t: 'boost', target: pos, stat, amount: c.boosts[stat] - before, stage: c.boosts[stat] });
@@ -845,7 +963,8 @@ function endOfTurn(ctx: Ctx) {
     if (immune) {
       for (const pos of ctx.bySpeed()) {
         const c = ctx.creature(pos);
-        if (!c || c.types.some((t) => immune.includes(t))) continue;
+        // Safety Goggles also shield against weather chip damage.
+        if (!c || c.types.some((t) => immune.includes(t)) || ctx.item(c)?.effect.kind === 'weatherGoggles') continue;
         hurt(ctx, c, pos, Math.max(1, Math.floor(c.maxHp / 16)), 'weather');
         if (ctx.ended) return;
       }
@@ -867,8 +986,30 @@ function endOfTurn(ctx: Ctx) {
       ctx.ev.push({ t: 'item', pos, item: item.id, name: item.name, effect: 'heal' });
       ctx.ev.push({ t: 'heal', target: pos, amount, hp: c.hp, maxHp: c.maxHp, source: 'item' });
     }
+    // Black Sludge heals Poison types and hurts everyone else; Sticky Barb always hurts
+    // (its contact transfer is not modeled).
+    if (item?.effect.kind === 'blackSludge') {
+      if (c.types.includes('Poison')) {
+        const amount = Math.min(c.maxHp - c.hp, Math.max(1, Math.floor(c.maxHp * item.effect.fraction)));
+        if (amount > 0) {
+          c.hp += amount;
+          c.revealed.item = true;
+          ctx.ev.push({ t: 'item', pos, item: item.id, name: item.name, effect: 'heal' });
+          ctx.ev.push({ t: 'heal', target: pos, amount, hp: c.hp, maxHp: c.maxHp, source: 'item' });
+        }
+      } else {
+        c.revealed.item = true;
+        hurt(ctx, c, pos, Math.max(1, Math.floor(c.maxHp * item.effect.fraction)), 'item');
+      }
+    } else if (item?.effect.kind === 'stickyBarb') {
+      c.revealed.item = true;
+      hurt(ctx, c, pos, Math.max(1, Math.floor(c.maxHp * item.effect.fraction)), 'item');
+    }
     if (c.status === 'burn') hurt(ctx, c, pos, Math.max(1, Math.floor(c.maxHp / 16)), 'burn');
     else if (c.status === 'poison') hurt(ctx, c, pos, Math.max(1, Math.floor(c.maxHp / 8)), 'poison');
+    // Flame/Toxic Orb: sets the holder's status at the end of the turn (the chip damage only
+    // starts next turn). The orb is not consumed.
+    if (item?.effect.kind === 'selfStatus' && !c.status) tryStatus(ctx, c, pos, item.effect.status, false);
     if (ctx.ended) return;
   }
 }

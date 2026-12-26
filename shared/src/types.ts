@@ -97,8 +97,36 @@ export type ItemEffect =
   | { kind: 'choiceSpe'; multiplier: number }
   | { kind: 'powerRecoil'; multiplier: number; recoil: number }
   | { kind: 'focusSurvive' }
+  | { kind: 'chanceSurvive'; fraction: number }
   | { kind: 'pinchHeal'; fraction: number }
+  | { kind: 'healFixed'; amount: number; threshold: number }
+  | { kind: 'healTrigger'; fraction: number; threshold: number }
+  | { kind: 'cureStatus'; status: StatusName | 'any' }
+  | { kind: 'leppaBerry'; amount: number }
+  | { kind: 'pinchBoost'; boosts: Partial<Boosts>; threshold: number }
+  | { kind: 'hitBoost'; type: TypeName; boosts: Partial<Boosts> }
+  | { kind: 'weaknessPolicy'; boosts: Partial<Boosts> }
+  | { kind: 'resistBerry'; type: TypeName }
+  | { kind: 'onceHalf'; side: 'physical' | 'special' }
+  | { kind: 'superEffectiveHeal'; fraction: number }
+  | { kind: 'hurtAttacker'; side: 'physical' | 'special'; fraction: number }
+  | { kind: 'airBalloon' }
   | { kind: 'assaultVest' }
+  | { kind: 'shellBell'; fraction: number }
+  | { kind: 'blackSludge'; fraction: number }
+  | { kind: 'stickyBarb'; fraction: number }
+  | { kind: 'selfStatus'; status: StatusName }
+  | { kind: 'whiteHerb' }
+  | { kind: 'blockStatDrop' }
+  | { kind: 'covertCloak' }
+  | { kind: 'damageAmp'; multiplier: number; when?: 'supereffective'; category?: 'physical' | 'special' }
+  | { kind: 'critBonus' }
+  | { kind: 'accuracyAmp'; multiplier: number }
+  | { kind: 'evasion'; fraction: number }
+  | { kind: 'drainAmp'; multiplier: number }
+  | { kind: 'powerHerb' }
+  | { kind: 'custapBerry' }
+  | { kind: 'weatherGoggles' }
   | { kind: 'typeBoost'; type: TypeName; multiplier: number };
 
 export interface ItemData {
@@ -217,7 +245,7 @@ export type BattleEvent =
   | { t: 'cure'; target: Pos; status: StatusName }
   | { t: 'boost'; target: Pos; stat: BoostStat; amount: number; stage: number }
   | { t: 'weather'; weather: WeatherName | null; reason: 'start' | 'end' }
-  | { t: 'item'; pos: Pos; item: string; name: string; effect: 'heal' | 'recoil' | 'survive' | 'pinchHeal' }
+  | { t: 'item'; pos: Pos; item: string; name: string; effect: 'heal' | 'recoil' | 'survive' | 'pinchHeal' | 'cure' | 'resist' | 'pop' | 'boost' | 'custap' | 'herb' }
   | { t: 'faint'; pos: Pos; uid: string }
   | { t: 'forfeit'; side: SideId }
   | { t: 'end'; winner: SideId | null; reason: 'faint' | 'forfeit' | 'draw' };

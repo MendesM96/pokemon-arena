@@ -213,15 +213,20 @@ WebSockets pass through cloudflared automatically. The client connects to `wss:/
 - Move targets: one opponent, all opponents, all adjacent (ally included), self, ally, whole field.
 - Weathers (5 turns): Heatwave (Fire 1.5x, Water 0.5x, no freezing), Downpour (Water 1.5x, Fire 0.5x),
   Duststorm (1/16 chip to non Rock/Ground/Steel, Rock Sp. Def 1.5x), Frostfall (1/16 chip to non-Ice, Ice Def 1.5x).
-- Held items (all real): Leftovers (heal 1/16 per turn), Choice Band / Choice Specs / Choice Scarf
-  (Attack / Sp. Atk / Speed 1.5x, locked into one move until it switches out), Life Orb (1.3x damage,
-  1/10 HP recoil per hit), Focus Sash (survive a KO hit from full HP at 1 HP, once), Sitrus Berry
-  (heal 1/4 once below half HP), Assault Vest (Sp. Def 1.5x, no status moves), and the eighteen
-  1.2x type boosters (Silk Scarf, Charcoal, Mystic Water, Magnet, Miracle Seed, Never-Melt Ice,
-  Black Belt, Poison Barb, Soft Sand, Sharp Beak, Twisted Spoon, Silver Powder, Hard Stone,
-  Spell Tag, Dragon Fang, Black Glasses, Metal Coat, Pixie Plate). Real items whose mechanics the
-  engine does not implement (Rocky Helmet, Lum Berry, Focus Band, Black Sludge, Expert Belt, Wide
-  Lens, Leppa/Oran berries, King's Rock, Shell Bell, ...) are not in the game.
+- Held items (all real, **113**): constant/recurring (Leftovers, Black Sludge, Shell Bell, Big Root,
+  Sticky Barb), choice items (Band / Specs / Scarf), amplifiers (Life Orb, Expert Belt, Muscle Band,
+  Wise Glasses), crit & accuracy (Scope Lens, Razor Claw, Wide Lens, Bright Powder, Lax Incense),
+  survival (Focus Sash once from full HP; Focus Band 10% any HP, repeatable; Air Balloon pops when
+  hit; Safety Goggles), triggered boosts (Weakness Policy, Absorb Bulb, Cell Battery, Luminous Moss,
+  Power Herb for instant charges), attacker punishment (Rocky Helmet, Jaboca/Rowap Berry), status
+  cure berries (Cheri/Chesto/Pecha/Rawst/Aspear/Lum — cure the moment the status lands, single use),
+  HP berries (Oran 10 HP, Berry Juice 20 HP, Sitrus ¼ at half; Figy/Wiki/Mago/Aguav/Iapapa ½ at
+  one-third), Leppa Berry (PP), pinch-boost berries (Liechi/Ganlon/Salac/Petaya/Apicot below ¼),
+  Custap Berry (priority below ¼), hit-response berries (16 resist berries, Kee/Maranga, Enigma,
+  Jaboca/Rowap), orbs (Flame/Toxic — end-of-turn self status), stat protection (White Herb once,
+  Clear Amulet, Covert Cloak), and the type boosters (18 classics + 16 plates + 4 incenses, 1.2x).
+  Real items that need unimplemented mechanics are excluded (Eviolite, species-specific items like
+  Light Ball/Soul Dew, flinch items like King's Rock, utility items).
 - A player loses when all 6 creatures faint, or on forfeit. The battle engine uses a seeded RNG.
 
 ## Battle rules switches (legendary / mythical)

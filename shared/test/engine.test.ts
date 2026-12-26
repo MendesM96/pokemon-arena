@@ -309,6 +309,115 @@ describe('semi-invulnerability during charge moves', () => {
   });
 });
 
+describe('triggered items', () => {
+  it('cure berries trigger the moment the status lands', () => {
+    const s = start('singles', team([{ species: 'blazer', moves: ['toxin', 'tackle', 'guard', 'rest'] }]), team([{ species: 'sloth', moves: ['tackle', 'guard', 'rest', 'jab'], item: 'cureany' }]));
+    const r = turn(s, [M(0)], [M(0)]);
+    expect(of(r.events, 'status').map((e) => e.status)).toContain('poison');
+    expect(of(r.events, 'cure')).toHaveLength(1);
+    expect(of(r.events, 'item')[0].effect).toBe('cure');
+    expect(active(r.state, 1).status).toBeNull();
+    expect(active(r.state, 1).item).toBeNull();
+  });
+  it('resist berries halve one super-effective hit and are consumed', () => {
+    const ms = ['ember', 'tackle', 'guard', 'rest'];
+    const s = start('singles', team([{ species: 'blazer', moves: ms }]), team([{ species: 'sprout', moves: ['tackle', 'guard', 'rest', 'jab'], item: 'resistb' }]));
+    const r = turn(s, [M(0)], [M(0)]);
+    const halved = of(r.events, 'damage').find((e) => e.source === 'move')!.amount;
+    const s2 = start('singles', team([{ species: 'blazer', moves: ms }]), team([{ species: 'sprout', moves: ['tackle', 'guard', 'rest', 'jab'] }]));
+    const full = of(turn(s2, [M(0)], [M(0)]).events, 'damage').find((e) => e.source === 'move')!.amount;
+    expect(halved).toBe(Math.floor(full / 2));
+    expect(active(r.state, 1).item).toBeNull();
+  });
+  it('air balloon blocks Ground moves and pops on hits', () => {
+    const ms = ['quake', 'squirt', 'guard', 'rest'];
+    const s = start('singles', team([{ species: 'boulder', moves: ms }]), team([{ species: 'sloth', moves: ['tackle', 'guard', 'rest', 'jab'], item: 'balloon' }]));
+    const r = turn(s, [M(0)], [M(0)]);
+    expect(of(r.events, 'immune')).toHaveLength(1);
+    expect(of(r.events, 'item')[0].effect).toBe('pop');
+    expect(active(r.state, 1).hp).toBe(active(s, 1).maxHp);
+    // after popping, Ground moves connect
+    const r2 = turn(r.state, [M(0)], [M(0)]);
+    expect(of(r2.events, 'damage').some((e) => e.source === 'move')).toBe(true);
+  });
+  it('rocky helmet style items hurt physical attackers only', () => {
+    const ms = ['tackle', 'squirt', 'guard', 'rest'];
+    const s = start('singles', team([{ species: 'blazer', moves: ms }]), team([{ species: 'sloth', moves: ['tackle', 'guard', 'rest', 'jab'], item: 'helmet' }]));
+    const r = turn(s, [M(0)], [M(0)]);
+    const back = of(r.events, 'damage').find((e) => e.source === 'item')!;
+    expect(back.amount).toBe(Math.floor(active(s, 0).maxHp / 6));
+    expect(back.target.side).toBe(0);
+    expect(active(r.state, 1).item).not.toBeNull(); // persistent
+    const r2 = turn(r.state, [M(1)], [M(0)]); // special hit: no punishment
+    expect(of(r2.events, 'damage').filter((e) => e.source === 'item')).toHaveLength(0);
+  });
+  it('power herb executes a charge move immediately (once)', () => {
+    const ms = ['beam', 'tackle', 'guard', 'rest'];
+    const s = start('singles', team([{ species: 'blazer', moves: ms, item: 'pherb' }]), team(['sloth']));
+    const r = turn(s, [M(0)], [M(2)]);
+    expect(of(r.events, 'charge')).toHaveLength(0);
+    expect(of(r.events, 'damage').find((e) => e.source === 'move')).toBeTruthy();
+    expect(active(r.state, 0).item).toBeNull();
+    expect(active(r.state, 0).charging).toBeNull();
+  });
+  it('flame orb burns at the end of the turn and chips from the next one', () => {
+    const s = start('singles', team([{ species: 'sloth', moves: ['guard', 'tackle', 'rest', 'jab'], item: 'fexp' }]), team(['sloth']));
+    const r1 = turn(s, [M(0)], [M(0)]);
+    expect(active(r1.state, 0).status).toBe('burn');
+    expect(active(r1.state, 0).item).not.toBeNull();
+    const hpAfterBurn = active(r1.state, 0).hp;
+    const r2 = turn(r1.state, [M(1)], [M(1)]);
+    expect(active(r2.state, 0).hp).toBe(hpAfterBurn - Math.floor(active(r2.state, 0).maxHp / 16));
+  });
+  it('white herb blocks the first stat drop (even self-inflicted)', () => {
+    const s = start('singles', team([{ species: 'blazer', moves: ['snarl', 'tackle', 'guard', 'rest'] }]), team([{ species: 'sloth', moves: ['tackle', 'guard', 'rest', 'jab'], item: 'wherb' }]));
+    const r = turn(s, [M(0)], [M(0)]);
+    expect(of(r.events, 'boost')).toHaveLength(0);
+    expect(active(r.state, 1).item).toBeNull();
+    expect(active(r.state, 1).boosts.atk).toBe(0);
+  });
+  it('leppa berry restores an empty move instead of Struggling', () => {
+    const s = start('singles', team([{ species: 'blazer', moves: ['guard', 'tackle', 'rest', 'jab'] }]), team([{ species: 'sloth', moves: ['tackle', 'guard', 'rest', 'jab'], item: 'leppa' }]));
+    const me = active(s, 1);
+    for (const m of me.moves) m.pp = 0;
+    const r = turn(s, [M(0)], [M(0)]);
+    expect(of(r.events, 'move').some((e) => e.move === 'struggle')).toBe(false);
+    expect(of(r.events, 'move').some((e) => e.pos.side === 1 && e.move === 'tackle')).toBe(true);
+    expect(active(r.state, 1).moves[0]!.pp).toBe(9); // restored to 10, then spent on the move it just used
+    expect(active(r.state, 1).item).toBeNull();
+  });
+  it('covert cloak blocks chance-based secondary effects', () => {
+    const s = start('singles', team([{ species: 'blazer', moves: ['ember', 'tackle', 'guard', 'rest'] }]), team([{ species: 'sprout', moves: ['tackle', 'guard', 'rest', 'jab'], item: 'cloak' }]));
+    const r = turn(s, [M(0)], [M(1)], { ...fixed, forceSecondary: true });
+    expect(of(r.events, 'status')).toHaveLength(0);
+    expect(active(r.state, 1).item).not.toBeNull();
+  });
+  it('expert belt amplifies super-effective hits', () => {
+    const ms = ['ember', 'tackle', 'guard', 'rest'];
+    const s = start('singles', team([{ species: 'blazer', moves: ms, item: 'belt' }]), team(['sprout']));
+    const withBelt = of(turn(s, [M(0)], [M(2)]).events, 'damage').find((e) => e.source === 'move')!.amount;
+    const s2 = start('singles', team([{ species: 'blazer', moves: ms }]), team(['sprout']));
+    const without = of(turn(s2, [M(0)], [M(2)]).events, 'damage').find((e) => e.source === 'move')!.amount;
+    expect(withBelt).toBe(Math.floor(without * 1.2));
+  });
+  it('weakness policy boosts after a super-effective hit (once)', () => {
+    const s = start('singles', team([{ species: 'blazer', moves: ['ember', 'tackle', 'guard', 'rest'] }]), team([{ species: 'sprout', moves: ['tackle', 'guard', 'rest', 'jab'], item: 'wpol' }]));
+    const r = turn(s, [M(0)], [M(0)]);
+    expect(of(r.events, 'item')[0].effect).toBe('boost');
+    expect(active(r.state, 1).boosts.atk).toBe(2);
+    expect(active(r.state, 1).boosts.spa).toBe(2);
+    expect(active(r.state, 1).item).toBeNull();
+  });
+  it('focus band survives at any HP when its chance triggers, and stays held', () => {
+    const s = start('singles', team([{ species: 'boulder', moves: ['nuke', 'tackle', 'guard', 'rest'] }]), team([{ species: 'sloth', moves: ['tackle', 'guard', 'rest', 'jab'], item: 'band10' }]));
+    active(s, 1).hp = 50; // not full HP: the Sash would not work, the Band can
+    const r = turn(s, [M(0)], [M(0)], { ...fixed, forceSurvive: true });
+    expect(active(r.state, 1).hp).toBe(1);
+    expect(of(r.events, 'item')[0].effect).toBe('survive');
+    expect(active(r.state, 1).item).not.toBeNull();
+  });
+});
+
 describe('held items', () => {
   const ms = ['tackle', 'nuke', 'guard', 'rest'];
   it('residual heal restores 1/16 per turn', () => {
