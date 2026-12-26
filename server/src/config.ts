@@ -16,12 +16,15 @@ function authSecret(): string {
   return crypto.randomBytes(32).toString('hex');
 }
 
+const flag = (v: string | undefined) => /^(1|true|yes|on)$/i.test((v ?? '').trim());
+
 export const config = {
   root: ROOT,
   isProd,
   host: env.HOST ?? '127.0.0.1',
   port: Number(env.PORT ?? 2567),
   authSecret: authSecret(),
+  rules: { blockLegendary: flag(env.BLOCK_LEGENDARY), blockMythical: flag(env.BLOCK_MYTHICAL) },
   store: (env.STORE ?? 'memory') as 'memory' | 'clickhouse',
   clientDist: env.CLIENT_DIST ?? path.join(ROOT, 'client', 'dist'),
   clickhouse: {

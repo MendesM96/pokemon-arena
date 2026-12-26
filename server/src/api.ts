@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { DEX, validateTeam, type SavedTeam } from '@arena/shared';
+import { DEX, NO_RULES, validateTeam, type PublicConfig, type SavedTeam, type TeamRules } from '@arena/shared';
 import { RateLimiter, signToken, verifyToken } from './auth';
 import type { Store, TeamRecord } from './store/types';
 import type { UserService } from './users';
@@ -11,6 +11,8 @@ export interface ApiDeps {
   store: Store;
   users: UserService;
   secret: string;
+  /** Which restricted creature classes are blocked. */
+  rules?: TeamRules;
   /** Usernames currently connected (for /api/online). */
   online?: () => string[];
   /** Register/login attempts per minute per client (default 10). */
@@ -27,6 +29,7 @@ const isId = (s: unknown): s is string => typeof s === 'string' && /^[0-9a-f-]{3
 
 export function createApi(deps: ApiDeps) {
   const { store, users, secret } = deps;
+  const rules = deps.rules ?? NO_RULES;
   const router = express.Router();
   const authLimiter = new RateLimiter(deps.authLimit ?? 10, 60_000);
 
@@ -49,6 +52,10 @@ export function createApi(deps: ApiDeps) {
 
   router.get('/health', (_req, res) => {
     res.json({ ok: true });
+  });
+
+  router.get('/config', (_req, res) => {
+    res.json({ rules } satisfies PublicConfig);
   });
 
   router.post('/register', wrap(async (req, res) => {
@@ -78,7 +85,7 @@ export function createApi(deps: ApiDeps) {
   }));
 
   router.post('/teams', requireAuth, wrap(async (req, res) => {
-    const v = validateTeam(DEX, req.body);
+    const v = validateTeam(DEX, req.body, rules);
     if (!v.ok) return res.status(400).json({ error: 'Invalid team', details: v.errors });
     const existing = await store.listTeams(req.userId!);
     if (existing.length >= MAX_TEAMS) return res.status(400).json({ error: `You can save up to ${MAX_TEAMS} teams` });
@@ -93,7 +100,7 @@ export function createApi(deps: ApiDeps) {
     if (!isId(id)) return res.status(404).json({ error: 'Team not found' });
     const old = await store.getTeam(req.userId!, id);
     if (!old) return res.status(404).json({ error: 'Team not found' });
-    const v = validateTeam(DEX, req.body);
+    const v = validateTeam(DEX, req.body, rules);
     if (!v.ok) return res.status(400).json({ error: 'Invalid team', details: v.errors });
     const rec: TeamRecord = { ...old, name: v.team.name, members: v.team.members, updatedAt: Math.max(Date.now(), old.updatedAt + 1) };
     await store.putTeam(rec);

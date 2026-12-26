@@ -1,3 +1,4 @@
+import { blockedClass, type TeamRules } from './data/rarity';
 import type { Dex, TeamMemberSet, TeamSet } from './types';
 
 export const TEAM_SIZE = 6;
@@ -11,7 +12,7 @@ export type TeamValidation = { ok: true; team: TeamSet } | { ok: false; errors: 
  * Rules: 6 members, existing species, no repeated species, exactly 4 distinct learnable moves,
  * an existing held item, no repeated item, and a name of 1..30 characters.
  */
-export function validateTeam(dex: Dex, input: unknown): TeamValidation {
+export function validateTeam(dex: Dex, input: unknown, rules?: TeamRules): TeamValidation {
   const errors: string[] = [];
   if (!input || typeof input !== 'object') return { ok: false, errors: ['Team must be an object'] };
   const raw = input as { name?: unknown; members?: unknown };
@@ -36,6 +37,8 @@ export function validateTeam(dex: Dex, input: unknown): TeamValidation {
       errors.push(`${label}: unknown creature`);
       return;
     }
+    const blocked = blockedClass(species.id, rules);
+    if (blocked) errors.push(`${label}: ${species.name} is a ${blocked} creature and is not allowed here`);
     if (seenSpecies.has(species.id)) errors.push(`${label}: ${species.name} is already on the team`);
     seenSpecies.add(species.id);
 

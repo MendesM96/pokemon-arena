@@ -1,4 +1,4 @@
-import type { Format, OnlineUser, SavedTeam, ServerMessage } from '@arena/shared';
+import { NO_RULES, type Format, type OnlineUser, type SavedTeam, type ServerMessage, type TeamRules } from '@arena/shared';
 import { api, ApiError, session } from '../net/api';
 import { Socket } from '../net/socket';
 import { isMuted, setMuted, sfx } from '../sound';
@@ -16,6 +16,7 @@ export class App {
   socket: Socket | null = null;
   username: string | null = null;
   teams: SavedTeam[] = [];
+  rules: TeamRules = NO_RULES;
   online: OnlineUser[] = [];
   queued: Format | null = null;
   outgoing: { to: string; format: Format } | null = null;
@@ -58,6 +59,11 @@ export class App {
     }
     document.getElementById('user')!.textContent = this.username ?? '';
     document.getElementById('logout')!.hidden = false;
+    try {
+      this.rules = (await api.config()).rules;
+    } catch {
+      this.rules = NO_RULES; // the server still enforces the real rules
+    }
     await this.loadTeams();
     this.connect();
     if (this.screen === 'login') this.show('lobby');

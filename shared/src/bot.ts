@@ -9,6 +9,7 @@ import type {
 } from './types';
 import { TEAM_SIZE, validateTeam } from './validate';
 import { randomTeam } from './teams';
+import { blockedClass, type TeamRules } from './data/rarity';
 
 export type BotLevel = 'normal' | 'hard';
 
@@ -31,9 +32,10 @@ function attackValue(dex: Dex, speciesId: string, moveId: string): number {
 }
 
 /** A sensible team. Hard: strong, varied creatures. Normal: a truly random roster. Both get good attacks, utility moves and fitting items. */
-export function buildBotTeam(dex: Dex, seed: number, name = 'Bot Team', level: BotLevel = 'hard'): TeamSet {
+export function buildBotTeam(dex: Dex, seed: number, name = 'Bot Team', level: BotLevel = 'hard', rules?: TeamRules): TeamSet {
   const rng = new Rng({ rng: seed | 0 });
   const pool = Object.values(dex.species)
+    .filter((s) => !blockedClass(s.id, rules))
     .filter((s) => s.learnset.filter((m) => dex.moves[m]?.category !== 'status').length >= 3)
     .map((s) => ({ s, score: level === 'hard' ? bst(s) * (0.8 + rng.next() * 0.4) : rng.next() }))
     .sort((a, b) => b.score - a.score);
@@ -102,8 +104,8 @@ export function buildBotTeam(dex: Dex, seed: number, name = 'Bot Team', level: B
     give(m, any);
   }
   const team = { name, members };
-  const v = validateTeam(dex, team);
-  return v.ok ? v.team : randomTeam(dex, seed, name);
+  const v = validateTeam(dex, team, rules);
+  return v.ok ? v.team : randomTeam(dex, seed, name, rules);
 }
 
 // ---------------------------------------------------------------- battle AI

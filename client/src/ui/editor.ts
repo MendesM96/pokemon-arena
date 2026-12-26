@@ -1,4 +1,4 @@
-import { calcStats, DEX, MOVES_PER_CREATURE, TEAM_SIZE, TYPES, validateTeam, type MoveTarget, type SavedTeam, type TeamMemberSet, type TypeName } from '@arena/shared';
+import { blockedClass, calcStats, DEX, MOVES_PER_CREATURE, TEAM_SIZE, TYPES, validateTeam, type MoveTarget, type SavedTeam, type TeamMemberSet, type TypeName } from '@arena/shared';
 import { api, ApiError } from '../net/api';
 import { spriteImg, typeBadge } from '../sprites';
 import type { App } from './app';
@@ -43,7 +43,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
   };
 
   const paintIssues = () => {
-    const v = validateTeam(DEX, { name: draft.name, members: draft.members });
+    const v = validateTeam(DEX, { name: draft.name, members: draft.members }, app.rules);
     mount(issuesEl, v.ok
       ? h('p', { class: 'ok' }, 'Team is ready to battle.')
       : h('ul', { class: 'err', style: 'margin:4px 0;padding-left:18px' }, v.errors.slice(0, 6).map((e) => h('li', null, e))));
@@ -57,8 +57,8 @@ export function renderEditor(app: App, existing?: SavedTeam) {
       const q = search.toLowerCase();
       const list = Object.values(DEX.species).filter((s) => (!q || s.name.toLowerCase().includes(q)) && (!typeFilter || s.types.includes(typeFilter)));
       mount(grid, list.length ? list.map((s) => h('button', {
-        class: `pick${m.species === s.id ? ' on' : ''}`, id: `pick-${s.id}`, disabled: used.has(s.id),
-        title: used.has(s.id) ? 'Already on your team' : s.description,
+        class: `pick${m.species === s.id ? ' on' : ''}`, id: `pick-${s.id}`, disabled: used.has(s.id) || !!blockedClass(s.id, app.rules),
+        title: blockedClass(s.id, app.rules) ? `Blocked: ${blockedClass(s.id, app.rules)} creature` : used.has(s.id) ? 'Already on your team' : s.description,
         onclick: () => {
           m.species = s.id;
           m.moves = m.moves.filter((x) => s.learnset.includes(x));

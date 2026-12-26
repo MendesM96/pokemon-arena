@@ -1,4 +1,4 @@
-import type { Format } from '@arena/shared';
+import { DEX, validateTeam, type Format } from '@arena/shared';
 import { api } from '../net/api';
 import { spriteImg } from '../sprites';
 import type { App } from './app';
@@ -16,7 +16,7 @@ export function renderLobby(app: App) {
         h('button', { class: 'small', onclick: () => app.show('editor') }, 'Build a team'));
     }
     const sel = h('select', { id: 'team-select', onchange: () => app.setTeam(sel.value) },
-      app.teams.map((t) => h('option', { value: t.id, selected: t.id === app.selectedTeam }, t.name)));
+      app.teams.map((t) => h('option', { value: t.id, selected: t.id === app.selectedTeam }, validateTeam(DEX, t, app.rules).ok ? t.name : `${t.name} (not allowed)`)));
     if (!app.selectedTeam) app.setTeam(app.teams[0].id);
     const chosen = app.teams.find((t) => t.id === app.selectedTeam);
     return h('div', null,

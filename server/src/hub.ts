@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type { WebSocket } from 'ws';
 import {
-  Bot, buildBotTeam, DEX, randomSeed, validateTeam, type BotLevel, type ClientMessage, type Format, type OnlineUser, type ServerMessage, type TeamSet,
+  Bot, buildBotTeam, DEX, randomSeed, validateTeam, type BotLevel, type ClientMessage, type Format, type OnlineUser, type ServerMessage, type TeamRules, type TeamSet,
 } from '@arena/shared';
 import { verifyToken } from './auth';
 import { Matchmaker } from './matchmaking';
@@ -18,6 +18,7 @@ interface Conn {
 export interface HubOptions {
   store: Store;
   secret: string;
+  rules?: TeamRules;
   /** Overrides for tests (timers). */
   session?: Partial<Pick<SessionOptions, 'turnMs' | 'reconnectMs' | 'resumeMinMs'>>;
   authTimeoutMs?: number;
@@ -293,7 +294,7 @@ export class Hub {
     if (typeof teamId !== 'string' || teamId.length > 64) return 'Pick a team first';
     const rec = await this.opts.store.getTeam(userId, teamId);
     if (!rec) return 'Team not found';
-    const v = validateTeam(DEX, { name: rec.name, members: rec.members });
+    const v = validateTeam(DEX, { name: rec.name, members: rec.members }, this.opts.rules);
     if (!v.ok) return `That team is not valid: ${v.errors[0]}`;
     return v.team;
   }
@@ -344,7 +345,7 @@ export class Hub {
       this.sendUser(other, { t: 'challengeClosed', with: this.names.get(userId) ?? '?', reason: 'busy' });
     }
     const seed = randomSeed();
-    const botTeam = buildBotTeam(DEX, seed, 'Arena Bot', level);
+    const botTeam = buildBotTeam(DEX, seed, 'Arena Bot', level, this.opts.rules);
     const bot = new Bot(DEX, seed ^ 0x9e3779b9, level);
     const humanSide = (seed & 1) as 0 | 1;
     const me = { userId, username: this.names.get(userId)!, team };

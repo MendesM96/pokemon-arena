@@ -65,6 +65,7 @@ cp .env.example .env    # then fill in AUTH_SECRET and the ClickHouse password
 | --- | --- |
 | `HOST`, `PORT` | Where the server listens (prod: `127.0.0.1`, `8045`) |
 | `AUTH_SECRET` | 32+ random characters for signing login tokens (`openssl rand -hex 32`). Required when `NODE_ENV=production`. |
+| `BLOCK_LEGENDARY`, `BLOCK_MYTHICAL` | `true` to forbid legendary (Articuno, Zapdos, Moltres) and/or mythical (Mew, Mewtwo) creatures. Default `false`. Enforced by the server when saving a team and again when queuing, challenging or playing the bot; the team builder greys them out, random teams and the bot's team skip them, and an old saved team that breaks the rules is flagged "not allowed" until edited. Restart the server after changing them. |
 | `STORE` | `clickhouse` (persistent) or `memory` (dev; data lost on restart) |
 | `CLICKHOUSE_URL`, `CLICKHOUSE_DB`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD` | ClickHouse connection (the dedicated `arena` user) |
 

@@ -1,4 +1,4 @@
-import { DEX, randomSeed, randomTeam } from '@arena/shared';
+import { DEX, randomSeed, randomTeam, validateTeam } from '@arena/shared';
 import { api } from '../net/api';
 import { spriteImg } from '../sprites';
 import { backButton, type App } from './app';
@@ -9,7 +9,7 @@ export function renderTeams(app: App) {
   const paint = () => {
     list.replaceChildren(...(app.teams.length ? app.teams.map((t) => h('li', null,
       h('div', { class: 'grow' },
-        h('div', null, h('b', null, t.name)),
+        h('div', null, h('b', null, t.name), !validateTeam(DEX, t, app.rules).ok ? h('span', { class: 'err small' }, '  not allowed under current rules, edit it') : null),
         h('div', { class: 'row' }, t.members.map((m) => spriteImg(m.species)))),
       h('button', { class: 'small', onclick: () => app.show('editor', t) }, 'Edit'),
       h('button', {
@@ -36,7 +36,7 @@ export function renderTeams(app: App) {
         class: 'ghost', id: 'btn-random-team',
         onclick: async () => {
           try {
-            const t = await api.createTeam(randomTeam(DEX, randomSeed(), `Random ${app.teams.length + 1}`));
+            const t = await api.createTeam(randomTeam(DEX, randomSeed(), `Random ${app.teams.length + 1}`, app.rules));
             app.teams.unshift(t);
             app.setTeam(t.id);
             paint();

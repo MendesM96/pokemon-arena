@@ -1,4 +1,4 @@
-import type { SavedTeam, TeamSet } from '@arena/shared';
+import type { PublicConfig, SavedTeam, TeamSet } from '@arena/shared';
 
 const TOKEN_KEY = 'arena.token';
 const USER_KEY = 'arena.user';
@@ -44,6 +44,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 export const api = {
   register: (username: string, password: string) => call<{ token: string; username: string }>('POST', '/register', { username, password }),
   login: (username: string, password: string) => call<{ token: string; username: string }>('POST', '/login', { username, password }),
+  config: () => call<PublicConfig>('GET', '/config'),
   me: () => call<{ username: string }>('GET', '/me'),
   teams: () => call<SavedTeam[]>('GET', '/teams'),
   createTeam: (t: TeamSet) => call<SavedTeam>('POST', '/teams', t),

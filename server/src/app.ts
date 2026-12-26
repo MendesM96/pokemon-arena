@@ -4,6 +4,7 @@ import path from 'node:path';
 import express from 'express';
 import { WebSocketServer } from 'ws';
 import { createApi } from './api';
+import type { TeamRules } from '@arena/shared';
 import { Hub, type HubOptions } from './hub';
 import type { Store } from './store/types';
 import { UserService } from './users';
@@ -14,12 +15,13 @@ export interface AppOptions {
   clientDist?: string;
   hub?: Partial<HubOptions>;
   authLimit?: number;
+  rules?: TeamRules;
 }
 
 /** Builds the HTTP server: /api (REST), /ws (WebSocket) and the built client. */
 export function createAppServer(opts: AppOptions) {
   const users = new UserService(opts.store);
-  const hub = new Hub({ store: opts.store, secret: opts.secret, ...opts.hub });
+  const hub = new Hub({ store: opts.store, secret: opts.secret, rules: opts.rules, ...opts.hub });
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 'loopback');
@@ -28,7 +30,7 @@ export function createAppServer(opts: AppOptions) {
     res.setHeader('Referrer-Policy', 'same-origin');
     next();
   });
-  app.use('/api', createApi({ store: opts.store, users, secret: opts.secret, authLimit: opts.authLimit }));
+  app.use('/api', createApi({ store: opts.store, users, secret: opts.secret, authLimit: opts.authLimit, rules: opts.rules }));
 
   if (opts.clientDist && fs.existsSync(path.join(opts.clientDist, 'index.html'))) {
     app.use(express.static(opts.clientDist, { index: false, maxAge: '1h' }));

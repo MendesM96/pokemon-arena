@@ -15,7 +15,8 @@ async function makeStore(): Promise<Store> {
 async function main() {
   const store = await makeStore();
   await store.init();
-  const { server, hub } = createAppServer({ store, secret: config.authSecret, clientDist: config.clientDist });
+  const { server, hub } = createAppServer({ store, secret: config.authSecret, clientDist: config.clientDist, rules: config.rules });
+  console.log(`[arena] team rules: legendary ${config.rules.blockLegendary ? 'BLOCKED' : 'allowed'}, mythical ${config.rules.blockMythical ? 'BLOCKED' : 'allowed'}`);
   server.listen(config.port, config.host, () => {
     console.log(`[arena] listening on http://${config.host}:${config.port} (store: ${config.store})`);
   });

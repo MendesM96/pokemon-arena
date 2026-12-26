@@ -64,3 +64,8 @@ export interface SavedTeam {
   members: TeamMemberSet[];
   updatedAt: number;
 }
+
+/** Server settings the client needs (GET /api/config). */
+export interface PublicConfig {
+  rules: import('./data/rarity').TeamRules;
+}

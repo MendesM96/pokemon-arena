@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { BattlePayload, ServerMessage, SideChoice } from '@arena/shared';
+import crypto from 'node:crypto';
+import { DEX, randomTeam, type BattlePayload, ServerMessage, SideChoice } from '@arena/shared';
 import { registerWithTeam, startServer, TestClient, type TestServer } from './helpers';
 
 let srv: TestServer;
@@ -167,6 +168,29 @@ describe('online play', () => {
     expect(srv.store.matches[0].players.some((x) => x.username.startsWith('Arena Bot'))).toBe(true);
     expect(srv.hub.battleOf(await userIdOf(a.token))).toBeNull();
   }, 60_000);
+
+  it('a saved team with a now-blocked creature cannot queue or play the bot', async () => {
+    const ruled = await startServer({ rules: { blockLegendary: true, blockMythical: true } });
+    try {
+      const token = (await ruled.api('POST', '/register', { username: 'oldteam', password: 'password1' })).body.token;
+      const user = (await ruled.store.getUserByName('oldteam'))!;
+      const team = randomTeam(DEX, 8, 'Old');
+      team.members[0] = { species: 'mewtwo', moves: DEX.species.mewtwo.learnset.slice(0, 4), item: team.members[0].item };
+      team.members = team.members.filter((m, i) => i === 0 || m.species !== 'mewtwo');
+      const now = Date.now();
+      await ruled.store.putTeam({ id: crypto.randomUUID(), userId: user.id, name: 'Old', members: team.members, createdAt: now, updatedAt: now });
+      const teamId = (await ruled.store.listTeams(user.id))[0].id;
+      const c = new TestClient(ruled.port);
+      await c.login(token);
+      c.send({ t: 'queue', format: 'singles', teamId });
+      expect((await c.next('error')).message).toMatch(/not valid.*not allowed/);
+      c.send({ t: 'botMatch', format: 'singles', teamId, level: 'hard' });
+      expect((await c.next('error')).message).toMatch(/not valid/);
+      c.close();
+    } finally {
+      await ruled.close();
+    }
+  });
 
   it('cannot queue with a team that is not yours', async () => {
     const a = await player('erin', 7);

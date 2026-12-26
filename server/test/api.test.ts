@@ -96,3 +96,26 @@ describe('rate limiting', () => {
     await s.close();
   });
 });
+
+describe('team rules', () => {
+  it('exposes the rules and rejects blocked creatures on save', async () => {
+    const s = await startServer({ rules: { blockLegendary: true, blockMythical: false } });
+    expect((await s.api('GET', '/config')).body).toEqual({ rules: { blockLegendary: true, blockMythical: false } });
+    const token = (await s.api('POST', '/register', { username: 'ruler', password: 'password1' })).body.token;
+    const withSpecies = (id: string) => {
+      const t = randomTeam(DEX, 4, 'T');
+      t.members = t.members.filter((m) => m.species !== id);
+      const sp = DEX.species[id];
+      t.members.unshift({ species: id, moves: sp.learnset.slice(0, 4), item: t.members[0].item });
+      t.members = t.members.slice(0, 6);
+      const items = new Set<string>();
+      t.members.forEach((m, i) => { while (items.has(m.item)) m.item = Object.keys(DEX.items)[(i + items.size + 3) % 13]; items.add(m.item); });
+      return t;
+    };
+    const bad = await s.api('POST', '/teams', withSpecies('zapdos'), token);
+    expect(bad.status).toBe(400);
+    expect(bad.body.details.join()).toMatch(/Zapdos is a legendary creature/);
+    expect((await s.api('POST', '/teams', withSpecies('mewtwo'), token)).status).toBe(201); // mythical not blocked here
+    await s.close();
+  });
+});
