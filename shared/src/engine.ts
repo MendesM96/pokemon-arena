@@ -621,6 +621,14 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
       ctx.ev.push({ t: 'protected', target: tpos });
       continue;
     }
+    // Semi-invulnerability: while a charge move with an invulnerability state is charging
+    // (Fly, Dig, Dive, ...), only moves whose chargeHit list includes that state can hit it
+    // (Gust/Twister vs air, Earthquake/Magnitude vs ground, Surf/Whirlpool vs water).
+    const invuln = !isSelf && target.charging && !move.typeless ? ctx.dex.moves[target.charging]?.chargeState : undefined;
+    if (invuln && !move.chargeHit?.includes(invuln)) {
+      ctx.ev.push({ t: 'immune', target: tpos });
+      continue;
+    }
     if (!isSelf && move.accuracy !== true && !opts.forceHit) {
       const stage = clampStage(user.boosts.accuracy - target.boosts.evasion);
       const acc = Math.floor(move.accuracy * accuracyStageMultiplier(stage));
@@ -642,7 +650,7 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
       const result = calcDamage({
         attacker: { ...user, item: ctx.item(user) },
         defender: { ...target, item: ctx.item(target) },
-        move,
+        move: move.chargeHitDouble && invuln ? { ...move, power: move.power * 2 } : move,
         crit,
         roll: dmgRoll,
         spread,

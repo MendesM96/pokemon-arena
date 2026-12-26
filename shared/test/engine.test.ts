@@ -277,6 +277,38 @@ describe('charge and recharge moves', () => {
   });
 });
 
+describe('semi-invulnerability during charge moves', () => {
+  const it2 = it.each([
+    ['skydive', 'gusty', 'air'],
+    ['tunnel', 'groundshaker', 'ground'],
+    ['submerge', 'tidal', 'water'],
+  ] as const);
+  it.each([
+    ['air', 'skydive', 'gusty'],
+    ['ground', 'tunnel', 'groundshaker'],
+    ['water', 'submerge', 'tidal'],
+  ] as const)('%s charge is untargetable, and %s can hit it with doubled power', (_state, chargeMove, hitMove) => {
+    const ms = [chargeMove, 'tackle', 'guard', 'rest'];
+    const hit = [hitMove, 'tackle', 'guard', 'rest'];
+    // on the charge turn, the charging creature cannot be hit by a normal move
+    const s = start('singles', team([{ species: 'blazer', moves: ms }]), team([{ species: 'sloth', moves: hit }]));
+    const r1 = turn(s, [M(0)], [M(1)]);
+    expect(of(r1.events, 'charge')).toHaveLength(1);
+    expect(of(r1.events, 'immune').length).toBeGreaterThanOrEqual(1);
+    expect(of(r1.events, 'damage')).toHaveLength(0);
+    // ... but the matching hit move connects for double damage
+    const s2 = start('singles', team([{ species: 'blazer', moves: ms }]), team([{ species: 'sloth', moves: hit }]));
+    const r2 = turn(s2, [M(0)], [M(0)]);
+    const hitDamage = of(r2.events, 'damage').find((e) => e.source === 'move')!.amount;
+    // same hit against a non-charging target: roughly half the damage (exact ratio shifts with flooring)
+    const s3 = start('singles', team([{ species: 'blazer', moves: ['tackle', 'guard', 'rest', 'beam'] }]), team([{ species: 'sloth', moves: hit }]));
+    const r3 = turn(s3, [M(0)], [M(0)]);
+    const plainDamage = of(r3.events, 'damage').find((e) => e.source === 'move' && e.target.side === 0)!.amount;
+    expect(hitDamage).toBeGreaterThan(plainDamage * 1.8);
+    expect(hitDamage).toBeLessThan(plainDamage * 2.1);
+  });
+});
+
 describe('held items', () => {
   const ms = ['tackle', 'nuke', 'guard', 'rest'];
   it('residual heal restores 1/16 per turn', () => {

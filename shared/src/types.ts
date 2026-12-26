@@ -74,6 +74,12 @@ export interface MoveData {
   charge?: boolean;
   /** Charge is skipped in sunny weather (Solar Beam). */
   sunSkip?: boolean;
+  /** While charging, the user is semi-invulnerable: air (Fly/Sky Attack/Bounce), ground (Dig) or water (Dive). */
+  chargeState?: 'air' | 'ground' | 'water';
+  /** Charge states this move can hit even while the target is semi-invulnerable. */
+  chargeHit?: ('air' | 'ground' | 'water')[];
+  /** Power doubles when hitting a semi-invulnerable target (Gust/Twister vs air, Earthquake vs ground, Surf vs water). */
+  chargeHitDouble?: boolean;
   /** After use, the user must skip the next turn to recharge (Hyper Beam). */
   recharge?: boolean;
   /** Special move that damages using the target's Defense (Psyshock). */

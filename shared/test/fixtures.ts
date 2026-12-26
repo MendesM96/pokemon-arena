@@ -54,6 +54,12 @@ export const moves: Record<string, MoveData> = Object.fromEntries(
     mv({ id: 'ram', type: 'Normal', category: 'physical', power: 100, target: 'opponent', recoil: 1 / 3 }),
     mv({ id: 'beam', type: 'Grass', category: 'special', power: 120, target: 'opponent', charge: true, sunSkip: true }),
     mv({ id: 'gigablast', type: 'Normal', category: 'special', power: 150, target: 'opponent', recharge: true }),
+    mv({ id: 'skydive', type: 'Flying', category: 'physical', power: 90, target: 'opponent', charge: true, chargeState: 'air' }),
+    mv({ id: 'tunnel', type: 'Ground', category: 'physical', power: 80, target: 'opponent', charge: true, chargeState: 'ground' }),
+    mv({ id: 'submerge', type: 'Water', category: 'physical', power: 80, target: 'opponent', charge: true, chargeState: 'water' }),
+    mv({ id: 'gusty', type: 'Normal', category: 'special', power: 40, target: 'opponent', chargeHit: ['air'], chargeHitDouble: true }),
+    mv({ id: 'groundshaker', type: 'Ground', category: 'physical', power: 30, target: 'opponent', chargeHit: ['ground'], chargeHitDouble: true }),
+    mv({ id: 'tidal', type: 'Water', category: 'special', power: 30, target: 'opponent', chargeHit: ['water'], chargeHitDouble: true }),
   ].map((m) => [m.id, m]),
 );
 
