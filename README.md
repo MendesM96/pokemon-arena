@@ -1,12 +1,23 @@
 # Creature Arena
 
-A private browser game for two players: build a team of 6 original creatures and duel online in
+A private browser game for two players: build a team of 6 creatures and duel online in
 **Singles** (1 vs 1 active) or **Doubles** (2 vs 2 active). Works with a mouse on a computer and with
 touch on phones.
 
-All creatures, names, art, sounds, moves and items are original.
+The roster is the **real first-generation 151 Kanto Pokémon** with **real moves** (Tackle,
+Flamethrower, Thunderbolt, Body Slam, Earthquake, …). Species stats, types and learnsets come from the
+public [PokeAPI](https://pokeapi.co) dataset (https://github.com/PokeAPI/pokeapi, `data/v2/csv` —
+`pokemon.csv`, `pokemon_species_names.csv`, `pokemon_types.csv`, `pokemon_stats.csv`, `moves.csv`,
+`pokemon_moves.csv`, `move_flavor_text.csv`). Sprites, sounds and the 13 held items remain original
+placeholders/art from this repo. The battle engine is unchanged; where a real move has a mechanic the
+engine does not implement (multi-hit, charging, one-hit KO, fixed damage, trapping, explosion, Rest,
+screens, flinch, confusion, badly-poisoned escalation), the closest existing effect is used and the
+move description says so. See the header of `shared/src/data/moves.ts` and `tools/make-kanto-data.ts`.
 
-- 30 creatures, 109 moves, 13 held items, the standard 18-type chart, 4 weathers
+- 151 Kanto Pokémon, 163 real moves, 13 held items, the standard 18-type chart, 4 weathers
+  (the engine's Heatwave / Downpour / Duststorm / Frostfall are started by Sunny Day / Rain Dance /
+  Sandstorm / Hail; no Gen-1 Pokémon is Dark-typed, and no Gen-1 move protects — Protect and Detect
+  were added)
 - Accounts (username + bcrypt-hashed password), saved teams (create, name, edit, delete, random)
 - Random match queue (Singles / Doubles) and direct challenges to online players
 - Server-authoritative battles: clients only send choices; the server never sends a player the
@@ -18,7 +29,7 @@ All creatures, names, art, sounds, moves and items are original.
 
 | Folder | What |
 | --- | --- |
-| `shared/` | Pure TypeScript: types, game data (`src/data`), battle engine, team validation, per-player views, protocol. No Phaser, no Node APIs. |
+| `shared/` | Pure TypeScript: types, game data (`src/data` — generated from PokeAPI by `tools/make-kanto-data.ts`), battle engine, team validation, per-player views, protocol. No Phaser, no Node APIs. |
 | `server/` | Node.js + TypeScript: Express REST API (`/api`), WebSocket hub (`/ws`), matchmaking, battle sessions, stores (memory / ClickHouse). |
 | `client/` | Phaser 4 + TypeScript + Vite (from the official `template-vite-ts`, Minimal). Phaser renders the battlefield; menus are plain HTML for easy text input and touch. |
 | `tools/` | `make-sprites.ts` generates placeholder sprites and `ART.md`. |
@@ -73,6 +84,10 @@ sed "s/{{ARENA_PASSWORD}}/$PASS/" deploy/clickhouse-init.sql | docker exec -i cl
 - ClickHouse has no unique constraints: the server keeps usernames unique (case-insensitive) by serializing
   sign-ups and checking the name before inserting.
 
+**Stale rows:** teams (and any match logs) saved before the roster swap still reference the retired original
+creature ids. They stay in ClickHouse untouched (no destructive SQL was run, the schema is unchanged); such
+teams are simply no longer valid for new battles and are best deleted by their owner in the UI.
+
 ## Development
 
 ```bash
@@ -81,6 +96,13 @@ npm run dev:client        # http://127.0.0.1:5174  <- open this
 ```
 
 Use `STORE=memory npm run dev:server` to develop without touching ClickHouse.
+
+## Regenerating the Kanto data
+
+`shared/src/data/creatures.ts` and `shared/src/data/moves.ts` are generated. To rebuild them (e.g. after a
+PokeAPI update): download the CSV files listed at the top into `$KANTO_CSV_DIR` (default `/tmp/opencode/kanto`)
+and run `npm run kanto-data` (defined as `tsx tools/make-kanto-data.ts`). The script validates the result:
+151 species, every move learnable, learnsets of at least 10 moves, weather/protect/priority/spread coverage.
 
 ## Tests
 
