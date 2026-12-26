@@ -1,0 +1,507 @@
+// Generates shared/src/data/creatures.ts and shared/src/data/moves.ts from the
+// public PokeAPI CSV dump (https://github.com/PokeAPI/pokeapi, data/v2/csv).
+//
+// Data source: PokeAPI (master) — pokemon.csv, pokemon_species_names.csv, pokemon_types.csv,
+// types.csv, pokemon_stats.csv, moves.csv, pokemon_moves.csv, move_flavor_text.csv.
+//
+// Rules:
+// - The 151 species are pokemon ids 1..151 with their modern canonical types and base stats
+//   (type chart and stats as they are in the current games; Gen-1-era stat values are not used).
+// - The move list is every move that appears in the Red/Blue (version group 1) learnsets of those
+//   151 species, plus a small set of additions (weather moves, Protect/Detect, Fairy moves and
+//   priority moves) so the engine's existing mechanics stay fully usable.
+// - Movepools are the authentic Red/Blue learnsets, widened with any move from the final move list
+//   that the species learned in a later game. Species whose pool is still below 10 moves are padded
+//   with hand-picked moves (see PAD) — noted in a comment in the generated file.
+// - Move power/accuracy/PP/category/target are the dataset's canonical (current-generation) values.
+//   Engine effects (status, boosts, drain, recoil, ...) are curated per move; where the real move has
+//   a mechanic the engine does not implement, the closest existing effect is used and the move
+//   description says so.
+//
+// Usage: npm run kanto-data   (expects the CSV files in $KANTO_CSV_DIR, default /tmp/opencode/kanto)
+import fs from 'node:fs';
+import path from 'node:path';
+import type { MoveData, Species, StatusName, TypeName, WeatherName } from '../shared/src/types';
+
+const CSV_DIR = process.env.KANTO_CSV_DIR ?? '/tmp/opencode/kanto';
+const OUT = path.resolve(import.meta.dirname, '../shared/src/data');
+
+// ---------------------------------------------------------------- CSV
+function parseCSV(text: string): string[][] {
+  const rows: string[][] = [];
+  let f = '', row: string[] = [], q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; }
+      else f += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n') { row.push(f); rows.push(row); row = []; f = ''; }
+    else if (c !== '\r') f += c;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+const table = (name: string) => {
+  const rows = parseCSV(fs.readFileSync(path.join(CSV_DIR, name), 'utf8'));
+  const head = rows[0]!;
+  return rows.slice(1).map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])));
+};
+
+// ---------------------------------------------------------------- curated engine effects
+// Moves whose real mechanic the engine cannot express, or that need explicit effects the
+// dataset does not encode. Keys are move identifiers.
+const DENY = new Set([
+  // mechanics the engine cannot express at all (stat-reset, copying, forced switching, ...):
+  'bide', 'counter', 'conversion', 'disable', 'focus-energy', 'haze', 'leech-seed', 'metronome',
+  'mimic', 'mirror-move', 'mist', 'rage', 'roar', 'teleport', 'whirlwind', 'substitute',
+  // the engine has its own Struggle (typeless, 1/4 max HP recoil):
+  'struggle',
+]);
+
+type Eff = Partial<MoveData> & { note?: string };
+
+/** Curated engine effects / approximations per move identifier. */
+const EFFECTS: Record<string, Eff> = {
+  // ---- multi-hit moves: approximated as one hit with the combined power of two average hits
+  'double-slap': { power: 45, note: 'Hits 2–5 times in the real games; used as a single hit here.' },
+  'comet-punch': { power: 54, note: 'Hits 2–5 times in the real games; used as a single hit here.' },
+  'fury-attack': { power: 45, note: 'Hits 2–5 times in the real games; used as a single hit here.' },
+  'pin-missile': { power: 75, note: 'Hits 2–5 times in the real games; used as a single hit here.' },
+  'barrage': { power: 45, note: 'Hits 2–5 times in the real games; used as a single hit here.' },
+  'fury-swipes': { power: 54, note: 'Hits 2–5 times in the real games; used as a single hit here.' },
+  'spike-cannon': { power: 60, note: 'Hits 2–5 times in the real games; used as a single hit here.' },
+  'double-kick': { power: 60, note: 'Hits twice in the real games; used as a single hit here.' },
+  'bonemerang': { power: 100, note: 'Hits twice in the real games; used as a single hit here.' },
+  'twineedle': { power: 50, note: 'Hits twice in the real games; used as a single hit here.' },
+
+  // ---- fixed-damage moves: approximated as normal hits
+  'dragon-rage': { power: 40, note: 'Always deals 40 HP in the real games; approximated as a normal hit.' },
+  'sonic-boom': { power: 20, note: 'Always deals 20 HP in the real games; approximated as a normal hit.' },
+  'night-shade': { power: 50, note: 'Deals damage equal to the user\'s level in the real games; approximated as a normal hit.' },
+  'psywave': { power: 50, note: 'Deals damage based on the user\'s level in the real games; approximated as a normal hit.' },
+  'seismic-toss': { power: 50, note: 'Deals damage equal to the user\'s level in the real games; approximated as a normal hit.' },
+  'low-kick': { power: 50, note: 'Damage grows with the target\'s weight in the real games; approximated as a normal hit.' },
+  'super-fang': { power: 90, note: 'Cuts the target\'s HP in half in the real games; approximated as a strong hit.' },
+
+  // ---- one-hit KO moves: approximated as very strong, very inaccurate hits
+  'guillotine': { power: 150, note: 'One-hit KO in the real games; approximated as a very strong, very inaccurate hit.' },
+  'fissure': { power: 150, note: 'One-hit KO in the real games; approximated as a very strong, very inaccurate hit.' },
+  'horn-drill': { power: 150, note: 'One-hit KO in the real games; approximated as a very strong, very inaccurate hit.' },
+
+  // ---- charging / recharging moves: used in a single turn here
+  'fly': { note: 'Flies up for a turn in the real games; used in a single turn here.' },
+  'dig': { note: 'Digs under for a turn in the real games; used in a single turn here.' },
+  'solar-beam': { note: 'Charges for a turn in the real games; used in a single turn here.' },
+  'sky-attack': { note: 'Charges for a turn in the real games; used in a single turn here.' },
+  'razor-wind': { note: 'Charges for a turn in the real games; used in a single turn here.' },
+  'skull-bash': { note: 'Charges for a turn in the real games; used in a single turn here.' },
+  'hyper-beam': { note: 'The user must recharge in the real games; used without a recharge here.' },
+
+  // ---- trapping moves: approximated as plain hits
+  'wrap': { note: 'Traps the target in the real games; used as a plain hit here.' },
+  'bind': { note: 'Traps the target in the real games; used as a plain hit here.' },
+  'fire-spin': { note: 'Traps the target in the real games; used as a plain hit here.' },
+  'clamp': { note: 'Traps the target in the real games; used as a plain hit here.' },
+  'constrict': { note: 'Traps the target in the real games; used as a plain hit here.' },
+
+  // ---- explosion: the user faints in the real games; full recoil is the closest engine effect
+  'self-destruct': { recoil: 1, note: 'Faints the user in the real games; approximated as full recoil.' },
+  'explosion': { recoil: 1, note: 'Faints the user in the real games; approximated as full recoil.' },
+
+  // ---- recoil (Gen-1 fractions)
+  'take-down': { recoil: 1 / 4 },
+  'double-edge': { recoil: 1 / 4, note: '1/3 recoil in the modern games; 1/4 (the Gen-1 value) here.' },
+  'submission': { recoil: 1 / 4 },
+  'jump-kick': { recoil: 1 / 8, note: 'Damages the user only on a miss in the real games; small recoil here.' },
+  'high-jump-kick': { recoil: 1 / 8, note: 'Damages the user only on a miss in the real games; small recoil here.' },
+
+  // ---- drain
+  absorb: { drain: 1 / 2 },
+  'mega-drain': { drain: 1 / 2 },
+  'leech-life': { drain: 1 / 2 },
+  'dream-eater': { drain: 1 / 2, note: 'Only works on sleeping targets in the real games; used as a plain drain here.' },
+
+  // ---- healing
+  recover: { heal: 1 / 2 },
+  'soft-boiled': { heal: 1 / 2 },
+  rest: { heal: 1 / 2, note: 'Heals fully and puts the user to sleep in the real games; approximated as a 50% heal.' },
+  'heal-pulse': { target: 'ally', heal: 1 / 2, note: 'Can also heal an opponent in the real games; used as an ally-only heal here.' },
+
+  // ---- protection (added: no Gen-1 move protects, but the engine keeps the mechanic)
+  protect: { protect: true },
+  detect: { protect: true },
+
+  // ---- weather (added; the engine's four weathers)
+  'sunny-day': { weather: 'heatwave' satisfies WeatherName as WeatherName, target: 'field' },
+  'rain-dance': { weather: 'downpour' satisfies WeatherName as WeatherName, target: 'field' },
+  sandstorm: { weather: 'duststorm' satisfies WeatherName as WeatherName, target: 'field' },
+  hail: { weather: 'frostfall' satisfies WeatherName as WeatherName, target: 'field' },
+
+  // ---- screen moves: team-wide in the real games; approximated as self boosts
+  'light-screen': { target: 'self', selfBoosts: { spd: 1 }, note: 'Protects the whole team in the real games; approximated as a self boost.' },
+  reflect: { target: 'self', selfBoosts: { def: 1 }, note: 'Protects the whole team in the real games; approximated as a self boost.' },
+
+  // ---- confusion (volatile) is not implemented: closest existing effect is an accuracy drop
+  supersonic: { boosts: { accuracy: -1 }, note: 'Causes confusion in the real games; approximated as lowering accuracy.' },
+  'confuse-ray': { boosts: { accuracy: -1 }, note: 'Causes confusion in the real games; approximated as lowering accuracy.' },
+  confusion: { boosts: { accuracy: -1 }, boostChance: 10, note: 'May confuse in the real games; approximated as a 10% accuracy drop.' },
+  psybeam: { boosts: { accuracy: -1 }, boostChance: 10, note: 'May confuse in the real games; approximated as a 10% accuracy drop.' },
+
+  // ---- stat moves (modern values where they differ from Gen 1)
+  growth: { selfBoosts: { spa: 1, spd: 1 }, note: 'Raises the Gen-1 Special stat (both Sp. Atk and Sp. Def); kept here.' },
+  'defense-curl': { selfBoosts: { def: 1 }, note: 'Also protects against crits in the real games; approximated as a Defense boost.' },
+
+  // ---- no-op (authentic)
+  splash: { note: 'Does nothing — just like in the real games.' },
+
+  // ---- Ditto's signature: copying the target is impossible, closest effect is a full stat-up
+  // (kept so Ditto keeps its identity; learnset otherwise padded with basic moves).
+  transform: { target: 'self', selfBoosts: { atk: 1, def: 1, spa: 1, spd: 1, spe: 1 }, note: 'Copies the target in the real games; approximated as raising every stat.' },
+};
+
+// Flinch moves: flinching is not implemented; those moves are plain hits (the note in the file
+// header covers them). Damaging moves with a secondary status (chance from the dataset):
+const STATUS_DAMAGING: Record<string, StatusName> = {
+  'body-slam': 'paralysis', lick: 'paralysis', 'tri-attack': 'paralysis',
+  thunderbolt: 'paralysis', thunder: 'paralysis', 'thunder-shock': 'paralysis',
+  ember: 'burn', 'fire-punch': 'burn', flamethrower: 'burn', 'fire-blast': 'burn',
+  'poison-sting': 'poison', sludge: 'poison', smog: 'poison', twineedle: 'poison',
+  blizzard: 'freeze', 'ice-beam': 'freeze',
+};
+// Status-only moves (category status) and their status:
+const STATUS_ONLY: Record<string, StatusName> = {
+  'thunder-wave': 'paralysis', 'stun-spore': 'paralysis', glare: 'paralysis',
+  'poison-gas': 'poison', 'poison-powder': 'poison', toxic: 'poison',
+  sing: 'sleep', hypnosis: 'sleep', 'sleep-powder': 'sleep', 'lovely-kiss': 'sleep', spore: 'sleep',
+};
+// Stat-lowering moves aimed at the target (status category):
+const TARGET_BOOSTS: Record<string, Partial<Record<'atk' | 'def' | 'spe' | 'accuracy', number>>> = {
+  growl: { atk: -1 }, 'tail-whip': { def: -1 }, leer: { def: -1 }, screech: { def: -2 },
+  'sand-attack': { accuracy: -1 }, flash: { accuracy: -1 }, smokescreen: { accuracy: -1 },
+  'string-shot': { spe: -1 },
+};
+// Stat-lowering secondary effects on damaging moves (with a percent chance):
+const DAMAGING_BOOSTS: Record<string, Partial<Record<'atk' | 'def' | 'spa' | 'spd' | 'spe', number>>> = {
+  'aurora-beam': { atk: -1 }, bubble: { spe: -1 }, 'bubble-beam': { spe: -1 },
+  psychic: { spd: -1 }, acid: { spd: -1 },
+};
+// Self stat-up moves (status category):
+const SELF_BOOSTS: Record<string, Partial<Record<'atk' | 'def' | 'spa' | 'spd' | 'spe' | 'evasion', number>>> = {
+  'swords-dance': { atk: 2 }, agility: { spe: 2 }, barrier: { def: 2 }, amnesia: { spd: 2 },
+  'acid-armor': { def: 2 }, harden: { def: 1 }, withdraw: { def: 1 }, 'defense-curl': { def: 1 },
+  meditate: { atk: 1 }, sharpen: { atk: 1 }, growth: { spa: 1, spd: 1 },
+  minimize: { evasion: 2 }, 'double-team': { evasion: 1 },
+  'light-screen': { spd: 1 }, reflect: { def: 1 }, transform: { atk: 1, def: 1, spa: 1, spd: 1, spe: 1 },
+};
+// High critical-hit ratio moves (Gen 1):
+const CRIT_MOVES = new Set(['karate-chop', 'slash', 'razor-leaf', 'crabhammer']);
+// Moves that flinch in the real games (not modeled; see header note):
+const FLINCH_MOVES = ['bite', 'headbutt', 'bone-club', 'hyper-fang', 'rock-slide', 'stomp', 'rolling-kick', 'sky-attack'];
+// Added moves (later-generation, so the engine's mechanics stay covered by the real move set):
+const ADDITIONS = [
+  'sunny-day', 'rain-dance', 'sandstorm', 'hail', // weather
+  'protect', 'detect', // protection
+  'dazzling-gleam', 'moonblast', 'play-rough', 'disarming-voice', // Fairy
+  'mach-punch', 'bullet-punch', 'aqua-jet', 'extreme-speed', 'shadow-sneak', // priority
+  'heal-pulse', // ally healing (Doubles)
+];
+
+// ---------------------------------------------------------------- load dataset
+const types = table('types.csv');
+const typeName = (id: number): TypeName => {
+  const idf = types.find((r) => +r.id === id)!.identifier;
+  return (idf[0]!.toUpperCase() + idf.slice(1)) as TypeName;
+};
+const pokemon = table('pokemon.csv').filter((r) => +r.id >= 1 && +r.id <= 151);
+const speciesNames = table('pokemon_species_names.csv').filter((r) => +r.local_language_id === 9);
+const pokemonTypes = table('pokemon_types.csv');
+const pokemonStats = table('pokemon_stats.csv');
+const movesCsv = table('moves.csv');
+const pokemonMoves = table('pokemon_moves.csv');
+const flavor = table('move_flavor_text.csv').filter((r) => +r.language_id === 9);
+const FLAVOR_VG = [27, 26, 25, 24, 23, 20, 19, 18, 17, 16, 15, 14, 11, 10, 9, 8, 7, 6, 5, 4, 3];
+
+// ---------------------------------------------------------------- build move list
+const g1Learn = new Set(pokemonMoves.filter((r) => +r.version_group_id === 1).map((r) => +r.move_id));
+const additionIds = new Set(movesCsv.filter((r) => ADDITIONS.includes(r.identifier)).map((r) => +r.id));
+const include = new Set([...g1Learn, ...additionIds]);
+const byId = new Map(movesCsv.map((r) => [+r.id, r]));
+const TARGET_MAP: Record<string, MoveData['target'] | null> = {
+  '10': 'opponent', '2': 'opponent', '8': 'opponent', // selected / me-first / random
+  '11': 'allOpponents', '9': 'allAdjacent', '14': 'allAdjacent',
+  '7': 'self', '5': 'ally', '3': 'ally',
+  '4': 'field', '12': 'field', '13': 'allAdjacent',
+};
+const titleCase = (idf: string) => idf.split('-').map((w) => w[0]!.toUpperCase() + w.slice(1)).join(' ');
+const cleanText = (t: string) => t.replace(/\f/g, ' ').replace(/\s+/g, ' ').trim();
+
+function moveDescription(id: number, note?: string): string {
+  const rows = flavor.filter((r) => +r.move_id === id && !/^This move can/.test(r.flavor_text))
+    .sort((a, b) => FLAVOR_VG.indexOf(+a.version_group_id) - FLAVOR_VG.indexOf(+b.version_group_id));
+  let text = rows.length ? cleanText(rows[0]!.flavor_text) : '';
+  if (note) text = text ? `${text} (${note})` : note;
+  return text.length > 200 ? text.slice(0, 197) + '…' : text;
+}
+
+const moveList: MoveData[] = [];
+for (const id of [...include].sort((a, b) => a - b)) {
+  const m = byId.get(id)!;
+  const idf = m.identifier;
+  if (DENY.has(idf)) continue;
+  const target = TARGET_MAP[m.target_id];
+  if (!target) throw new Error(`No target mapping for ${idf} (target_id ${m.target_id})`);
+  const category = m.damage_class_id === '1' ? 'status' : m.damage_class_id === '2' ? 'physical' : 'special';
+  const type = typeName(+m.type_id);
+  if (category === 'status' && STATUS_DAMAGING[idf]) throw new Error(`${idf}: damaging-status map vs status category`);
+  const eff = EFFECTS[idf] ?? {};
+  const move: MoveData = {
+    id: idf,
+    name: titleCase(idf),
+    type,
+    category,
+    power: eff.power ?? (category === 'status' ? 0 : +m.power || 0),
+    accuracy: m.accuracy === '' ? true : +m.accuracy,
+    pp: +m.pp,
+    priority: +m.priority,
+    target: eff.target ?? target,
+  };
+  if (eff.power === undefined && category !== 'status' && !m.power) throw new Error(`${idf}: no power and no override`);
+  // Apply the curated engine effects first so the checks below see the final move.
+  if (category === 'status' && STATUS_ONLY[idf]) move.status = STATUS_ONLY[idf];
+  if (category === 'status' && TARGET_BOOSTS[idf]) move.boosts = TARGET_BOOSTS[idf];
+  if (category !== 'status') {
+    if (STATUS_DAMAGING[idf]) {
+      move.status = STATUS_DAMAGING[idf]!;
+      move.statusChance = +m.effect_chance;
+      if (!move.statusChance) throw new Error(`${idf}: status without a chance`);
+    }
+    if (DAMAGING_BOOSTS[idf]) {
+      move.boosts = DAMAGING_BOOSTS[idf];
+      move.boostChance = +m.effect_chance;
+    }
+  }
+  for (const k of ['critStage', 'drain', 'recoil', 'heal', 'status', 'statusChance', 'boosts', 'selfBoosts', 'boostChance', 'weather', 'protect'] as const) {
+    const v = eff[k];
+    if (v !== undefined && k !== 'target') (move as unknown as Record<string, unknown>)[k] = v;
+  }
+  if (category === 'status') {
+    if (SELF_BOOSTS[idf]) {
+      move.selfBoosts = SELF_BOOSTS[idf];
+      if (move.target !== 'self') throw new Error(`${idf}: self boosts but target ${move.target}`);
+    }
+    if (!move.protect && !move.weather && !move.heal && !move.boosts && !move.selfBoosts && !move.status && idf !== 'splash') {
+      throw new Error(`${idf}: status move without an effect`);
+    }
+  }
+  if (CRIT_MOVES.has(idf)) move.critStage = 1;
+  move.description = moveDescription(id, eff.note);
+  moveList.push(move);
+}
+
+// ---------------------------------------------------------------- build creatures
+const PAD: Record<string, string[]> = {
+  // Tiny Gen-1 pools (Caterpie line, Magikarp, Ditto, Abra) padded with moves from their
+  // evolutionary family (or, for Ditto, basic moves it plausibly copies) so every creature
+  // has the 10-move minimum this game requires.
+  caterpie: ['tackle', 'string-shot', 'confusion', 'sleep-powder', 'stun-spore', 'supersonic', 'poison-powder', 'gust', 'psybeam', 'protect'],
+  metapod: ['harden', 'tackle', 'string-shot', 'confusion', 'sleep-powder', 'stun-spore', 'supersonic', 'poison-powder', 'psybeam', 'gust', 'protect'],
+  weedle: ['poison-sting', 'string-shot', 'fury-attack', 'twineedle', 'pin-missile', 'agility', 'headbutt', 'poison-gas', 'toxic', 'protect'],
+  kakuna: ['harden', 'poison-sting', 'string-shot', 'fury-attack', 'twineedle', 'pin-missile', 'agility', 'protect', 'toxic', 'headbutt'],
+  magikarp: ['splash', 'tackle', 'bite', 'dragon-rage', 'leer', 'bubble', 'water-gun', 'hydro-pump', 'hyper-beam', 'protect'],
+  ditto: ['transform', 'tackle', 'scratch', 'pound', 'headbutt', 'swift', 'rest', 'recover', 'double-team', 'protect'],
+};
+
+const typeNameById = (id: number) => typeName(id);
+const statKey: Record<string, 'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe'> = {
+  '1': 'hp', '2': 'atk', '3': 'def', '4': 'spa', '5': 'spd', '6': 'spe',
+};
+const TYPE_LIST: TypeName[] = ['Normal', 'Fire', 'Water', 'Electric', 'Grass', 'Ice', 'Fighting', 'Poison', 'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel', 'Fairy'];
+const TYPE_ORDER: Record<TypeName, number> = Object.fromEntries(TYPE_LIST.map((t, i) => [t, i])) as Record<TypeName, number>;
+const CAT_ORDER = { physical: 0, special: 1, status: 2 } as const;
+const moveById = new Map(moveList.map((m) => [m.id, m]));
+const g1ByPokemon = new Map<number, Set<string>>();
+const laterByPokemon = new Map<number, Set<string>>();
+for (const r of pokemonMoves) {
+  const pid = +r.pokemon_id;
+  if (pid < 1 || pid > 151) continue;
+  const set = +r.version_group_id === 1 ? g1ByPokemon : laterByPokemon;
+  const idf = byId.get(+r.move_id)!.identifier;
+  if (!set.has(pid)) set.set(pid, new Set());
+  set.get(pid)!.add(idf);
+}
+
+const creatures: Species[] = [];
+const padded: string[] = [];
+for (const p of pokemon) {
+  const pid = +p.id;
+  const names = speciesNames.find((r) => +r.pokemon_species_id === pid)!;
+  const types2 = pokemonTypes.filter((r) => +r.pokemon_id === pid).sort((a, b) => +a.slot - +b.slot).map((r) => typeNameById(+r.type_id));
+  if (types2.length < 1 || types2.length > 2) throw new Error(`${p.identifier}: ${types2.length} types`);
+  const stats = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
+  for (const r of pokemonStats.filter((r) => +r.pokemon_id === pid)) {
+    const k = statKey[r.stat_id];
+    if (!k) continue;
+    stats[k] = +r.base_stat;
+  }
+  const moves = new Set<string>([...(g1ByPokemon.get(pid) ?? []), ...(laterByPokemon.get(pid) ?? [])]);
+  for (const idf of [...moves]) {
+    if (!moveById.has(idf)) moves.delete(idf); // denied or added-but-not-in-list
+    else if (!(g1ByPokemon.get(pid)?.has(idf) || laterByPokemon.get(pid)!.has(idf))) throw new Error('unreachable');
+  }
+  const g1Moves = [...(g1ByPokemon.get(pid) ?? [])].filter((m) => moveById.has(m));
+  if (moves.size < 10) {
+    const pad = PAD[p.identifier];
+    if (!pad) throw new Error(`${p.identifier}: only ${moves.size} moves and no PAD entry`);
+    for (const m of pad) {
+      if (!moveById.has(m)) throw new Error(`PAD move ${m} for ${p.identifier} is not in the move list`);
+      moves.add(m);
+    }
+    padded.push(`${p.identifier} (+${pad.length - moves.size + pad.length})`);
+  }
+  const learnset = [...moves].sort((a, b) => {
+    const ma = moveById.get(a)!, mb = moveById.get(b)!;
+    return TYPE_ORDER[ma.type] - TYPE_ORDER[mb.type] || CAT_ORDER[ma.category] - CAT_ORDER[mb.category]
+      || (mb.category === 'status' ? 0 : mb.power - ma.power) || a.localeCompare(b);
+  });
+  if (learnset.length < 10) throw new Error(`${p.identifier}: learnset ${learnset.length} < 10`);
+  creatures.push({
+    id: p.identifier,
+    name: names.name,
+    types: types2 as Species['types'],
+    baseStats: stats,
+    description: names.genus,
+    learnset,
+  });
+}
+
+// ---------------------------------------------------------------- validations
+const weatherSet = new Set(moveList.map((m) => m.weather).filter(Boolean));
+if (weatherSet.size !== 4 || ![...weatherSet].every((w) => ['heatwave', 'downpour', 'duststorm', 'frostfall'].includes(w!))) {
+  throw new Error(`weather moves wrong: ${[...weatherSet]}`);
+}
+if (!moveList.some((m) => m.protect)) throw new Error('no protect move');
+const learned = new Set(creatures.flatMap((c) => c.learnset));
+for (const m of moveList) if (!learned.has(m.id)) throw new Error(`move ${m.id} is never learned`);
+const seenType = new Set(creatures.flatMap((c) => c.types));
+const missingTypes = TYPE_LIST.filter((t) => !seenType.has(t));
+if (creatures.length !== 151) throw new Error(`expected 151 creatures, got ${creatures.length}`);
+console.log(`moves: ${moveList.length}, creatures: ${creatures.length}, types covered: ${seenType.size}/18 (missing: ${missingTypes.join(', ') || 'none'})`);
+console.log(`padded species: ${padded.join(', ')}`);
+console.log(`priority+power moves: ${moveList.filter((m) => m.priority > 0 && m.power > 0).length}`);
+console.log(`spread moves: allOpponents=${moveList.filter((m) => m.target === 'allOpponents' && m.power > 0).length}, allAdjacent=${moveList.filter((m) => m.target === 'allAdjacent').length}`);
+
+// ---------------------------------------------------------------- emit
+const J = (v: unknown) => JSON.stringify(v);
+const comment = (m: MoveData) => {
+  const notes: string[] = [];
+  if (m.critStage) notes.push('high crit ratio in the real games');
+  if (m.status && m.category !== 'status') notes.push(`${m.statusChance}% chance to ${m.status}`);
+  if (m.status && m.category === 'status') notes.push(`${m.status}${m.statusChance && m.statusChance < 100 ? ` (${m.statusChance}%)` : ''}`);
+  if (m.boosts) notes.push(`${m.boostChance && m.boostChance < 100 ? `${m.boostChance}% chance to ` : ''}lowers ${Object.keys(m.boosts).join(', ')} of the target`);
+  if (m.selfBoosts) notes.push(`raises ${Object.keys(m.selfBoosts).join(', ')} of the user`);
+  if (m.drain) notes.push('drains 50% of damage dealt');
+  if (m.recoil) notes.push(`recoil ${Math.round(m.recoil * 100)}%`);
+  if (m.heal) notes.push(`heals ${Math.round(m.heal * 100)}% max HP`);
+  if (m.weather) notes.push(`starts ${m.weather}`);
+  if (m.protect) notes.push('protect');
+  return notes.join('; ');
+};
+
+const movesByType = new Map<TypeName, MoveData[]>();
+for (const m of moveList) {
+  if (!movesByType.has(m.type)) movesByType.set(m.type, []);
+  movesByType.get(m.type)!.push(m);
+}
+let movesTs = `// Real Kanto (Gen 1) moves, generated by tools/make-kanto-data.ts from the public PokeAPI CSV dump
+// (https://github.com/PokeAPI/pokeapi, data/v2/csv — moves.csv, pokemon_moves.csv, move_flavor_text.csv).
+//
+// - The list is every move in the Red/Blue learnsets of the 151 Gen-1 species, plus additions
+//   (Sunny Day, Rain Dance, Sandstorm, Hail, Protect, Detect, the Fairy moves and the priority moves)
+//   so the engine's mechanics — weather, protect, priority, spread — stay usable with real names.
+// - Power, accuracy, PP, category (modern physical/special split), target and effect chances are the
+//   dataset's canonical current-generation values.
+// - Engine approximations (the engine implements: status, stat stages, drain, recoil, healing, weather,
+//   protect, spread, high-crit, never-miss): multi-hit, charging, one-hit-KO, fixed-damage, trapping,
+//   explosion, Rest and screen moves are approximated with the closest existing effect — each such move
+//   says so in its description. Flinch chances (Bite, Headbutt, Bone Club, Hyper Fang, Rock Slide, Stomp,
+//   Rolling Kick, Sky Attack) are not modeled; those moves are plain hits. Toxic deals regular poison
+//   (the escalating "badly poisoned" damage is not implemented).
+import type { MoveData } from '../types';
+
+type M = Omit<MoveData, 'accuracy' | 'priority' | 'pp'> & Partial<Pick<MoveData, 'accuracy' | 'priority' | 'pp'>>;
+const list: M[] = [
+`;
+for (const [type, ms] of movesByType) {
+  movesTs += `\n  // ${type}\n`;
+  for (const m of ms) {
+    const c = comment(m);
+    if (c) movesTs += `  // ${c}\n`;
+    const fields = [
+      `id: ${J(m.id)}`, `name: ${J(m.name)}`, `type: ${J(m.type)}`, `category: ${J(m.category)}`,
+      `power: ${m.power}`, m.accuracy === true ? 'accuracy: true' : `accuracy: ${m.accuracy}`, `pp: ${m.pp}`,
+      `priority: ${m.priority}`, `target: ${J(m.target)}`,
+    ];
+    if (m.critStage) fields.push(`critStage: ${m.critStage}`);
+    if (m.drain) fields.push(`drain: ${m.drain}`);
+    if (m.recoil) fields.push(`recoil: ${m.recoil}`);
+    if (m.heal) fields.push(`heal: ${m.heal}`);
+    if (m.status) {
+      fields.push(`status: ${J(m.status)}`);
+      if (m.statusChance) fields.push(`statusChance: ${m.statusChance}`);
+    }
+    if (m.boosts) fields.push(`boosts: ${JSON.stringify(m.boosts)}`, `boostChance: ${m.boostChance ?? 100}`);
+    if (m.selfBoosts) fields.push(`selfBoosts: ${JSON.stringify(m.selfBoosts)}`);
+    if (m.weather) fields.push(`weather: ${J(m.weather)}`);
+    if (m.protect) fields.push('protect: true');
+    fields.push(`description: ${J(m.description)}`);
+    movesTs += `  { ${fields.join(', ')} },\n`;
+  }
+}
+movesTs += `];
+
+export const MOVES: Record<string, MoveData> = Object.fromEntries(
+  list.map((m) => [m.id, { accuracy: 100, priority: 0, pp: 10, ...m } as MoveData]),
+);
+`;
+fs.writeFileSync(path.join(OUT, 'moves.ts'), movesTs);
+
+const boostNote = (self: boolean) => {
+  void self;
+  return '';
+};
+void boostNote;
+let creaturesTs = `// The 151 real Kanto (Gen 1) Pokémon, generated by tools/make-kanto-data.ts from the public
+// PokeAPI CSV dump (https://github.com/PokeAPI/pokeapi, data/v2/csv — pokemon.csv,
+// pokemon_species_names.csv, pokemon_types.csv, pokemon_stats.csv, pokemon_moves.csv).
+//
+// - Types and base stats are the species' modern canonical values.
+// - Learnsets are the authentic Red/Blue learnsets, widened with any move from the game's move
+//   list that the species learned in a later game (weather, protect, Fairy and priority moves).
+// - A few species with tiny Gen-1 pools (Caterpie line, Magikarp, Ditto) are padded with
+//   moves from their evolutionary family (or basic moves, for Ditto) to reach the game's
+//   10-move minimum; Ditto's Transform is approximated as a full stat-up.
+// To add a creature: add one entry here, then drop \`<id>-front.png\` and \`<id>-back.png\`
+// (96x96) into client/public/assets/creatures/. Nothing else needs to change.
+import type { BaseStats, Species } from '../types';
+
+const s = (hp: number, atk: number, def: number, spa: number, spd: number, spe: number): BaseStats => ({ hp, atk, def, spa, spd, spe });
+
+export const CREATURE_LIST: Species[] = [
+`;
+for (const c of creatures) {
+  const b = c.baseStats;
+  creaturesTs += `  {
+    id: ${J(c.id)}, name: ${J(c.name)}, types: ${JSON.stringify(c.types)}, baseStats: s(${b.hp}, ${b.atk}, ${b.def}, ${b.spa}, ${b.spd}, ${b.spe}),
+    description: ${J(c.description)},
+    learnset: ${JSON.stringify(c.learnset)},
+  },
+`;
+}
+creaturesTs += `];
+
+export const CREATURES: Record<string, Species> = Object.fromEntries(CREATURE_LIST.map((c) => [c.id, c]));
+`;
+fs.writeFileSync(path.join(OUT, 'creatures.ts'), creaturesTs);
+console.log(`wrote ${path.join(OUT, 'moves.ts')} and ${path.join(OUT, 'creatures.ts')}`);
