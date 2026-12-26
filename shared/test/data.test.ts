@@ -94,11 +94,19 @@ describe('move data', () => {
     const learnable = new Set(CREATURE_LIST.flatMap((c) => c.learnset));
     for (const m of moves) expect(learnable.has(m.id), `${m.id} is never learned`).toBe(true);
   });
-  it('has the full Gen-1 move inventory plus the additions', () => {
-    expect(moves.length).toBeGreaterThanOrEqual(160);
-    for (const id of ['tackle', 'ember', 'thunderbolt', 'psychic', 'earthquake', 'ice-beam', 'body-slam', 'hyper-beam', 'swords-dance']) {
+  it('has the full modern move pool for the Kanto species', () => {
+    expect(moves.length).toBeGreaterThanOrEqual(450);
+    for (const id of ['tackle', 'ember', 'thunderbolt', 'psychic', 'earthquake', 'ice-beam', 'body-slam', 'hyper-beam', 'swords-dance',
+      'dragon-dance', 'outrage', 'draco-meteor', 'dragon-pulse', 'shadow-ball', 'energy-ball', 'psyshock', 'quiver-dance']) {
       expect(MOVES[id], `${id} is missing`).toBeDefined();
     }
+    // Dragonite's later-generation pool, the user's example
+    expect(byId['dragonite']!.learnset).toContain('dragon-dance');
+    expect(byId['dragonite']!.learnset).toContain('outrage');
+    expect(byId['dragonite']!.learnset).toContain('draco-meteor');
+    expect(byId['dragonite']!.learnset).toContain('dragon-pulse');
+    expect(byId['gengar']!.learnset).toContain('shadow-ball');
+    expect(byId['venusaur']!.learnset).toContain('energy-ball');
   });
   it('iconic moves use the real power/accuracy/PP', () => {
     expect(MOVES['flamethrower']!.power).toBe(90);

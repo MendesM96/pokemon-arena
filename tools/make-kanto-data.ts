@@ -56,6 +56,7 @@ const DENY = new Set([
   // mechanics the engine cannot express at all (stat-reset, copying, forced switching, ...):
   'bide', 'counter', 'conversion', 'disable', 'focus-energy', 'haze', 'leech-seed', 'metronome',
   'mimic', 'mirror-move', 'mist', 'rage', 'roar', 'teleport', 'whirlwind', 'substitute',
+  'mirror-coat', 'metal-burst', 'spit-up', 'endeavor', 'natural-gift', 'fling',
   // the engine has its own Struggle (typeless, 1/4 max HP recoil):
   'struggle',
 ]);
@@ -123,6 +124,7 @@ const EFFECTS: Record<string, Eff> = {
   'mega-drain': { drain: 1 / 2 },
   'leech-life': { drain: 1 / 2 },
   'dream-eater': { drain: 1 / 2, note: 'Only works on sleeping targets in the real games; used as a plain drain here.' },
+  'beat-up': { power: 25, note: 'Hits once per conscious teammate in the real games; a single weaker hit here.' },
 
   // ---- healing
   recover: { heal: 1 / 2 },
@@ -209,6 +211,212 @@ const ADDITIONS = [
   'heal-pulse', // ally healing (Doubles)
 ];
 
+// ---------------------------------------------------------------- effect-id handlers
+// Moves beyond Gen 1 are mapped by their dataset effect id (move_effect_prose). `chance` takes the
+// percent from the move's effect_chance; `scale` multiplies power for multi-hit approximations.
+interface EffHandler {
+  eff?: Partial<MoveData>;
+  /** Percent chance for the handler's status/boosts (from effect_chance). */
+  chance?: boolean;
+  /** Power multiplier for multi-hit approximations (single hit with the combined power). */
+  scale?: number;
+  power?: number;
+  note?: string;
+  deny?: boolean;
+}
+const CONFUSE_NOTE = 'Confuses in the real games; approximated as lowering accuracy.';
+const EFFECT_ID: Record<number, EffHandler> = {
+  // chance-based statuses
+  3: { eff: { status: 'poison' }, chance: true },
+  203: { eff: { status: 'poison' }, chance: true, note: 'Badly poisons in the real games; regular poison here.' },
+  5: { eff: { status: 'burn' }, chance: true },
+  126: { eff: { status: 'burn' }, chance: true },
+  201: { eff: { status: 'burn', critStage: 1 }, chance: true },
+  6: { eff: { status: 'freeze' }, chance: true },
+  261: { eff: { status: 'freeze' }, chance: true },
+  7: { eff: { status: 'paralysis' }, chance: true },
+  153: { eff: { status: 'paralysis' }, chance: true },
+  372: { eff: { status: 'paralysis' }, chance: true },
+  330: { eff: { status: 'sleep' }, chance: true },
+  37: { eff: { status: 'paralysis' }, chance: true, note: 'Random status in the real games; paralysis here.' },
+  // target stat drops (chance)
+  69: { eff: { boosts: { atk: -1 } }, chance: true },
+  396: { eff: { boosts: { atk: -1 } }, chance: true },
+  70: { eff: { boosts: { def: -1 } }, chance: true },
+  397: { eff: { boosts: { def: -1 } }, chance: true },
+  470: { eff: { boosts: { def: -1 } }, chance: true },
+  71: { eff: { boosts: { spe: -1 } }, chance: true },
+  21: { eff: { boosts: { spe: -1 } }, chance: true },
+  331: { eff: { boosts: { spe: -1 } }, chance: true },
+  72: { eff: { boosts: { spa: -1 } }, chance: true },
+  358: { eff: { boosts: { spa: -1 } }, chance: true },
+  73: { eff: { boosts: { spd: -1 } }, chance: true },
+  469: { eff: { boosts: { spd: -1 } }, chance: true },
+  74: { eff: { boosts: { accuracy: -1 } }, chance: true },
+  24: { eff: { boosts: { accuracy: -1 } }, chance: true },
+  25: { eff: { boosts: { evasion: -1 } }, chance: true },
+  77: { eff: { boosts: { accuracy: -1 } }, chance: true, note: CONFUSE_NOTE },
+  334: { eff: { boosts: { accuracy: -1 } }, chance: true, note: CONFUSE_NOTE },
+  268: { eff: { boosts: { accuracy: -1 } }, chance: true, note: CONFUSE_NOTE },
+  272: { eff: { boosts: { spd: -2 } }, chance: true },
+  297: { eff: { boosts: { spd: -2 } }, chance: true },
+  // self boosts
+  140: { eff: { selfBoosts: { atk: 1 } }, chance: true },
+  139: { eff: { selfBoosts: { def: 1 } }, chance: true },
+  277: { eff: { selfBoosts: { spa: 1 } }, chance: true },
+  141: { eff: { selfBoosts: { atk: 1, def: 1, spa: 1, spd: 1, spe: 1 } }, chance: true },
+  375: { eff: { selfBoosts: { atk: 1 } } },
+  296: { eff: { selfBoosts: { spe: 1 } } },
+  468: { eff: { selfBoosts: { spe: 1 } }, note: 'Form-dependent typing is not modeled.' },
+  443: { eff: { selfBoosts: { spe: 1, def: -1 } }, scale: 3 },
+  205: { eff: { selfBoosts: { spa: -2 } } },
+  230: { eff: { selfBoosts: { def: -1, spd: -1 } } },
+  183: { eff: { selfBoosts: { atk: -1, def: -1 } } },
+  335: { eff: { selfBoosts: { def: -1, spd: -1, spe: -1 } } },
+  219: { eff: { selfBoosts: { spe: -1 } } },
+  405: { eff: { selfBoosts: { def: -1 } } },
+  // multi-hit (single hit with combined power)
+  30: { scale: 3 },
+  361: { scale: 3 },
+  45: { scale: 2 },
+  78: { scale: 2, eff: { status: 'poison' }, chance: true },
+  105: { scale: 3 },
+  486: { scale: 3, eff: { critStage: 3 } },
+  450: { scale: 2 },
+  // crits / drain / recoil
+  44: { eff: { critStage: 1 } },
+  210: { eff: { critStage: 1, status: 'poison' }, chance: true },
+  289: { eff: { critStage: 3 } },
+  4: { eff: { drain: 1 / 2 } },
+  9: { eff: { drain: 1 / 2 } },
+  349: { eff: { drain: 3 / 4 } },
+  346: { eff: { drain: 1 / 2 } },
+  49: { eff: { recoil: 1 / 4 } },
+  199: { eff: { recoil: 1 / 3 } },
+  254: { eff: { recoil: 1 / 3, status: 'burn' }, chance: true },
+  263: { eff: { recoil: 1 / 3, status: 'paralysis' }, chance: true },
+  270: { eff: { recoil: 1 / 2 } },
+  46: { eff: { recoil: 1 / 8 }, note: 'Crash recoil only on a miss in the real games; small recoil here.' },
+  8: { eff: { recoil: 1 }, note: 'Faints the user in the real games; approximated as full recoil.' },
+  321: { power: 80, eff: { recoil: 1 }, note: 'Deals damage equal to the user\'s remaining HP and faints in the real games; approximated.' },
+  // charge / recharge (implemented by the engine)
+  81: { eff: { recharge: true } },
+  40: { eff: { charge: true } },
+  152: { eff: { charge: true } },
+  156: { eff: { charge: true } },
+  256: { eff: { charge: true } },
+  257: { eff: { charge: true } },
+  264: { eff: { charge: true } },
+  273: { eff: { charge: true } },
+  76: { eff: { charge: true } },
+  146: { eff: { charge: true }, note: 'Defense boost on the charge turn is not applied.' },
+  332: { eff: { charge: true, status: 'paralysis' }, chance: true },
+  333: { eff: { charge: true, status: 'burn' }, chance: true },
+  475: { eff: { charge: true }, note: 'Sp. Attack boost on the charge turn is not applied.' },
+  149: { eff: { charge: true }, note: 'Hits two turns later in the real games; charged for one turn here.' },
+  // fixed / approximate power
+  39: { power: 150, note: 'One-hit KO in the real games; approximated as a very strong, very inaccurate hit.' },
+  41: { power: 90, note: 'Cuts the target\'s HP in half in the real games; approximated as a strong hit.' },
+  42: { power: 20, note: 'Fixed damage in the real games; approximated as a normal hit.' },
+  131: { power: 20, note: 'Fixed damage in the real games; approximated as a normal hit.' },
+  88: { power: 50, note: 'Deals damage equal to the user\'s level in the real games; approximated as a normal hit.' },
+  89: { power: 50, note: 'Deals damage based on the user\'s level in the real games; approximated as a normal hit.' },
+  // special damage rules implemented by the engine
+  283: { eff: { hitsPhysicalDefense: true } },
+  466: { eff: { usesDefense: true } },
+  304: { eff: { ignoreStages: true }, note: 'Ignores stat changes in the real games; implemented here.' },
+  // conditions not modeled — plain hit with a note
+  229: { note: 'Switches the user out in the real games; not modeled here.' },
+  249: { note: 'Fails unless the target is about to attack in the real games; a plain hit here.' },
+  159: { note: 'Only works on the user\'s first turn in the real games; a plain hit here.' },
+  383: { note: 'Only works on the user\'s first turn in the real games; a plain hit here.' },
+  93: { note: 'Only works while asleep in the real games; a plain hit here.' },
+  476: { note: 'Switches between physical and special in the real games; a plain hit here.' },
+  298: { note: 'Uses the target\'s Attack in the real games; a normal hit here.' },
+  338: { note: 'Counts as both Fighting and Flying in the real games; a plain hit here.' },
+  204: { note: 'Type and power change with the weather in the real games; a plain hit here.' },
+  293: { note: 'Only hits Pokémon sharing the user\'s type in the real games; a plain hit here.' },
+  155: { note: 'Hits once per conscious teammate in the real games; a plain hit here.' },
+  342: { note: 'Raises Attack only on a KO in the real games; a plain hit here.' },
+  394: { note: 'Heals allies in the real games; a plain hit here.' },
+  // item-dependent — denied
+  // berry-dependent damaging moves: keep as plain hits, drop the berry interaction
+  225: { note: 'Eats the target\'s Berry in the real games; a plain hit here.' },
+  483: { note: 'Fails against itemless targets in the real games; a plain hit here.' },
+  106: { note: 'Steals the target\'s held item in the real games; a plain hit here.' },
+  189: { note: 'Knocks the target\'s item away in the real games; a plain hit here.' },
+  315: { note: 'Destroys the target\'s Berry in the real games; a plain hit here.' },
+  155: { note: 'Hits once per conscious teammate in the real games; a plain hit here.' },
+  // berry/item dependent — denied entirely
+  223: { deny: true },
+  234: { deny: true },
+};
+
+// Status-move effect ids (mapped like above; unlisted ones deny the move).
+const STATUS_EFFECT_ID: Record<number, EffHandler> = {
+  86: {}, // no effect (Splash) — allowed as a no-op
+  2: { eff: { status: 'sleep' } },
+  67: { eff: { status: 'poison' } },
+  34: { eff: { status: 'poison' }, note: 'Badly poisons in the real games; regular poison here.' },
+  68: { eff: { status: 'paralysis' } },
+  168: { eff: { status: 'burn' } },
+  50: { eff: { boosts: { accuracy: -1 } }, note: CONFUSE_NOTE },
+  200: { eff: { boosts: { accuracy: -1 } }, note: CONFUSE_NOTE },
+  33: { eff: { heal: 1 / 2 } },
+  215: { eff: { heal: 1 / 2 } },
+  133: { eff: { heal: 1 / 2 }, note: 'Heals more in certain weather in the real games; fixed here.' },
+  382: { eff: { heal: 1 / 2 }, note: 'Heals more in sandstorms in the real games; fixed here.' },
+  180: { eff: { heal: 1 / 2 }, note: 'Heals at the end of the next turn in the real games; immediately here.' },
+  310: { eff: { target: 'ally', heal: 1 / 2 }, note: 'Can also heal an opponent in the real games; ally-only here.' },
+  11: { eff: { selfBoosts: { atk: 1 } } },
+  51: { eff: { selfBoosts: { atk: 2 } } },
+  59: { eff: { boosts: { atk: -2 } } },
+  12: { eff: { selfBoosts: { def: 1 } } },
+  157: { eff: { selfBoosts: { def: 1 } } },
+  52: { eff: { selfBoosts: { def: 2 } } },
+  329: { eff: { selfBoosts: { def: 3 } } },
+  53: { eff: { selfBoosts: { spe: 2 } } },
+  285: { eff: { selfBoosts: { spe: 2 } }, note: 'Also halves the user\'s weight in the real games.' },
+  54: { eff: { selfBoosts: { spa: 2 } } },
+  322: { eff: { selfBoosts: { spa: 3 } } },
+  55: { eff: { selfBoosts: { spd: 2 } } },
+  17: { eff: { selfBoosts: { evasion: 1 } } },
+  109: { eff: { selfBoosts: { evasion: 2 } } },
+  207: { eff: { selfBoosts: { def: 1, spd: 1 } } },
+  209: { eff: { selfBoosts: { atk: 1, def: 1 } } },
+  212: { eff: { selfBoosts: { spa: 1, spd: 1 } } },
+  213: { eff: { selfBoosts: { atk: 1, spe: 1 } } },
+  313: { eff: { selfBoosts: { atk: 1, spe: 2 } } },
+  317: { eff: { selfBoosts: { atk: 1, spa: 1 } } },
+  328: { eff: { selfBoosts: { atk: 1, spa: 1 } } },
+  291: { eff: { selfBoosts: { spa: 1, spd: 1, spe: 1 } } },
+  323: { eff: { selfBoosts: { atk: 1, def: 1, accuracy: 1 } } },
+  278: { eff: { selfBoosts: { atk: 1, accuracy: 1 } } },
+  309: { eff: { selfBoosts: { atk: 1, def: 1, spa: 1, spd: 1, spe: 1 } }, note: 'Prevents switching out in the real games; not modeled here.' },
+  175: { eff: { selfBoosts: { spd: 1 } }, note: 'Doubles the next Electric move in the real games; not modeled here.' },
+  169: { eff: { boosts: { atk: -2, spa: -2 } }, note: 'Faints the user in the real games; not modeled here.' },
+  19: { eff: { boosts: { atk: -1 } } },
+  357: { eff: { boosts: { atk: -1 } } },
+  365: { eff: { boosts: { atk: -1 } } },
+  20: { eff: { boosts: { def: -1 } } },
+  60: { eff: { boosts: { def: -2 } } },
+  61: { eff: { boosts: { spe: -2 } } },
+  62: { eff: { boosts: { spa: -2 } } },
+  63: { eff: { boosts: { spd: -2 } } },
+  206: { eff: { boosts: { atk: -1, def: -1 } } },
+  344: { eff: { boosts: { atk: -1, spa: -1 } } },
+  412: { eff: { boosts: { atk: -1, spa: -1 } } },
+  24: { eff: { boosts: { accuracy: -1 } } },
+  25: { eff: { boosts: { evasion: -1 } } },
+  112: { eff: { protect: true } },
+  356: { eff: { protect: true }, note: 'Also poisons contact attackers in the real games; not modeled here.' },
+  362: { eff: { protect: true }, note: 'Also damages contact attackers in the real games; not modeled here.' },
+  472: { eff: { protect: true }, note: 'Also lowers contact attackers\' Attack in the real games; not modeled here.' },
+  36: { eff: { target: 'self', selfBoosts: { spd: 1 } }, note: 'Protects the whole team in the real games; approximated as a self boost.' },
+  66: { eff: { target: 'self', selfBoosts: { def: 1 } }, note: 'Protects the whole team in the real games; approximated as a self boost.' },
+  188: { eff: { status: 'sleep' }, note: 'Puts the target to sleep at the end of the next turn in the real games; immediately here.' },
+};
+
 // ---------------------------------------------------------------- load dataset
 const types = table('types.csv');
 const typeName = (id: number): TypeName => {
@@ -225,15 +433,17 @@ const flavor = table('move_flavor_text.csv').filter((r) => +r.language_id === 9)
 const FLAVOR_VG = [27, 26, 25, 24, 23, 20, 19, 18, 17, 16, 15, 14, 11, 10, 9, 8, 7, 6, 5, 4, 3];
 
 // ---------------------------------------------------------------- build move list
-const g1Learn = new Set(pokemonMoves.filter((r) => +r.version_group_id === 1).map((r) => +r.move_id));
-const additionIds = new Set(movesCsv.filter((r) => ADDITIONS.includes(r.identifier)).map((r) => +r.id));
-const include = new Set([...g1Learn, ...additionIds]);
+// Every move any of the 151 species can learn in ANY game (Gen 1 through the latest), so the
+// movepools include modern staples like Dragon Dance, Outrage, Shadow Ball and Energy Ball.
+const include = new Set(pokemonMoves.filter((r) => +r.pokemon_id >= 1 && +r.pokemon_id <= 151).map((r) => +r.move_id));
 const byId = new Map(movesCsv.map((r) => [+r.id, r]));
 const TARGET_MAP: Record<string, MoveData['target'] | null> = {
-  '10': 'opponent', '2': 'opponent', '8': 'opponent', // selected / me-first / random
+  '10': 'opponent', '2': 'opponent', '8': 'opponent', '1': 'opponent', // selected / me-first / random / specific-move
   '11': 'allOpponents', '9': 'allAdjacent', '14': 'allAdjacent',
   '7': 'self', '5': 'ally', '3': 'ally',
   '4': 'field', '12': 'field', '13': 'allAdjacent',
+  // hazards and other unsupported targets: the move gets denied
+  '6': null, '15': null, '16': null,
 };
 const titleCase = (idf: string) => idf.split('-').map((w) => w[0]!.toUpperCase() + w.slice(1)).join(' ');
 const cleanText = (t: string) => t.replace(/\f/g, ' ').replace(/\s+/g, ' ').trim();
@@ -246,13 +456,21 @@ function moveDescription(id: number, note?: string): string {
   return text.length > 200 ? text.slice(0, 197) + '…' : text;
 }
 
+const EFFECT_KEYS = ['critStage', 'drain', 'recoil', 'heal', 'status', 'statusChance', 'boosts', 'selfBoosts', 'boostChance', 'weather', 'protect', 'charge', 'sunSkip', 'recharge', 'hitsPhysicalDefense', 'usesDefense', 'ignoreStages'] as const;
+const denied: string[] = [];
+const variablePower: string[] = [];
+
 const moveList: MoveData[] = [];
 for (const id of [...include].sort((a, b) => a - b)) {
   const m = byId.get(id)!;
   const idf = m.identifier;
   if (DENY.has(idf)) continue;
   const target = TARGET_MAP[m.target_id];
-  if (!target) throw new Error(`No target mapping for ${idf} (target_id ${m.target_id})`);
+  if (target === undefined) throw new Error(`No target mapping for ${idf} (target_id ${m.target_id})`);
+  if (target === null) {
+    denied.push(idf);
+    continue;
+  }
   const category = m.damage_class_id === '1' ? 'status' : m.damage_class_id === '2' ? 'physical' : 'special';
   const type = typeName(+m.type_id);
   if (category === 'status' && STATUS_DAMAGING[idf]) throw new Error(`${idf}: damaging-status map vs status category`);
@@ -268,7 +486,7 @@ for (const id of [...include].sort((a, b) => a - b)) {
     priority: +m.priority,
     target: eff.target ?? target,
   };
-  if (eff.power === undefined && category !== 'status' && !m.power) throw new Error(`${idf}: no power and no override`);
+  let note = eff.note;
   // Apply the curated engine effects first so the checks below see the final move.
   if (category === 'status' && STATUS_ONLY[idf]) move.status = STATUS_ONLY[idf];
   if (category === 'status' && TARGET_BOOSTS[idf]) move.boosts = TARGET_BOOSTS[idf];
@@ -283,21 +501,52 @@ for (const id of [...include].sort((a, b) => a - b)) {
       move.boostChance = +m.effect_chance;
     }
   }
-  for (const k of ['critStage', 'drain', 'recoil', 'heal', 'status', 'statusChance', 'boosts', 'selfBoosts', 'boostChance', 'weather', 'protect', 'charge', 'sunSkip', 'recharge'] as const) {
+  for (const k of EFFECT_KEYS) {
     const v = eff[k];
     if (v !== undefined && k !== 'target') (move as unknown as Record<string, unknown>)[k] = v;
+  }
+  // Later-generation moves: map the dataset's effect id to an engine effect.
+  const eh = category === 'status' ? STATUS_EFFECT_ID[+m.effect_id] : EFFECT_ID[+m.effect_id];
+  if (eh?.deny) {
+    denied.push(idf);
+    continue;
+  }
+  if (!EFFECTS[idf] && eh) {
+    if (eh.power !== undefined) move.power = eh.power;
+    if (eh.scale && move.power) move.power = Math.round(move.power * eh.scale);
+    if (eh.eff) {
+      for (const [k, v] of Object.entries(eh.eff)) {
+        if (k === 'target') { move.target = v as MoveData['target']; continue; }
+        (move as unknown as Record<string, unknown>)[k] = v;
+      }
+      if (eh.chance) {
+        const pct = +m.effect_chance || 100;
+        if (move.status && !move.statusChance) move.statusChance = pct;
+        if (move.boosts && !move.boostChance) move.boostChance = pct;
+      }
+    }
+    if (eh.note && !note) note = eh.note;
   }
   if (category === 'status') {
     if (SELF_BOOSTS[idf]) {
       move.selfBoosts = SELF_BOOSTS[idf];
       if (move.target !== 'self') throw new Error(`${idf}: self boosts but target ${move.target}`);
     }
-    if (!move.protect && !move.weather && !move.heal && !move.boosts && !move.selfBoosts && !move.status && idf !== 'splash') {
-      throw new Error(`${idf}: status move without an effect`);
+    if (!move.protect && !move.weather && !move.heal && !move.boosts && !move.selfBoosts && !move.status && !EFFECT_ID[+m.effect_id] && !STATUS_EFFECT_ID[+m.effect_id]) {
+      denied.push(idf);
+      continue;
     }
+    if (move.target === 'field' && !move.weather) { denied.push(idf); continue; }
+  } else {
+    if (!move.power) {
+      move.power = 60;
+      note = note ?? 'Variable power in the real games; fixed here.';
+      variablePower.push(idf);
+    }
+    if (move.target === 'field' || move.target === 'ally') { denied.push(idf); continue; }
   }
   if (CRIT_MOVES.has(idf)) move.critStage = 1;
-  move.description = moveDescription(id, eff.note);
+  move.description = moveDescription(id, note);
   moveList.push(move);
 }
 
@@ -392,6 +641,8 @@ console.log(`moves: ${moveList.length}, creatures: ${creatures.length}, types co
 console.log(`padded species: ${padded.join(', ')}`);
 console.log(`priority+power moves: ${moveList.filter((m) => m.priority > 0 && m.power > 0).length}`);
 console.log(`spread moves: allOpponents=${moveList.filter((m) => m.target === 'allOpponents' && m.power > 0).length}, allAdjacent=${moveList.filter((m) => m.target === 'allAdjacent').length}`);
+console.log(`denied (${denied.length}): ${denied.join(' ')}`);
+console.log(`variable power approximated (${variablePower.length}): ${variablePower.join(' ')}`);
 
 // ---------------------------------------------------------------- emit
 const J = (v: unknown) => JSON.stringify(v);
@@ -415,21 +666,21 @@ for (const m of moveList) {
   if (!movesByType.has(m.type)) movesByType.set(m.type, []);
   movesByType.get(m.type)!.push(m);
 }
-let movesTs = `// Real Kanto (Gen 1) moves, generated by tools/make-kanto-data.ts from the public PokeAPI CSV dump
+let movesTs = `// Real Pokémon moves, generated by tools/make-kanto-data.ts from the public PokeAPI CSV dump
 // (https://github.com/PokeAPI/pokeapi, data/v2/csv — moves.csv, pokemon_moves.csv, move_flavor_text.csv).
 //
-// - The list is every move in the Red/Blue learnsets of the 151 Gen-1 species, plus additions
-//   (Sunny Day, Rain Dance, Sandstorm, Hail, Protect, Detect, the Fairy moves and the priority moves)
-//   so the engine's mechanics — weather, protect, priority, spread — stay usable with real names.
+// - The list is every move learnable by the 151 Gen-1 species in ANY game (Gen 1 through the latest
+//   generation), minus moves the engine cannot express (copy/switch/ability/hazard/field moves —
+//   see the deny list in tools/make-kanto-data.ts). Gen 1 moves keep their curated effects; later
+//   moves are mapped from the dataset's effect ids: status chances, stat-stage chances, drains,
+//   recoil, multi-hit (one hit with combined power), high/always crits, charge and recharge moves,
+//   Psyshock-style Defense targeting and Body Press-style Defense attacks.
 // - Power, accuracy, PP, category (modern physical/special split), target and effect chances are the
 //   dataset's canonical current-generation values.
-// - Engine approximations (the engine implements: status, stat stages, drain, recoil, healing, weather,
-//   protect, spread, high-crit, never-miss, two-turn charge and recharge moves): multi-hit, one-hit-KO,
-//   fixed-damage, trapping, explosion, Rest and screen moves are approximated with the closest existing
-//   effect — each such move says so in its description. Flinch chances (Bite, Headbutt, Bone Club, Hyper
-//   Fang, Rock Slide, Stomp, Rolling Kick, Sky Attack — Sky Attack's charge itself is implemented) are
-//   not modeled; those moves are plain hits. Toxic deals regular poison (the escalating "badly poisoned"
-//   damage is not implemented).
+// - Simplifications (each affected move says so in its description): flinch and confusion are not
+//   modeled (flinch moves are plain hits; confusion approximated as an accuracy drop), variable-power
+//   moves use a fixed power, badly poisoned becomes regular poison, trapping moves are plain hits, and
+//   switch-out/pivot effects (U-turn, Volt Switch, Parting Shot) are not modeled.
 import type { MoveData } from '../types';
 
 type M = Omit<MoveData, 'accuracy' | 'priority' | 'pp'> & Partial<Pick<MoveData, 'accuracy' | 'priority' | 'pp'>>;
@@ -460,6 +711,9 @@ for (const [type, ms] of movesByType) {
     if (m.charge) fields.push('charge: true');
     if (m.sunSkip) fields.push('sunSkip: true');
     if (m.recharge) fields.push('recharge: true');
+    if (m.hitsPhysicalDefense) fields.push('hitsPhysicalDefense: true');
+    if (m.usesDefense) fields.push('usesDefense: true');
+    if (m.ignoreStages) fields.push('ignoreStages: true');
     fields.push(`description: ${J(m.description)}`);
     movesTs += `  { ${fields.join(', ')} },\n`;
   }
@@ -482,11 +736,12 @@ let creaturesTs = `// The 151 real Kanto (Gen 1) Pokémon, generated by tools/ma
 // pokemon_species_names.csv, pokemon_types.csv, pokemon_stats.csv, pokemon_moves.csv).
 //
 // - Types and base stats are the species' modern canonical values.
-// - Learnsets are the authentic Red/Blue learnsets, widened with any move from the game's move
-//   list that the species learned in a later game (weather, protect, Fairy and priority moves).
-// - A few species with tiny Gen-1 pools (Caterpie line, Magikarp, Ditto) are padded with
-//   moves from their evolutionary family (or basic moves, for Ditto) to reach the game's
-//   10-move minimum; Ditto's Transform is approximated as a full stat-up.
+// - Learnsets are widened to every move the species learns in ANY game (Gen 1 through the latest
+//   generation, level-up + TM/tutor, from pokemon_moves.csv), filtered to the game's move list;
+//   movepools are therefore large (Mew learns everything it can). A few species with tiny pools
+//   (Caterpie line, Magikarp, Ditto) are padded with moves from their evolutionary family (or
+//   basic moves, for Ditto) to reach the 10-move minimum; Ditto's Transform is approximated as a
+//   full stat-up.
 // To add a creature: add one entry here, then drop \`<id>-front.png\` and \`<id>-back.png\`
 // (96x96) into client/public/assets/creatures/. Nothing else needs to change.
 import type { BaseStats, Species } from '../types';

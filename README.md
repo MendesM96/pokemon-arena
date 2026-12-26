@@ -11,14 +11,18 @@ public [PokeAPI](https://pokeapi.co) dataset (https://github.com/PokeAPI/pokeapi
 `pokemon_moves.csv`, `move_flavor_text.csv`). Sounds are original to this repo; the
 battle sprites are the **official Pokémon sprites** (Nintendo / Game Freak / Creatures) fetched from
 [PokeAPI sprites](https://github.com/PokeAPI/sprites) with `npm run fetch-sprites` — fine for this private,
-non-commercial game only. Two-turn mechanics are implemented for real: Solar Beam charges (and fires
-immediately in sunny weather), Hyper Beam forces a recharge turn, and Fly / Dig / Sky Attack / Razor Wind /
-Skull Bash charge for a turn; switching out or being unable to move cancels a charge. Where a real move has
-a mechanic the engine does not implement (multi-hit, one-hit KO, fixed damage, trapping, explosion, Rest,
-screens, flinch, confusion, badly-poisoned escalation), the closest existing effect is used and the
-move description says so. See the header of `shared/src/data/moves.ts` and `tools/make-kanto-data.ts`.
+non-commercial game only. Movepools include every move the species learns in **any generation**
+(level-up, TM and tutor moves from `pokemon_moves.csv`), so modern staples like Dragon Dance,
+Outrage, Draco Meteor, Shadow Ball and Energy Ball are all available. Two-turn mechanics are
+implemented for real: Solar Beam charges (and fires immediately in sunny weather), Hyper Beam forces
+a recharge turn, and Fly / Dig / Sky Attack / Razor Wind / Skull Bash / Giga Impact-family charge or
+recharge; switching out or being unable to move cancels a charge. Psyshock hits Defense, Body Press
+attacks with Defense, and stat-ignore moves skip stages. Where a real move has a mechanic the engine
+does not implement (flinch, confusion, variable power, trapping, badly-poisoned escalation, pivot
+switch-outs), the closest existing effect is used and the move description says so. See the header
+of `shared/src/data/moves.ts` and `tools/make-kanto-data.ts`.
 
-- 151 Kanto Pokémon, 163 real moves, 26 real held items, the standard 18-type chart, 4 weathers
+- 151 Kanto Pokémon, 468 real moves, 26 real held items, the standard 18-type chart, 4 weathers
   (the engine's Heatwave / Downpour / Duststorm / Frostfall are started by Sunny Day / Rain Dance /
   Sandstorm / Hail; no Gen-1 Pokémon is Dark-typed, and no Gen-1 move protects — Protect and Detect
   were added)
