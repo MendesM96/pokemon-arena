@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CREATURE_LIST, DEX, ITEMS, MOVES } from '../src/data';
-import { TYPES } from '../src/types';
+import { TYPES, type TypeName } from '../src/types';
 
 const byId = Object.fromEntries(CREATURE_LIST.map((c) => [c.id, c]));
 
@@ -127,12 +127,28 @@ describe('move data', () => {
 
 describe('item data', () => {
   const items = Object.values(ITEMS);
-  it('includes every required effect', () => {
-    const kinds = items.map((i) => i.effect.kind);
-    for (const k of ['residualHeal', 'choiceAtk', 'powerRecoil', 'focusSurvive', 'pinchHeal']) expect(kinds).toContain(k);
-    expect(kinds.filter((k) => k === 'typeBoost').length).toBeGreaterThanOrEqual(3);
-    expect(items.length).toBeGreaterThanOrEqual(6); // a team of 6 needs 6 different items
+  it('uses the real held items', () => {
+    expect(items.length).toBeGreaterThanOrEqual(25);
     expect(new Set(items.map((i) => i.name)).size).toBe(items.length);
+    for (const id of ['leftovers', 'choice-band', 'choice-specs', 'choice-scarf', 'life-orb', 'focus-sash', 'sitrus-berry', 'assault-vest', 'charcoal', 'mystic-water', 'magnet', 'miracle-seed', 'never-melt-ice', 'black-belt', 'poison-barb', 'soft-sand', 'sharp-beak', 'twisted-spoon', 'silver-powder', 'hard-stone', 'spell-tag', 'dragon-fang', 'black-glasses', 'metal-coat', 'pixie-plate']) {
+      expect(ITEMS[id], `${id} is missing`).toBeDefined();
+    }
+  });
+  it('maps them to the right engine effects', () => {
+    expect(ITEMS['leftovers']!.effect).toEqual({ kind: 'residualHeal', fraction: 1 / 16 });
+    expect(ITEMS['choice-band']!.effect).toEqual({ kind: 'choiceAtk', multiplier: 1.5 });
+    expect(ITEMS['choice-specs']!.effect).toEqual({ kind: 'choiceSpa', multiplier: 1.5 });
+    expect(ITEMS['choice-scarf']!.effect).toEqual({ kind: 'choiceSpe', multiplier: 1.5 });
+    expect(ITEMS['life-orb']!.effect).toEqual({ kind: 'powerRecoil', multiplier: 1.3, recoil: 0.1 });
+    expect(ITEMS['focus-sash']!.effect).toEqual({ kind: 'focusSurvive' });
+    expect(ITEMS['sitrus-berry']!.effect).toEqual({ kind: 'pinchHeal', fraction: 0.25 });
+    expect(ITEMS['assault-vest']!.effect).toEqual({ kind: 'assaultVest' });
+  });
+  it('has one 1.2x booster per type', () => {
+    const boosters = items.filter((i) => i.effect.kind === 'typeBoost');
+    expect(boosters).toHaveLength(18);
+    expect(new Set(boosters.map((b) => (b.effect as { type: TypeName }).type))).toEqual(new Set(TYPES));
+    for (const b of boosters) expect((b.effect as { multiplier: number }).multiplier).toBe(1.2);
   });
 });
 

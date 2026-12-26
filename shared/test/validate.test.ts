@@ -7,12 +7,12 @@ import type { TeamSet } from '../src/types';
 const good = (): TeamSet => ({
   name: 'My Team',
   members: [
-    { species: 'charizard', moves: ['flamethrower', 'fire-blast', 'earthquake', 'swords-dance'], item: 'ember_coal' },
-    { species: 'blastoise', moves: ['hydro-pump', 'surf', 'ice-beam', 'rain-dance'], item: 'tide_pearl' },
-    { species: 'venusaur', moves: ['solar-beam', 'razor-leaf', 'sleep-powder', 'sunny-day'], item: 'thorn_seed' },
-    { species: 'pikachu', moves: ['thunderbolt', 'thunder-wave', 'quick-attack', 'agility'], item: 'volt_coil' },
-    { species: 'gengar', moves: ['psychic', 'hypnosis', 'dream-eater', 'shadow-sneak'], item: 'shade_lantern' },
-    { species: 'snorlax', moves: ['body-slam', 'hyper-beam', 'rest', 'double-edge'], item: 'iron_gauntlet' },
+    { species: 'charizard', moves: ['flamethrower', 'fire-blast', 'earthquake', 'swords-dance'], item: 'charcoal' },
+    { species: 'blastoise', moves: ['hydro-pump', 'surf', 'ice-beam', 'rain-dance'], item: 'mystic-water' },
+    { species: 'venusaur', moves: ['solar-beam', 'razor-leaf', 'sleep-powder', 'sunny-day'], item: 'miracle-seed' },
+    { species: 'pikachu', moves: ['thunderbolt', 'thunder-wave', 'quick-attack', 'agility'], item: 'magnet' },
+    { species: 'gengar', moves: ['psychic', 'hypnosis', 'dream-eater', 'shadow-sneak'], item: 'spell-tag' },
+    { species: 'snorlax', moves: ['body-slam', 'hyper-beam', 'rest', 'double-edge'], item: 'choice-band' },
   ],
 });
 const errs = (t: unknown) => {
@@ -32,17 +32,17 @@ describe('team validation', () => {
     t.members.pop();
     expect(errs(t).join()).toMatch(/exactly 6/);
     const t2 = good();
-    t2.members.push({ ...t2.members[0], species: 'mew', item: 'drake_scale' });
+    t2.members.push({ ...t2.members[0], species: 'mew', item: 'dragon-fang' });
     expect(errs(t2).join()).toMatch(/exactly 6/);
   });
   it('rejects repeated creatures', () => {
     const t = good();
-    t.members[1] = { ...t.members[0], item: 'mender_berry' };
+    t.members[1] = { ...t.members[0], item: 'sitrus-berry' };
     expect(errs(t).join()).toMatch(/already on the team/);
   });
   it('rejects repeated items', () => {
     const t = good();
-    t.members[1].item = 'ember_coal';
+    t.members[1].item = 'charcoal';
     expect(errs(t).join()).toMatch(/already held/);
   });
   it('rejects moves outside the learnset, wrong counts and duplicates', () => {

@@ -41,12 +41,12 @@ log('registered', nameA, nameB);
 await A.click('text=My teams');
 await A.click('#btn-new-team');
 const picks = [
-  ['charizard', ['flamethrower', 'fire-blast', 'earthquake', 'swords-dance'], 'ember_coal'],
-  ['blastoise', ['hydro-pump', 'surf', 'ice-beam', 'rain-dance'], 'tide_pearl'],
-  ['venusaur', ['solar-beam', 'razor-leaf', 'sleep-powder', 'sunny-day'], 'thorn_seed'],
-  ['pikachu', ['thunderbolt', 'thunder-wave', 'quick-attack', 'agility'], 'volt_coil'],
-  ['gengar', ['psychic', 'hypnosis', 'dream-eater', 'shadow-sneak'], 'shade_lantern'],
-  ['snorlax', ['body-slam', 'hyper-beam', 'rest', 'double-edge'], 'iron_gauntlet'],
+  ['charizard', ['flamethrower', 'fire-blast', 'earthquake', 'swords-dance'], 'charcoal'],
+  ['blastoise', ['hydro-pump', 'surf', 'ice-beam', 'rain-dance'], 'mystic-water'],
+  ['venusaur', ['solar-beam', 'razor-leaf', 'sleep-powder', 'sunny-day'], 'miracle-seed'],
+  ['pikachu', ['thunderbolt', 'thunder-wave', 'quick-attack', 'agility'], 'magnet'],
+  ['gengar', ['psychic', 'hypnosis', 'dream-eater', 'shadow-sneak'], 'spell-tag'],
+  ['snorlax', ['body-slam', 'hyper-beam', 'rest', 'double-edge'], 'choice-band'],
 ];
 for (let i = 0; i < picks.length; i++) {
   const [sp, moves, item] = picks[i];
