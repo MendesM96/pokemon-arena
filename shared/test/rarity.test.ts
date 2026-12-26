@@ -65,4 +65,27 @@ describe('legendary and mythical creatures', () => {
     for (let seed = 1; seed <= 400; seed++) randomTeam(DEX, seed).members.forEach((m) => seen.add(m.species));
     expect(['articuno', 'mewtwo'].every((id) => seen.has(id))).toBe(true);
   });
+
+  it('classifies Reshiram, Zekrom and Kyurem as legendary, and nothing restricted is left unclassified', () => {
+    for (const id of ['reshiram', 'zekrom', 'kyurem']) {
+      expect(DEX.species[id], id).toBeDefined();
+      expect(speciesClass(id)).toBe('legendary');
+      expect(blockedClass(id, { blockLegendary: true, blockMythical: false })).toBe('legendary');
+      expect(blockedClass(id, { blockLegendary: false, blockMythical: true })).toBeNull();
+    }
+    // Every legendary, mythical or Ultra Beast through Generation 7 must be classified.
+    const restricted = [
+      'articuno', 'zapdos', 'moltres', 'mewtwo', 'mew', 'raikou', 'entei', 'suicune', 'lugia', 'ho-oh', 'celebi', 'regirock', 'regice',
+      'registeel', 'latias', 'latios', 'kyogre', 'groudon', 'rayquaza', 'jirachi', 'deoxys-normal', 'uxie', 'mesprit', 'azelf', 'dialga',
+      'palkia', 'heatran', 'regigigas', 'giratina-altered', 'cresselia', 'phione', 'manaphy', 'darkrai', 'shaymin-land', 'arceus', 'victini',
+      'cobalion', 'terrakion', 'virizion', 'tornadus-incarnate', 'thundurus-incarnate', 'reshiram', 'zekrom', 'landorus-incarnate', 'kyurem',
+      'keldeo-ordinary', 'meloetta-aria', 'genesect', 'xerneas', 'yveltal', 'zygarde-50', 'diancie', 'hoopa', 'volcanion', 'type-null',
+      'silvally', 'tapu-koko', 'tapu-lele', 'tapu-bulu', 'tapu-fini', 'cosmog', 'cosmoem', 'solgaleo', 'lunala', 'nihilego', 'buzzwole',
+      'pheromosa', 'xurkitree', 'celesteela', 'kartana', 'guzzlord', 'necrozma', 'magearna', 'marshadow', 'poipole', 'naganadel',
+      'stakataka', 'blacephalon', 'zeraora', 'meltan', 'melmetal',
+    ];
+    expect(restricted.filter((id) => DEX.species[id] && !speciesClass(id))).toEqual([]);
+    // ...and no ordinary creature is classified by mistake.
+    expect(Object.keys(DEX.species).filter((id) => speciesClass(id) && !restricted.includes(id))).toEqual([]);
+  });
 });

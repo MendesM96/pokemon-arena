@@ -242,8 +242,8 @@ WebSockets pass through cloudflared automatically. The client connects to `wss:/
 
 ## Battle rules switches (legendary / mythical)
 
-Before every battle request the lobby has two switches: **Block legendary** (Articuno, Zapdos, Moltres) and
-**Block mythical** (Mew, Mewtwo). They apply to Random match, Challenge and Play vs Bot, and are remembered in the browser.
+Before every battle request the lobby has two switches: **Block legendary** (the birds, beasts, golems, Swords of Justice, Reshiram, Zekrom, Kyurem, Tapus, Ultra Beasts…) and
+**Block mythical** (Mew, Mewtwo, the box-art legends such as Lugia, Kyogre, Dialga, Xerneas, and event mythicals). The full lists are in `shared/src/data/rarity.ts`. They apply to Random match, Challenge and Play vs Bot, and are remembered in the browser.
 
 - **Random match:** only players with the same format *and* the same switches are paired.
 - **Challenge:** the rules travel with the challenge; the other player sees them and can only accept with a team that

@@ -31,8 +31,8 @@ export function renderLobby(app: App) {
     };
     return h('div', { class: 'rules' },
       h('div', { class: 'muted small' }, locked ? 'Rules for this battle (cancel to change):' : 'Rules for the battle you start:'),
-      box('blockLegendary', 'rule-legendary', 'Block legendary', '(Articuno, Zapdos, Moltres)'),
-      box('blockMythical', 'rule-mythical', 'Block mythical', '(Mew, Mewtwo)'));
+      box('blockLegendary', 'rule-legendary', 'Block legendary', '(e.g. Articuno, Reshiram, Kyurem)'),
+      box('blockMythical', 'rule-mythical', 'Block mythical', '(e.g. Mew, Mewtwo, Arceus)'));
   };
 
   const teamSelect = () => {
