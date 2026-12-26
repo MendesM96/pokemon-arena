@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ITEMS } from '../shared/src/index';
 import { drawItemIcon, ITEM_ICON_SECTION } from './item-icons-lib';
+import { writeItemIconHashes } from './write-sprite-hashes';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const OUT = path.join(ROOT, 'client/public/assets/items');
@@ -24,4 +25,5 @@ if (art.includes('<!-- item-icons:start -->')) {
   art = art.trimEnd() + `\n\n${ITEM_ICON_SECTION}\n`;
 }
 fs.writeFileSync(artPath, art);
+writeItemIconHashes();
 console.log(`item-icons: wrote ${written} icons to ${path.relative(ROOT, OUT)}`);

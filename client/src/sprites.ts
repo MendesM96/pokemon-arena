@@ -1,5 +1,6 @@
 import { DEX, type TypeName } from '@arena/shared';
 import { SPRITE_HASHES } from './sprite-hashes';
+import { ITEM_ICON_HASHES } from './item-icon-hashes';
 import { h } from './ui/h';
 
 export const TYPE_COLORS: Record<TypeName, string> = {
@@ -34,9 +35,10 @@ export function typeBadge(t: TypeName) {
   return h('span', { class: 'badge', style: `background:${TYPE_COLORS[t]}` }, t);
 }
 
-/** <img> for a held item's 24x24 generated icon; degrades to nothing if missing. */
+/** <img> for a held item's icon; degrades to nothing if missing. */
 export function itemIcon(id: string, cls = 'itemicon'): HTMLElement {
-  const img = h('img', { class: cls, src: `/assets/items/${id}.png`, alt: DEX.items[id]?.name ?? id, draggable: false });
+  // Cache-busting: the hash is regenerated together with the icons (tools/write-sprite-hashes.ts).
+  const img = h('img', { class: cls, src: `/assets/items/${id}.png?v=${ITEM_ICON_HASHES[id] ?? '0'}`, alt: DEX.items[id]?.name ?? id, draggable: false });
   img.addEventListener('error', () => img.remove(), { once: true });
   return img;
 }

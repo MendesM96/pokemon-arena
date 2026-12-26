@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DEX } from '../shared/src/index';
+import { writeItemIconHashes } from './write-sprite-hashes';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const OUT = path.join(ROOT, 'client/public/assets/items');
@@ -23,6 +24,8 @@ for (const id of Object.keys(DEX.items)) {
   fs.writeFileSync(path.join(OUT, `${id}.png`), Buffer.from(await res.arrayBuffer()));
   written++;
 }
+
+writeItemIconHashes();
 
 const artPath = path.join(ROOT, 'ART.md');
 let art = fs.existsSync(artPath) ? fs.readFileSync(artPath, 'utf8') : '# Art\n\n';
