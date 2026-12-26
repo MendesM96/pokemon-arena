@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CREATURE_LIST, DEX, ITEMS, MOVES } from '../src/data';
+import { CREATURE_LIST, DEX, GENERATIONS, ITEMS, MOVES, generationOf } from '../src/data';
 import { TYPES, type TypeName } from '../src/types';
 
 const byId = Object.fromEntries(CREATURE_LIST.map((c) => [c.id, c]));
@@ -77,6 +77,23 @@ describe('creature data', () => {
     expect(byId['blastoise']!.learnset).toContain('rain-dance');
     expect(byId['snorlax']!.learnset).toContain('protect');
     expect(byId['clefable']!.learnset).toContain('moonblast');
+  });
+  it('regions partition the roster in national dex order', () => {
+    const id = (i: number) => CREATURE_LIST[i]!.id;
+    expect(GENERATIONS.map((g) => g.name)).toEqual(['Kanto', 'Johto', 'Hoenn', 'Sinnoh', 'Unova']);
+    expect(GENERATIONS[0]!.first).toBe(0);
+    expect(GENERATIONS[GENERATIONS.length - 1]!.last).toBe(648);
+    expect(id(GENERATIONS[0]!.first)).toBe('bulbasaur');
+    expect(id(GENERATIONS[0]!.last)).toBe('mew');
+    expect(id(GENERATIONS[1]!.first)).toBe('chikorita');
+    expect(id(GENERATIONS[1]!.last)).toBe('celebi');
+    expect(id(GENERATIONS[2]!.first)).toBe('treecko');
+    expect(id(GENERATIONS[2]!.last)).toBe('deoxys-normal');
+    expect(id(GENERATIONS[3]!.first)).toBe('turtwig');
+    expect(id(GENERATIONS[3]!.last)).toBe('arceus');
+    expect(id(GENERATIONS[4]!.first)).toBe('victini');
+    expect(id(GENERATIONS[4]!.last)).toBe('genesect');
+    for (let i = 0; i < CREATURE_LIST.length; i++) expect(generationOf(i), `index ${i}`).not.toBeNull();
   });
 });
 

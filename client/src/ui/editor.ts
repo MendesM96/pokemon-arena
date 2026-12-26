@@ -1,4 +1,4 @@
-import { calcStats, DEX, MOVES_PER_CREATURE, TEAM_SIZE, TYPES, speciesClass, validateTeam, type MoveTarget, type SavedTeam, type TeamMemberSet, type TypeName } from '@arena/shared';
+import { calcStats, DEX, GENERATIONS, MOVES_PER_CREATURE, TEAM_SIZE, TYPES, speciesClass, validateTeam, type MoveTarget, type SavedTeam, type TeamMemberSet, type TypeName } from '@arena/shared';
 import { api, ApiError } from '../net/api';
 import { spriteImg, typeBadge } from '../sprites';
 import type { App } from './app';
@@ -20,6 +20,8 @@ export function renderEditor(app: App, existing?: SavedTeam) {
   if (active < 0) active = 0;
   let search = '';
   let typeFilter: TypeName | '' = '';
+  /** '' = all regions; otherwise a GENERATIONS id. */
+  let region = '';
   let dirty = false;
 
   const slotsEl = h('div', { class: 'slots' });
@@ -52,10 +54,19 @@ export function renderEditor(app: App, existing?: SavedTeam) {
 
   const speciesPicker = (m: TeamMemberSet) => {
     const grid = h('div', { class: 'picker' });
+    const regionsEl = h('div', { class: 'regions' });
+    const paintRegions = () => mount(regionsEl, [{ id: '', name: 'All' }, ...GENERATIONS].map((g) =>
+      h('button', { class: `region${region === g.id ? ' on' : ''}`, id: `region-${g.id || 'all'}`, onclick: () => { region = g.id; paintRegions(); paintGrid(); } }, g.name)));
     const paintGrid = () => {
       const used = usedSpecies(active);
       const q = search.toLowerCase();
-      const list = Object.values(DEX.species).filter((s) => (!q || s.name.toLowerCase().includes(q)) && (!typeFilter || s.types.includes(typeFilter)));
+      const gen = GENERATIONS.find((g) => g.id === region);
+      const list = Object.values(DEX.species)
+        .map((s, i) => ({ s, i }))
+        .filter(({ s, i }) => (!q || s.name.toLowerCase().includes(q))
+          && (!typeFilter || s.types.includes(typeFilter))
+          && (!gen || (i >= gen.first && i <= gen.last)))
+        .map(({ s }) => s);
       mount(grid, list.length ? list.map((s) => h('button', {
         class: `pick${m.species === s.id ? ' on' : ''}`, id: `pick-${s.id}`, disabled: used.has(s.id),
         title: used.has(s.id) ? 'Already on your team' : speciesClass(s.id) ? `${s.description} (${speciesClass(s.id)}: can be blocked per battle)` : s.description,
@@ -70,8 +81,11 @@ export function renderEditor(app: App, existing?: SavedTeam) {
     const searchInput = h('input', { placeholder: 'Search creatures', value: search, id: 'species-search', oninput: () => ((search = searchInput.value), paintGrid()) });
     const typeSel = h('select', { onchange: () => ((typeFilter = typeSel.value as TypeName | ''), paintGrid()) },
       h('option', { value: '' }, 'All types'), TYPES.map((t) => h('option', { value: t, selected: t === typeFilter }, t)));
+    paintRegions();
     paintGrid();
-    return h('div', null, h('div', { class: 'row', style: 'margin-bottom:6px' }, h('div', { class: 'grow' }, searchInput), h('div', null, typeSel)), grid);
+    return h('div', null,
+      h('div', { class: 'row', style: 'margin-bottom:6px' }, regionsEl),
+      h('div', { class: 'row', style: 'margin-bottom:6px' }, h('div', { class: 'grow' }, searchInput), h('div', null, typeSel)), grid);
   };
 
   const paintDetail = () => {

@@ -16,4 +16,26 @@ export const WEATHER_NAMES: Record<string, string> = {
   duststorm: 'Duststorm',
   frostfall: 'Frostfall',
 };
+
+/** Regions (generations) in national dex order, by inclusive indexes into CREATURE_LIST. */
+export interface Generation {
+  id: string;
+  name: string;
+  /** Inclusive CREATURE_LIST indexes. */
+  first: number;
+  last: number;
+}
+
+export const GENERATIONS: Generation[] = [
+  { id: 'kanto', name: 'Kanto', first: 0, last: 150 },
+  { id: 'johto', name: 'Johto', first: 151, last: 250 },
+  { id: 'hoenn', name: 'Hoenn', first: 251, last: 385 },
+  { id: 'sinnoh', name: 'Sinnoh', first: 386, last: 492 },
+  { id: 'unova', name: 'Unova', first: 493, last: 648 },
+];
+
+/** The region a creature belongs to, or null when out of range. */
+export function generationOf(dexIndex: number): Generation | null {
+  return GENERATIONS.find((g) => dexIndex >= g.first && dexIndex <= g.last) ?? null;
+}
 export * from './rarity';
