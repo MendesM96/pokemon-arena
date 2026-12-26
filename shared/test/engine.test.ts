@@ -208,6 +208,75 @@ describe('PP and struggle', () => {
   });
 });
 
+describe('charge and recharge moves', () => {
+  it('charge moves take one turn to charge and strike the next (PP spent once)', () => {
+    const ms = ['beam', 'tackle', 'guard', 'rest'];
+    const s = start('singles', team([{ species: 'blazer', moves: ms }]), team(['sloth']));
+    const r1 = turn(s, [M(0)], [M(2)]);
+    expect(of(r1.events, 'move').filter((e) => e.pos.side === 0).map((e) => e.move)).toEqual(['beam']);
+    expect(of(r1.events, 'charge')).toHaveLength(1);
+    expect(of(r1.events, 'damage')).toHaveLength(0);
+    expect(active(r1.state, 0).charging).toBe('beam');
+    expect(active(r1.state, 0).moves[0].pp).toBe(9);
+    const r2 = turn(r1.state, [M(0)], [M(2)]);
+    expect(of(r2.events, 'damage').find((e) => e.source === 'move')).toBeTruthy();
+    expect(active(r2.state, 0).charging).toBeNull();
+    expect(active(r2.state, 0).moves[0].pp).toBe(9); // release costs no extra PP
+  });
+  it('solar beam fires immediately in sunny weather', () => {
+    const ms = ['beam', 'tackle', 'guard', 'rest'];
+    const s = start('singles', team([{ species: 'blazer', moves: ms }]), team(['sloth']));
+    s.weather = { type: 'heatwave', turns: 5 };
+    const r = turn(s, [M(0)], [M(2)]);
+    expect(of(r.events, 'charge')).toHaveLength(0);
+    expect(of(r.events, 'damage').find((e) => e.source === 'move')).toBeTruthy();
+    expect(active(r.state, 0).charging).toBeNull();
+  });
+  it('hyper beam forces a recharge turn that spends no PP', () => {
+    const ms = ['gigablast', 'tackle', 'guard', 'rest'];
+    const s = start('singles', team([{ species: 'blazer', moves: ms }]), team(['sloth']));
+    const r1 = turn(s, [M(0)], [M(2)]);
+    expect(of(r1.events, 'damage').find((e) => e.source === 'move')).toBeTruthy();
+    expect(active(r1.state, 0).recharge).toBe(true);
+    const r2 = turn(r1.state, [M(1)], [M(2)]);
+    expect(of(r2.events, 'cant').map((e) => e.reason)).toContain('recharge');
+    expect(of(r2.events, 'damage').filter((e) => e.source === 'move')).toHaveLength(0);
+    expect(active(r2.state, 0).recharge).toBe(false);
+    expect(active(r2.state, 0).moves[0].pp).toBe(9);
+    const r3 = turn(r2.state, [M(0)], [M(2)]);
+    expect(of(r3.events, 'damage').find((e) => e.source === 'move')).toBeTruthy();
+  });
+  it('switching out cancels a charge and a recharge', () => {
+    const ms = ['beam', 'gigablast', 'guard', 'rest'];
+    const s = start('singles', team([{ species: 'blazer', moves: ms }, { species: 'sloth', moves: ['tackle', 'guard', 'rest', 'jab'] }]), team(['steelix']));
+    const mon = (st: BattleState) => st.sides[0].team[0]; // the blazer
+    // charge, then switch out and back in: the charge is gone
+    const r1 = turn(s, [M(0)], [M(2)]);
+    expect(mon(r1.state).charging).toBe('beam');
+    const r2 = turn(r1.state, [S(1)], [M(2)]);
+    expect(mon(r2.state).charging).toBeNull();
+    turn(r2.state, [S(0)], [M(2)]);
+    // fire Hyper Beam, then switch out and back in during the recharge turn
+    const r3 = turn(r2.state, [S(0)], [M(2)]);
+    const r4 = turn(r3.state, [M(1)], [M(2)]);
+    expect(mon(r4.state).recharge).toBe(true);
+    expect(mon(r4.state).moves[1]!.pp).toBe(9);
+    const r5 = turn(r4.state, [S(1)], [M(2)]);
+    expect(mon(r5.state).recharge).toBe(false);
+    const r6 = turn(r5.state, [S(0)], [M(2)]);
+    const r7 = turn(r6.state, [M(1)], [M(2)]);    expect(of(r7.events, 'cant').map((e) => e.reason)).not.toContain('recharge');
+    expect(of(r7.events, 'damage').find((e) => e.source === 'move')).toBeTruthy();
+    expect(mon(r7.state).moves[1]!.pp).toBe(8);
+  });
+  it('being unable to move (sleep) cancels a charge', () => {
+    const s = start('singles', team([{ species: 'sloth', moves: ['beam', 'tackle', 'guard', 'rest'] }]), team([{ species: 'blazer', moves: ['lullaby', 'tackle', 'guard', 'rest'] }]));
+    const r = turn(s, [M(0)], [M(0)]);
+    expect(of(r.events, 'charge')).toHaveLength(0);
+    expect(of(r.events, 'status').map((e) => e.status)).toContain('sleep');
+    expect(active(r.state, 0).charging).toBeNull();
+  });
+});
+
 describe('held items', () => {
   const ms = ['tackle', 'nuke', 'guard', 'rest'];
   it('residual heal restores 1/16 per turn', () => {

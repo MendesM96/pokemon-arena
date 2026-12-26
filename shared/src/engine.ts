@@ -69,6 +69,8 @@ export function buildCreature(dex: Dex, set: TeamSet['members'][number], side: S
     choiceLock: null,
     protectCount: 0,
     protectedThisTurn: false,
+    charging: null,
+    recharge: false,
     fainted: false,
     revealed: { moves: [], item: false, seen: false },
   };
@@ -446,6 +448,8 @@ function resetVolatiles(c: BattleCreature) {
   c.choiceLock = null;
   c.protectCount = 0;
   c.protectedThisTurn = false;
+  c.charging = null;
+  c.recharge = false;
 }
 
 function doSwitch(ctx: Ctx, pos: Pos, teamIndex: number) {
@@ -499,10 +503,12 @@ function resolveTargets(ctx: Ctx, pos: Pos, move: MoveData, choice: Extract<Slot
 
 function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotChoice, { type: 'move' }>) {
   const { opts } = ctx;
-  // Status checks before moving.
+  // Status checks before moving. A creature that cannot act also loses its charge / recharge.
   if (user.status === 'sleep') {
     if (user.sleepTurns > 0 && opts.forceStatusAct !== true) {
       user.sleepTurns--;
+      user.charging = null;
+      user.recharge = false;
       ctx.ev.push({ t: 'cant', pos, reason: 'sleep' });
       user.protectCount = 0;
       return;
@@ -513,6 +519,8 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
   } else if (user.status === 'freeze') {
     const thaw = opts.forceStatusAct ?? ctx.rng.chance(1, 5);
     if (!thaw) {
+      user.charging = null;
+      user.recharge = false;
       ctx.ev.push({ t: 'cant', pos, reason: 'freeze' });
       user.protectCount = 0;
       return;
@@ -522,21 +530,56 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
   } else if (user.status === 'paralysis') {
     const stopped = opts.forceStatusAct === undefined ? ctx.rng.chance(1, 4) : !opts.forceStatusAct;
     if (stopped) {
+      user.charging = null;
+      user.recharge = false;
       ctx.ev.push({ t: 'cant', pos, reason: 'paralysis' });
       user.protectCount = 0;
       return;
     }
   }
 
+  // Hyper Beam: the turn after use is spent recharging (any chosen move is skipped).
+  if (user.recharge) {
+    user.recharge = false;
+    ctx.ev.push({ t: 'cant', pos, reason: 'recharge' });
+    user.protectCount = 0;
+    return;
+  }
+
   const struggling = mustStruggle(user, ctx.dex);
-  const move = struggling ? STRUGGLE : ctx.dex.moves[user.moves[choice.move].id];
-  if (!struggling) {
-    const bm = user.moves[choice.move];
+  let move: MoveData;
+  let release = false; // releasing a stored charge: PP was already spent on the charge turn
+  if (struggling) {
+    move = STRUGGLE;
+    user.charging = null;
+  } else if (user.charging) {
+    move = ctx.dex.moves[user.charging]!;
+    user.charging = null;
+    release = true;
+  } else {
+    move = ctx.dex.moves[user.moves[choice.move].id];
+  }
+
+  const spend = (bm: BattleCreature['moves'][number]) => {
     bm.pp = Math.max(0, bm.pp - 1);
     if (!user.revealed.moves.includes(bm.id)) user.revealed.moves.push(bm.id);
     const item = ctx.item(user);
     const lockable = item?.effect.kind === 'choiceAtk' || item?.effect.kind === 'choiceSpe' || item?.effect.kind === 'choiceSpa';
     if (lockable && user.choiceLock === null) user.choiceLock = bm.id;
+  };
+
+  if (!struggling && !release) {
+    const bm = user.moves[choice.move];
+    // Charge moves: the first turn only charges (skipped in sunny weather for Solar Beam).
+    if (move.charge && !(move.sunSkip && ctx.s.weather?.type === 'heatwave')) {
+      spend(bm);
+      const targets = resolveTargets(ctx, pos, move, choice);
+      ctx.ev.push({ t: 'move', pos, uid: user.uid, move: move.id, name: move.name, targets: targets ?? [] });
+      user.charging = move.id;
+      ctx.ev.push({ t: 'charge', pos, move: move.id, name: move.name });
+      return;
+    }
+    spend(bm);
   }
 
   const targets = resolveTargets(ctx, pos, move, choice);
@@ -674,6 +717,8 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
     ctx.ev.push({ t: 'item', pos, item: uItem.id, name: uItem.name, effect: 'recoil' });
     hurt(ctx, user, pos, amount, 'item');
   }
+  // Recharge moves: the user cannot act on the next turn (if it is still around).
+  if (move.recharge && !user.fainted) user.recharge = true;
 }
 
 function setWeather(ctx: Ctx, pos: Pos, w: WeatherName) {

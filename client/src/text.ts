@@ -32,13 +32,15 @@ export function describe(e: BattleEvent, ctx: NameCtx): string[] {
     case 'move':
       return [`${who(ctx, e.pos)} used ${e.name}!`];
     case 'cant':
-      return [e.reason === 'sleep' ? `${who(ctx, e.pos)} is fast asleep.` : e.reason === 'freeze' ? `${who(ctx, e.pos)} is frozen solid!` : `${who(ctx, e.pos)} is paralyzed! It can't move!`];
+      return [e.reason === 'sleep' ? `${who(ctx, e.pos)} is fast asleep.` : e.reason === 'freeze' ? `${who(ctx, e.pos)} is frozen solid!` : e.reason === 'recharge' ? `${who(ctx, e.pos)} must recharge!` : `${who(ctx, e.pos)} is paralyzed! It can't move!`];
+    case 'charge':
+      return [`${who(ctx, e.pos)} is charging up!`];
     case 'fail':
       return [e.reason === 'no target' ? 'But there was no target...' : e.reason === 'full HP' ? `${who(ctx, e.pos)}'s HP is already full!` : e.reason === 'immune' ? `It doesn't affect ${who(ctx, e.pos)}...` : 'But it failed!'];
     case 'miss':
       return [`${who(ctx, e.target)} avoided the attack!`];
     case 'protect':
-      return [`${who(ctx, e.pos)} braced behind its Bulwark!`];
+      return [`${who(ctx, e.pos)} protected itself!`];
     case 'protected':
       return [`${who(ctx, e.target)} blocked the attack!`];
     case 'immune':

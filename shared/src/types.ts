@@ -70,6 +70,12 @@ export interface MoveData {
   protect?: boolean;
   /** Ignores type chart and STAB (Struggle). */
   typeless?: boolean;
+  /** Two-turn charge move: charges on the first turn, strikes on the second. */
+  charge?: boolean;
+  /** Charge is skipped in sunny weather (Solar Beam). */
+  sunSkip?: boolean;
+  /** After use, the user must skip the next turn to recharge (Hyper Beam). */
+  recharge?: boolean;
 }
 
 export type ItemEffect =
@@ -140,6 +146,10 @@ export interface BattleCreature {
   choiceLock: string | null;
   protectCount: number;
   protectedThisTurn: boolean;
+  /** Set while a charge move (Solar Beam, Fly, ...) is charging: the move id to release. */
+  charging: string | null;
+  /** True on the turn after Hyper Beam: the creature cannot act. */
+  recharge: boolean;
   fainted: boolean;
   revealed: { moves: string[]; item: boolean; seen: boolean };
 }
@@ -182,7 +192,8 @@ export type BattleEvent =
   | { t: 'turn'; turn: number }
   | { t: 'switch'; pos: Pos; uid: string; species: string; name: string; hp: number; maxHp: number; status: StatusName | null }
   | { t: 'move'; pos: Pos; uid: string; move: string; name: string; targets: Pos[] }
-  | { t: 'cant'; pos: Pos; reason: 'sleep' | 'freeze' | 'paralysis' }
+  | { t: 'cant'; pos: Pos; reason: 'sleep' | 'freeze' | 'paralysis' | 'recharge' }
+  | { t: 'charge'; pos: Pos; move: string; name: string }
   | { t: 'fail'; pos: Pos; reason?: string }
   | { t: 'miss'; pos: Pos; target: Pos }
   | { t: 'protect'; pos: Pos }

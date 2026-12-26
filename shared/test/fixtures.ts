@@ -52,6 +52,8 @@ export const moves: Record<string, MoveData> = Object.fromEntries(
     mv({ id: 'onepp', type: 'Normal', category: 'physical', power: 40, target: 'opponent', pp: 1 }),
     mv({ id: 'leech', type: 'Grass', category: 'special', power: 60, target: 'opponent', drain: 0.5 }),
     mv({ id: 'ram', type: 'Normal', category: 'physical', power: 100, target: 'opponent', recoil: 1 / 3 }),
+    mv({ id: 'beam', type: 'Grass', category: 'special', power: 120, target: 'opponent', charge: true, sunSkip: true }),
+    mv({ id: 'gigablast', type: 'Normal', category: 'special', power: 150, target: 'opponent', recharge: true }),
   ].map((m) => [m.id, m]),
 );
 
