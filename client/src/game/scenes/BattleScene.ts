@@ -1,7 +1,7 @@
 import { GameObjects, Scene, Textures } from 'phaser';
-import { CREATURE_LIST, DEX, MEGAS, WEATHER_NAMES, type BattleEvent, type BattlePayload, type BattleView, type Pos, type SideId, type StatusName } from '@arena/shared';
+import { CREATURE_LIST, DEX, MEGAS, WEATHER_NAMES, type BattleEvent, type BattlePayload, type BattleView, type Pos, type SideId, type StatusName, type TypeName } from '@arena/shared';
 import { sfx } from '../../sound';
-import { speciesColor, spriteUrl } from '../../sprites';
+import { speciesColor, spriteUrl, TYPE_COLORS } from '../../sprites';
 import { describe, type NameCtx } from '../../text';
 
 export const W = 960;
@@ -24,6 +24,7 @@ interface SlotDisplay {
   hpText: GameObjects.Text;
   statusText: GameObjects.Text;
   boostText: GameObjects.Text;
+  typeBox: GameObjects.Container;
   home: { x: number; y: number; scale: number };
 }
 
@@ -137,18 +138,19 @@ export class BattleScene extends Scene {
     const shadow = this.add.ellipse(L.x, L.y + 44 * L.scale, 70 * L.scale, 16 * L.scale, 0x000000, 0.18);
     const sprite = this.add.image(L.x, L.y, '__DEFAULT').setScale(L.scale).setVisible(false);
     const box = this.add.container(L.box.x, L.box.y).setDepth(6);
-    const bg = this.add.rectangle(0, 0, 330, 74, 0xffffff, 0.92).setOrigin(0).setStrokeStyle(3, 0x1d2033);
+    const bg = this.add.rectangle(0, 0, 330, 78, 0xffffff, 0.92).setOrigin(0).setStrokeStyle(3, 0x1d2033);
     const nameText = this.add.text(12, 6, '', { fontFamily: 'system-ui, sans-serif', fontSize: '20px', color: '#1d2033', fontStyle: 'bold', resolution: 2 });
     const statusText = this.add.text(318, 8, '', { fontFamily: 'system-ui, sans-serif', fontSize: '14px', color: '#ffffff', fontStyle: 'bold', padding: { x: 5, y: 2 }, resolution: 2 }).setOrigin(1, 0);
     this.add.existing(statusText);
     const hpBack = this.add.rectangle(12, 38, 230, 12, 0x3a3f5c).setOrigin(0);
     const hpBar = this.add.rectangle(12, 38, 230, 12, 0x5fd68a).setOrigin(0);
     const hpText = this.add.text(250, 32, '', { fontFamily: 'system-ui, sans-serif', fontSize: '16px', color: '#1d2033', resolution: 2 });
-    const boostText = this.add.text(12, 52, '', { fontFamily: 'system-ui, sans-serif', fontSize: '13px', color: '#4a4f74', resolution: 2 });
-    box.add([bg, nameText, statusText, hpBack, hpBar, hpText, boostText]);
+    const typeBox = this.add.container(12, 55);
+    const boostText = this.add.text(160, 55, '', { fontFamily: 'system-ui, sans-serif', fontSize: '13px', color: '#4a4f74', resolution: 2 });
+    box.add([bg, nameText, statusText, hpBack, hpBar, hpText, typeBox, boostText]);
     box.setVisible(false);
     if (!mine) hpText.setVisible(true);
-    return { pos, uid: null, species: '', name: '', hp: 0, maxHp: 1, status: null, sprite, shadow, box, nameText, hpBar, hpText, statusText, boostText, home: { x: L.x, y: L.y, scale: L.scale } };
+    return { pos, uid: null, species: '', name: '', hp: 0, maxHp: 1, status: null, sprite, shadow, box, nameText, hpBar, hpText, statusText, boostText, typeBox, home: { x: L.x, y: L.y, scale: L.scale } };
   }
 
   private slot(pos: Pos): SlotDisplay {
@@ -186,6 +188,18 @@ export class BattleScene extends Scene {
     this.sync(p.view);
   }
 
+  /**
+   * Battle start: put both leads on the field immediately (no send-out animation) and log the opening lines.
+   * Later switches during the battle are still animated.
+   */
+  showStart(p: BattlePayload) {
+    this.show(p);
+    const ctx = this.ctx();
+    for (const e of p.events) for (const line of describe(e, ctx)) this.onLog(line);
+    this.onLog(`Turn ${p.view.turn}`, true);
+    this.message.setText(`${p.names[0]} vs ${p.names[1]}`);
+  }
+
   sync(view: BattleView) {
     for (const side of view.sides) {
       for (let slot = 0; slot < (this.format === 'doubles' ? 2 : 1); slot++) {
@@ -200,7 +214,7 @@ export class BattleScene extends Scene {
           s.box.setVisible(false);
           continue;
         }
-        this.setCreature(s, c.uid, c.species, c.name, c.hp, c.maxHp, c.status);
+        this.setCreature(s, c.uid, c.species, c.name, c.hp, c.maxHp, c.status, c.types);
         const b = Object.entries(c.boosts).filter(([, v]) => v !== 0).map(([k, v]) => `${k === 'accuracy' ? 'Acc' : k === 'evasion' ? 'Eva' : k[0].toUpperCase() + k.slice(1)} ${v > 0 ? '+' : ''}${v}`);
         s.boostText.setText(b.join('  '));
       }
@@ -209,7 +223,7 @@ export class BattleScene extends Scene {
     this.drawTeamDots(view);
   }
 
-  private setCreature(s: SlotDisplay, uid: string, species: string, name: string, hp: number, maxHp: number, status: StatusName | null) {
+  private setCreature(s: SlotDisplay, uid: string, species: string, name: string, hp: number, maxHp: number, status: StatusName | null, types: readonly TypeName[]) {
     const mine = s.pos.side === this.you;
     s.uid = uid;
     s.species = species;
@@ -222,6 +236,21 @@ export class BattleScene extends Scene {
     this.setHp(s, hp, maxHp);
     this.setStatus(s, status);
     s.boostText.setText('');
+    this.setTypes(s, types);
+  }
+
+  /** Type badges under the name, e.g. FIRE / FLYING. */
+  private setTypes(s: SlotDisplay, types: readonly TypeName[]) {
+    s.typeBox.removeAll(true);
+    let x = 0;
+    for (const t of types) {
+      const pill = this.add.text(x, 0, t.toUpperCase(), {
+        fontFamily: 'system-ui, sans-serif', fontSize: '12px', color: '#ffffff', fontStyle: 'bold',
+        backgroundColor: TYPE_COLORS[t], padding: { x: 6, y: 2 }, resolution: 2,
+      }).setShadow(0, 1, '#000000', 2, false, true);
+      s.typeBox.add(pill);
+      x += pill.width + 5;
+    }
   }
 
   private setHp(s: SlotDisplay, hp: number, maxHp: number) {
@@ -329,7 +358,7 @@ export class BattleScene extends Scene {
         if (s.uid && s.sprite.visible) {
           await this.tween({ targets: s.sprite, alpha: 0, scale: s.home.scale * 0.6 }, 250);
         }
-        this.setCreature(s, e.uid, e.species, e.name, e.hp, e.maxHp, e.status);
+        this.setCreature(s, e.uid, e.species, e.name, e.hp, e.maxHp, e.status, DEX.species[e.species]?.types ?? []);
         s.sprite.setAlpha(0).setScale(s.home.scale * 0.6);
         sfx.click();
         await this.tween({ targets: s.sprite, alpha: 1, scale: s.home.scale }, 300);
@@ -340,7 +369,7 @@ export class BattleScene extends Scene {
         const s = this.slot(e.pos);
         sfx.boost();
         await this.tween({ targets: s.sprite, alpha: 0.2, yoyo: true, repeat: 2 }, 120);
-        if (s.uid) this.setCreature(s, s.uid, e.species, e.name, s.hp, s.maxHp, s.status);
+        if (s.uid) this.setCreature(s, s.uid, e.species, e.name, s.hp, s.maxHp, s.status, DEX.species[e.species]?.types ?? []);
         for (const l of lines) await this.say(l);
         return;
       }

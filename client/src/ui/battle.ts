@@ -65,11 +65,9 @@ export class BattleController {
     this.paintBanner();
     this.enqueue(async () => {
       const scene = await this.ensureScene();
-      scene.show(p);
-      if (p.events.length) {
-        // Fresh start: animate the send-outs from an empty field.
-        await scene.play(p.events, p.view);
-      }
+      // Both leads appear right away; no ball-throwing / send-out animation at the start.
+      if (p.events.length) scene.showStart(p);
+      else scene.show(p);
     });
   }
 
