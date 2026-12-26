@@ -23,7 +23,16 @@ export interface SessionResult {
   endedAt: number;
 }
 
+export interface SessionBot {
+  side: SideId;
+  /** Returns a complete choice for the side. */
+  act: (state: BattleState) => SideChoice;
+  thinkMs?: number;
+}
+
 export interface SessionOptions {
+  /** A computer-controlled side: it never times out or disconnects. */
+  bot?: SessionBot;
   id: string;
   format: Format;
   players: [SessionPlayer, SessionPlayer];
@@ -56,6 +65,7 @@ export class BattleSession {
   private seq = 0;
   private startedAt = Date.now();
   private finished = false;
+  private botTimer: NodeJS.Timeout | null = null;
   private turnMs: number;
   private reconnectMs: number;
   private resumeMinMs: number;
@@ -170,9 +180,26 @@ export class BattleSession {
         this.pending[side] = autoChoice(this.state, this.dex, side);
         continue;
       }
+      if (this.opts.bot?.side === side) {
+        this.scheduleBot(side);
+        continue;
+      }
       if (this.connected[side]) this.startTurnTimer(side, this.turnMs);
       else this.remaining[side] = this.turnMs;
     }
+  }
+
+  private scheduleBot(side: SideId) {
+    if (this.botTimer) clearTimeout(this.botTimer);
+    const think = this.opts.bot!.thinkMs ?? 700 + Math.random() * 900;
+    this.botTimer = setTimeout(() => {
+      this.botTimer = null;
+      if (this.finished || this.pending[side]) return;
+      let choice = this.opts.bot!.act(this.state);
+      if (validateChoice(this.state, this.dex, side, choice)) choice = autoChoice(this.state, this.dex, side);
+      this.pending[side] = choice;
+      this.maybeResolve();
+    }, think);
   }
 
   private startTurnTimer(side: SideId, ms: number) {
@@ -217,6 +244,7 @@ export class BattleSession {
   private finish() {
     if (this.finished) return;
     this.finished = true;
+    if (this.botTimer) clearTimeout(this.botTimer);
     for (const side of [0, 1] as SideId[]) {
       this.clearTurnTimer(side);
       if (this.reconnectTimers[side]) clearTimeout(this.reconnectTimers[side]!);

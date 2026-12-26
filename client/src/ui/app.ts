@@ -21,6 +21,7 @@ export class App {
   outgoing: { to: string; format: Format } | null = null;
   incoming: { from: string; format: Format }[] = [];
   format: Format = (localStorage.getItem('arena.format') as Format) || 'singles';
+  botLevel: 'normal' | 'hard' = localStorage.getItem('arena.bot') === 'normal' ? 'normal' : 'hard';
   selectedTeam: string | null = localStorage.getItem('arena.team');
   battle: BattleController | null = null;
   screen: Screen = 'login';

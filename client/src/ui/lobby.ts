@@ -42,6 +42,16 @@ export function renderLobby(app: App) {
           ? [h('span', { class: 'status-queue' }, `Searching for a ${app.queued} opponent...`), h('button', { class: 'ghost', id: 'btn-unqueue', onclick: () => send({ t: 'unqueue' }) }, 'Cancel')]
           : h('button', { id: 'btn-queue', disabled: !app.selectedTeam || !!app.outgoing, onclick: () => send({ t: 'queue', format: app.format, teamId: app.selectedTeam! }) }, 'Random match'),
         h('button', { class: 'ghost', onclick: () => app.show('teams') }, 'My teams')),
+      h('div', { class: 'row', style: 'margin-top:10px' },
+        h('button', {
+          class: 'ghost', id: 'btn-bot', disabled: !app.selectedTeam || !!app.outgoing,
+          title: 'Play alone against the computer, which builds a random team',
+          onclick: () => send({ t: 'botMatch', format: app.format, teamId: app.selectedTeam!, level: app.botLevel }),
+        }, 'Play vs Bot'),
+        h('div', { class: 'seg' }, (['normal', 'hard'] as const).map((l) => h('button', {
+          class: l === app.botLevel ? 'on' : '', id: `bot-${l}`,
+          onclick: () => { app.botLevel = l; localStorage.setItem('arena.bot', l); refresh(); },
+        }, l === 'normal' ? 'Normal' : 'Hard')))),
       app.outgoing
         ? h('p', { class: 'row' }, h('span', { class: 'status-queue' }, `Waiting for ${app.outgoing.to} to answer your ${app.outgoing.format} challenge...`),
             h('button', { class: 'ghost small', onclick: () => send({ t: 'cancelChallenge' }) }, 'Cancel'))

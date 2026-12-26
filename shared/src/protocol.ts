@@ -21,6 +21,7 @@ export type ClientMessage =
   | { t: 'respond'; from: string; accept: boolean; teamId?: string }
   | { t: 'choose'; battleId: string; turn: number; choice: SideChoice }
   | { t: 'forfeit'; battleId: string }
+  | { t: 'botMatch'; format: Format; teamId: string; level: 'normal' | 'hard' }
   | { t: 'ping' };
 
 export interface BattlePayload {

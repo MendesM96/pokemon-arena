@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type { WebSocket } from 'ws';
 import {
-  DEX, randomSeed, validateTeam, type ClientMessage, type Format, type OnlineUser, type ServerMessage, type TeamSet,
+  Bot, buildBotTeam, DEX, randomSeed, validateTeam, type BotLevel, type ClientMessage, type Format, type OnlineUser, type ServerMessage, type TeamSet,
 } from '@arena/shared';
 import { verifyToken } from './auth';
 import { Matchmaker } from './matchmaking';
@@ -23,6 +23,8 @@ export interface HubOptions {
   authTimeoutMs?: number;
 }
 
+/** Stable id for the computer opponent in stored matches. */
+export const BOT_USER_ID = '00000000-0000-4000-8000-00000000b07b';
 const FORMATS: Format[] = ['singles', 'doubles'];
 const isFormat = (f: unknown): f is Format => FORMATS.includes(f as Format);
 
@@ -160,6 +162,15 @@ export class Hub {
           this.send(conn, { t: 'queued', format: msg.format });
           this.broadcastOnline();
         }
+        return;
+      }
+      case 'botMatch': {
+        if (!isFormat(msg.format)) return this.err(conn, 'Unknown format');
+        if (this.userBattle.has(userId)) return this.err(conn, 'You are already in a battle');
+        const team = await this.loadTeam(userId, msg.teamId);
+        if (typeof team === 'string') return this.err(conn, team);
+        if (this.userBattle.has(userId)) return this.err(conn, 'You are already in a battle');
+        this.startBotBattle(userId, msg.format, team, msg.level === 'normal' ? 'normal' : 'hard');
         return;
       }
       case 'unqueue': {
@@ -321,6 +332,38 @@ export class Hub {
     session.start();
     // A player who dropped during matchmaking starts the reconnect window right away.
     for (const u of [a, b]) if (!this.conns.has(u)) session.disconnect(u);
+    this.broadcastOnline();
+  }
+
+  /** Solo play: the player against a computer opponent with a freshly built team. */
+  private startBotBattle(userId: string, format: Format, team: TeamSet, level: BotLevel) {
+    this.mm.dequeue(userId);
+    this.readyTeams.delete(userId);
+    for (const c of this.mm.removeUser(userId)) {
+      const other = c.from === userId ? c.to : c.from;
+      this.sendUser(other, { t: 'challengeClosed', with: this.names.get(userId) ?? '?', reason: 'busy' });
+    }
+    const seed = randomSeed();
+    const botTeam = buildBotTeam(DEX, seed, 'Arena Bot', level);
+    const bot = new Bot(DEX, seed ^ 0x9e3779b9, level);
+    const humanSide = (seed & 1) as 0 | 1;
+    const me = { userId, username: this.names.get(userId)!, team };
+    const them = { userId: BOT_USER_ID, username: level === 'hard' ? 'Arena Bot (Hard)' : 'Arena Bot', team: botTeam };
+    const id = crypto.randomUUID();
+    const session = new BattleSession({
+      id,
+      format,
+      seed: randomSeed(),
+      players: humanSide === 0 ? [me, them] : [them, me],
+      bot: { side: humanSide === 0 ? 1 : 0, act: (state) => bot.choose(state, humanSide === 0 ? 1 : 0) },
+      send: (uid, msg) => this.sendUser(uid, msg),
+      onLog: (rows) => this.write(this.opts.store.appendTurns(rows)),
+      onEnd: (r) => this.onBattleEnd(r),
+      ...this.opts.session,
+    });
+    this.battles.set(id, session);
+    this.userBattle.set(userId, id);
+    session.start();
     this.broadcastOnline();
   }
 

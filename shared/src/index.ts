@@ -9,3 +9,4 @@ export * from './data';
 export * from './teams';
 export * from './view';
 export * from './protocol';
+export * from './bot';

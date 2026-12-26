@@ -22,6 +22,7 @@ move description says so. See the header of `shared/src/data/moves.ts` and `tool
   were added)
 - Accounts (username + bcrypt-hashed password), saved teams (create, name, edit, delete, random)
 - Random match queue (Singles / Doubles) and direct challenges to online players
+- **Play vs Bot** (solo, Normal or Hard): a computer opponent with its own random team. Hard picks strong, varied creatures and plays with damage estimates, knockout and priority awareness, healing, boosts, status, weather, protect, smart switching and Doubles focus-fire; Normal is a random roster that plays noisily. It only uses what a human could see.
 - Server-authoritative battles: clients only send choices; the server never sends a player the
   opponent's unrevealed moves, items or bench
 - 60 s turn timer (the server picks a legal default when it runs out), 90 s to reconnect after a disconnect
@@ -114,6 +115,7 @@ npm run typecheck
 npm run build             # client (vite) + server (esbuild bundle)
 npm run e2e -- http://127.0.0.1:8045 singles   # two browser windows play a full match
 npm run e2e -- http://127.0.0.1:8045 doubles   # (needs `npx playwright install chromium` once)
+node e2e/bot.mjs http://127.0.0.1:8045 singles hard   # one window plays the bot
 ```
 
 Test coverage: type chart (all 324 matchups, immunities, dual types), STAB, critical hits (odds, 1.5x, ignored

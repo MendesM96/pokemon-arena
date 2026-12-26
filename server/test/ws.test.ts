@@ -13,6 +13,11 @@ afterEach(async () => {
   await srv.close();
 });
 
+async function userIdOf(token: string) {
+  const me = await srv.store.getUserByName((await srv.api('GET', '/me', undefined, token)).body.username);
+  return me!.id;
+}
+
 async function player(name: string, seed: number) {
   const { token, teamId } = await registerWithTeam(srv, name, seed);
   const c = new TestClient(srv.port);
@@ -139,6 +144,29 @@ describe('online play', () => {
     const { last } = await playOut(a.c, c.c, [sa, sc]);
     expect(last[0].view.phase).toBe('ended');
   }, 30_000);
+
+  it('bot match: a player can play a whole battle against the computer', async () => {
+    const a = await player('lone', 14);
+    a.c.send({ t: 'botMatch', format: 'doubles', teamId: a.teamId, level: 'hard' });
+    const sa = await a.c.next('battle');
+    expect(sa.names.some((n) => n.startsWith('Arena Bot'))).toBe(true);
+    expect(sa.format).toBe('doubles');
+    expect(sa.view.sides[1 - sa.you].team).toHaveLength(2); // only the bot's two leads are visible
+    a.c.send({ t: 'botMatch', format: 'singles', teamId: a.teamId, level: 'hard' });
+    expect((await a.c.next('error')).message).toMatch(/already in a battle/);
+    // The bot answers by itself; we only need to choose for ourselves.
+    let p: BattlePayload = sa;
+    for (let i = 0; i < 400 && p.view.phase !== 'ended'; i++) {
+      if (!p.request.wait && !p.chosen) a.c.send({ t: 'choose', battleId: p.battleId, turn: p.request.turn, choice: choiceFor(p) });
+      p = await a.c.next('battleUpdate', (m) => !m.chosen || m.view.phase === 'ended');
+    }
+    expect(p.view.phase).toBe('ended');
+    await a.c.next('battleEnd');
+    await srv.hub.flush();
+    expect(srv.store.matches).toHaveLength(1);
+    expect(srv.store.matches[0].players.some((x) => x.username.startsWith('Arena Bot'))).toBe(true);
+    expect(srv.hub.battleOf(await userIdOf(a.token))).toBeNull();
+  }, 60_000);
 
   it('cannot queue with a team that is not yours', async () => {
     const a = await player('erin', 7);
