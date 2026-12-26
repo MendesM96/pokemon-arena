@@ -198,6 +198,11 @@ export class BattleScene extends Scene {
     for (const e of p.events) for (const line of describe(e, ctx)) this.onLog(line);
     this.onLog(`Turn ${p.view.turn}`, true);
     this.message.setText(`${p.names[0]} vs ${p.names[1]}`);
+    // Abilities that trigger on entry still get their popup.
+    for (const e of p.events) {
+      if (e.t === 'ability') this.popup(e.pos, 'ability', e.name);
+      else if (e.t === 'item') this.itemPopup(e);
+    }
   }
 
   sync(view: BattleView) {
@@ -328,6 +333,66 @@ export class BattleScene extends Scene {
     });
   }
 
+  // ------------------------------------------------------------------ action popups
+
+  /** Popups currently showing per slot, so several in a row stack instead of overlapping. */
+  private popupCount = new Map<string, number>();
+
+  /**
+   * A small animated banner above a creature: "ABILITY" when an ability triggers, "ITEM USED" or
+   * "ITEM CONSUMED" for held items. Purely visual and non-blocking.
+   */
+  private popup(pos: Pos, kind: 'ability' | 'item' | 'consumed', title: string) {
+    if (this.instant) return;
+    const s = this.slot(pos);
+    const style = {
+      ability: { color: 0x6b4de6, tag: 'ABILITY', icon: 'A' },
+      item: { color: 0x1f9d6b, tag: 'ITEM', icon: 'I' },
+      consumed: { color: 0xd9531e, tag: 'ITEM CONSUMED', icon: 'I' },
+    }[kind];
+    const key = this.key(pos);
+    const stack = this.popupCount.get(key) ?? 0;
+    this.popupCount.set(key, stack + 1);
+
+    const font = 'system-ui, sans-serif';
+    const tag = this.add.text(0, 0, style.tag, { fontFamily: font, fontSize: '11px', color: '#ffffffcc', fontStyle: 'bold', resolution: 2 });
+    const name = this.add.text(0, 0, title, { fontFamily: font, fontSize: '20px', color: '#ffffff', fontStyle: 'bold', resolution: 2 });
+    const w = Math.ceil(Math.max(tag.width, name.width)) + 64;
+    const h = 46;
+    const g = this.add.graphics();
+    g.fillStyle(0x10132a, 0.92).fillRoundedRect(0, 0, w, h, 12);
+    g.fillStyle(style.color, 1).fillRoundedRect(0, 0, 44, h, { tl: 12, bl: 12, tr: 0, br: 0 });
+    g.lineStyle(2, 0xffffff, 0.85).strokeRoundedRect(0, 0, w, h, 12);
+    const icon = this.add.text(22, h / 2, style.icon, { fontFamily: font, fontSize: '24px', color: '#ffffff', fontStyle: 'bold', resolution: 2 }).setOrigin(0.5);
+    tag.setPosition(54, 6);
+    name.setPosition(54, 19);
+
+    const x = Math.min(W - w - 8, Math.max(8, s.home.x - w / 2));
+    const baseY = Math.max(8, s.home.y - 96 * s.home.scale * 0.6 - h - 6 - stack * (h + 6));
+    const box = this.add.container(x, baseY + 16, [g, icon, tag, name]).setDepth(30).setAlpha(0).setScale(0.7);
+    box.setSize(w, h);
+
+    const done = () => {
+      box.destroy();
+      this.popupCount.set(key, Math.max(0, (this.popupCount.get(key) ?? 1) - 1));
+    };
+    const sp = this.speed;
+    this.tweens.add({
+      targets: box, alpha: 1, scale: 1, y: baseY, duration: 220 / sp, ease: 'Back.easeOut',
+      onComplete: () => {
+        this.tweens.add({
+          targets: box, delay: 1000 / sp, alpha: 0, y: baseY - 18, duration: 350 / sp, ease: 'Sine.easeIn', onComplete: done,
+        });
+      },
+    });
+    setTimeout(() => box.active && done(), 3500 / sp + 500); // safety net
+  }
+
+  private itemPopup(e: Extract<BattleEvent, { t: 'item' }>) {
+    const name = DEX.items[e.item]?.name ?? e.name;
+    this.popup(e.pos, e.effect === 'heal' || e.effect === 'recoil' ? 'item' : 'consumed', name);
+  }
+
   private async say(line: string) {
     this.message.setText(line);
     this.onLog(line);
@@ -365,6 +430,12 @@ export class BattleScene extends Scene {
         for (const l of lines) await this.say(l);
         return;
       }
+      case 'ability':
+        this.popup(e.pos, 'ability', e.name);
+        break;
+      case 'item':
+        this.itemPopup(e);
+        break;
       case 'mega': {
         const s = this.slot(e.pos);
         sfx.boost();

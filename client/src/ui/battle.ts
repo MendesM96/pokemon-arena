@@ -47,6 +47,7 @@ export class BattleController {
     if (!this.scene) {
       this.scene = await battleScene(game);
       this.scene.speed = animSpeed();
+      if (location.search.includes('debug')) (window as unknown as { __arenaScene?: BattleScene }).__arenaScene = this.scene; // test hook
       this.scene.onLog = (line, isTurn) => {
         this.log.appendChild(h('div', { class: isTurn ? 'turn' : '' }, line));
         this.log.scrollTop = this.log.scrollHeight;
