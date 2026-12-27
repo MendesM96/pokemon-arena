@@ -7,7 +7,7 @@ import type { App } from './app';
 import { confirmBox, h, mount, toast } from './h';
 
 export const TARGET_LABEL: Record<MoveTarget, string> = {
-  opponent: 'one foe', allOpponents: 'all foes', allAdjacent: 'all others', self: 'self', ally: 'ally', field: 'field',
+  opponent: 'one foe', allOpponents: 'all foes', allAdjacent: 'all others', self: 'self', ally: 'ally', field: 'field', userSide: 'your side', foeSide: 'foe side', userAndAllies: 'you + ally',
 };
 
 type Draft = { name: string; members: TeamMemberSet[] };

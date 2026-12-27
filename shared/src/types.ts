@@ -23,7 +23,13 @@ export type MoveCategory = 'physical' | 'special' | 'status';
  * ally          – the user's partner (Doubles only)
  * field         – the whole field (weather etc.)
  */
-export type MoveTarget = 'opponent' | 'allOpponents' | 'allAdjacent' | 'self' | 'ally' | 'field';
+export type MoveTarget = 'opponent' | 'allOpponents' | 'allAdjacent' | 'self' | 'ally' | 'field' | 'userSide' | 'foeSide' | 'userAndAllies';
+/** Conditions that cover one whole side of the field for a few turns. */
+export type SideCondition = 'reflect' | 'lightScreen' | 'auroraVeil' | 'safeguard' | 'mist' | 'luckyChant' | 'tailwind';
+export type TerrainName = 'electric' | 'grassy' | 'misty' | 'psychic';
+export type RoomName = 'trickRoom' | 'gravity' | 'wonderRoom' | 'magicRoom';
+/** Field effect a move creates (screens, terrain, rooms, Tailwind...). */
+export type FieldEffect = SideCondition | `${TerrainName}Terrain` | RoomName | 'mudSport' | 'waterSport';
 export type Format = 'singles' | 'doubles';
 
 export interface Species {
@@ -35,6 +41,8 @@ export interface Species {
   learnset: string[];
   /** Battle abilities this creature can choose (its real abilities, filtered to implemented ones). */
   abilities: string[];
+  /** Weight in kilograms (real data; Heavy/Light Metal modify it). */
+  weight?: number;
   description?: string;
 }
 
@@ -84,12 +92,79 @@ export interface MoveData {
   chargeHitDouble?: boolean;
   /** After use, the user must skip the next turn to recharge (Hyper Beam). */
   recharge?: boolean;
+  /** % chance to flinch the target (only if it has not moved yet this turn). */
+  flinchChance?: number;
+  /** % chance to confuse the target. */
+  confuseChance?: number;
+  /** Sets an entry hazard on the opposing side. */
+  hazard?: 'stealthRock' | 'spikes' | 'toxicSpikes' | 'stickyWeb';
+  /** Traps the target (chip damage + cannot switch). */
+  trap?: boolean;
+  /** Forces the target to switch after the move connects. */
+  forceSwitch?: boolean;
+  /** Target cannot use status moves for 3 turns. */
+  taunt?: boolean;
+  /** Seeds the target: it loses 1/8 max HP per turn, healing the seeder. */
+  leechSeed?: boolean;
+  /** Survives any lethal damage this turn with 1 HP. */
+  endure?: boolean;
+  /** Reflects physical (or special) damage received this turn, doubled. */
+  counter?: 'physical' | 'special';
+  /** If the user faints before moving again, the attacker faints too. */
+  destinyBond?: boolean;
+  /** If the user faints, the move that knocked it out loses all PP. */
+  grudge?: boolean;
+  /** Every active creature gets a 3-turn countdown, then faints. */
+  perishSong?: boolean;
+  /** The target is locked into its last used move for 3 turns. */
+  encore?: boolean;
+  /** The target's last used move is disabled for 3 turns. */
+  disable?: boolean;
+  /** The target cannot use the same move twice in a row. */
+  torment?: boolean;
+  /** Removes hazards on the user's side, trapping and Leech Seed on the user. */
+  rapidSpin?: boolean;
+  /** Hits min..max times (random when min != max). */
+  multiHit?: [number, number];
+  /** Triple Kick / Triple Axel: each successive hit deals more damage. */
+  escalating?: boolean;
+  /** Power is derived from weight or relative Speed (Heavy Slam, Low Kick, Gyro Ball, ...). */
+  weightPower?: 'heavySlam' | 'lowKick' | 'gyroBall' | 'electroBall' | 'heatCrash';
+  /** Only works if the target is about to use a damaging move. */
+  suckerPunch?: boolean;
+  /** Only works on the user's first turn after entry, then flinches. */
+  fakeOut?: boolean;
+  /** Locks the user into this move for 2-3 turns, then confuses it (Outrage, Thrash, ...). */
+  rampage?: boolean;
+  /** Power doubles per consecutive use, capped (Rollout, Fury Cutter). */
+  escalateTurns?: boolean;
   /** Special move that damages using the target's Defense (Psyshock). */
   hitsPhysicalDefense?: boolean;
   /** Physical move that attacks with the user's Defense stat (Body Press). */
   usesDefense?: boolean;
   /** Ignores the attacker's and defender's stat stages (Chip Away). */
   ignoreStages?: boolean;
+  /** Badly poisons (Toxic): the poison damage grows every turn. */
+  toxic?: boolean;
+  /** Name of a hand-coded effect (haze, belly-drum, metronome, ...); see effects in engine.ts. */
+  special?: string;
+  /** Damage that ignores the normal formula. */
+  damageRule?: 'level' | 'fixed' | 'halfHp' | 'ohko' | 'psywave' | 'endeavor' | 'finalGambit' | 'metalBurst';
+  /** Amount for damageRule 'fixed'. */
+  fixedDamage?: number;
+  /** Power that depends on the battle state (Flail, Facade, Hex, Knock Off, ...). */
+  powerRule?: 'flail' | 'return' | 'frustration' | 'eruption' | 'facade' | 'hex' | 'venoshock' | 'acrobatics' | 'knockOff'
+    | 'payback' | 'revenge' | 'avalanche' | 'brine' | 'storedPower' | 'assurance' | 'punishment' | 'crushGrip' | 'trumpCard'
+    | 'electroBall' | 'gyroBall' | 'lowKick' | 'heavySlam' | 'wakeUpSlap' | 'smellingSalts' | 'doubleOnStatus' | 'terrainPulse' | 'weatherBall' | 'fusion';
+  /** Switches the user out after the move (U-turn family), or passes its state on (Baton Pass). */
+  pivot?: 'uTurn' | 'partingShot' | 'batonPass';
+  /** Creates this field effect (screens, terrain, rooms, Tailwind). */
+  field?: FieldEffect;
+  /** The attack lands this many turns later (Future Sight, Doom Desire). */
+  delayed?: number;
+  /** Fraction of the target's max HP restored to the whole party (Heal Bell: status instead). */
+  /** Makes the user's next turn a protection variant: spiky/king/baneful or team guards. */
+  protectKind?: 'normal' | 'spiky' | 'king' | 'baneful' | 'silk' | 'burning' | 'quick' | 'wide' | 'crafty' | 'mat' | 'obstruct' | 'endure';
 }
 
 export type ItemEffect =
@@ -103,7 +178,7 @@ export type ItemEffect =
   | { kind: 'pinchHeal'; fraction: number }
   | { kind: 'healFixed'; amount: number; threshold: number }
   | { kind: 'healTrigger'; fraction: number; threshold: number }
-  | { kind: 'cureStatus'; status: StatusName | 'any' }
+
   | { kind: 'leppaBerry'; amount: number }
   | { kind: 'pinchBoost'; boosts: Partial<Boosts>; threshold: number }
   | { kind: 'hitBoost'; type: TypeName; boosts: Partial<Boosts> }
@@ -129,6 +204,11 @@ export type ItemEffect =
   | { kind: 'powerHerb' }
   | { kind: 'custapBerry' }
   | { kind: 'weatherRock'; weather: WeatherName }
+  | { kind: 'flinchItem' }
+  | { kind: 'cureStatus'; status: StatusName | 'any' | 'confusion' }
+  | { kind: 'hazardBoots' }
+  /** Behavior is keyed on the item id inside the engine (Light Clay, Shed Shell, ...). */
+  | { kind: 'marker' }
   | { kind: 'blunderPolicy' }
   | { kind: 'weatherGoggles' }
   | { kind: 'megaStone'; form: string }
@@ -195,6 +275,93 @@ export interface BattleCreature {
   sleepTurns: number;
   boosts: Boosts;
   choiceLock: string | null;
+  /** Volatile battle states, cleared on switch-out. */
+  flinched: boolean;
+  confusedTurns: number;
+  tauntedTurns: number;
+  trappedTurns: number;
+  trappedBy: string | null;
+  seeded: boolean;
+  seededBy: string | null;
+  enduring: boolean;
+  lastMoveId: string | null;
+  consecutiveUses: number;
+  encoreMoveId: string | null;
+  encoreTurns: number;
+  disableMoveId: string | null;
+  disableTurns: number;
+  tormented: boolean;
+  perishCount: number;
+  receivedPhysical: number;
+  receivedSpecial: number;
+  lastHitBy: Pos | null;
+  destinyBondActive: boolean;
+  grudgeActive: boolean;
+  rampageMoveId: string | null;
+  rampageTurns: number;
+  turnsOnField: number;
+  /** Weight in kg (used by Heavy Slam, Low Kick, ...). */
+  weight: number;
+  /** Types the creature was built with (restored when it switches out). */
+  baseTypes: TypeName[];
+  /** True once this creature has used (or tried to use) a move this turn; flinching only works before that. */
+  movedThisTurn: boolean;
+  /** Turns of badly-poisoned damage so far (0 = regular poison / not poisoned). */
+  toxicTurns: number;
+  /** Whether the trap deals 1/8 chip damage (Fire Spin) or just blocks switching (Mean Look). */
+  trapChip: boolean;
+  /** Infatuated with this creature (uid) — 50% to be immobilized. */
+  infatuatedBy: string | null;
+  /** Turns until Yawn puts the creature to sleep (0 = not yawning). */
+  yawn: number;
+  nightmare: boolean;
+  /** Cursed by a Ghost-type Curse: loses 1/4 HP each turn. */
+  cursed: boolean;
+  /** HP of the Substitute (0 = none). */
+  substitute: number;
+  ingrain: boolean;
+  aquaRing: boolean;
+  embargo: number;
+  healBlock: number;
+  focusEnergy: boolean;
+  laserFocus: boolean;
+  /** Mind Reader / Lock-On: the next move against this uid cannot miss. */
+  lockOnUid: string | null;
+  /** Foresight / Odor Sleuth / Miracle Eye: Ghost/Dark hit normally, evasion ignored. */
+  identified: boolean;
+  magnetRise: number;
+  telekinesis: number;
+  /** Charge: next Electric move deals double damage. */
+  charged: boolean;
+  stockpile: number;
+  minimized: boolean;
+  /** Roost: temporarily loses the Flying type this turn. */
+  roosted: boolean;
+  /** Spite/Imprison/Powder/Electrify style one-turn flags. */
+  powdered: boolean;
+  electrified: boolean;
+  /** Magic Coat / Snatch: set this turn only. */
+  magicCoat: boolean;
+  snatching: boolean;
+  /** Types added by Trick-or-Treat / Forest's Curse (kept in `types`; listed for clarity). */
+  /** After Transform: the original species data to restore on switch-out. */
+  transformedFrom: string | null;
+  /** Item used up earlier in the battle (Recycle). */
+  lastItem: string | null;
+  /** Helping Hand: the next move this turn deals 1.5x damage. */
+  helpingHand: boolean;
+  /** Follow Me / Rage Powder / Spotlight: opposing single-target moves aim at this creature this turn. */
+  redirect: boolean;
+  /** Original battle data to restore when a Transform ends (switch-out). */
+  transformBackup: { species: string; name: string; types: TypeName[]; stats: Record<StatName, number>; moves: BattleMove[]; ability: string; weight: number } | null;
+  /** Counts how many hits the creature took in a row without moving (Bide). */
+  bideTurns: number;
+  bideDamage: number;
+  protectKind: string | null;
+  /** Tar Shot: Fire moves are super effective against the creature. */
+  tarShot: boolean;
+  /** Turns spent with Slow Start / counters used by abilities. */
+  abilityCounter: number;
   protectCount: number;
   protectedThisTurn: boolean;
   /** Set while a charge move (Solar Beam, Fly, ...) is charging: the move id to release. */
@@ -227,8 +394,27 @@ export interface BattleState {
   endReason: 'faint' | 'forfeit' | 'draw' | null;
   /** Slots that must be refilled in the 'replace' phase. */
   needsReplace: [number[], number[]];
+  /** Entry hazards per side. */
+  hazards: { stealthRock: boolean; spikes: number; toxicSpikes: number; stickyWeb: boolean }[];
   /** Whether each side has already Mega Evolved this battle. */
   mega: [boolean, boolean];
+  terrain: { type: TerrainName; turns: number } | null;
+  /** Turns left for each room-style field effect (0 = inactive). */
+  rooms: Record<RoomName, number>;
+  /** Mud Sport / Water Sport turns left (0 = inactive). */
+  sports: { mudSport: number; waterSport: number };
+  /** Screens, Tailwind and friends per side: turns left (0 = inactive). */
+  conditions: Record<SideCondition, number>[];
+  /** Wish: heals the creature in that slot two turns later. */
+  wishes: { side: SideId; slot: number; amount: number; turns: number }[];
+  /** Future Sight / Doom Desire: damage waiting to land. */
+  futureHits: { side: SideId; slot: number; turns: number; attackerUid: string; moveId: string; attackerSide: SideId }[];
+  /** Healing Wish / Lunar Dance: the next creature sent in is fully restored. */
+  healingWish: boolean[];
+  /** Creatures that switch out at the end of the turn after a U-turn / Baton Pass (the player picks the replacement). */
+  pivots: { side: SideId; slot: number; uid: string; baton: boolean }[];
+  /** The last move used by anyone (Copycat). */
+  lastMove: string | null;
 }
 
 // ---------- Choices ----------
@@ -239,13 +425,13 @@ export type SlotChoice =
 export type SideChoice = SlotChoice[];
 
 // ---------- Events ----------
-export type DamageSource = 'move' | 'recoil' | 'burn' | 'poison' | 'weather' | 'item' | 'struggle';
+export type DamageSource = 'move' | 'recoil' | 'burn' | 'poison' | 'weather' | 'item' | 'struggle' | 'confusion' | 'hazard' | 'leechSeed' | 'counter' | 'trap' | 'nightmare' | 'curse' | 'perish' | 'bide' | 'futureSight' | 'substitute' | 'terrain' | 'toxic';
 export type BattleEvent =
   | { t: 'start'; format: Format }
   | { t: 'turn'; turn: number }
   | { t: 'switch'; pos: Pos; uid: string; species: string; name: string; hp: number; maxHp: number; status: StatusName | null }
   | { t: 'move'; pos: Pos; uid: string; move: string; name: string; targets: Pos[] }
-  | { t: 'cant'; pos: Pos; reason: 'sleep' | 'freeze' | 'paralysis' | 'recharge' }
+  | { t: 'cant'; pos: Pos; reason: 'sleep' | 'freeze' | 'paralysis' | 'recharge' | 'truant' }
   | { t: 'charge'; pos: Pos; move: string; name: string }
   | { t: 'fail'; pos: Pos; reason?: string }
   | { t: 'miss'; pos: Pos; target: Pos }
@@ -254,13 +440,27 @@ export type BattleEvent =
   | { t: 'immune'; target: Pos }
   | { t: 'damage'; target: Pos; amount: number; hp: number; maxHp: number; source: DamageSource; crit?: boolean; effectiveness?: number; spread?: boolean }
   | { t: 'heal'; target: Pos; amount: number; hp: number; maxHp: number; source: 'move' | 'drain' | 'item' }
-  | { t: 'status'; target: Pos; status: StatusName }
+  | { t: 'status'; target: Pos; status: StatusName; toxic?: boolean }
   | { t: 'cure'; target: Pos; status: StatusName }
   | { t: 'boost'; target: Pos; stat: BoostStat; amount: number; stage: number }
   | { t: 'weather'; weather: WeatherName | null; reason: 'start' | 'end' }
   | { t: 'item'; pos: Pos; item: string; name: string; effect: 'heal' | 'recoil' | 'survive' | 'pinchHeal' | 'cure' | 'resist' | 'pop' | 'boost' | 'custap' | 'herb' }
   | { t: 'ability'; pos: Pos; ability: string; name: string }
   | { t: 'mega'; pos: Pos; species: string; name: string }
+  | { t: 'flinch'; pos: Pos }
+  | { t: 'hazards'; side: SideId; hazard: 'stealthRock' | 'spikes' | 'toxicSpikes' | 'stickyWeb' }
+  | { t: 'seeded'; pos: Pos }
+  | { t: 'trapped'; pos: Pos; turns: number }
+  | { t: 'taunted'; pos: Pos }
+  | { t: 'confused'; pos: Pos; turns: number }
+  | { t: 'encored'; pos: Pos; move: string }
+  | { t: 'disabled'; pos: Pos; move: string }
+  | { t: 'tormented'; pos: Pos }
+  | { t: 'perish'; pos: Pos; count: number }
+  | { t: 'endured'; pos: Pos }
+  | { t: 'info'; pos?: Pos; msg: string }
+  | { t: 'hits'; pos: Pos; count: number }
+  | { t: 'field'; effect: string; side?: SideId; on: boolean }
   | { t: 'faint'; pos: Pos; uid: string }
   | { t: 'forfeit'; side: SideId }
   | { t: 'end'; winner: SideId | null; reason: 'faint' | 'forfeit' | 'draw' };

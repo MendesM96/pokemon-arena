@@ -37,6 +37,12 @@ export interface DamageInput {
   roll: number;
   spread: boolean;
   weather: WeatherName | null;
+  /** Extra damage multiplier applied at the end (screens, terrain). */
+  multiplier?: number;
+  /** Precomputed type effectiveness (Foresight, Gravity, Tar Shot...). */
+  effectiveness?: number;
+  /** Wonder Room: Defense and Sp. Defense are swapped. */
+  wonderRoom?: boolean;
 }
 
 export interface DamageResult {
@@ -57,7 +63,8 @@ export function calcDamage(input: DamageInput): DamageResult {
   const { attacker, defender, move, crit, roll, spread, weather } = input;
   const physical = move.category === 'physical';
   const atkStat = move.usesDefense ? 'def' : physical ? 'atk' : 'spa';
-  const defStat = move.hitsPhysicalDefense ? 'def' : physical ? 'def' : 'spd';
+  let defStat: 'def' | 'spd' = move.hitsPhysicalDefense ? 'def' : physical ? 'def' : 'spd';
+  if (input.wonderRoom) defStat = defStat === 'def' ? 'spd' : 'def';
 
   let atkStage = move.ignoreStages ? 0 : attacker.boosts[atkStat];
   let defStage = move.ignoreStages ? 0 : defender.boosts[defStat];
@@ -87,7 +94,7 @@ export function calcDamage(input: DamageInput): DamageResult {
   // Marvel Scale: Defense x1.5 while statused.
   if (defender.ability === 'marvel-scale' && defender.status) D = Math.floor(D * 1.5);
   D = Math.max(1, D);
-  const effectiveness = move.typeless ? 1 : typeEffectiveness(move.type, defender.types);
+  const effectiveness = input.effectiveness ?? (move.typeless ? 1 : typeEffectiveness(move.type, defender.types));
 
   let power = move.power;
   const itemEff = attacker.item?.effect;
@@ -158,5 +165,6 @@ export function calcDamage(input: DamageInput): DamageResult {
   if (itemEff?.kind === 'damageAmp' && (!itemEff.category || itemEff.category === (physical ? 'physical' : 'special'))) {
     if (itemEff.when !== 'supereffective' || effectiveness > 1) damage = Math.floor(damage * itemEff.multiplier);
   }
+  if (input.multiplier !== undefined && input.multiplier !== 1) damage = Math.floor(damage * input.multiplier);
   return { damage: Math.max(1, damage), effectiveness, stab };
 }

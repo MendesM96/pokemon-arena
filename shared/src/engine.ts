@@ -7,9 +7,9 @@ import { accuracyStageMultiplier, calcStats, clampStage, LEVEL, stageMultiplier 
 import { typeEffectiveness } from './typechart';
 import type {
   BattleCreature, BattleEvent, BattleState, BoostStat, Boosts, DamageSource, Dex, Format, ItemData, MoveData,
-  Pos, SideChoice, SideId, SlotChoice, StatusName, TeamSet, TypeName, WeatherName,
+  Pos, SideChoice, SideCondition, SideId, SlotChoice, StatusName, TeamSet, TerrainName, TypeName, WeatherName,
 } from './types';
-import { BOOST_STATS } from './types';
+import { BOOST_STATS, TYPES } from './types';
 
 const ABILITY_NAME = (idf: string) => ABILITIES[idf]?.name ?? idf;
 
@@ -32,6 +32,8 @@ export interface EngineOptions {
   forceSecondary?: boolean;
   /** Force paralysis/freeze/sleep checks: true = creature acts, false = creature is stopped. */
   forceStatusAct?: boolean;
+  /** Force confusion self-hits: true = hurts itself, false = acts normally. */
+  forceConfuse?: boolean;
   /** Force survival item checks (Focus Band): true = survives, false = fails. */
   forceSurvive?: boolean;
 }
@@ -43,6 +45,10 @@ export interface TurnResult {
 
 // ---------------------------------------------------------------------------
 // Creation
+
+function emptyConditions(): Record<SideCondition, number> {
+  return { reflect: 0, lightScreen: 0, auroraVeil: 0, safeguard: 0, mist: 0, luckyChant: 0, tailwind: 0 };
+}
 
 function emptyBoosts(): Boosts {
   return { atk: 0, def: 0, spa: 0, spd: 0, spe: 0, accuracy: 0, evasion: 0 };
@@ -80,6 +86,22 @@ export function buildCreature(dex: Dex, set: TeamSet['members'][number], side: S
     recharge: false,
     fainted: false,
     revealed: { moves: [], item: false, seen: false, ability: false },
+    flinched: false, confusedTurns: 0, tauntedTurns: 0,
+    trappedTurns: 0, trappedBy: null, seeded: false, seededBy: null,
+    enduring: false, lastMoveId: null, consecutiveUses: 0,
+    encoreMoveId: null, encoreTurns: 0, disableMoveId: null, disableTurns: 0,
+    tormented: false, perishCount: 0,
+    receivedPhysical: 0, receivedSpecial: 0, lastHitBy: null,
+    destinyBondActive: false, grudgeActive: false,
+    rampageMoveId: null, rampageTurns: 0, turnsOnField: 0,
+    weight: sp.weight ?? 50,
+    baseTypes: [...sp.types],
+    movedThisTurn: false, toxicTurns: 0, trapChip: false, infatuatedBy: null, yawn: 0, nightmare: false, cursed: false,
+    substitute: 0, ingrain: false, aquaRing: false, embargo: 0, healBlock: 0, focusEnergy: false, laserFocus: false,
+    lockOnUid: null, identified: false, magnetRise: 0, telekinesis: 0, charged: false, stockpile: 0, minimized: false,
+    roosted: false, powdered: false, electrified: false, magicCoat: false, snatching: false, transformedFrom: null,
+    bideTurns: 0, bideDamage: 0, protectKind: null, tarShot: false, abilityCounter: 0,
+    lastItem: null, helpingHand: false, redirect: false, transformBackup: null,
   };
 }
 
@@ -108,8 +130,21 @@ export function createBattle(
     weather: null,
     winner: null,
     endReason: null,
+    hazards: [
+      { stealthRock: false, spikes: 0, toxicSpikes: 0, stickyWeb: false },
+      { stealthRock: false, spikes: 0, toxicSpikes: 0, stickyWeb: false },
+    ],
     needsReplace: [[], []],
     mega: [false, false],
+    terrain: null,
+    rooms: { trickRoom: 0, gravity: 0, wonderRoom: 0, magicRoom: 0 },
+    sports: { mudSport: 0, waterSport: 0 },
+    conditions: [emptyConditions(), emptyConditions()],
+    wishes: [],
+    futureHits: [],
+    healingWish: [false, false],
+    pivots: [],
+    lastMove: null,
   };
   const events: BattleEvent[] = [{ t: 'start', format }];
   const entryCtx = {
@@ -174,8 +209,9 @@ export function foeOf(side: SideId): SideId {
   return side === 0 ? 1 : 0;
 }
 
-export function effectiveSpeed(c: BattleCreature, dex?: Dex, weather?: WeatherName | null): number {
+export function effectiveSpeed(c: BattleCreature, dex?: Dex, weather?: WeatherName | null, state?: BattleState): number {
   let s = Math.floor(c.stats.spe * stageMultiplier(c.boosts.spe));
+  if (state && state.conditions[Number(c.uid[0])]?.tailwind > 0) s *= 2;
   const item = c.item && dex ? dex.items[c.item] : undefined;
   if (item?.effect.kind === 'choiceSpe') s = Math.floor(s * item.effect.multiplier);
   // Weather speed doubling and Quick Feet.
@@ -185,22 +221,35 @@ export function effectiveSpeed(c: BattleCreature, dex?: Dex, weather?: WeatherNa
   if (c.ability && weather && abilitySpeed[c.ability] === weather) s = Math.floor(s * 2);
   if (c.ability === 'quick-feet' && c.status) return Math.floor(s * 1.5);
   if (c.status === 'paralysis') s = Math.floor(s / 2);
+  if (c.item === 'iron-ball') s = Math.floor(s / 2);
   return s;
 }
 
 /** Which of a creature's moves can be selected right now. With a dex, Assault Vest also blocks status moves. */
-export function usableMoves(c: BattleCreature, dex?: Dex): boolean[] {
+export function usableMoves(c: BattleCreature, dex?: Dex, state?: BattleState): boolean[] {
   const av = !!(c.item && dex && dex.items[c.item]?.effect.kind === 'assaultVest');
+  const encored = c.encoreTurns > 0 && c.encoreMoveId ? c.moves.find((m) => m.id === c.encoreMoveId && m.pp > 0) : undefined;
   return c.moves.map((m) => {
     if (m.pp <= 0) return false;
     if (c.choiceLock !== null && c.choiceLock !== m.id) return false;
-    if (av && dex && dex.moves[m.id]?.category === 'status') return false;
+    const md = dex?.moves[m.id];
+    if (av && md?.category === 'status') return false;
+    // Encore / Disable / Torment / Taunt / rampage and the other move locks.
+    if (encored && m.id !== encored.id) return false;
+    if (c.disableTurns > 0 && c.disableMoveId === m.id) return false;
+    if (c.tormented && c.lastMoveId === m.id && !md?.protect) return false;
+    if (c.rampageMoveId && c.rampageTurns > 0 && m.id !== c.rampageMoveId) return false;
+    if (c.tauntedTurns > 0 && md?.category === 'status') return false;
+    if (state && md) {
+      if (state.rooms.gravity > 0 && GRAVITY_BANNED.includes(m.id)) return false;
+      if (c.healBlock > 0 && (md.heal || md.drain || md.special === 'wish' || md.special === 'rest' || md.special === 'roost')) return false;
+    }
     return true;
   });
 }
 
-export function mustStruggle(c: BattleCreature, dex?: Dex): boolean {
-  return !usableMoves(c, dex).some(Boolean);
+export function mustStruggle(c: BattleCreature, dex?: Dex, state?: BattleState): boolean {
+  return !usableMoves(c, dex, state).some(Boolean);
 }
 
 function switchTargets(state: BattleState, side: SideId): number[] {
@@ -214,6 +263,8 @@ export interface SlotRequest {
   /** True when this slot needs a choice from the player. */
   needed: boolean;
   forceSwitch: boolean;
+  /** The creature is held in place and cannot be switched out this turn. */
+  trapped: boolean;
   moves: { index: number; id: string; name: string; pp: number; maxPp: number; disabled: boolean; target: MoveData['target']; type: string; category: string; power: number }[];
   struggle: boolean;
 }
@@ -232,7 +283,7 @@ export function getRequest(state: BattleState, dex: Dex, side: SideId): SideRequ
   const targets = switchTargets(state, side);
   const slots: SlotRequest[] = s.active.map((idx, slot) => {
     const c = idx === null ? null : s.team[idx];
-    const usable = c ? usableMoves(c, dex) : [];
+    const usable = c ? usableMoves(c, dex, state) : [];
     let needed = false;
     let forceSwitch = false;
     if (state.phase === 'choose') needed = !!c && !c.fainted;
@@ -245,13 +296,14 @@ export function getRequest(state: BattleState, dex: Dex, side: SideId): SideRequ
       teamIndex: idx,
       needed,
       forceSwitch,
+      trapped: !!c && state.phase === 'choose' && isTrapped(state, c, { side, slot }),
       moves: c
         ? c.moves.map((m, i) => {
             const md = dex.moves[m.id];
             return { index: i, id: m.id, name: md.name, pp: m.pp, maxPp: m.maxPp, disabled: !usable[i], target: md.target, type: md.type, category: md.category, power: md.power };
           })
         : [],
-      struggle: !!c && mustStruggle(c, dex),
+      struggle: !!c && mustStruggle(c, dex, state),
     };
   });
   return {
@@ -285,6 +337,7 @@ export function validateChoice(state: BattleState, dex: Dex, side: SideId, choic
     }
     if (ch.type === 'switch') {
       if (!Number.isInteger(ch.to) || !req.switchTargets.includes(ch.to)) return `Slot ${i}: cannot switch to that creature`;
+      if (slot.trapped) return `Slot ${i}: that creature is trapped and cannot switch out`;
       if (usedSwitch.has(ch.to)) return `Slot ${i}: that creature is already switching in`;
       usedSwitch.add(ch.to);
       continue;
@@ -340,10 +393,13 @@ interface Action {
 
 class Ctx {
   rng: Rng;
+  /** The move actions of the turn being resolved, so After You / Quash can reorder them. */
+  queue: { actions: Action[]; index: number } | null = null;
   constructor(public s: BattleState, public dex: Dex, public ev: BattleEvent[], public opts: EngineOptions) {
     this.rng = new Rng(s);
   }
   item(c: BattleCreature): ItemData | null {
+    if (this.s.rooms.magicRoom > 0 || c.embargo > 0) return null;
     return c.item ? this.dex.items[c.item] ?? null : null;
   }
   creature(pos: Pos) {
@@ -365,7 +421,7 @@ class Ctx {
   bySpeed(): Pos[] {
     return this.activePositions()
       .map((p) => ({ p, spe: effectiveSpeed(this.creature(p)!, this.dex, this.s.weather?.type ?? null), tie: this.rng.next() }))
-      .sort((a, b) => b.spe - a.spe || a.tie - b.tie)
+      .sort((a, b) => (this.s.rooms.trickRoom > 0 ? a.spe - b.spe : b.spe - a.spe) || a.tie - b.tie)
       .map((x) => x.p);
   }
   get ended() {
@@ -404,10 +460,18 @@ function resolveReplace(ctx: Ctx, choices: [SideChoice, SideChoice]) {
   for (const side of [0, 1] as SideId[]) {
     for (const slot of s.needsReplace[side]) {
       const ch = choices[side][slot];
-      if (ch.type === 'switch') doSwitch(ctx, { side, slot }, ch.to);
+      if (ch.type !== 'switch') continue;
+      const outIdx = s.sides[side].active[slot];
+      const out = outIdx === null ? null : s.sides[side].team[outIdx];
+      const pivot = s.pivots.find((p) => p.side === side && p.slot === slot);
+      const pass = pivot?.baton && out && !out.fainted ? snapshotBaton(out) : null;
+      doSwitch(ctx, { side, slot }, ch.to);
+      if (pass) applyBaton(ctx, { side, slot }, pass);
     }
   }
+  s.pivots = [];
   s.needsReplace = [[], []];
+  if (ctx.ended) return;
   s.phase = 'choose';
   s.turn++;
   ctx.ev.push({ t: 'turn', turn: s.turn });
@@ -415,7 +479,25 @@ function resolveReplace(ctx: Ctx, choices: [SideChoice, SideChoice]) {
 
 function resolveTurn(ctx: Ctx, choices: [SideChoice, SideChoice]) {
   const s = ctx.s;
-  for (const side of s.sides) for (const c of side.team) c.protectedThisTurn = false;
+  for (const side of s.sides) {
+    for (const c of side.team) {
+      c.protectedThisTurn = false;
+      c.protectKind = null;
+      c.movedThisTurn = false;
+      c.flinched = false;
+      c.receivedPhysical = 0;
+      c.receivedSpecial = 0;
+      c.lastHitBy = null;
+      c.enduring = false;
+      c.roosted = false;
+      c.powdered = false;
+      c.electrified = false;
+      c.magicCoat = false;
+      c.snatching = false;
+      c.helpingHand = false;
+      c.redirect = false;
+    }
+  }
 
   const actions: Action[] = [];
   for (const side of [0, 1] as SideId[]) {
@@ -430,10 +512,11 @@ function resolveTurn(ctx: Ctx, choices: [SideChoice, SideChoice]) {
   // 1. Switches first (faster creature switches first, random ties).
   const switches = actions.filter((a) => a.kind === 'switch');
   for (const a of switches) {
-    a.speed = effectiveSpeed(ctx.creature(a.pos)!, ctx.dex, s.weather?.type ?? null);
+    a.speed = effectiveSpeed(ctx.creature(a.pos)!, ctx.dex, s.weather?.type ?? null, s);
     a.tie = ctx.rng.next();
   }
-  switches.sort((a, b) => b.speed - a.speed || a.tie - b.tie);
+  const tr = s.rooms.trickRoom > 0;
+  switches.sort((a, b) => (tr ? a.speed - b.speed : b.speed - a.speed) || a.tie - b.tie);
   for (const a of switches) {
     if (a.choice.type === 'switch') doSwitch(ctx, a.pos, a.choice.to);
   }
@@ -454,39 +537,54 @@ function resolveTurn(ctx: Ctx, choices: [SideChoice, SideChoice]) {
       a.priority += 1;
       consumeItem(ctx, c, a.pos, 'custap');
     }
-    a.speed = effectiveSpeed(c, ctx.dex, s.weather?.type ?? null);
+    a.speed = effectiveSpeed(c, ctx.dex, s.weather?.type ?? null, s);
     a.tie = ctx.rng.next();
   }
-  moves.sort((a, b) => b.priority - a.priority || b.speed - a.speed || a.tie - b.tie);
-  for (const a of moves) {
+  moves.sort((a, b) => b.priority - a.priority || (tr ? a.speed - b.speed : b.speed - a.speed) || a.tie - b.tie);
+  ctx.queue = { actions: moves, index: 0 };
+  for (let ai = 0; ai < moves.length; ai++) {
+    ctx.queue.index = ai;
+    const a = moves[ai];
     if (ctx.ended) return;
-    const c = ctx.creature(a.pos);
-    if (!c || c.uid !== a.uid) continue;
-    runMove(ctx, a.pos, c, a.choice as Extract<SlotChoice, { type: 'move' }>);
+    // Look the creature up by identity: Ally Switch may have moved it to another slot.
+    const c = s.sides[a.pos.side].team.find((x) => x.uid === a.uid);
+    const cpos = c ? ctx.posOf(c) : null;
+    if (!c || !cpos || c.fainted) continue;
+    a.pos = cpos;
+    runMove(ctx, cpos, c, a.choice as Extract<SlotChoice, { type: 'move' }>, choices[foeOf(cpos.side)], ai);
   }
+  ctx.queue = null;
   if (ctx.ended) return;
 
   endOfTurn(ctx);
   if (ctx.ended) return;
+  tickCounters(ctx);
 
-  // Forced replacements.
+  // Forced replacements (fainted creatures, and U-turn / Baton Pass users).
   let anyReplace = false;
   for (const side of [0, 1] as SideId[]) {
     const sd = s.sides[side];
     let reserves = switchTargets(s, side).length;
     const needs: number[] = [];
     sd.active.forEach((idx, slot) => {
-      if (idx === null || !sd.team[idx].fainted) return;
-      if (reserves > 0) {
+      if (idx === null) return;
+      const c = sd.team[idx];
+      if (c.fainted) {
+        if (reserves > 0) {
+          needs.push(slot);
+          reserves--;
+        } else {
+          sd.active[slot] = null;
+        }
+      } else if (s.pivots.some((p) => p.side === side && p.slot === slot && p.uid === c.uid) && reserves > 0) {
         needs.push(slot);
         reserves--;
-      } else {
-        sd.active[slot] = null;
       }
     });
     s.needsReplace[side] = needs;
     if (needs.length) anyReplace = true;
   }
+  if (!anyReplace) s.pivots = [];
   if (anyReplace) {
     s.phase = 'replace';
   } else {
@@ -495,8 +593,19 @@ function resolveTurn(ctx: Ctx, choices: [SideChoice, SideChoice]) {
   }
 }
 
+/** Why a creature cannot use this move right now (a status that applied after it chose), or null. */
+function moveBlockedReason(ctx: Ctx, c: BattleCreature, move: MoveData): string | null {
+  if (c.tauntedTurns > 0 && move.category === 'status') return 'Taunt';
+  if (c.disableTurns > 0 && c.disableMoveId === move.id) return 'Disable';
+  if (c.tormented && c.lastMoveId === move.id && !move.protect) return 'Torment';
+  if (c.healBlock > 0 && (move.heal || move.drain || move.special === 'wish' || move.special === 'rest' || move.special === 'roost')) return 'Heal Block';
+  if (ctx.s.rooms.gravity > 0 && GRAVITY_BANNED.includes(move.id)) return 'Gravity';
+  return null;
+}
+const GRAVITY_BANNED = ['fly', 'bounce', 'high-jump-kick', 'jump-kick', 'flying-press', 'magnet-rise', 'telekinesis', 'splash', 'sky-drop', 'floaty-fall'];
+
 function selectedMove(ctx: Ctx, c: BattleCreature, choice: SlotChoice): MoveData {
-  if (choice.type !== 'move' || mustStruggle(c, ctx.dex)) return STRUGGLE;
+  if (choice.type !== 'move' || mustStruggle(c, ctx.dex, ctx.s)) return STRUGGLE;
   return ctx.dex.moves[c.moves[choice.move].id];
 }
 
@@ -507,6 +616,68 @@ function resetVolatiles(c: BattleCreature) {
   c.protectedThisTurn = false;
   c.charging = null;
   c.recharge = false;
+  c.flinched = false;
+  c.confusedTurns = 0;
+  c.tauntedTurns = 0;
+  c.trappedTurns = 0;
+  c.trappedBy = null;
+  c.seeded = false;
+  c.seededBy = null;
+  c.enduring = false;
+  c.lastMoveId = null;
+  c.consecutiveUses = 0;
+  c.encoreMoveId = null;
+  c.encoreTurns = 0;
+  c.disableMoveId = null;
+  c.disableTurns = 0;
+  c.tormented = false;
+  c.rampageMoveId = null;
+  c.rampageTurns = 0;
+  c.toxicTurns = c.toxicTurns > 0 ? 1 : 0;
+  c.trapChip = false;
+  c.infatuatedBy = null;
+  c.yawn = 0;
+  c.nightmare = false;
+  c.cursed = false;
+  c.substitute = 0;
+  c.ingrain = false;
+  c.aquaRing = false;
+  c.embargo = 0;
+  c.healBlock = 0;
+  c.focusEnergy = false;
+  c.laserFocus = false;
+  c.lockOnUid = null;
+  c.identified = false;
+  c.magnetRise = 0;
+  c.telekinesis = 0;
+  c.charged = false;
+  c.stockpile = 0;
+  c.minimized = false;
+  c.roosted = false;
+  c.perishCount = 0;
+  c.bideTurns = 0;
+  c.bideDamage = 0;
+  c.tarShot = false;
+  c.helpingHand = false;
+  c.redirect = false;
+  c.destinyBondActive = false;
+  c.grudgeActive = false;
+  c.abilityCounter = 0;
+  c.turnsOnField = 0;
+  c.types = [...c.baseTypes];
+  if (c.transformBackup) {
+    const b = c.transformBackup;
+    c.species = b.species;
+    c.name = b.name;
+    c.types = [...b.types];
+    c.baseTypes = [...b.types];
+    c.stats = { ...b.stats };
+    c.moves = b.moves.map((m) => ({ ...m }));
+    c.ability = b.ability;
+    c.weight = b.weight;
+    c.transformBackup = null;
+    c.transformedFrom = null;
+  }
 }
 
 function doSwitch(ctx: Ctx, pos: Pos, teamIndex: number) {
@@ -515,6 +686,7 @@ function doSwitch(ctx: Ctx, pos: Pos, teamIndex: number) {
   if (outIdx !== null) {
     const out = side.team[outIdx];
     resetVolatiles(out);
+    // Zero to Hero-ish forme change on switching out is not modeled.
     // Switch-out abilities.
     if (out.ability === 'regenerator' && out.hp > 0) {
       const amount = Math.min(out.maxHp - out.hp, Math.max(1, Math.floor(out.maxHp / 3)));
@@ -539,7 +711,63 @@ function doSwitch(ctx: Ctx, pos: Pos, teamIndex: number) {
   resetVolatiles(c);
   c.revealed.seen = true;
   ctx.ev.push(switchEvent(pos, c));
+  if (ctx.s.healingWish[pos.side] && !c.fainted) {
+    ctx.s.healingWish[pos.side] = false;
+    c.hp = c.maxHp;
+    c.status = null;
+    c.toxicTurns = 0;
+    c.sleepTurns = 0;
+    ctx.ev.push({ t: 'info', pos, msg: '{p} was restored by the healing wish!' });
+    ctx.ev.push({ t: 'heal', target: pos, amount: 0, hp: c.hp, maxHp: c.maxHp, source: 'move' });
+  }
   onEntry(ctx, pos, c);
+  applyHazards(ctx, pos, c);
+}
+
+/** Applies a reflected status effect (Magic Bounce / Magic Coat): the user receives it instead. */
+function applyReflected(ctx: Ctx, bouncerPos: Pos, move: MoveData, user: BattleCreature) {
+  const userPos = ctx.posOf(user);
+  const bouncer = ctx.creature(bouncerPos);
+  if (!userPos || !bouncer) return;
+  if (move.hazard) {
+    setHazard(ctx, userPos.side, move.hazard);
+    return;
+  }
+  applyNonDamageEffects(ctx, bouncer, bouncerPos, user, userPos, move);
+}
+
+/** Applies the opposing side's entry hazards to an incoming creature. */
+function applyHazards(ctx: Ctx, pos: Pos, c: BattleCreature) {
+  const hz = ctx.s.hazards[pos.side === 0 ? 1 : 0];
+  // Hazards sit on the side of the field the creature enters: they were set by the opponent.
+  const own = ctx.s.hazards[pos.side];
+  void hz;
+  const boots = ctx.item(c)?.effect.kind === 'hazardBoots';
+  const grounded = isGrounded(ctx, c);
+  if (c.ability === 'magic-guard') return;
+  if (own.stealthRock && !boots) {
+    const eff = typeEffectiveness('Rock', effTypes(c));
+    if (eff > 0) hurt(ctx, c, pos, Math.max(1, Math.floor((c.maxHp * eff) / 8)), 'hazard');
+  }
+  if (c.fainted || ctx.ended) return;
+  if (own.spikes > 0 && grounded && !boots) {
+    const frac = own.spikes === 1 ? 8 : own.spikes === 2 ? 6 : 4;
+    hurt(ctx, c, pos, Math.max(1, Math.floor(c.maxHp / frac)), 'hazard');
+  }
+  if (c.fainted || ctx.ended) return;
+  if (own.toxicSpikes > 0 && grounded) {
+    if (c.types.includes('Poison')) {
+      // A grounded Poison type absorbs the Toxic Spikes.
+      own.toxicSpikes = 0;
+      ctx.ev.push({ t: 'info', pos, msg: '{p} absorbed the toxic spikes!' });
+    } else if (!boots) {
+      tryStatus(ctx, c, pos, 'poison', false, own.toxicSpikes >= 2, true);
+    }
+  }
+  if (c.fainted || ctx.ended) return;
+  if (own.stickyWeb && grounded && !boots) {
+    applyBoosts(ctx, c, pos, { spe: -1 }, false);
+  }
 }
 
 /** Mega Evolution / Primal Reversion: the species' stone (or orb) transforms it on entry,
@@ -553,6 +781,7 @@ function tryMega(ctx: Ctx, pos: Pos, c: BattleCreature) {
   c.species = mega.id;
   c.name = mega.name;
   c.types = [...mega.types] as typeof c.types;
+  c.baseTypes = [...c.types];
   const stats = calcStats(mega.baseStats);
   c.stats = { hp: c.stats.hp, atk: stats.atk, def: stats.def, spa: stats.spa, spd: stats.spd, spe: stats.spe };
   c.ability = mega.ability;
@@ -560,7 +789,8 @@ function tryMega(ctx: Ctx, pos: Pos, c: BattleCreature) {
   ctx.ev.push({ t: 'mega', pos, species: mega.id, name: mega.name });
 }
 
-/** Entry abilities: weather setters and Intimidate; plus Mega/Primal transformation on entry. */
+/** Entry abilities: weather setters, Intimidate, the Gen-8 entry boosts, Download/Frisk/Trace.
+ * Plus Mega/Primal transformation on entry. */
 function onEntry(ctx: Ctx, pos: Pos, c: BattleCreature) {
   tryMega(ctx, pos, c);
   const weather: Record<string, WeatherName> = {
@@ -572,6 +802,23 @@ function onEntry(ctx: Ctx, pos: Pos, c: BattleCreature) {
     setWeather(ctx, pos, w);
     c.revealed.ability = true;
   }
+  const surge: Record<string, TerrainName> = { 'electric-surge': 'electric', 'grassy-surge': 'grassy', 'misty-surge': 'misty', 'psychic-surge': 'psychic', 'hadron-engine': 'electric' };
+  const terrain = surge[c.ability];
+  if (terrain && ctx.s.terrain?.type !== terrain) {
+    c.revealed.ability = true;
+    ctx.ev.push({ t: 'ability', pos, ability: c.ability, name: ABILITY_NAME(c.ability) });
+    ctx.s.terrain = { type: terrain, turns: ctx.item(c)?.id === 'terrain-extender' ? 8 : 5 };
+    ctx.ev.push({ t: 'field', effect: `${terrain}Terrain`, on: true });
+  }
+  if (c.ability === 'screen-cleaner') {
+    c.revealed.ability = true;
+    ctx.ev.push({ t: 'ability', pos, ability: c.ability, name: 'Screen Cleaner' });
+    for (const side of [0, 1] as SideId[]) { const k = ctx.s.conditions[side]; k.reflect = k.lightScreen = k.auroraVeil = 0; }
+  }
+  if (c.ability === 'imposter' && !c.transformBackup) {
+    const foe = ctx.activePositions().find((p2) => p2.side !== pos.side);
+    if (foe) runSpecial(ctx, 'before', pos, c, [foe], { id: 'imposter', name: 'Imposter', type: 'Normal', category: 'status', power: 0, accuracy: true, pp: 1, priority: 0, target: 'opponent', special: 'transform' });
+  }
   // Gen 8 signature entry boosts.
   if (c.ability === 'intrepid-sword') {
     c.revealed.ability = true;
@@ -582,6 +829,61 @@ function onEntry(ctx: Ctx, pos: Pos, c: BattleCreature) {
     c.revealed.ability = true;
     ctx.ev.push({ t: 'ability', pos, ability: c.ability, name: 'Dauntless Shield' });
     applyBoosts(ctx, c, pos, { def: 1 }, true);
+  }
+  // Supersweet Syrup: every opponent's evasion falls by one stage.
+  if (c.ability === 'supersweet-syrup') {
+    c.revealed.ability = true;
+    ctx.ev.push({ t: 'ability', pos, ability: c.ability, name: 'Supersweet Syrup' });
+    for (const fpos of ctx.activePositions()) {
+      if (fpos.side === pos.side) continue;
+      applyBoosts(ctx, ctx.creature(fpos)!, fpos, { evasion: -1 }, false);
+    }
+  }
+  // Hospitality: heal the ally (Doubles).
+  if (c.ability === 'hospitality' && ctx.s.activeCount > 1) {
+    const ally = ctx.creature({ side: pos.side, slot: 1 - pos.slot });
+    if (ally) {
+      const amount = Math.min(ally.maxHp - ally.hp, Math.floor(ally.maxHp / 4));
+      if (amount > 0) {
+        c.revealed.ability = true;
+        ctx.ev.push({ t: 'ability', pos, ability: c.ability, name: 'Hospitality' });
+        ally.hp += amount;
+        ctx.ev.push({ t: 'heal', target: { side: pos.side, slot: 1 - pos.slot }, amount, hp: ally.hp, maxHp: ally.maxHp, source: 'item' });
+      }
+    }
+  }
+  // Download: compare the first opposing creature's defenses.
+  if (c.ability === 'download') {
+    const foe = ctx.activePositions().find((p2) => p2.side !== pos.side);
+    if (foe) {
+      const fc = ctx.creature(foe)!;
+      c.revealed.ability = true;
+      ctx.ev.push({ t: 'ability', pos, ability: c.ability, name: 'Download' });
+      applyBoosts(ctx, c, pos, fc.stats.def <= fc.stats.spd ? { atk: 1 } : { spa: 1 }, true);
+    }
+  }
+  // Frisk: reveal the opposing creatures' held items.
+  if (c.ability === 'frisk') {
+    c.revealed.ability = true;
+    ctx.ev.push({ t: 'ability', pos, ability: c.ability, name: 'Frisk' });
+    for (const fpos of ctx.activePositions()) {
+      if (fpos.side !== pos.side && ctx.creature(fpos)!.item) ctx.creature(fpos)!.revealed.item = true;
+    }
+  }
+  // Trace: copy a random opposing creature's battle ability.
+  if (c.ability === 'trace') {
+    const foes = ctx.activePositions().filter((p2) => p2.side !== pos.side && ctx.creature(p2)!.ability);
+    if (foes.length) {
+      const pick = ctx.creature(foes[ctx.rng.int(foes.length)])!;
+      c.ability = pick.ability;
+      c.revealed.ability = true;
+      ctx.ev.push({ t: 'ability', pos, ability: c.ability, name: ABILITY_NAME(c.ability) });
+    }
+  }
+  // Multitype / RKS System: a Plate changes the creature's type.
+  const plate = ctx.item(c);
+  if ((c.ability === 'multitype' || c.ability === 'rks-system') && plate?.effect.kind === 'typeBoost' && plate.id.endsWith('-plate')) {
+    c.types = [plate.effect.type];
   }
   if (c.ability === 'intimidate') {
     c.revealed.ability = true;
@@ -611,7 +913,11 @@ function resolveTargets(ctx: Ctx, pos: Pos, move: MoveData, choice: Extract<Slot
     case 'self':
       return [pos];
     case 'field':
+    case 'userSide':
+    case 'foeSide':
       return [];
+    case 'userAndAllies':
+      return allyPos ? [pos, allyPos] : [pos];
     case 'ally':
       return allyPos ? [allyPos] : null;
     case 'allOpponents':
@@ -622,6 +928,9 @@ function resolveTargets(ctx: Ctx, pos: Pos, move: MoveData, choice: Extract<Slot
       return t.length ? t : null;
     }
     case 'opponent': {
+      // Follow Me / Rage Powder pull single-target moves toward the creature that used them.
+      const lure = n > 1 ? foes.find((f) => ctx.creature(f)!.redirect) : undefined;
+      if (lure) return [lure];
       const wanted = n > 1 && choice.target !== undefined ? choice.target : 0;
       const hit = foes.find((f) => f.slot === wanted);
       if (hit) return [hit];
@@ -631,22 +940,104 @@ function resolveTargets(ctx: Ctx, pos: Pos, move: MoveData, choice: Extract<Slot
   }
 }
 
-function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotChoice, { type: 'move' }>) {
+/** Number of hits a multi-hit move makes this use. */
+function rollHits(ctx: Ctx, user: BattleCreature, move: MoveData): number {
+  if (!move.multiHit) return 1;
+  const [min, max] = move.multiHit;
+  if (min === max) return min;
+  if (user.ability === 'skill-link') return max;
+  if (min === 2 && max === 5) {
+    const r = ctx.rng.int(100);
+    return r < 35 ? 2 : r < 70 ? 3 : r < 85 ? 4 : 5;
+  }
+  return ctx.rng.range(min, max);
+}
+
+function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotChoice, { type: 'move' }>, foeChoice?: SideChoice, actionIndex = 0) {
   const { opts } = ctx;
-  // Status checks before moving. A creature that cannot act also loses its charge / recharge.
+  void foeChoice;
+  void actionIndex;
+  // Truant / Slow Start turn-based gates.
+  if (user.ability === 'truant' && user.turnsOnField % 2 === 1) {
+    user.charging = null;
+    user.recharge = false;
+    ctx.ev.push({ t: 'cant', pos, reason: 'truant' });
+    return;
+  }
+  // Destiny Bond / Grudge last until the user's next move.
+  user.destinyBondActive = false;
+  user.grudgeActive = false;
+  // Flinch check (set when the creature was hit by a flinch-causing move earlier this turn).
+  if (user.flinched) {
+    user.flinched = false;
+    user.charging = null;
+    user.recharge = false;
+    ctx.ev.push({ t: 'flinch', pos });
+    if (user.ability === 'steadfast') {
+      user.revealed.ability = true;
+      ctx.ev.push({ t: 'ability', pos, ability: 'steadfast', name: 'Steadfast' });
+      applyBoosts(ctx, user, pos, { spe: 1 }, true);
+    }
+    return;
+  }
+  // Confusion: the counter ticks down each time the creature tries to move; at 0 it snaps out,
+  // otherwise there is a 1/3 chance it hurts itself instead of moving.
+  if (user.confusedTurns > 0) {
+    user.confusedTurns--;
+    if (user.confusedTurns <= 0) {
+      ctx.ev.push({ t: 'confused', pos, turns: 0 });
+    } else {
+      ctx.ev.push({ t: 'info', pos, msg: '{p} is confused!' });
+      const hurtSelf = opts.forceConfuse ?? ctx.rng.chance(1, 3);
+      if (hurtSelf) {
+        user.charging = null;
+        user.recharge = false;
+        const selfMove: MoveData = { ...STRUGGLE, power: 40, typeless: true };
+        const me = { ...user, item: null, hp: user.hp, maxHp: user.maxHp };
+        const result = calcDamage({ attacker: me, defender: me, move: selfMove, crit: false, roll: 100, spread: false, weather: null });
+        user.rampageMoveId = null;
+        user.rampageTurns = 0;
+        hurt(ctx, user, pos, Math.max(1, Math.min(user.hp, result.damage)), 'confusion');
+        return;
+      }
+    }
+  }
+  // Infatuation: 50% chance to be immobilized (ends if the other creature has left the field).
+  if (user.infatuatedBy) {
+    const other = ctx.s.sides.flatMap((sd) => sd.team).find((c) => c.uid === user.infatuatedBy);
+    if (!other || other.fainted || !ctx.posOf(other)) {
+      user.infatuatedBy = null;
+    } else {
+      ctx.ev.push({ t: 'info', pos, msg: '{p} is in love with its foe!' });
+      if (ctx.rng.chance(1, 2)) {
+        user.charging = null;
+        user.recharge = false;
+        ctx.ev.push({ t: 'info', pos, msg: '{p} is immobilized by love!' });
+        return;
+      }
+    }
+  }
   if (user.status === 'sleep') {
+    let stayAsleep = false;
     if (user.sleepTurns > 0 && opts.forceStatusAct !== true) {
       // Early Bird: sleep counts down twice as fast.
       user.sleepTurns -= user.ability === 'early-bird' ? 2 : 1;
-      user.charging = null;
-      user.recharge = false;
-      ctx.ev.push({ t: 'cant', pos, reason: 'sleep' });
-      user.protectCount = 0;
-      return;
+      // Sleep Talk can be used while asleep.
+      const chosenMove = choice.type === 'move' ? ctx.dex.moves[user.moves[choice.move]?.id ?? ''] : undefined;
+      if (chosenMove?.special !== 'sleep-talk') {
+        user.charging = null;
+        user.recharge = false;
+        ctx.ev.push({ t: 'cant', pos, reason: 'sleep' });
+        user.protectCount = 0;
+        return;
+      }
+      stayAsleep = true;
     }
-    user.status = null;
-    user.sleepTurns = 0;
-    ctx.ev.push({ t: 'cure', target: pos, status: 'sleep' });
+    if (!stayAsleep) {
+      user.status = null;
+      user.sleepTurns = 0;
+      ctx.ev.push({ t: 'cure', target: pos, status: 'sleep' });
+    }
   } else if (user.status === 'freeze') {
     const thaw = opts.forceStatusAct ?? ctx.rng.chance(1, 5);
     if (!thaw) {
@@ -677,7 +1068,13 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
     return;
   }
 
-  let struggling = mustStruggle(user, ctx.dex);
+  user.movedThisTurn = true;
+  // Encore: the creature is forced to repeat its last move.
+  if (user.encoreTurns > 0 && user.encoreMoveId && !user.charging && choice.type === 'move') {
+    const idx = user.moves.findIndex((m) => m.id === user.encoreMoveId && m.pp > 0);
+    if (idx >= 0) choice = { ...choice, move: idx };
+  }
+  let struggling = mustStruggle(user, ctx.dex, ctx.s);
   // Leppa Berry: when the holder would Struggle, the first empty move gains PP instead.
   if (struggling) {
     const uItem = ctx.item(user);
@@ -703,6 +1100,14 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
     move = ctx.dex.moves[user.moves[choice.move].id];
   }
 
+  // Moves can be blocked after they were chosen (Taunt, Disable and Torment applied earlier this turn).
+  if (!struggling && !release) {
+    const why = moveBlockedReason(ctx, user, move);
+    if (why) {
+      ctx.ev.push({ t: 'info', pos, msg: `{p} can't use ${move.name} because of ${why}!` });
+      return;
+    }
+  }
   const spend = (bm: BattleCreature['moves'][number]) => {
     bm.pp = Math.max(0, bm.pp - 1);
     if (!user.revealed.moves.includes(bm.id)) user.revealed.moves.push(bm.id);
@@ -728,16 +1133,51 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
     spend(bm);
     if (chargeTurn && powerHerb) consumeItem(ctx, user, pos, 'herb'); // the charge is skipped entirely
   }
+  // Consecutive-use streak (Rollout, Fury Cutter, Torment, Encore all look at the last move used).
+  const streak = user.lastMoveId === move.id ? user.consecutiveUses + 1 : 0;
+  user.consecutiveUses = streak;
+  user.lastMoveId = move.id;
 
+  executeMove(ctx, pos, user, move, choice, foeChoice, streak, struggling);
+}
+
+/** Everything that happens once a move is actually being used (targets, hits, secondary effects). */
+function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, choice: Extract<SlotChoice, { type: 'move' }>, foeChoice: SideChoice | undefined, streak: number, struggling: boolean, nested = false): void {
+  const { opts } = ctx;
+  if (user.electrified && !move.typeless && move.type !== 'Electric') move = { ...move, type: 'Electric' };
   const targets = resolveTargets(ctx, pos, move, choice);
   ctx.ev.push({ t: 'move', pos, uid: user.uid, move: move.id, name: move.name, targets: targets ?? [] });
+  // Powder: a Fire move used by a powdered creature fails and hurts it.
+  if (user.powdered && move.type === 'Fire') {
+    ctx.ev.push({ t: 'info', pos, msg: '{p} was caught by the powder and its move failed!' });
+    hurt(ctx, user, pos, Math.max(1, Math.floor(user.maxHp / 4)), 'item');
+    return;
+  }
+  // Snatch: a self-targeting move is stolen by a waiting opponent.
+  if (!nested && move.category === 'status' && (move.target === 'self' || move.target === 'userSide' || move.target === 'userAndAllies') && !move.protect) {
+    const thief = ctx.activePositions().map((p2) => ({ p2, c: ctx.creature(p2)! })).find((x) => x.p2.side !== pos.side && x.c.snatching);
+    if (thief) {
+      thief.c.snatching = false;
+      ctx.ev.push({ t: 'info', pos: thief.p2, msg: `{p} snatched the move!` });
+      executeMove(ctx, thief.p2, thief.c, move, choice, foeChoice, 0, false, true);
+      return;
+    }
+  }
 
-  if (move.protect) {
-    const ok = user.protectCount === 0 || roll(ctx, 1, Math.pow(3, user.protectCount), undefined);
+  if (move.protect || move.protectKind) {
+    const kind = move.protectKind ?? 'normal';
+    const tooLate = kind === 'mat' && user.turnsOnField > 0;
+    const ok = !tooLate && (user.protectCount === 0 || roll(ctx, 1, Math.pow(3, user.protectCount), undefined));
     if (ok) {
-      user.protectedThisTurn = true;
       user.protectCount++;
-      ctx.ev.push({ t: 'protect', pos });
+      if (kind === 'endure') {
+        user.enduring = true;
+        ctx.ev.push({ t: 'info', pos, msg: '{p} braced itself!' });
+      } else {
+        user.protectKind = kind;
+        if (kind === 'normal' || kind === 'spiky' || kind === 'king' || kind === 'baneful' || kind === 'silk' || kind === 'obstruct' || kind === 'burning') user.protectedThisTurn = true;
+        ctx.ev.push({ t: 'protect', pos });
+      }
     } else {
       user.protectCount = 0;
       ctx.ev.push({ t: 'fail', pos });
@@ -750,9 +1190,84 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
     ctx.ev.push({ t: 'fail', pos, reason: 'no target' });
     return;
   }
-  if (move.target === 'field') {
-    if (move.weather) setWeather(ctx, pos, move.weather);
+  if (move.target === 'field' || move.target === 'userSide' || move.target === 'foeSide') {
+    runFieldMove(ctx, pos, user, move);
     return;
+  }
+
+  // Fake Out / First Impression: only on the user's first turn after entry.
+  if (move.fakeOut && user.turnsOnField > 0) {
+    ctx.ev.push({ t: 'fail', pos, reason: 'not first turn' });
+    return;
+  }
+  // Counter / Mirror Coat: reflect damage received this turn (cleared each turn in resolveTurn).
+  if ((move.counter || move.damageRule === 'metalBurst') && !user.fainted) {
+    const received = move.damageRule === 'metalBurst' ? user.receivedPhysical + user.receivedSpecial : move.counter === 'physical' ? user.receivedPhysical : user.receivedSpecial;
+    const src = user.lastHitBy;
+    if (received > 0 && src && ctx.creature(src)) {
+      const attacker = ctx.creature(src)!;
+      if (!attacker.fainted) {
+        ctx.ev.push({ t: 'move', pos, uid: user.uid, move: move.id, name: move.name, targets: [src] });
+        hurt(ctx, attacker, src, Math.max(1, Math.floor(received * (move.damageRule === 'metalBurst' ? 1.5 : 2))), 'counter');
+      } else ctx.ev.push({ t: 'fail', pos, reason: 'no target' });
+    } else ctx.ev.push({ t: 'fail', pos, reason: 'no target' });
+    return;
+  }
+  // Rapid Spin: clears the user's side hazards, trapping and Leech Seed.
+  if (move.rapidSpin) {
+    ctx.s.hazards[pos.side] = { stealthRock: false, spikes: 0, toxicSpikes: 0, stickyWeb: false };
+    user.trappedTurns = 0;
+    user.trappedBy = null;
+    user.seeded = false;
+    user.seededBy = null;
+  }
+  // Destiny Bond / Grudge activate until the user's next move.
+  if (move.destinyBond) user.destinyBondActive = true;
+  if (move.grudge) user.grudgeActive = true;
+  // Perish Song: every active creature gets a 3-turn countdown (Soundproof blocks it).
+  if (move.perishSong) {
+    ctx.ev.push({ t: 'move', pos, uid: user.uid, move: move.id, name: move.name, targets: ctx.activePositions() });
+    for (const p2 of ctx.activePositions()) {
+      const c2 = ctx.creature(p2)!;
+      if (c2.ability === 'soundproof') continue;
+      if (c2.perishCount === 0) {
+        c2.perishCount = 3;
+        ctx.ev.push({ t: 'perish', pos: p2, count: 3 });
+      }
+    }
+    return;
+  }
+
+  if (move.special) {
+    // Special-handled moves aimed at a foe still have to get past protection and the accuracy check.
+    const foeAimed = targets.length > 0 && targets[0].side !== pos.side && move.category === 'status';
+    if (foeAimed) {
+      const t0 = ctx.creature(targets[0]);
+      if (t0) {
+        const guard = protectingCreature(ctx, user, t0, targets[0], move);
+        if (guard) {
+          ctx.ev.push({ t: 'protected', target: targets[0] });
+          return;
+        }
+        if (move.accuracy !== true && !opts.forceHit && user.lockOnUid !== t0.uid) {
+          const evasion = t0.identified ? Math.min(0, t0.boosts.evasion) : t0.boosts.evasion;
+          const acc = Math.floor(move.accuracy * accuracyStageMultiplier(clampStage(user.boosts.accuracy - evasion)));
+          if (ctx.rng.int(100) >= acc) {
+            ctx.ev.push({ t: 'miss', pos, target: targets[0] });
+            return;
+          }
+        }
+      }
+    }
+    const r = runSpecial(ctx, 'before', pos, user, targets, move, { choice, foeChoice });
+    if (r === 'fail') {
+      ctx.ev.push({ t: 'fail', pos });
+      return;
+    }
+    if (r === 'done') {
+      ctx.s.lastMove = move.id;
+      return;
+    }
   }
 
   const damaging = move.category !== 'status';
@@ -766,14 +1281,46 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
   let totalDamage = 0;
   let hitAny = false;
   let drainOoze = false; // a Liquid Ooze target was drained: the user is hurt instead of healed
+  let forcedFlinch = user.ability === 'stench' || ctx.item(user)?.effect.kind === 'flinchItem';
+  void forcedFlinch;
 
-  for (const tpos of targets) {
+  /** Applies one hit of the move to one target. Returns true when another hit may follow. */
+  const hitTarget = (tpos: Pos, hitNo: number): boolean => {
     const target = ctx.creature(tpos);
-    if (!target) continue;
+    if (!target) return false;
     const isSelf = tpos.side === pos.side && tpos.slot === pos.slot;
-    if (!isSelf && target.protectedThisTurn) {
-      ctx.ev.push({ t: 'protected', target: tpos });
-      continue;
+    if (!isSelf) {
+      const guard = protectingCreature(ctx, user, target, tpos, move);
+      if (guard) {
+        ctx.ev.push({ t: 'protected', target: tpos });
+        if (hitNo === 0) onProtectContact(ctx, user, pos, guard, move);
+        return false;
+      }
+    }
+    // Sucker Punch: only if the target is about to use a damaging move.
+    if (move.suckerPunch && !isSelf) {
+      const foeCh = foeChoice?.[tpos.slot];
+      const foeMove = foeCh?.type === 'move' && !mustStruggle(target, ctx.dex, ctx.s) ? ctx.dex.moves[target.moves[foeCh.move]?.id ?? ''] : null;
+      if (!foeMove || foeMove.category === 'status') {
+        ctx.ev.push({ t: 'fail', pos, reason: 'target not attacking' });
+        return false;
+      }
+    }
+    // Fake Out: only on the user's first turn (already checked) — flinch applies at hit time.
+    // Magic Bounce / Magic Coat: status moves aimed at the holder are reflected back at the user.
+    if ((target.ability === 'magic-bounce' || target.magicCoat) && !isSelf && isReflectable(move)) {
+      if (target.magicCoat) ctx.ev.push({ t: 'info', pos: tpos, msg: '{p} bounced the move back!' });
+      else {
+        target.revealed.ability = true;
+        ctx.ev.push({ t: 'ability', pos: tpos, ability: 'magic-bounce', name: 'Magic Bounce' });
+      }
+      applyReflected(ctx, tpos, move, user);
+      return false;
+    }
+    // Substitute blocks status moves aimed at the creature behind it.
+    if (!isSelf && move.category === 'status' && target.substitute > 0 && user.ability !== 'infiltrator' && (move.status || move.boosts || move.confuseChance || move.leechSeed || move.taunt || move.encore || move.disable || move.torment || move.trap)) {
+      ctx.ev.push({ t: 'info', pos: tpos, msg: '{p} is protected by its substitute!' });
+      return false;
     }
     // Semi-invulnerability: while a charge move with an invulnerability state is charging
     // (Fly, Dig, Dive, ...), only moves whose chargeHit list includes that state can hit it
@@ -781,10 +1328,11 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
     const invuln = !isSelf && target.charging && !move.typeless ? ctx.dex.moves[target.charging]?.chargeState : undefined;
     if (invuln && !move.chargeHit?.includes(invuln)) {
       ctx.ev.push({ t: 'immune', target: tpos });
-      continue;
+      return false;
     }
-    if (!isSelf && move.accuracy !== true && !opts.forceHit) {
-      const stage = clampStage(user.boosts.accuracy - target.boosts.evasion);
+    if (!isSelf && move.accuracy !== true && !opts.forceHit && (hitNo === 0 || move.escalating)) {
+      const evasion = target.identified ? Math.min(0, target.boosts.evasion) : target.boosts.evasion;
+      const stage = clampStage(user.boosts.accuracy - evasion);
       const uItem = ctx.item(user);
       const dItem = ctx.item(target);
       const uAcc = uItem?.effect.kind === 'accuracyAmp' ? uItem.effect.multiplier : 1;
@@ -794,8 +1342,10 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
       if (target.ability === 'snow-cloak' && ctx.s.weather?.type === 'frostfall') dEvade *= 0.8;
       // Hustle: physical moves have 0.8x accuracy.
       const uHustle = user.ability === 'hustle' && move.category === 'physical' ? 0.8 : 1;
-      const acc = Math.floor(move.accuracy * accuracyStageMultiplier(stage) * uAcc * dEvade * uHustle);
-      if (ctx.rng.int(100) >= acc) {
+      const gravity = ctx.s.rooms.gravity > 0 ? 5 / 3 : 1;
+      const acc = Math.floor(move.accuracy * accuracyStageMultiplier(stage) * uAcc * dEvade * uHustle * gravity);
+      const sure = user.lockOnUid === target.uid;
+      if (!sure && ctx.rng.int(100) >= acc) {
         ctx.ev.push({ t: 'miss', pos, target: tpos });
         // Blunder Policy: Speed +2 once when the holder's move misses.
         const blunder = ctx.item(user);
@@ -803,24 +1353,26 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
           consumeItem(ctx, user, pos, 'boost');
           applyBoosts(ctx, user, pos, { spe: 2 }, true);
         }
-        continue;
+        return false;
       }
     }
 
     if (damaging) {
-      let eff = move.typeless ? 1 : typeEffectiveness(move.type, target.types);
+      const hitInfo = movePower(ctx, user, target, move, hitNo, streak);
+      const hitMove: MoveData = hitInfo.power !== move.power || hitInfo.type !== move.type ? { ...move, power: hitInfo.power, type: hitInfo.type } : move;
+      let eff = moveEffectiveness(ctx, move, hitMove.type, target);
       // Good as Gold / Dazzling / Queenly Majesty: status moves and priority moves cannot hit.
       if (target.ability === 'good-as-gold' && move.category === 'status') {
         target.revealed.ability = true;
         ctx.ev.push({ t: 'ability', pos: tpos, ability: 'good-as-gold', name: 'Good as Gold' });
         ctx.ev.push({ t: 'immune', target: tpos });
-        continue;
+        return false;
       }
       if (move.priority > 0 && (target.ability === 'dazzling' || target.ability === 'queenly-majesty')) {
         target.revealed.ability = true;
         ctx.ev.push({ t: 'ability', pos: tpos, ability: target.ability, name: ABILITY_NAME(target.ability) });
         ctx.ev.push({ t: 'immune', target: tpos });
-        continue;
+        return false;
       }
       // Ability immunities (with their secondary effects where implemented).
       const absorbHeal = (ability: string) => {
@@ -851,7 +1403,7 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
       if (!move.typeless && immuneTo(move.type)) {
         ctx.ev.push({ t: 'immune', target: tpos });
         absorbHeal(target.ability!);
-        continue;
+        return false;
       }
       // Air Balloon: immune to Ground moves while held; the balloon pops when hit (a Ground
       // move pops it without dealing damage; non-Ground hits pop it after dealing damage).
@@ -859,19 +1411,19 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
       if (eff === 0 || (balloon && move.type === 'Ground')) {
         ctx.ev.push({ t: 'immune', target: tpos });
         if (balloon && move.type === 'Ground') consumeItem(ctx, target, tpos, 'pop');
-        continue;
+        return false;
       }
       // Wonder Guard: only super-effective hits connect.
       if (target.ability === 'wonder-guard' && eff <= 1) {
         target.revealed.ability = true;
         ctx.ev.push({ t: 'ability', pos: tpos, ability: 'wonder-guard', name: 'Wonder Guard' });
         ctx.ev.push({ t: 'immune', target: tpos });
-        continue;
+        return false;
       }
-      const [cn, cd] = critOdds((move.critStage ?? 0) + (ctx.item(user)?.effect.kind === 'critBonus' ? 1 : 0));
-      const critBlocked = target.ability === 'battle-armor' || target.ability === 'shell-armor';
+      const [cn, cd] = critOdds((move.critStage ?? 0) + (ctx.item(user)?.effect.kind === 'critBonus' ? 1 : 0) + (user.focusEnergy ? 2 : 0));
+      const critBlocked = target.ability === 'battle-armor' || target.ability === 'shell-armor' || ctx.s.conditions[tpos.side].luckyChant > 0;
       // Merciless: always crits poisoned targets.
-      const merciless = target.status === 'poison' && user.ability === 'merciless';
+      const merciless = (target.status === 'poison' && user.ability === 'merciless') || user.laserFocus;
       const crit = (opts.forceCrit ?? (merciless ? true : ctx.rng.chance(cn, cd))) && !critBlocked;
       const dmgRoll = opts.forceRoll ?? ctx.rng.range(85, 100);
       // Resist berries (halve one super-effective hit) and Kee/Maranga (halve one physical/special hit)
@@ -886,15 +1438,31 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
         berryHalved = true;
       }
       const result = calcDamage({
-        attacker: { ...user, item: ctx.item(user) },
-        defender: { ...target, item: ctx.item(target) },
-        move: move.chargeHitDouble && invuln ? { ...move, power: move.power * 2 } : move,
+        attacker: { ...user, item: ctx.item(user), types: effTypes(user) },
+        defender: { ...target, item: ctx.item(target), types: effTypes(target) },
+        move: move.chargeHitDouble && invuln ? { ...hitMove, power: hitMove.power * 2 } : hitMove,
         crit,
         roll: dmgRoll,
         spread,
         weather: ctx.s.weather?.type ?? null,
+        multiplier: fieldMultiplier(ctx, user, target, tpos, move, hitMove.type, crit),
+        effectiveness: eff,
+        wonderRoom: ctx.s.rooms.wonderRoom > 0,
       });
       let dmg = result.damage;
+      if (move.damageRule === 'ohko' && (target.ability === 'sturdy' || (move.id === 'sheer-cold' && target.types.includes('Ice')))) {
+        ctx.ev.push({ t: 'immune', target: tpos });
+        return false;
+      }
+      const ruled = ruleDamage(ctx, user, target, move, eff);
+      if (ruled !== null) {
+        if (ruled <= 0) {
+          ctx.ev.push({ t: 'fail', pos, reason: move.damageRule === 'endeavor' ? 'no effect' : undefined });
+          return false;
+        }
+        dmg = ruled;
+      }
+      if (user.charged && hitMove.type === 'Electric') user.charged = false;
       if (berryHalved) dmg = Math.floor(dmg / 2);
       // Multiscale/Shadow Shield halve damage at full HP; Ice Scales halves special damage;
       // Purifying Salt halves Ghost damage; Water Bubble halves Water damage.
@@ -916,7 +1484,10 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
       }
       const tItem = ctx.item(target);
       let survived = false;
-      if (tItem?.effect.kind === 'focusSurvive' && target.hp === target.maxHp && dmg >= target.hp) {
+      if (target.enduring && dmg >= target.hp) {
+        dmg = target.hp - 1;
+        ctx.ev.push({ t: 'endured', pos: tpos });
+      } else if (tItem?.effect.kind === 'focusSurvive' && target.hp === target.maxHp && dmg >= target.hp) {
         dmg = target.hp - 1;
         survived = true;
       } else if (tItem?.effect.kind === 'chanceSurvive' && dmg >= target.hp
@@ -929,10 +1500,22 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
         target.revealed.ability = true;
         ctx.ev.push({ t: 'ability', pos: tpos, ability: 'sturdy', name: 'Sturdy' });
       }
+      if (target.substitute > 0 && user.ability !== 'infiltrator' && !isSelf) {
+        const sd = Math.min(dmg, target.substitute);
+        target.substitute -= sd;
+        totalDamage += sd;
+        hitAny = true;
+        ctx.ev.push({ t: 'info', pos: tpos, msg: target.substitute > 0 ? 'The substitute took damage for {p}!' : "{p}'s substitute faded!" });
+        return !ctx.ended;
+      }
       dmg = Math.min(dmg, target.hp);
       target.hp -= dmg;
       totalDamage += dmg;
       hitAny = true;
+      if (move.category === 'physical') target.receivedPhysical += dmg;
+      else target.receivedSpecial += dmg;
+      target.lastHitBy = pos;
+      if (target.bideTurns > 0) target.bideDamage += dmg;
       ctx.ev.push({ t: 'damage', target: tpos, amount: dmg, hp: target.hp, maxHp: target.maxHp, source: 'move', crit, effectiveness: eff, spread });
       // Liquid Ooze: the drainer takes the damage it would have healed.
       if (move.drain && dmg > 0 && target.ability === 'liquid-ooze' && !user.fainted) {
@@ -977,6 +1560,7 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
         ctx.ev.push({ t: 'cure', target: tpos, status: 'freeze' });
       }
       if (checkFaint(ctx, target, tpos)) {
+        onKnockedOut(ctx, target, tpos, user, pos, move);
         // Moxie: +1 Attack per knockout. Beast Boost: +1 highest offensive stat.
         if (!user.fainted && (user.ability === 'moxie' || user.ability === 'beast-boost' || user.ability === 'chilling-neigh')) {
           const boost: Partial<Boosts> = user.ability === 'moxie' ? { atk: 1 } : user.ability === 'chilling-neigh' ? { spe: 1 }
@@ -991,7 +1575,7 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
           ctx.ev.push({ t: 'ability', pos: tpos, ability: 'aftermath', name: 'Aftermath' });
           hurt(ctx, user, pos, Math.max(1, Math.floor(target.maxHp / 4)), 'item');
         }
-        continue;
+        return false;
       }
       pinchCheck(ctx, target, tpos);
       // Anger Point: maximized Attack after taking a critical hit.
@@ -1026,6 +1610,17 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
             ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: ABILITY_NAME(hitAbility) });
             tryStatus(ctx, user, pos, status, false);
           }
+        } else if (move.category === 'physical' && hitAbility === 'toxic-debris') {
+          target.revealed.ability = true;
+          ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: 'Toxic Debris' });
+          setHazard(ctx, user.uid[0] === '0' ? 0 : 1, 'toxicSpikes');
+        } else if (move.category === 'physical' && hitAbility === 'perish-body' && target.perishCount === 0 && user.perishCount === 0) {
+          target.revealed.ability = true;
+          ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: 'Perish Body' });
+          target.perishCount = 3;
+          user.perishCount = 3;
+          ctx.ev.push({ t: 'perish', pos: tpos, count: 3 });
+          ctx.ev.push({ t: 'perish', pos, count: 3 });
         } else if (move.category === 'physical' && hitAbility === 'gooey' && !user.fainted) {
           target.revealed.ability = true;
           ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: 'Gooey' });
@@ -1049,10 +1644,10 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
         }
       }
       // Secondary effects. Covert Cloak shields the holder from a move's additional effects.
-      const cloak = ctx.item(target)?.effect.kind === 'covertCloak';
+      const cloak = ctx.item(target)?.effect.kind === 'covertCloak' || target.ability === 'shield-dust';
       const grace = user.ability === 'serene-grace';
       // Sheer Force removes the additional effects of boosted moves.
-      const sheer = user.ability === 'sheer-force' && (move.status || move.boosts);
+      const sheer = user.ability === 'sheer-force' && !!(move.status || move.boosts || move.flinchChance || move.confuseChance);
       if (move.status && !cloak && !sheer) {
         let ch = move.statusChance ?? 100;
         if (grace) ch = Math.min(100, ch * 2);
@@ -1063,21 +1658,25 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
         if (grace) ch = Math.min(100, ch * 2);
         if (roll(ctx, ch, 100, ch >= 100 ? true : opts.forceSecondary)) applyBoosts(ctx, target, tpos, move.boosts, false);
       }
+      applyDamagingSecondaries(ctx, user, pos, target, tpos, move, cloak || sheer);
     } else {
       hitAny = true;
-      if (move.status) tryStatus(ctx, target, tpos, move.status, true);
-      if (move.boosts) applyBoosts(ctx, target, tpos, move.boosts, false);
-      if (move.heal) {
-        const amount = Math.min(target.maxHp - target.hp, Math.floor(target.maxHp * move.heal));
-        if (amount > 0) {
-          target.hp += amount;
-          ctx.ev.push({ t: 'heal', target: tpos, amount, hp: target.hp, maxHp: target.maxHp, source: 'move' });
-        } else {
-          ctx.ev.push({ t: 'fail', pos: tpos, reason: 'full HP' });
-        }
-      }
+      applyNonDamageEffects(ctx, user, pos, target, tpos, move);
     }
-    if (ctx.ended) return;
+    return !ctx.ended && !target.fainted;
+  };
+
+  for (const tpos of targets) {
+    const hits = rollHits(ctx, user, move);
+    let landed = 0;
+    for (let h = 0; h < hits; h++) {
+      const before = totalDamage;
+      const more = hitTarget(tpos, h);
+      if (totalDamage > before || (hitAny && h === 0 && !damaging)) landed++;
+      if (ctx.ended) return;
+      if (!more) break;
+    }
+    if (landed > 1) ctx.ev.push({ t: 'hits', pos, count: landed });
   }
 
   if (ctx.ended || user.fainted) return;
@@ -1122,6 +1721,37 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
   }
   // Recharge moves: the user cannot act on the next turn (if it is still around).
   if (move.recharge && !user.fainted) user.recharge = true;
+  if (move.special) runSpecial(ctx, 'after', pos, user, targets, move, { total: totalDamage });
+  if (move.damageRule === 'finalGambit' && !user.fainted) hurt(ctx, user, pos, user.hp, 'move', true);
+  // U-turn / Volt Switch / Parting Shot / Baton Pass: the user leaves at the end of the turn (the player picks who comes in).
+  if (move.pivot && !user.fainted && !ctx.ended && (move.pivot === 'batonPass' || hitAny)) queuePivot(ctx, pos, user, move.pivot === 'batonPass');
+  if (user.lockOnUid && move.category !== 'status' && hitAny) { /* Lock-On lasts for one move */ user.lockOnUid = null; }
+  if (user.laserFocus && damaging) user.laserFocus = false;
+  ctx.s.lastMove = move.id;
+}
+
+type BatonPass = Pick<BattleCreature, 'boosts' | 'substitute' | 'focusEnergy' | 'seeded' | 'seededBy' | 'confusedTurns' | 'ingrain' | 'aquaRing' | 'magnetRise' | 'telekinesis' | 'embargo' | 'healBlock' | 'cursed' | 'nightmare' | 'yawn' | 'perishCount' | 'lockOnUid' | 'identified'>;
+function snapshotBaton(c: BattleCreature): BatonPass {
+  const { boosts, substitute, focusEnergy, seeded, seededBy, confusedTurns, ingrain, aquaRing, magnetRise, telekinesis, embargo, healBlock, cursed, nightmare, yawn, perishCount, lockOnUid, identified } = c;
+  return { boosts: { ...boosts }, substitute, focusEnergy, seeded, seededBy, confusedTurns, ingrain, aquaRing, magnetRise, telekinesis, embargo, healBlock, cursed, nightmare, yawn, perishCount, lockOnUid, identified };
+}
+function applyBaton(ctx: Ctx, pos: Pos, pass: BatonPass) {
+  const c = ctx.creature(pos);
+  if (!c) return;
+  Object.assign(c, pass);
+  ctx.ev.push({ t: 'info', pos, msg: '{p} received the passed effects!' });
+}
+
+function queuePivot(ctx: Ctx, pos: Pos, user: BattleCreature, baton: boolean) {
+  if (isTrapped(ctx.s, user, pos) && !baton) return;
+  if (isTrapped(ctx.s, user, pos) && baton) { ctx.ev.push({ t: 'fail', pos }); return; }
+  if (switchTargets(ctx.s, pos.side).length === 0) {
+    if (baton) ctx.ev.push({ t: 'fail', pos });
+    return;
+  }
+  if (ctx.s.pivots.some((p) => p.side === pos.side && p.slot === pos.slot)) return;
+  ctx.s.pivots.push({ side: pos.side, slot: pos.slot, uid: user.uid, baton });
+  ctx.ev.push({ t: 'info', pos, msg: baton ? '{p} is getting ready to pass its effects!' : '{p} is heading back!' });
 }
 
 function setWeather(ctx: Ctx, pos: Pos, w: WeatherName) {
@@ -1138,10 +1768,10 @@ function setWeather(ctx: Ctx, pos: Pos, w: WeatherName) {
 }
 
 /** Non-move damage (recoil, residual). Returns true if the creature fainted. */
-function hurt(ctx: Ctx, c: BattleCreature, pos: Pos, amount: number, source: DamageSource): boolean {
+function hurt(ctx: Ctx, c: BattleCreature, pos: Pos, amount: number, source: DamageSource, bypassGuard = false): boolean {
   if (c.fainted) return true;
   // Magic Guard only ever takes damage from moves.
-  if (c.ability === 'magic-guard' && source !== 'move') return false;
+  if (c.ability === 'magic-guard' && source !== 'move' && !bypassGuard) return false;
   const dmg = Math.min(c.hp, amount);
   c.hp -= dmg;
   ctx.ev.push({ t: 'damage', target: pos, amount: dmg, hp: c.hp, maxHp: c.maxHp, source });
@@ -1237,21 +1867,30 @@ export function statusImmune(c: BattleCreature, status: StatusName, weather: Wea
   }
 }
 
-function tryStatus(ctx: Ctx, c: BattleCreature, pos: Pos, status: StatusName, announceFail: boolean) {
+function tryStatus(ctx: Ctx, c: BattleCreature, pos: Pos, status: StatusName, announceFail: boolean, toxic = false, fromFoe = false) {
   if (c.fainted) return;
-  if (c.status || statusImmune(c, status, ctx.s.weather?.type ?? null)) {
-    if (announceFail) ctx.ev.push({ t: 'fail', pos, reason: c.status ? 'already has a status' : 'immune' });
+  const fail = (why: string) => {
+    if (announceFail) ctx.ev.push({ t: 'fail', pos, reason: why });
     return;
-  }
+  };
+  if (c.status) return fail('already has a status');
+  if (statusImmune(c, status, ctx.s.weather?.type ?? null)) return fail('immune');
+  if (fromFoe && ctx.s.conditions[pos.side].safeguard > 0) return fail('safeguard');
+  const grounded = isGrounded(ctx, c);
+  if (ctx.s.terrain?.type === 'misty' && grounded) return fail('misty terrain');
+  if (ctx.s.terrain?.type === 'electric' && grounded && status === 'sleep') return fail('electric terrain');
+  if (c.yawn > 0 && status === 'sleep') return fail('already drowsy');
   c.status = status;
+  c.toxicTurns = status === 'poison' && toxic ? 1 : 0;
   if (status === 'sleep') c.sleepTurns = ctx.rng.range(1, 3);
-  ctx.ev.push({ t: 'status', target: pos, status });
+  ctx.ev.push({ t: 'status', target: pos, status, toxic: status === 'poison' && toxic ? true : undefined });
   // Cure berries trigger the moment the status lands (before any end-of-turn chip damage).
   const item = ctx.item(c);
   if (item?.effect.kind === 'cureStatus' && (item.effect.status === 'any' || item.effect.status === status)) {
     consumeItem(ctx, c, pos, 'cure');
     c.status = null;
     c.sleepTurns = 0;
+    c.toxicTurns = 0;
     ctx.ev.push({ t: 'cure', target: pos, status });
   }
 }
@@ -1292,6 +1931,1213 @@ function applyBoosts(ctx: Ctx, c: BattleCreature, pos: Pos, boosts: Partial<Boos
     const before = c.boosts[stat];
     c.boosts[stat] = clampStage(before + delta);
     ctx.ev.push({ t: 'boost', target: pos, stat, amount: c.boosts[stat] - before, stage: c.boosts[stat] });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Mechanics: volatile statuses, hazards, forced switches, field conditions, move power rules
+
+const FLYING_BLOCKED_ROOST = true;
+void FLYING_BLOCKED_ROOST;
+
+/** The creature's types as they count right now (Roost removes Flying for the turn). */
+export function effTypes(c: BattleCreature): TypeName[] {
+  return c.roosted ? c.types.filter((t) => t !== 'Flying') : c.types;
+}
+
+/** True when the creature is touching the ground (hazards, terrain, Ground moves). */
+export function isGrounded(ctx: Ctx, c: BattleCreature): boolean {
+  if (ctx.s.rooms.gravity > 0) return true;
+  if (c.ingrain) return true;
+  if (ctx.item(c)?.id === 'iron-ball') return true;
+  if (c.magnetRise > 0 || c.telekinesis > 0 || c.ability === 'levitate') return false;
+  if (ctx.item(c)?.effect.kind === 'airBalloon') return false;
+  return !effTypes(c).includes('Flying');
+}
+
+/** Whether the creature is held in place and cannot switch out voluntarily. */
+export function isTrapped(state: BattleState, c: BattleCreature, pos: Pos): boolean {
+  if (c.types.includes('Ghost')) return false;
+  if (c.item && c.item === 'shed-shell') return false;
+  if (c.trappedTurns > 0 || c.ingrain) return true;
+  const foeSide = state.sides[pos.side === 0 ? 1 : 0];
+  for (const idx of foeSide.active) {
+    if (idx === null) continue;
+    const f = foeSide.team[idx];
+    if (f.fainted) continue;
+    if (f.ability === 'shadow-tag' && c.ability !== 'shadow-tag') return true;
+    if (f.ability === 'arena-trap' && !c.types.includes('Flying') && c.ability !== 'levitate' && c.magnetRise <= 0 && c.item !== 'air-balloon') return true;
+    if (f.ability === 'magnet-pull' && c.types.includes('Steel')) return true;
+  }
+  return false;
+}
+
+function setHazard(ctx: Ctx, side: SideId, hazard: NonNullable<MoveData['hazard']>): boolean {
+  const hz = ctx.s.hazards[side];
+  if (hazard === 'spikes') {
+    if (hz.spikes >= 3) return false;
+    hz.spikes++;
+  } else if (hazard === 'toxicSpikes') {
+    if (hz.toxicSpikes >= 2) return false;
+    hz.toxicSpikes++;
+  } else {
+    if (hz[hazard]) return false;
+    hz[hazard] = true;
+  }
+  ctx.ev.push({ t: 'hazards', side, hazard });
+  return true;
+}
+
+/** Confusion from a move or effect. Returns true when the creature became confused. */
+function tryConfuse(ctx: Ctx, c: BattleCreature, pos: Pos, announce: boolean, own = false): boolean {
+  if (c.fainted) return false;
+  const fail = (why: string) => {
+    if (announce) ctx.ev.push({ t: 'info', pos, msg: `{p} ${why}` });
+    return false;
+  };
+  if (c.confusedTurns > 0) return fail('is already confused!');
+  if (c.ability === 'own-tempo' || c.ability === 'oblivious' && false) {
+    c.revealed.ability = true;
+    ctx.ev.push({ t: 'ability', pos, ability: c.ability, name: ABILITY_NAME(c.ability) });
+    return false;
+  }
+  if (!own && ctx.s.conditions[pos.side].safeguard > 0) return fail("is protected by Safeguard!");
+  if (ctx.s.terrain?.type === 'misty' && isGrounded(ctx, c)) return fail('is protected by Misty Terrain!');
+  c.confusedTurns = ctx.rng.range(2, 5);
+  ctx.ev.push({ t: 'confused', pos, turns: c.confusedTurns });
+  const item = ctx.item(c);
+  if (item?.effect.kind === 'cureStatus' && (item.effect.status === 'confusion' || item.effect.status === 'any')) {
+    consumeItem(ctx, c, pos, 'cure');
+    c.confusedTurns = 0;
+    ctx.ev.push({ t: 'confused', pos, turns: 0 });
+  }
+  return true;
+}
+
+/** Sends a random bench creature in place of the one at `pos` (Roar, Whirlwind, Dragon Tail). */
+function forceOut(ctx: Ctx, pos: Pos, target: BattleCreature): boolean {
+  if (target.ability === 'suction-cups' || target.ingrain) {
+    target.revealed.ability = target.revealed.ability || target.ability === 'suction-cups';
+    ctx.ev.push({ t: 'info', pos, msg: '{p} anchors itself in place!' });
+    return false;
+  }
+  const side = ctx.s.sides[pos.side];
+  const bench = side.team.filter((c) => !c.fainted && !side.active.includes(c.teamIndex)).map((c) => c.teamIndex);
+  if (!bench.length) return false;
+  ctx.ev.push({ t: 'info', pos, msg: '{p} was dragged out!' });
+  doSwitch(ctx, pos, bench[ctx.rng.int(bench.length)]);
+  return true;
+}
+
+/** Hooks that fire when a creature is knocked out by another creature's move. */
+function onKnockedOut(ctx: Ctx, target: BattleCreature, tpos: Pos, user: BattleCreature, pos: Pos, move: MoveData) {
+  if (target.destinyBondActive && !user.fainted && user.uid !== target.uid) {
+    ctx.ev.push({ t: 'info', pos: tpos, msg: '{p} took its attacker down with it!' });
+    hurt(ctx, user, pos, user.hp, 'move', true);
+  }
+  if (target.grudgeActive && !user.fainted) {
+    const bm = user.moves.find((m) => m.id === move.id);
+    if (bm) {
+      bm.pp = 0;
+      ctx.ev.push({ t: 'info', pos, msg: `{p}'s ${move.name} lost all its PP!` });
+    }
+  }
+}
+
+/** Power of the move for this particular hit (Flail, Facade, Hex, Heavy Slam, Rollout, ...). */
+const weightOf = (c: BattleCreature) => c.weight * (c.ability === 'heavy-metal' ? 2 : c.ability === 'light-metal' ? 0.5 : 1);
+
+function movePower(ctx: Ctx, user: BattleCreature, target: BattleCreature, move: MoveData, hitNo: number, streak: number): { power: number; type: TypeName } {
+  let power = move.power;
+  let type = move.type;
+  const hpFrac = user.hp / user.maxHp;
+  const statusy = (c: BattleCreature) => !!c.status;
+  const positiveBoosts = (c: BattleCreature) => Object.values(c.boosts).filter((v) => v > 0).reduce((a, b) => a + b, 0);
+  switch (move.powerRule) {
+    case 'flail': {
+      const r = Math.floor((user.hp * 48) / user.maxHp);
+      power = r <= 1 ? 200 : r <= 4 ? 150 : r <= 9 ? 100 : r <= 16 ? 80 : r <= 32 ? 40 : 20;
+      break;
+    }
+    case 'return': case 'frustration': power = 102; break;
+    case 'eruption': power = Math.max(1, Math.floor(move.power * hpFrac)); break;
+    case 'facade': if (user.status === 'burn' || user.status === 'poison' || user.status === 'paralysis') power *= 2; break;
+    case 'hex': if (statusy(target)) power *= 2; break;
+    case 'venoshock': if (target.status === 'poison') power *= 2; break;
+    case 'acrobatics': if (!user.item) power *= 2; break;
+    case 'knockOff': if (target.item) power = Math.floor(power * 1.5); break;
+    case 'payback': if (target.movedThisTurn) power *= 2; break;
+    case 'revenge': case 'avalanche': if (user.receivedPhysical + user.receivedSpecial > 0) power *= 2; break;
+    case 'assurance': if (target.receivedPhysical + target.receivedSpecial > 0) power *= 2; break;
+    case 'brine': if (target.hp * 2 <= target.maxHp) power *= 2; break;
+    case 'storedPower': power = 20 + 20 * positiveBoosts(user); break;
+    case 'punishment': power = Math.min(200, 60 + 20 * positiveBoosts(target)); break;
+    case 'crushGrip': power = Math.max(1, Math.floor(120 * target.hp / target.maxHp)); break;
+    case 'wakeUpSlap': if (target.status === 'sleep') power *= 2; break;
+    case 'smellingSalts': if (target.status === 'paralysis') power *= 2; break;
+    case 'weatherBall': {
+      const w = ctx.s.weather?.type;
+      if (w) {
+        power = 100;
+        type = w === 'heatwave' ? 'Fire' : w === 'downpour' ? 'Water' : w === 'duststorm' ? 'Rock' : 'Ice';
+      }
+      break;
+    }
+    case 'terrainPulse': {
+      const t = ctx.s.terrain?.type;
+      if (t && isGrounded(ctx, user)) {
+        power = 100;
+        type = t === 'electric' ? 'Electric' : t === 'grassy' ? 'Grass' : t === 'misty' ? 'Fairy' : 'Psychic';
+      }
+      break;
+    }
+    default: break;
+  }
+  switch (move.weightPower) {
+    case 'lowKick': {
+      const w = weightOf(target);
+      power = w < 10 ? 20 : w < 25 ? 40 : w < 50 ? 60 : w < 100 ? 80 : w < 200 ? 100 : 120;
+      break;
+    }
+    case 'heavySlam': case 'heatCrash': {
+      const r = weightOf(user) / Math.max(0.1, weightOf(target));
+      power = r >= 5 ? 120 : r >= 4 ? 100 : r >= 3 ? 80 : r >= 2 ? 60 : 40;
+      break;
+    }
+    case 'gyroBall': {
+      const us = effectiveSpeed(user, ctx.dex, ctx.s.weather?.type ?? null, ctx.s);
+      const ts = effectiveSpeed(target, ctx.dex, ctx.s.weather?.type ?? null, ctx.s);
+      power = Math.min(150, Math.floor((25 * ts) / Math.max(1, us)) + 1);
+      break;
+    }
+    case 'electroBall': {
+      const us = effectiveSpeed(user, ctx.dex, ctx.s.weather?.type ?? null, ctx.s);
+      const ts = Math.max(1, effectiveSpeed(target, ctx.dex, ctx.s.weather?.type ?? null, ctx.s));
+      const r = us / ts;
+      power = r >= 4 ? 150 : r >= 3 ? 120 : r >= 2 ? 80 : r >= 1 ? 60 : 40;
+      break;
+    }
+    default: break;
+  }
+  if (move.escalating) power = move.power * (hitNo + 1);
+  if (move.escalateTurns) {
+    const cap = move.id === 'fury-cutter' ? 2 : 4;
+    power = move.power * 2 ** Math.min(streak, cap);
+  }
+  if (move.special === 'spit-up') power = 100 * user.stockpile;
+  if (user.charged && type === 'Electric') power *= 2;
+  if (user.helpingHand) power *= 1.5;
+  return { power: Math.max(1, Math.floor(power)), type };
+}
+
+/** Type effectiveness of a move on a target, with Foresight/Roost/Gravity/Tar Shot adjustments. */
+function moveEffectiveness(ctx: Ctx, move: MoveData, type: TypeName, target: BattleCreature): number {
+  if (move.typeless) return 1;
+  let types: TypeName[] = effTypes(target);
+  if (target.identified) {
+    types = types.filter((t) => !(t === 'Ghost' && (type === 'Normal' || type === 'Fighting')) && !(t === 'Dark' && type === 'Psychic'));
+  }
+  if (ctx.s.rooms.gravity > 0 && type === 'Ground') types = types.filter((t) => t !== 'Flying');
+  let eff = typeEffectiveness(type, types);
+  if (target.tarShot && type === 'Fire') eff *= 2;
+  if (target.magnetRise > 0 && type === 'Ground') return 0;
+  return eff;
+}
+
+/** Damage multiplier from screens and terrain for one hit. */
+function fieldMultiplier(ctx: Ctx, user: BattleCreature, target: BattleCreature, tpos: Pos, move: MoveData, type: TypeName, crit: boolean): number {
+  let m = 1;
+  const c = ctx.s.conditions[tpos.side];
+  if (!crit && user.ability !== 'infiltrator') {
+    const wall = c.auroraVeil > 0 || (move.category === 'physical' ? c.reflect > 0 : c.lightScreen > 0);
+    if (wall) m *= ctx.s.activeCount > 1 ? 2732 / 4096 : 0.5;
+  }
+  const terrain = ctx.s.terrain?.type;
+  if (terrain) {
+    if (isGrounded(ctx, user)) {
+      if (terrain === 'electric' && type === 'Electric') m *= 1.3;
+      if (terrain === 'grassy' && type === 'Grass') m *= 1.3;
+      if (terrain === 'psychic' && type === 'Psychic') m *= 1.3;
+    }
+    if (terrain === 'misty' && type === 'Dragon' && isGrounded(ctx, target)) m *= 0.5;
+    if (terrain === 'grassy' && ['earthquake', 'bulldoze', 'magnitude'].includes(move.id) && isGrounded(ctx, target)) m *= 0.5;
+  }
+  // Aura and Ruin abilities affect everyone on the field.
+  const field = ctx.activePositions().map((p2) => ctx.creature(p2)!);
+  const breaker = field.some((c) => c.ability === 'aura-break');
+  if ((type === 'Fairy' && field.some((c) => c.ability === 'fairy-aura')) || (type === 'Dark' && field.some((c) => c.ability === 'dark-aura'))) m *= breaker ? 0.75 : 4 / 3;
+  const ruin = (ability: string, holderIsTarget: boolean) => field.some((c) => c.ability === ability && c.uid !== (holderIsTarget ? target.uid : user.uid));
+  if (move.category === 'physical') {
+    if (ruin('tablets-of-ruin', false)) m *= 0.75;
+    if (ruin('sword-of-ruin', true)) m *= 1.33;
+  } else if (move.category === 'special') {
+    if (ruin('vessel-of-ruin', false)) m *= 0.75;
+    if (ruin('beads-of-ruin', true)) m *= 1.33;
+  }
+  if (user.ability === 'analytic' && target.movedThisTurn) m *= 1.3;
+  if (type === 'Electric' && ctx.s.sports.mudSport > 0) m *= 1 / 3;
+  if (type === 'Fire' && ctx.s.sports.waterSport > 0) m *= 1 / 3;
+  return m;
+}
+
+/** Damage for the move's `damageRule`, or null for normal damage. */
+function ruleDamage(ctx: Ctx, user: BattleCreature, target: BattleCreature, move: MoveData, eff: number): number | null {
+  switch (move.damageRule) {
+    case 'level': return eff === 0 ? 0 : user.level;
+    case 'fixed': return eff === 0 ? 0 : move.fixedDamage ?? 1;
+    case 'halfHp': return eff === 0 ? 0 : Math.max(1, Math.floor(target.hp / 2));
+    case 'psywave': return Math.max(1, Math.floor((user.level * (ctx.rng.range(50, 150))) / 100));
+    case 'ohko': return target.hp;
+    case 'endeavor': return Math.max(0, target.hp - user.hp);
+    case 'finalGambit': return user.hp;
+    default: return null;
+  }
+}
+
+/** Grants a status condition that grows or lasts (Toxic, Yawn, Nightmare...). */
+function applyVolatileStatus(ctx: Ctx, user: BattleCreature, pos: Pos, target: BattleCreature, tpos: Pos, move: MoveData): void {
+  if (move.taunt) {
+    if (target.ability === 'oblivious') { target.revealed.ability = true; ctx.ev.push({ t: 'ability', pos: tpos, ability: 'oblivious', name: 'Oblivious' }); }
+    else if (target.tauntedTurns > 0) ctx.ev.push({ t: 'fail', pos });
+    else { target.tauntedTurns = 3; ctx.ev.push({ t: 'taunted', pos: tpos }); }
+  }
+  if (move.leechSeed) {
+    if (target.types.includes('Grass') || target.seeded) ctx.ev.push({ t: 'fail', pos, reason: target.seeded ? 'already seeded' : 'immune' });
+    else { target.seeded = true; target.seededBy = user.uid; ctx.ev.push({ t: 'seeded', pos: tpos }); }
+  }
+  if (move.encore) {
+    const last = target.lastMoveId;
+    const bm = target.moves.find((m) => m.id === last);
+    if (!last || !bm || bm.pp <= 0 || target.encoreTurns > 0 || last === 'encore') ctx.ev.push({ t: 'fail', pos });
+    else { target.encoreMoveId = last; target.encoreTurns = 3; ctx.ev.push({ t: 'encored', pos: tpos, move: last }); }
+  }
+  if (move.disable) {
+    const last = target.lastMoveId;
+    if (!last || target.disableTurns > 0 || !target.moves.some((m) => m.id === last)) ctx.ev.push({ t: 'fail', pos });
+    else { target.disableMoveId = last; target.disableTurns = 4; ctx.ev.push({ t: 'disabled', pos: tpos, move: last }); }
+  }
+  if (move.torment) {
+    if (target.tormented) ctx.ev.push({ t: 'fail', pos });
+    else { target.tormented = true; ctx.ev.push({ t: 'tormented', pos: tpos }); }
+  }
+  if (move.trap) {
+    if (target.trappedTurns > 0 || target.types.includes('Ghost')) ctx.ev.push({ t: 'fail', pos });
+    else {
+      target.trappedTurns = user.item === 'grip-claw' ? 7 : ctx.rng.range(4, 5);
+      target.trappedBy = user.uid;
+      target.trapChip = true;
+      ctx.ev.push({ t: 'trapped', pos: tpos, turns: target.trappedTurns });
+    }
+  }
+}
+
+/** Non-damaging effects of a move on one target: status, confusion, stat changes, healing, volatile conditions. */
+function applyNonDamageEffects(ctx: Ctx, user: BattleCreature, pos: Pos, target: BattleCreature, tpos: Pos, move: MoveData): void {
+  if (move.status) tryStatus(ctx, target, tpos, move.status, true, !!move.toxic, tpos.side !== pos.side || tpos.slot !== pos.slot);
+  if (move.confuseChance) tryConfuse(ctx, target, tpos, true);
+  if (move.boosts) applyBoosts(ctx, target, tpos, move.boosts, false);
+  applyVolatileStatus(ctx, user, pos, target, tpos, move);
+  if (move.forceSwitch) forceOut(ctx, tpos, target);
+  if (move.heal) {
+    if (target.healBlock > 0) {
+      ctx.ev.push({ t: 'info', pos: tpos, msg: '{p} is prevented from healing!' });
+    } else {
+      const amount = Math.min(target.maxHp - target.hp, Math.floor(target.maxHp * move.heal));
+      if (amount > 0) {
+        target.hp += amount;
+        ctx.ev.push({ t: 'heal', target: tpos, amount, hp: target.hp, maxHp: target.maxHp, source: 'move' });
+      } else {
+        ctx.ev.push({ t: 'fail', pos: tpos, reason: 'full HP' });
+      }
+    }
+  }
+}
+
+/** Secondary effects that follow a damaging hit: flinch, confusion, item removal... */
+function applyDamagingSecondaries(ctx: Ctx, user: BattleCreature, pos: Pos, target: BattleCreature, tpos: Pos, move: MoveData, blocked: boolean): void {
+  if (target.fainted) return;
+  const grace = user.ability === 'serene-grace' ? 2 : 1;
+  const chance = (pct: number) => roll(ctx, Math.min(100, pct * grace), 100, pct >= 100 ? true : ctx.opts.forceSecondary);
+  if (!blocked) {
+    let flinchPct = move.flinchChance ?? 0;
+    const heldFlinch = ctx.item(user)?.effect.kind === 'flinchItem' || user.ability === 'stench';
+    if (!flinchPct && heldFlinch) flinchPct = 10;
+    if (flinchPct && !target.movedThisTurn && !target.fainted) {
+      if (target.ability === 'inner-focus') {
+        if (move.fakeOut) { target.revealed.ability = true; ctx.ev.push({ t: 'ability', pos: tpos, ability: 'inner-focus', name: 'Inner Focus' }); }
+      } else if (chance(flinchPct)) target.flinched = true;
+    }
+    if (move.confuseChance && chance(move.confuseChance)) tryConfuse(ctx, target, tpos, false);
+    if (move.trap) applyVolatileStatus(ctx, user, pos, target, tpos, { ...move, taunt: false, leechSeed: false, encore: false, disable: false, torment: false });
+    if (move.forceSwitch) forceOut(ctx, tpos, target);
+  }
+  if (move.powerRule === 'knockOff' && target.item && !target.fainted && target.ability !== 'sticky-hold') {
+    ctx.ev.push({ t: 'info', pos: tpos, msg: `{p}'s ${ctx.item(target)?.name ?? 'item'} was knocked off!` });
+    target.item = null;
+    target.revealed.item = true;
+  }
+  if (move.powerRule === 'wakeUpSlap' && target.status === 'sleep') { target.status = null; target.sleepTurns = 0; ctx.ev.push({ t: 'cure', target: tpos, status: 'sleep' }); }
+  if (move.powerRule === 'smellingSalts' && target.status === 'paralysis') { target.status = null; ctx.ev.push({ t: 'cure', target: tpos, status: 'paralysis' }); }
+}
+
+
+/** The creature (if any) whose protection stops this move from reaching the target. */
+function protectingCreature(ctx: Ctx, user: BattleCreature, target: BattleCreature, tpos: Pos, move: MoveData): BattleCreature | null {
+  if (user.ability === 'unseen-fist' && move.category === 'physical') return null;
+  if (target.protectedThisTurn) return target;
+  const spread = move.target === 'allOpponents' || move.target === 'allAdjacent';
+  for (let slot = 0; slot < ctx.s.activeCount; slot++) {
+    const g = ctx.creature({ side: tpos.side, slot });
+    if (!g || !g.protectKind) continue;
+    if (g.protectKind === 'wide' && spread) return g;
+    if (g.protectKind === 'quick' && move.priority > 0) return g;
+    if (g.protectKind === 'crafty' && move.category === 'status' && move.target !== 'self') return g;
+    if (g.protectKind === 'mat' && move.category !== 'status') return g;
+  }
+  return null;
+}
+
+/** Reactions of King's Shield, Spiky Shield, Baneful Bunker, Silk Trap and Obstruct to a blocked contact move. */
+function onProtectContact(ctx: Ctx, user: BattleCreature, pos: Pos, guard: BattleCreature, move: MoveData) {
+  if (move.category !== 'physical' || user.fainted) return;
+  switch (guard.protectKind) {
+    case 'spiky': hurt(ctx, user, pos, Math.max(1, Math.floor(user.maxHp / 8)), 'item'); break;
+    case 'king': applyBoosts(ctx, user, pos, { atk: -1 }, false); break;
+    case 'baneful': tryStatus(ctx, user, pos, 'poison', false, false, true); break;
+    case 'silk': applyBoosts(ctx, user, pos, { spe: -1 }, false); break;
+    case 'obstruct': applyBoosts(ctx, user, pos, { def: -2 }, false); break;
+    case 'burning': tryStatus(ctx, user, pos, 'burn', false, false, true); break;
+    default: break;
+  }
+}
+
+/** Status moves that Magic Bounce / Magic Coat send back to the user. */
+function isReflectable(move: MoveData): boolean {
+  if (move.category !== 'status' || move.target === 'self' || move.target === 'userSide' || move.target === 'ally') return false;
+  return !!(move.status || move.boosts || move.confuseChance || move.leechSeed || move.taunt || move.encore || move.disable
+    || move.torment || move.hazard || move.trap || move.forceSwitch || move.special === 'spite' || move.special === 'gastro-acid' || move.special === 'worry-seed' || move.special === 'yawn');
+}
+
+/** Moves aimed at the whole field or at one side of it: weather, terrain, screens, rooms, hazards. */
+function runFieldMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData) {
+  const side = pos.side;
+  const foe = foeOf(side);
+  if (move.weather) setWeather(ctx, pos, move.weather);
+  if (move.hazard) {
+    // Magic Bounce bounces hazards back onto the user's own side.
+    const bouncer = ctx.activePositions().map((p2) => ({ p2, c: ctx.creature(p2)! })).find((x) => x.p2.side === foe && x.c.ability === 'magic-bounce');
+    if (bouncer) {
+      bouncer.c.revealed.ability = true;
+      ctx.ev.push({ t: 'ability', pos: bouncer.p2, ability: 'magic-bounce', name: 'Magic Bounce' });
+      if (!setHazard(ctx, side, move.hazard)) ctx.ev.push({ t: 'fail', pos });
+    } else if (!setHazard(ctx, foe, move.hazard)) ctx.ev.push({ t: 'fail', pos });
+  }
+  if (move.field) setFieldEffect(ctx, pos, user, move.field);
+  if (move.special) runSpecial(ctx, 'before', pos, user, [], move);
+}
+
+function setFieldEffect(ctx: Ctx, pos: Pos, user: BattleCreature, effect: NonNullable<MoveData['field']>) {
+  const s = ctx.s;
+  const side = pos.side;
+  const extend = ctx.item(user)?.id === 'light-clay' ? 8 : 5;
+  const turns = (n: number) => (ctx.item(user)?.id === 'terrain-extender' ? n + 3 : n);
+  const sideCond = (cond: SideCondition, n: number, label: string) => {
+    if (s.conditions[side][cond] > 0) { ctx.ev.push({ t: 'fail', pos }); return; }
+    s.conditions[side][cond] = n;
+    ctx.ev.push({ t: 'field', effect: cond, side, on: true });
+    ctx.ev.push({ t: 'info', pos, msg: `${label} began on {p}'s side!` });
+  };
+  switch (effect) {
+    case 'reflect': sideCond('reflect', extend, 'Reflect'); return;
+    case 'lightScreen': sideCond('lightScreen', extend, 'Light Screen'); return;
+    case 'auroraVeil':
+      if (s.weather?.type !== 'frostfall') { ctx.ev.push({ t: 'fail', pos, reason: 'needs Frostfall' }); return; }
+      sideCond('auroraVeil', extend, 'Aurora Veil');
+      return;
+    case 'safeguard': sideCond('safeguard', 5, 'Safeguard'); return;
+    case 'mist': sideCond('mist', 5, 'Mist'); return;
+    case 'luckyChant': sideCond('luckyChant', 5, 'Lucky Chant'); return;
+    case 'tailwind': sideCond('tailwind', 4, 'Tailwind'); return;
+    case 'electricTerrain': case 'grassyTerrain': case 'mistyTerrain': case 'psychicTerrain': {
+      const type = effect.replace('Terrain', '') as TerrainName;
+      if (s.terrain?.type === type) { ctx.ev.push({ t: 'fail', pos }); return; }
+      s.terrain = { type, turns: turns(5) };
+      ctx.ev.push({ t: 'field', effect: `${type}Terrain`, on: true });
+      return;
+    }
+    case 'trickRoom': {
+      if (s.rooms.trickRoom > 0) { s.rooms.trickRoom = 0; ctx.ev.push({ t: 'field', effect: 'trickRoom', on: false }); return; }
+      s.rooms.trickRoom = 5;
+      ctx.ev.push({ t: 'field', effect: 'trickRoom', on: true });
+      return;
+    }
+    case 'gravity': case 'wonderRoom': case 'magicRoom': {
+      if (s.rooms[effect] > 0) { ctx.ev.push({ t: 'fail', pos }); return; }
+      s.rooms[effect] = effect === 'gravity' ? 5 : 5;
+      ctx.ev.push({ t: 'field', effect, on: true });
+      if (effect === 'gravity') {
+        for (const p2 of ctx.activePositions()) {
+          const c2 = ctx.creature(p2)!;
+          c2.magnetRise = 0;
+          c2.telekinesis = 0;
+          if (c2.charging && ctx.dex.moves[c2.charging]?.chargeState === 'air') c2.charging = null;
+        }
+      }
+      return;
+    }
+    case 'mudSport': case 'waterSport': {
+      if (s.sports[effect] > 0) { ctx.ev.push({ t: 'fail', pos }); return; }
+      s.sports[effect] = 5;
+      ctx.ev.push({ t: 'field', effect, on: true });
+      return;
+    }
+  }
+}
+
+// --- hand-coded move effects ------------------------------------------------------------------
+interface SpecialArgs {
+  ctx: Ctx;
+  pos: Pos;
+  user: BattleCreature;
+  targets: Pos[];
+  move: MoveData;
+  choice: Extract<SlotChoice, { type: 'move' }>;
+  foeChoice?: SideChoice;
+}
+/** 'done' = fully handled, 'fail' = the move fails, undefined = carry on with the normal effects. */
+type SpecialResult = 'done' | 'fail' | undefined;
+interface SpecialHandler {
+  before?: (a: SpecialArgs) => SpecialResult;
+  after?: (a: SpecialArgs & { total: number }) => void;
+}
+
+const META_BANNED = new Set([
+  'metronome', 'mirror-move', 'copycat', 'sleep-talk', 'assist', 'me-first', 'mimic', 'sketch', 'transform', 'struggle', 'nature-power',
+  'protect', 'detect', 'endure', 'counter', 'mirror-coat', 'focus-punch', 'bide', 'instruct', 'sky-drop', 'snatch', 'after-you', 'quash',
+  'helping-hand', 'follow-me', 'rage-powder', 'destiny-bond', 'baton-pass', 'trick', 'switcheroo', 'covet', 'thief', 'bestow',
+]);
+
+const allCreatures = (ctx: Ctx) => ctx.activePositions().map((p) => ({ p, c: ctx.creature(p)! }));
+const allyOf = (ctx: Ctx, pos: Pos) => (ctx.s.activeCount > 1 ? ctx.creature({ side: pos.side, slot: 1 - pos.slot }) : null);
+const info = (ctx: Ctx, pos: Pos, msg: string) => ctx.ev.push({ t: 'info', pos, msg });
+const healBy = (ctx: Ctx, c: BattleCreature, pos: Pos, amount: number): number => {
+  if (c.healBlock > 0) { info(ctx, pos, '{p} is prevented from healing!'); return 0; }
+  const a = Math.min(c.maxHp - c.hp, amount);
+  if (a <= 0) return 0;
+  c.hp += a;
+  ctx.ev.push({ t: 'heal', target: pos, amount: a, hp: c.hp, maxHp: c.maxHp, source: 'move' });
+  return a;
+};
+
+/** Executes another move as part of this one (Metronome, Sleep Talk, Mirror Move, Copycat, ...). */
+function callMove(a: SpecialArgs, moveId: string): SpecialResult {
+  const mv = a.ctx.dex.moves[moveId];
+  if (!mv) return 'fail';
+  executeMove(a.ctx, a.pos, a.user, mv, { type: 'move', move: a.choice.move, target: a.choice.target }, a.foeChoice, 0, false, true);
+  return 'done';
+}
+
+function lastMoveOf(c: BattleCreature | undefined): string | null {
+  return c?.lastMoveId ?? null;
+}
+
+const SPECIALS: Record<string, SpecialHandler> = {
+  haze: {
+    before: ({ ctx, pos }) => {
+      for (const { c } of allCreatures(ctx)) c.boosts = emptyBoosts();
+      info(ctx, pos, 'All stat changes were eliminated!');
+      return 'done';
+    },
+  },
+  'belly-drum': {
+    before: ({ ctx, pos, user }) => {
+      if (user.hp * 2 <= user.maxHp || user.boosts.atk >= 6) return 'fail';
+      hurt(ctx, user, pos, Math.floor(user.maxHp / 2), 'substitute', true);
+      applyBoosts(ctx, user, pos, { atk: 12 }, true);
+      return 'done';
+    },
+  },
+  'clangorous-soul': {
+    before: ({ ctx, pos, user }) => {
+      if (user.hp <= Math.floor(user.maxHp / 3)) return 'fail';
+      hurt(ctx, user, pos, Math.floor(user.maxHp / 3), 'substitute', true);
+      applyBoosts(ctx, user, pos, { atk: 1, def: 1, spa: 1, spd: 1, spe: 1 }, true);
+      return 'done';
+    },
+  },
+  'focus-energy': { before: ({ ctx, pos, user }) => { if (user.focusEnergy) return 'fail'; user.focusEnergy = true; info(ctx, pos, '{p} is getting pumped!'); return 'done'; } },
+  'laser-focus': { before: ({ ctx, pos, user }) => { user.laserFocus = true; info(ctx, pos, '{p} concentrated intensely!'); return 'done'; } },
+  substitute: {
+    before: ({ ctx, pos, user }) => {
+      const cost = Math.floor(user.maxHp / 4);
+      if (user.substitute > 0) { info(ctx, pos, '{p} already has a substitute!'); return 'fail'; }
+      if (user.hp <= cost) { info(ctx, pos, '{p} does not have enough HP to make a substitute!'); return 'fail'; }
+      hurt(ctx, user, pos, cost, 'substitute', true);
+      user.substitute = cost;
+      info(ctx, pos, '{p} put in a substitute!');
+      return 'done';
+    },
+  },
+  ingrain: { before: ({ ctx, pos, user }) => { if (user.ingrain) return 'fail'; user.ingrain = true; info(ctx, pos, '{p} planted its roots!'); return 'done'; } },
+  'aqua-ring': { before: ({ ctx, pos, user }) => { if (user.aquaRing) return 'fail'; user.aquaRing = true; info(ctx, pos, '{p} surrounded itself with a veil of water!'); return 'done'; } },
+  rest: {
+    before: ({ ctx, pos, user }) => {
+      if (user.hp >= user.maxHp || user.status === 'sleep' || user.ability === 'insomnia' || user.ability === 'vital-spirit') return 'fail';
+      if (ctx.s.terrain?.type === 'electric' && isGrounded(ctx, user)) return 'fail';
+      user.status = 'sleep';
+      user.sleepTurns = 2;
+      user.toxicTurns = 0;
+      ctx.ev.push({ t: 'status', target: pos, status: 'sleep' });
+      healBy(ctx, user, pos, user.maxHp);
+      return 'done';
+    },
+  },
+  wish: {
+    before: ({ ctx, pos, user }) => {
+      if (ctx.s.wishes.some((w) => w.side === pos.side && w.slot === pos.slot)) return 'fail';
+      ctx.s.wishes.push({ side: pos.side, slot: pos.slot, amount: Math.floor(user.maxHp / 2), turns: 2 });
+      info(ctx, pos, '{p} made a wish!');
+      return 'done';
+    },
+  },
+  roost: {
+    before: ({ ctx, pos, user }) => {
+      if (user.hp >= user.maxHp) return 'fail';
+      healBy(ctx, user, pos, Math.floor(user.maxHp / 2));
+      user.roosted = true;
+      return 'done';
+    },
+  },
+  yawn: {
+    before: ({ ctx, targets, pos }) => {
+      const t = ctx.creature(targets[0]);
+      if (!t || t.status || t.yawn > 0 || t.substitute > 0 || ctx.s.conditions[targets[0].side].safeguard > 0) return 'fail';
+      t.yawn = 2;
+      info(ctx, targets[0], '{p} grew drowsy!');
+      void pos;
+      return 'done';
+    },
+  },
+  nightmare: {
+    before: ({ ctx, targets }) => {
+      const t = ctx.creature(targets[0]);
+      if (!t || t.status !== 'sleep' || t.nightmare) return 'fail';
+      t.nightmare = true;
+      info(ctx, targets[0], '{p} began having a nightmare!');
+      return 'done';
+    },
+  },
+  curse: {
+    before: ({ ctx, pos, user, targets }) => {
+      if (!user.types.includes('Ghost')) {
+        applyBoosts(ctx, user, pos, { atk: 1, def: 1, spe: -1 }, true);
+        return 'done';
+      }
+      const t = ctx.creature(targets[0]);
+      if (!t || t.cursed) return 'fail';
+      hurt(ctx, user, pos, Math.floor(user.maxHp / 2), 'curse', true);
+      t.cursed = true;
+      info(ctx, targets[0], '{p} was cursed!');
+      return 'done';
+    },
+  },
+  attract: {
+    before: ({ ctx, user, targets }) => {
+      const t = ctx.creature(targets[0]);
+      if (!t || t.infatuatedBy || t.ability === 'oblivious' || t.substitute > 0) return 'fail';
+      t.infatuatedBy = user.uid;
+      info(ctx, targets[0], '{p} fell in love!');
+      return 'done';
+    },
+  },
+  swagger: {
+    before: ({ ctx, targets }) => {
+      const t = ctx.creature(targets[0]);
+      if (!t) return 'fail';
+      applyBoosts(ctx, t, targets[0], { atk: 2 }, false);
+      tryConfuse(ctx, t, targets[0], true);
+      return 'done';
+    },
+  },
+  flatter: {
+    before: ({ ctx, targets }) => {
+      const t = ctx.creature(targets[0]);
+      if (!t) return 'fail';
+      applyBoosts(ctx, t, targets[0], { spa: 1 }, false);
+      tryConfuse(ctx, t, targets[0], true);
+      return 'done';
+    },
+  },
+  'psych-up': { before: ({ user, ctx, pos, targets }) => { const t = ctx.creature(targets[0]); if (!t) return 'fail'; user.boosts = { ...t.boosts }; info(ctx, pos, '{p} copied the foe\'s stat changes!'); return 'done'; } },
+  'heart-swap': { before: ({ user, ctx, pos, targets }) => { const t = ctx.creature(targets[0]); if (!t) return 'fail'; [user.boosts, t.boosts] = [t.boosts, user.boosts]; info(ctx, pos, '{p} switched stat changes with the target!'); return 'done'; } },
+  'power-swap': { before: ({ user, ctx, pos, targets }) => { const t = ctx.creature(targets[0]); if (!t) return 'fail'; for (const k of ['atk', 'spa'] as const) [user.boosts[k], t.boosts[k]] = [t.boosts[k], user.boosts[k]]; info(ctx, pos, '{p} switched offensive stat changes!'); return 'done'; } },
+  'guard-swap': { before: ({ user, ctx, pos, targets }) => { const t = ctx.creature(targets[0]); if (!t) return 'fail'; for (const k of ['def', 'spd'] as const) [user.boosts[k], t.boosts[k]] = [t.boosts[k], user.boosts[k]]; info(ctx, pos, '{p} switched defensive stat changes!'); return 'done'; } },
+  'speed-swap': { before: ({ user, ctx, pos, targets }) => { const t = ctx.creature(targets[0]); if (!t) return 'fail'; [user.stats.spe, t.stats.spe] = [t.stats.spe, user.stats.spe]; info(ctx, pos, '{p} exchanged Speed with the target!'); return 'done'; } },
+  'power-trick': { before: ({ user, ctx, pos }) => { [user.stats.atk, user.stats.def] = [user.stats.def, user.stats.atk]; info(ctx, pos, '{p} switched its Attack and Defense!'); return 'done'; } },
+  'power-split': { before: ({ user, ctx, pos, targets }) => { const t = ctx.creature(targets[0]); if (!t) return 'fail'; for (const k of ['atk', 'spa'] as const) { const v = Math.floor((user.stats[k] + t.stats[k]) / 2); user.stats[k] = v; t.stats[k] = v; } info(ctx, pos, '{p} shared its power with the target!'); return 'done'; } },
+  'guard-split': { before: ({ user, ctx, pos, targets }) => { const t = ctx.creature(targets[0]); if (!t) return 'fail'; for (const k of ['def', 'spd'] as const) { const v = Math.floor((user.stats[k] + t.stats[k]) / 2); user.stats[k] = v; t.stats[k] = v; } info(ctx, pos, '{p} shared its guard with the target!'); return 'done'; } },
+  'topsy-turvy': { before: ({ ctx, targets }) => { const t = ctx.creature(targets[0]); if (!t) return 'fail'; for (const k of Object.keys(t.boosts) as BoostStat[]) t.boosts[k] = -t.boosts[k]; info(ctx, targets[0], "{p}'s stat changes were inverted!"); return 'done'; } },
+  'heal-bell': {
+    before: ({ ctx, pos }) => {
+      for (const c of ctx.s.sides[pos.side].team) if (!c.fainted && c.status) { const was = c.status; c.status = null; c.sleepTurns = 0; c.toxicTurns = 0; const cp = ctx.posOf(c); if (cp) ctx.ev.push({ t: 'cure', target: cp, status: was }); }
+      info(ctx, pos, 'A bell chimed — the team was cured of its status conditions!');
+      return 'done';
+    },
+  },
+  refresh: {
+    before: ({ ctx, pos, user }) => {
+      if (!user.status || user.status === 'sleep' || user.status === 'freeze') return 'fail';
+      const was = user.status;
+      user.status = null;
+      user.toxicTurns = 0;
+      ctx.ev.push({ t: 'cure', target: pos, status: was });
+      return 'done';
+    },
+  },
+  'pain-split': {
+    before: ({ ctx, user, pos, targets }) => {
+      const t = ctx.creature(targets[0]);
+      if (!t || t.substitute > 0) return 'fail';
+      const avg = Math.floor((user.hp + t.hp) / 2);
+      user.hp = Math.min(user.maxHp, avg);
+      t.hp = Math.min(t.maxHp, avg);
+      ctx.ev.push({ t: 'heal', target: pos, amount: 0, hp: user.hp, maxHp: user.maxHp, source: 'move' });
+      ctx.ev.push({ t: 'heal', target: targets[0], amount: 0, hp: t.hp, maxHp: t.maxHp, source: 'move' });
+      info(ctx, pos, 'The battlers shared their pain!');
+      return 'done';
+    },
+  },
+  metronome: {
+    before: (a) => {
+      const ids = Object.keys(a.ctx.dex.moves).filter((id) => !META_BANNED.has(id) && !a.ctx.dex.moves[id].special?.match(/^(metronome|mirror-move|copycat|sleep-talk|assist)$/));
+      const id = ids[a.ctx.rng.int(ids.length)];
+      info(a.ctx, a.pos, `{p} waggled a finger and used ${a.ctx.dex.moves[id].name}!`);
+      return callMove(a, id);
+    },
+  },
+  'mirror-move': {
+    before: (a) => {
+      const last = lastMoveOf(a.ctx.creature(a.targets[0]) ?? undefined);
+      const mv = last ? a.ctx.dex.moves[last] : undefined;
+      if (!mv || META_BANNED.has(mv.id)) return 'fail';
+      return callMove(a, mv.id);
+    },
+  },
+  copycat: {
+    before: (a) => {
+      const last = a.ctx.s.lastMove;
+      if (!last || META_BANNED.has(last)) return 'fail';
+      return callMove(a, last);
+    },
+  },
+  'me-first': {
+    before: (a) => {
+      const t = a.ctx.creature(a.targets[0]);
+      const ch = a.foeChoice?.[a.targets[0]?.slot];
+      const foeMove = t && ch?.type === 'move' ? a.ctx.dex.moves[t.moves[ch.move]?.id ?? ''] : undefined;
+      if (!foeMove || foeMove.category === 'status' || META_BANNED.has(foeMove.id)) return 'fail';
+      return callMove(a, foeMove.id);
+    },
+  },
+  assist: {
+    before: (a) => {
+      const side = a.ctx.s.sides[a.pos.side];
+      const pool = side.team.filter((c) => c.uid !== a.user.uid).flatMap((c) => c.moves.map((m) => m.id)).filter((id) => !META_BANNED.has(id) && a.ctx.dex.moves[id]);
+      if (!pool.length) return 'fail';
+      return callMove(a, pool[a.ctx.rng.int(pool.length)]);
+    },
+  },
+  'sleep-talk': {
+    before: (a) => {
+      if (a.user.status !== 'sleep') return 'fail';
+      const pool = a.user.moves.filter((m) => m.id !== a.move.id && !META_BANNED.has(m.id)).map((m) => m.id);
+      if (!pool.length) return 'fail';
+      return callMove(a, pool[a.ctx.rng.int(pool.length)]);
+    },
+  },
+  instruct: {
+    before: (a) => {
+      const t = a.ctx.creature(a.targets[0]);
+      if (!t?.lastMoveId || META_BANNED.has(t.lastMoveId)) return 'fail';
+      const mv = a.ctx.dex.moves[t.lastMoveId];
+      if (!mv) return 'fail';
+      executeMove(a.ctx, a.targets[0], t, mv, { type: 'move', move: 0, target: 0 }, a.foeChoice, 0, false, true);
+      return 'done';
+    },
+  },
+  'nature-power': {
+    before: (a) => {
+      const t = a.ctx.s.terrain?.type;
+      const id = t === 'electric' ? 'thunderbolt' : t === 'grassy' ? 'energy-ball' : t === 'misty' ? 'moonblast' : t === 'psychic' ? 'psychic' : 'tri-attack';
+      return callMove(a, a.ctx.dex.moves[id] ? id : 'tri-attack');
+    },
+  },
+  mimic: {
+    before: ({ ctx, user, pos, move, targets }) => {
+      const t = ctx.creature(targets[0]);
+      const last = t?.lastMoveId;
+      const mv = last ? ctx.dex.moves[last] : undefined;
+      if (!mv || META_BANNED.has(mv.id) || user.moves.some((m) => m.id === mv.id)) return 'fail';
+      const idx = user.moves.findIndex((m) => m.id === move.id);
+      if (idx < 0) return 'fail';
+      user.moves[idx] = { id: mv.id, pp: Math.min(5, mv.pp), maxPp: Math.min(5, mv.pp) };
+      info(ctx, pos, `{p} learned ${mv.name}!`);
+      return 'done';
+    },
+  },
+  sketch: {
+    before: ({ ctx, user, pos, move, targets }) => {
+      const t = ctx.creature(targets[0]);
+      const last = t?.lastMoveId;
+      const mv = last ? ctx.dex.moves[last] : undefined;
+      if (!mv || META_BANNED.has(mv.id) || user.moves.some((m) => m.id === mv.id)) return 'fail';
+      const idx = user.moves.findIndex((m) => m.id === move.id);
+      if (idx < 0) return 'fail';
+      user.moves[idx] = { id: mv.id, pp: mv.pp, maxPp: mv.pp };
+      info(ctx, pos, `{p} sketched ${mv.name}!`);
+      return 'done';
+    },
+  },
+  transform: {
+    before: ({ ctx, user, pos, targets }) => {
+      const t = ctx.creature(targets[0]);
+      if (!t || t.substitute > 0 || user.transformBackup) return 'fail';
+      user.transformBackup = { species: user.species, name: user.name, types: [...user.types], stats: { ...user.stats }, moves: user.moves.map((m) => ({ ...m })), ability: user.ability, weight: user.weight };
+      user.transformedFrom = user.species;
+      user.species = t.species;
+      user.name = t.name;
+      user.types = [...t.types];
+      user.stats = { ...t.stats, hp: user.stats.hp };
+      user.moves = t.moves.map((m) => ({ id: m.id, pp: Math.min(5, m.maxPp), maxPp: Math.min(5, m.maxPp) }));
+      user.ability = t.ability;
+      user.weight = t.weight;
+      user.boosts = { ...t.boosts };
+      ctx.ev.push({ t: 'mega', pos, species: t.species, name: t.name });
+      info(ctx, pos, '{p} transformed!');
+      return 'done';
+    },
+  },
+  trick: {
+    before: ({ ctx, user, targets }) => {
+      const t = ctx.creature(targets[0]);
+      if (!t || t.substitute > 0 || (!user.item && !t.item) || t.ability === 'sticky-hold') return 'fail';
+      [user.item, t.item] = [t.item, user.item];
+      user.revealed.item = true;
+      t.revealed.item = true;
+      info(ctx, targets[0], '{p} switched items with its target!');
+      return 'done';
+    },
+  },
+  bestow: {
+    before: ({ ctx, user, targets }) => {
+      const t = ctx.creature(targets[0]);
+      if (!t || !user.item || t.item) return 'fail';
+      t.item = user.item;
+      user.item = null;
+      info(ctx, targets[0], '{p} received an item!');
+      return 'done';
+    },
+  },
+  recycle: {
+    before: ({ ctx, user, pos }) => {
+      if (user.item || !user.lastItem) return 'fail';
+      user.item = user.lastItem;
+      user.lastItem = null;
+      info(ctx, pos, '{p} found one item to recycle!');
+      return 'done';
+    },
+  },
+  'role-play': { before: ({ ctx, user, pos, targets }) => { const t = ctx.creature(targets[0]); if (!t?.ability) return 'fail'; user.ability = t.ability; info(ctx, pos, `{p} copied ${ABILITY_NAME(t.ability)}!`); return 'done'; } },
+  'skill-swap': { before: ({ ctx, user, pos, targets }) => { const t = ctx.creature(targets[0]); if (!t) return 'fail'; [user.ability, t.ability] = [t.ability, user.ability]; info(ctx, pos, '{p} swapped abilities with its target!'); return 'done'; } },
+  'worry-seed': { before: ({ ctx, targets }) => { const t = ctx.creature(targets[0]); if (!t || t.substitute > 0) return 'fail'; t.ability = 'insomnia'; info(ctx, targets[0], '{p} acquired Insomnia!'); return 'done'; } },
+  'simple-beam': { before: ({ ctx, targets }) => { const t = ctx.creature(targets[0]); if (!t || t.substitute > 0) return 'fail'; t.ability = 'simple'; info(ctx, targets[0], '{p} acquired Simple!'); return 'done'; } },
+  entrainment: { before: ({ ctx, user, targets }) => { const t = ctx.creature(targets[0]); if (!t || !user.ability || t.substitute > 0) return 'fail'; t.ability = user.ability; info(ctx, targets[0], `{p} acquired ${ABILITY_NAME(user.ability)}!`); return 'done'; } },
+  'gastro-acid': { before: ({ ctx, targets }) => { const t = ctx.creature(targets[0]); if (!t?.ability || t.substitute > 0) return 'fail'; t.ability = ''; info(ctx, targets[0], "{p}'s ability was suppressed!"); return 'done'; } },
+  soak: { before: ({ ctx, targets }) => { const t = ctx.creature(targets[0]); if (!t || t.substitute > 0) return 'fail'; t.types = ['Water']; info(ctx, targets[0], '{p} transformed into the Water type!'); return 'done'; } },
+  'magic-powder': { before: ({ ctx, targets }) => { const t = ctx.creature(targets[0]); if (!t || t.substitute > 0) return 'fail'; t.types = ['Psychic']; info(ctx, targets[0], '{p} transformed into the Psychic type!'); return 'done'; } },
+  'trick-or-treat': { before: ({ ctx, targets }) => { const t = ctx.creature(targets[0]); if (!t || t.types.includes('Ghost')) return 'fail'; t.types = [...t.types, 'Ghost'].slice(0, 3) as TypeName[]; info(ctx, targets[0], '{p} became a Ghost too!'); return 'done'; } },
+  'forests-curse': { before: ({ ctx, targets }) => { const t = ctx.creature(targets[0]); if (!t || t.types.includes('Grass')) return 'fail'; t.types = [...t.types, 'Grass'].slice(0, 3) as TypeName[]; info(ctx, targets[0], '{p} became a Grass type too!'); return 'done'; } },
+  camouflage: {
+    before: ({ ctx, user, pos }) => {
+      const tt = ctx.s.terrain?.type;
+      const type: TypeName = tt === 'electric' ? 'Electric' : tt === 'grassy' ? 'Grass' : tt === 'misty' ? 'Fairy' : tt === 'psychic' ? 'Psychic' : 'Normal';
+      user.types = [type];
+      info(ctx, pos, `{p} became the ${type} type!`);
+      return 'done';
+    },
+  },
+  conversion: {
+    before: ({ ctx, user, pos }) => {
+      const t = user.moves.map((m) => ctx.dex.moves[m.id]?.type).find((ty) => ty && !user.types.includes(ty));
+      if (!t) return 'fail';
+      user.types = [t];
+      info(ctx, pos, `{p} became the ${t} type!`);
+      return 'done';
+    },
+  },
+  'conversion-2': {
+    before: ({ ctx, user, pos, targets }) => {
+      const t = ctx.creature(targets[0]);
+      const last = t?.lastMoveId ? ctx.dex.moves[t.lastMoveId] : undefined;
+      if (!last) return 'fail';
+      const choices = TYPES.filter((ty) => typeEffectiveness(last.type, [ty]) < 1);
+      if (!choices.length) return 'fail';
+      user.types = [choices[ctx.rng.int(choices.length)]];
+      info(ctx, pos, `{p} became the ${user.types[0]} type!`);
+      return 'done';
+    },
+  },
+  'reflect-type': { before: ({ ctx, user, pos, targets }) => { const t = ctx.creature(targets[0]); if (!t) return 'fail'; user.types = [...t.types]; info(ctx, pos, '{p} copied its target\'s types!'); return 'done'; } },
+  'mean-look': {
+    before: ({ ctx, user, targets }) => {
+      const t = ctx.creature(targets[0]);
+      if (!t || t.types.includes('Ghost') || t.trappedTurns > 0 || t.substitute > 0) return 'fail';
+      t.trappedTurns = 99;
+      t.trappedBy = user.uid;
+      t.trapChip = false;
+      ctx.ev.push({ t: 'trapped', pos: targets[0], turns: 99 });
+      return 'done';
+    },
+  },
+  'lock-on': { before: ({ ctx, user, pos, targets }) => { const t = ctx.creature(targets[0]); if (!t) return 'fail'; user.lockOnUid = t.uid; user.abilityCounter = 2; info(ctx, pos, '{p} took aim at its target!'); return 'done'; } },
+  foresight: { before: ({ ctx, targets }) => { const t = ctx.creature(targets[0]); if (!t) return 'fail'; t.identified = true; info(ctx, targets[0], '{p} was identified!'); return 'done'; } },
+  'magnet-rise': { before: ({ ctx, user, pos }) => { if (user.magnetRise > 0 || user.ingrain || ctx.s.rooms.gravity > 0) return 'fail'; user.magnetRise = 5; info(ctx, pos, '{p} levitated with electromagnetism!'); return 'done'; } },
+  telekinesis: { before: ({ ctx, targets }) => { const t = ctx.creature(targets[0]); if (!t || t.ingrain || ctx.s.rooms.gravity > 0) return 'fail'; t.telekinesis = 3; info(ctx, targets[0], '{p} was hurled into the air!'); return 'done'; } },
+  charge: { before: ({ ctx, user, pos }) => { user.charged = true; info(ctx, pos, '{p} began charging power!'); return undefined; } },
+  stockpile: {
+    before: ({ ctx, user, pos }) => {
+      if (user.stockpile >= 3) return 'fail';
+      user.stockpile++;
+      info(ctx, pos, `{p} stockpiled ${user.stockpile}!`);
+      applyBoosts(ctx, user, pos, { def: 1, spd: 1 }, true);
+      return 'done';
+    },
+  },
+  swallow: {
+    before: ({ ctx, user, pos }) => {
+      if (user.stockpile <= 0) return 'fail';
+      const frac = user.stockpile === 1 ? 0.25 : user.stockpile === 2 ? 0.5 : 1;
+      healBy(ctx, user, pos, Math.floor(user.maxHp * frac));
+      applyBoosts(ctx, user, pos, { def: -user.stockpile, spd: -user.stockpile }, true);
+      user.stockpile = 0;
+      return 'done';
+    },
+  },
+  'spit-up': {
+    before: ({ ctx, user }) => (user.stockpile <= 0 ? (info(ctx, { side: Number(user.uid[0]) as SideId, slot: 0 }, 'But there was nothing stockpiled!'), 'fail') : undefined),
+    after: ({ ctx, user, pos }) => {
+      if (user.fainted) return;
+      applyBoosts(ctx, user, pos, { def: -user.stockpile, spd: -user.stockpile }, true);
+      user.stockpile = 0;
+    },
+  },
+  spite: {
+    before: ({ ctx, targets }) => {
+      const t = ctx.creature(targets[0]);
+      const bm = t?.moves.find((m) => m.id === t.lastMoveId);
+      if (!t || !bm || bm.pp <= 0) return 'fail';
+      bm.pp = Math.max(0, bm.pp - 4);
+      info(ctx, targets[0], `{p}'s ${ctx.dex.moves[bm.id]?.name ?? 'move'} lost PP!`);
+      return 'done';
+    },
+  },
+  'helping-hand': { before: ({ ctx, pos }) => { const ally = allyOf(ctx, pos); if (!ally) return 'fail'; ally.helpingHand = true; info(ctx, pos, '{p} is ready to help its ally!'); return 'done'; } },
+  'follow-me': { before: ({ ctx, user, pos }) => { if (ctx.s.activeCount < 2) return 'fail'; user.redirect = true; info(ctx, pos, '{p} became the center of attention!'); return 'done'; } },
+  'ally-switch': {
+    before: ({ ctx, pos }) => {
+      const ally = allyOf(ctx, pos);
+      if (!ally) return 'fail';
+      const act = ctx.s.sides[pos.side].active;
+      [act[0], act[1]] = [act[1], act[0]];
+      info(ctx, pos, '{p} and its ally swapped places!');
+      return 'done';
+    },
+  },
+  'after-you': {
+    before: ({ ctx, targets }) => {
+      const q = ctx.queue;
+      if (!q) return 'fail';
+      const t = ctx.creature(targets[0]);
+      const i = q.actions.findIndex((x, n) => n > q.index && x.uid === t?.uid);
+      if (i < 0) return 'fail';
+      const [a] = q.actions.splice(i, 1);
+      q.actions.splice(q.index + 1, 0, a);
+      info(ctx, targets[0], '{p} took the kind offer!');
+      return 'done';
+    },
+  },
+  quash: {
+    before: ({ ctx, targets }) => {
+      const q = ctx.queue;
+      if (!q) return 'fail';
+      const t = ctx.creature(targets[0]);
+      const i = q.actions.findIndex((x, n) => n > q.index && x.uid === t?.uid);
+      if (i < 0) return 'fail';
+      const [a] = q.actions.splice(i, 1);
+      q.actions.push(a);
+      info(ctx, targets[0], "{p}'s move was postponed!");
+      return 'done';
+    },
+  },
+  'magic-coat': { before: ({ ctx, user, pos }) => { user.magicCoat = true; info(ctx, pos, '{p} shrouded itself with Magic Coat!'); return 'done'; } },
+  snatch: { before: ({ ctx, user, pos }) => { user.snatching = true; info(ctx, pos, '{p} waits for a target to make a move!'); return 'done'; } },
+  electrify: { before: ({ ctx, targets }) => { const t = ctx.creature(targets[0]); if (!t) return 'fail'; t.electrified = true; info(ctx, targets[0], '{p} was electrified!'); return 'done'; } },
+  'ion-deluge': { before: ({ ctx, pos }) => { for (const { c } of allCreatures(ctx)) c.electrified = true; info(ctx, pos, 'A deluge of ions showers the battlefield!'); return 'done'; } },
+  powder: { before: ({ ctx, targets }) => { const t = ctx.creature(targets[0]); if (!t) return 'fail'; t.powdered = true; info(ctx, targets[0], '{p} is covered in powder!'); return 'done'; } },
+  'life-dew': {
+    before: ({ ctx, user, pos }) => {
+      healBy(ctx, user, pos, Math.floor(user.maxHp / 4));
+      const ally = allyOf(ctx, pos);
+      if (ally) healBy(ctx, ally, { side: pos.side, slot: 1 - pos.slot }, Math.floor(ally.maxHp / 4));
+      return 'done';
+    },
+  },
+  'floral-healing': { before: ({ ctx, targets }) => { const t = ctx.creature(targets[0]); if (!t) return 'fail'; healBy(ctx, t, targets[0], Math.floor(t.maxHp * (ctx.s.terrain?.type === 'grassy' ? 2 / 3 : 1 / 2))); return 'done'; } },
+  'jungle-healing': {
+    before: ({ ctx, user, pos }) => {
+      for (const p of [pos, ...(allyOf(ctx, pos) ? [{ side: pos.side, slot: 1 - pos.slot }] : [])]) {
+        const c = ctx.creature(p);
+        if (!c) continue;
+        healBy(ctx, c, p, Math.floor(c.maxHp / 4));
+        if (c.status) { const was = c.status; c.status = null; ctx.ev.push({ t: 'cure', target: p, status: was }); }
+      }
+      void user;
+      return 'done';
+    },
+  },
+  'strength-sap': {
+    before: ({ ctx, user, pos, targets }) => {
+      const t = ctx.creature(targets[0]);
+      if (!t) return 'fail';
+      healBy(ctx, user, pos, Math.floor(t.stats.atk * stageMultiplier(t.boosts.atk)));
+      applyBoosts(ctx, t, targets[0], { atk: -1 }, false);
+      return 'done';
+    },
+  },
+  purify: {
+    before: ({ ctx, user, pos, targets }) => {
+      const t = ctx.creature(targets[0]);
+      if (!t?.status) return 'fail';
+      const was = t.status;
+      t.status = null;
+      t.toxicTurns = 0;
+      ctx.ev.push({ t: 'cure', target: targets[0], status: was });
+      healBy(ctx, user, pos, Math.floor(user.maxHp / 2));
+      return 'done';
+    },
+  },
+  'psycho-shift': {
+    before: ({ ctx, user, pos, targets }) => {
+      const t = ctx.creature(targets[0]);
+      if (!t || !user.status || t.status) return 'fail';
+      const st = user.status;
+      const tox = user.toxicTurns > 0;
+      user.status = null;
+      user.toxicTurns = 0;
+      ctx.ev.push({ t: 'cure', target: pos, status: st });
+      tryStatus(ctx, t, targets[0], st, true, tox, true);
+      return 'done';
+    },
+  },
+  'venom-drench': { before: ({ ctx, targets }) => { for (const tp of targets) { const t = ctx.creature(tp); if (t?.status === 'poison') applyBoosts(ctx, t, tp, { atk: -1, spa: -1, spe: -1 }, false); } return 'done'; } },
+  'tar-shot': { before: ({ ctx, targets }) => { const t = ctx.creature(targets[0]); if (!t) return 'fail'; t.tarShot = true; applyBoosts(ctx, t, targets[0], { spe: -1 }, false); info(ctx, targets[0], '{p} became easier to ignite!'); return 'done'; } },
+  'no-retreat': {
+    before: ({ ctx, user, pos }) => {
+      if (user.trappedTurns > 0) return 'fail';
+      applyBoosts(ctx, user, pos, { atk: 1, def: 1, spa: 1, spd: 1, spe: 1 }, true);
+      user.trappedTurns = 99;
+      user.trapChip = false;
+      user.trappedBy = user.uid;
+      return 'done';
+    },
+  },
+  octolock: {
+    before: ({ ctx, user, targets }) => {
+      const t = ctx.creature(targets[0]);
+      if (!t || t.types.includes('Ghost') || t.trappedTurns > 0) return 'fail';
+      t.trappedTurns = 99;
+      t.trappedBy = user.uid;
+      t.trapChip = false;
+      ctx.ev.push({ t: 'trapped', pos: targets[0], turns: 99 });
+      return 'done';
+    },
+  },
+  acupressure: {
+    before: ({ ctx, user, pos }) => {
+      const stats = (['atk', 'def', 'spa', 'spd', 'spe'] as const).filter((k) => user.boosts[k] < 6);
+      if (!stats.length) return 'fail';
+      applyBoosts(ctx, user, pos, { [stats[ctx.rng.int(stats.length)]]: 2 }, true);
+      return 'done';
+    },
+  },
+  coaching: { before: ({ ctx, pos }) => { const ally = allyOf(ctx, pos); if (!ally) return 'fail'; applyBoosts(ctx, ally, { side: pos.side, slot: 1 - pos.slot }, { atk: 1, def: 1 }, true); return 'done'; } },
+  'aromatic-mist': { before: ({ ctx, pos }) => { const ally = allyOf(ctx, pos); if (!ally) return 'fail'; applyBoosts(ctx, ally, { side: pos.side, slot: 1 - pos.slot }, { spd: 1 }, true); return 'done'; } },
+  'gear-up': {
+    before: ({ ctx, user, pos }) => {
+      applyBoosts(ctx, user, pos, { atk: 1, spa: 1 }, true);
+      const ally = allyOf(ctx, pos);
+      if (ally) applyBoosts(ctx, ally, { side: pos.side, slot: 1 - pos.slot }, { atk: 1, spa: 1 }, true);
+      return 'done';
+    },
+  },
+  'magnetic-flux': {
+    before: ({ ctx, user, pos }) => {
+      applyBoosts(ctx, user, pos, { def: 1, spd: 1 }, true);
+      const ally = allyOf(ctx, pos);
+      if (ally) applyBoosts(ctx, ally, { side: pos.side, slot: 1 - pos.slot }, { def: 1, spd: 1 }, true);
+      return 'done';
+    },
+  },
+  'flower-shield': { before: ({ ctx }) => { for (const { p, c } of allCreatures(ctx)) if (c.types.includes('Grass')) applyBoosts(ctx, c, p, { def: 1 }, false); return 'done'; } },
+  rototiller: { before: ({ ctx }) => { for (const { p, c } of allCreatures(ctx)) if (c.types.includes('Grass') && isGrounded(ctx, c)) applyBoosts(ctx, c, p, { atk: 1, spa: 1 }, false); return 'done'; } },
+  defog: {
+    before: ({ ctx, pos, targets }) => {
+      const t = ctx.creature(targets[0]);
+      if (t) applyBoosts(ctx, t, targets[0], { evasion: -1 }, false);
+      for (const side of [0, 1] as SideId[]) ctx.s.hazards[side] = { stealthRock: false, spikes: 0, toxicSpikes: 0, stickyWeb: false };
+      const foe = ctx.s.conditions[foeOf(pos.side)];
+      foe.reflect = foe.lightScreen = foe.auroraVeil = foe.safeguard = foe.mist = 0;
+      info(ctx, pos, 'The hazards and barriers were blown away!');
+      ctx.s.terrain = null;
+      return 'done';
+    },
+  },
+  'court-change': {
+    before: ({ ctx, pos }) => {
+      const s = ctx.s;
+      const o = foeOf(pos.side);
+      [s.hazards[pos.side], s.hazards[o]] = [s.hazards[o], s.hazards[pos.side]];
+      [s.conditions[pos.side], s.conditions[o]] = [s.conditions[o], s.conditions[pos.side]];
+      info(ctx, pos, '{p} swapped the battle conditions of the two sides!');
+      return 'done';
+    },
+  },
+  'healing-wish': {
+    before: ({ ctx, user, pos }) => {
+      if (switchTargets(ctx.s, pos.side).length === 0) return 'fail';
+      ctx.s.healingWish[pos.side] = true;
+      hurt(ctx, user, pos, user.hp, 'substitute', true);
+      return 'done';
+    },
+  },
+  'lunar-dance': {
+    before: ({ ctx, user, pos }) => {
+      if (switchTargets(ctx.s, pos.side).length === 0) return 'fail';
+      ctx.s.healingWish[pos.side] = true;
+      hurt(ctx, user, pos, user.hp, 'substitute', true);
+      return 'done';
+    },
+  },
+  bide: {
+    before: ({ ctx, user, pos }) => {
+      if (user.bideTurns === 0) {
+        user.bideTurns = 2;
+        user.bideDamage = 0;
+        user.rampageMoveId = 'bide';
+        user.rampageTurns = 3;
+        info(ctx, pos, '{p} is storing energy!');
+        return 'done';
+      }
+      user.bideTurns--;
+      if (user.bideTurns > 0) { info(ctx, pos, '{p} is storing energy!'); return 'done'; }
+      user.rampageMoveId = null;
+      user.rampageTurns = 0;
+      const stored = user.bideDamage;
+      user.bideDamage = 0;
+      const tp = user.lastHitBy && ctx.creature(user.lastHitBy) ? user.lastHitBy : ctx.activePositions().find((p2) => p2.side !== pos.side);
+      const t = tp ? ctx.creature(tp) : null;
+      if (!t || !tp || stored <= 0) return 'fail';
+      info(ctx, pos, '{p} unleashed energy!');
+      hurt(ctx, t, tp, Math.min(t.hp, stored * 2), 'bide', true);
+      return 'done';
+    },
+  },
+  'focus-punch': {
+    before: ({ ctx, user, pos }) => {
+      if (user.receivedPhysical + user.receivedSpecial > 0) { info(ctx, pos, '{p} lost its focus and couldn\'t move!'); return 'done'; }
+      return undefined;
+    },
+  },
+  embargo: { before: ({ ctx, targets }) => { const t = ctx.creature(targets[0]); if (!t || t.embargo > 0) return 'fail'; t.embargo = 5; info(ctx, targets[0], '{p} can no longer use items!'); return 'done'; } },
+  'heal-block': { before: ({ ctx, targets }) => { const t = ctx.creature(targets[0]); if (!t || t.healBlock > 0) return 'fail'; t.healBlock = 5; info(ctx, targets[0], '{p} was prevented from healing!'); return 'done'; } },
+  'fillet-away': {
+    before: ({ ctx, user, pos }) => {
+      if (user.hp * 2 <= user.maxHp) return 'fail';
+      hurt(ctx, user, pos, Math.floor(user.maxHp / 2), 'substitute', true);
+      applyBoosts(ctx, user, pos, { atk: 2, spa: 2, spe: 2 }, true);
+      return 'done';
+    },
+  },
+  'tidy-up': {
+    before: ({ ctx, user, pos }) => {
+      for (const side of [0, 1] as SideId[]) ctx.s.hazards[side] = { stealthRock: false, spikes: 0, toxicSpikes: 0, stickyWeb: false };
+      for (const { c } of allCreatures(ctx)) c.substitute = 0;
+      applyBoosts(ctx, user, pos, { atk: 1, spe: 1 }, true);
+      return 'done';
+    },
+  },
+  'dream-eater': { before: ({ ctx, targets }) => { const t = ctx.creature(targets[0]); return t && t.status === 'sleep' ? undefined : 'fail'; } },
+  poltergeist: { before: ({ ctx, targets }) => { const t = ctx.creature(targets[0]); return t?.item ? undefined : 'fail'; } },
+  'break-screens': {
+    before: ({ ctx, targets }) => {
+      const c = ctx.s.conditions[targets[0]?.side ?? 0];
+      if (targets[0] && (c.reflect || c.lightScreen || c.auroraVeil)) {
+        c.reflect = c.lightScreen = c.auroraVeil = 0;
+        info(ctx, targets[0], 'The barriers shattered!');
+      }
+      return undefined;
+    },
+  },
+  'lose-fire': { after: ({ user, ctx, pos }) => { if (!user.fainted && user.types.includes('Fire')) { user.types = user.types.filter((t) => t !== 'Fire'); if (!user.types.length) user.types = ['Normal']; info(ctx, pos, '{p} burned itself out!'); } } },
+  'lose-electric': { after: ({ user, ctx, pos }) => { if (!user.fainted && user.types.includes('Electric')) { user.types = user.types.filter((t) => t !== 'Electric'); if (!user.types.length) user.types = ['Normal']; info(ctx, pos, '{p} used up its electricity!'); } } },
+  thief: {
+    after: ({ ctx, user, targets, total }) => {
+      const t = ctx.creature(targets[0]);
+      if (!t || total <= 0 || user.item || !t.item || t.ability === 'sticky-hold' || user.fainted) return;
+      user.item = t.item;
+      t.item = null;
+      user.revealed.item = true;
+      t.revealed.item = true;
+      info(ctx, targets[0], '{p}\'s item was stolen!');
+    },
+  },
+  'future-sight': {
+    before: ({ ctx, user, pos, targets, move }) => {
+      const tp = targets[0];
+      if (!tp || ctx.s.futureHits.some((f) => f.side === tp.side && f.slot === tp.slot)) return 'fail';
+      ctx.s.futureHits.push({ side: tp.side, slot: tp.slot, turns: 3, attackerUid: user.uid, moveId: move.id, attackerSide: pos.side });
+      info(ctx, pos, `{p} foresaw an attack!`);
+      return 'done';
+    },
+  },
+};
+
+function runSpecial(ctx: Ctx, phase: 'before' | 'after', pos: Pos, user: BattleCreature, targets: Pos[], move: MoveData, extra: { choice?: Extract<SlotChoice, { type: 'move' }>; foeChoice?: SideChoice; total?: number } = {}): SpecialResult {
+  const h = move.special ? SPECIALS[move.special] : undefined;
+  if (!h) return undefined;
+  const args = { ctx, pos, user, targets, move, choice: extra.choice ?? { type: 'move' as const, move: 0 }, foeChoice: extra.foeChoice };
+  if (phase === 'before') return h.before?.(args);
+  h.after?.({ ...args, total: extra.total ?? 0 });
+  return undefined;
+}
+
+/** End-of-turn countdowns for volatile conditions and field effects. */
+function tickCounters(ctx: Ctx) {
+  const s = ctx.s;
+  for (const sd of s.sides) {
+    for (const c of sd.team) {
+      if (c.fainted) continue;
+      c.flinched = false;
+      if (c.tauntedTurns > 0) c.tauntedTurns--;
+      if (c.encoreTurns > 0 && --c.encoreTurns === 0) c.encoreMoveId = null;
+      if (c.disableTurns > 0 && --c.disableTurns === 0) c.disableMoveId = null;
+      if (c.embargo > 0) c.embargo--;
+      if (c.healBlock > 0) c.healBlock--;
+      if (c.magnetRise > 0) c.magnetRise--;
+      if (c.telekinesis > 0) c.telekinesis--;
+      if (c.lockOnUid && --c.abilityCounter <= 0) c.lockOnUid = null;
+    }
+    for (const idx of sd.active) if (idx !== null && !sd.team[idx].fainted) sd.team[idx].turnsOnField++;
   }
 }
 
@@ -1366,6 +3212,9 @@ function endOfTurn(ctx: Ctx) {
           c.hp += amount;
           ctx.ev.push({ t: 'heal', target: pos, amount, hp: c.hp, maxHp: c.maxHp, source: 'item' });
         }
+      } else if (c.toxicTurns > 0) {
+        hurt(ctx, c, pos, Math.max(1, Math.floor((c.maxHp * c.toxicTurns) / 16)), 'poison');
+        c.toxicTurns = Math.min(15, c.toxicTurns + 1);
       } else hurt(ctx, c, pos, Math.max(1, Math.floor(c.maxHp / 8)), 'poison');
     }
     // Weather healers (Rain Dish, Ice Body).
@@ -1428,7 +3277,117 @@ function endOfTurn(ctx: Ctx) {
     }
     // Flame/Toxic Orb: sets the holder's status at the end of the turn (the chip damage only
     // starts next turn). The orb is not consumed.
-    if (item?.effect.kind === 'selfStatus' && !c.status) tryStatus(ctx, c, pos, item.effect.status, false);
+    if (item?.effect.kind === 'selfStatus' && !c.status) tryStatus(ctx, c, pos, item.effect.status, false, item.id === 'toxic-orb');
     if (ctx.ended) return;
+  }
+  endOfTurnConditions(ctx);
+}
+
+/** Volatile conditions and field effects that act at the end of the turn. */
+function endOfTurnConditions(ctx: Ctx) {
+  const s = ctx.s;
+  const heal = (c: BattleCreature, pos: Pos, amount: number, source: 'item' | 'move' = 'item') => {
+    if (c.healBlock > 0) return;
+    const a = Math.min(c.maxHp - c.hp, amount);
+    if (a <= 0) return;
+    c.hp += a;
+    ctx.ev.push({ t: 'heal', target: pos, amount: a, hp: c.hp, maxHp: c.maxHp, source });
+  };
+  // Wish and Future Sight resolve first.
+  for (const w of s.wishes) {
+    if (--w.turns > 0) continue;
+    const c = ctx.creature({ side: w.side, slot: w.slot });
+    if (c) {
+      ctx.ev.push({ t: 'info', pos: { side: w.side, slot: w.slot }, msg: "{p}'s wish came true!" });
+      heal(c, { side: w.side, slot: w.slot }, w.amount, 'move');
+    }
+  }
+  s.wishes = s.wishes.filter((w) => w.turns > 0);
+  for (const f of s.futureHits) {
+    if (--f.turns > 0) continue;
+    const target = ctx.creature({ side: f.side, slot: f.slot });
+    const attacker = s.sides[f.attackerSide].team.find((c) => c.uid === f.attackerUid);
+    const mv = ctx.dex.moves[f.moveId];
+    if (target && attacker && mv) {
+      const eff = moveEffectiveness(ctx, mv, mv.type, target);
+      const r = calcDamage({
+        attacker: { ...attacker, item: null, types: effTypes(attacker) }, defender: { ...target, item: null, types: effTypes(target) },
+        move: mv, crit: false, roll: ctx.opts.forceRoll ?? ctx.rng.range(85, 100), spread: false, weather: s.weather?.type ?? null, effectiveness: eff,
+      });
+      ctx.ev.push({ t: 'info', pos: { side: f.side, slot: f.slot }, msg: `{p} took the ${mv.name} attack!` });
+      if (eff > 0) hurt(ctx, target, { side: f.side, slot: f.slot }, Math.min(target.hp, r.damage), 'futureSight', true);
+      else ctx.ev.push({ t: 'immune', target: { side: f.side, slot: f.slot } });
+      if (ctx.ended) return;
+    }
+  }
+  s.futureHits = s.futureHits.filter((f) => f.turns > 0);
+
+  for (const pos of ctx.bySpeed()) {
+    const c = ctx.creature(pos);
+    if (!c) continue;
+    const guard = c.ability === 'magic-guard';
+    // Grassy Terrain, Ingrain and Aqua Ring heal.
+    if (s.terrain?.type === 'grassy' && isGrounded(ctx, c)) heal(c, pos, Math.floor(c.maxHp / 16));
+    if (c.ingrain) heal(c, pos, Math.floor(c.maxHp / 16));
+    if (c.aquaRing) heal(c, pos, Math.floor(c.maxHp / 16));
+    // Leech Seed: drains 1/8 and heals the seeder.
+    if (c.seeded && !guard) {
+      const seeder = s.sides.flatMap((sd) => sd.team).find((x) => x.uid === c.seededBy);
+      const seederPos = seeder ? ctx.posOf(seeder) : null;
+      if (!seeder || seeder.fainted || !seederPos) {
+        c.seeded = false;
+        c.seededBy = null;
+      } else {
+        const amount = Math.max(1, Math.floor(c.maxHp / 8));
+        const lost = Math.min(c.hp, amount);
+        if (hurt(ctx, c, pos, amount, 'leechSeed')) { if (ctx.ended) return; continue; }
+        if (seeder.ability === 'liquid-ooze' || c.ability === 'liquid-ooze') hurt(ctx, seeder, seederPos, lost, 'poison');
+        else heal(seeder, seederPos, lost);
+      }
+    }
+    // Trapping moves: chip damage, and the hold ends when the trapper leaves the field.
+    if (c.trappedTurns > 0) {
+      const trapper = s.sides.flatMap((sd) => sd.team).find((x) => x.uid === c.trappedBy);
+      if (c.trapChip && trapper && !trapper.fainted && ctx.posOf(trapper)) {
+        const band = trapper.item === 'binding-band' ? 6 : 8;
+        if (!guard && hurt(ctx, c, pos, Math.max(1, Math.floor(c.maxHp / band)), 'trap')) { if (ctx.ended) return; continue; }
+      }
+      c.trappedTurns--;
+      if (c.trappedTurns <= 0 || (c.trapChip && (!trapper || trapper.fainted || !ctx.posOf(trapper)))) {
+        c.trappedTurns = 0;
+        c.trappedBy = null;
+        ctx.ev.push({ t: 'info', pos, msg: '{p} was freed!' });
+      }
+    }
+    if (c.nightmare) {
+      if (c.status === 'sleep') { if (!guard && hurt(ctx, c, pos, Math.max(1, Math.floor(c.maxHp / 4)), 'nightmare')) { if (ctx.ended) return; continue; } }
+      else c.nightmare = false;
+    }
+    if (c.cursed && !guard && hurt(ctx, c, pos, Math.max(1, Math.floor(c.maxHp / 4)), 'curse')) { if (ctx.ended) return; continue; }
+    // Yawn: falls asleep at the end of the next turn.
+    if (c.yawn > 0 && --c.yawn === 0) tryStatus(ctx, c, pos, 'sleep', false, false, true);
+    // Perish Song countdown.
+    if (c.perishCount > 0) {
+      c.perishCount--;
+      ctx.ev.push({ t: 'perish', pos, count: c.perishCount });
+      if (c.perishCount === 0) { hurt(ctx, c, pos, c.hp, 'perish', true); if (ctx.ended) return; }
+    }
+  }
+
+  // Field effects wear off.
+  for (const side of [0, 1] as SideId[]) {
+    for (const k of Object.keys(s.conditions[side]) as SideCondition[]) {
+      if (s.conditions[side][k] > 0 && --s.conditions[side][k] === 0) ctx.ev.push({ t: 'field', effect: k, side, on: false });
+    }
+  }
+  if (s.terrain && --s.terrain.turns <= 0) {
+    ctx.ev.push({ t: 'field', effect: `${s.terrain.type}Terrain`, on: false });
+    s.terrain = null;
+  }
+  for (const k of Object.keys(s.rooms) as (keyof typeof s.rooms)[]) {
+    if (s.rooms[k] > 0 && --s.rooms[k] === 0) ctx.ev.push({ t: 'field', effect: k, on: false });
+  }
+  for (const k of ['mudSport', 'waterSport'] as const) {
+    if (s.sports[k] > 0 && --s.sports[k] === 0) ctx.ev.push({ t: 'field', effect: k, on: false });
   }
 }

@@ -44,8 +44,14 @@ const mv = (id: string, pred: (mid: string) => boolean): string => {
   if (!m) throw new Error(`${id} has no matching move`);
   return m;
 };
-const strongMove = (id: string) => mv(id, (m) => (DEX.moves[m]!.power ?? 0) >= 100);
-const firstDamaging = (id: string) => mv(id, (m) => (DEX.moves[m]!.power ?? 0) > 0);
+/** A straightforward single-hit damaging move (no special damage rule or side effect that changes the numbers). */
+const plainMove = (m: string) => {
+  const d = DEX.moves[m]!;
+  return !d.damageRule && !d.special && !d.powerRule && !d.weightPower && !d.multiHit && !d.escalating && !d.escalateTurns && !d.charge && !d.recharge
+    && !d.rampage && !d.pivot && !d.flinchChance && !d.confuseChance && !d.counter && !d.trap && !d.forceSwitch;
+};
+const strongMove = (id: string) => mv(id, (m) => (DEX.moves[m]!.power ?? 0) >= 100 && plainMove(m));
+const firstDamaging = (id: string) => mv(id, (m) => (DEX.moves[m]!.power ?? 0) > 0 && plainMove(m));
 
 describe('abilities data', () => {
   it('offers the species real abilities, all defined with honest descriptions', () => {
@@ -153,7 +159,7 @@ describe('ability mechanics', () => {
     expect(active(r.state, 0).hp).toBe(hp);
   });
   it('technician boosts low-power moves', () => {
-    const ms = [mv('scizor', (m) => (DEX.moves[m]!.power ?? 0) > 0 && (DEX.moves[m]!.power ?? 0) <= 60), firstDamaging('scizor'), firstDamaging('scizor'), firstDamaging('scizor')];
+    const ms = [mv('scizor', (m) => (DEX.moves[m]!.power ?? 0) > 0 && (DEX.moves[m]!.power ?? 0) <= 60 && plainMove(m)), firstDamaging('scizor'), firstDamaging('scizor'), firstDamaging('scizor')];
     const s = battle('singles', fill(set('scizor', 'technician', ms)), fill(set('snorlax', 'immunity')));
     const s2 = battle('singles', fill(set('scizor', 'keen-eye', ms)), fill(set('snorlax', 'immunity')));
     const r = turn(s, [M(0)], [M(1)]);

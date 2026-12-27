@@ -122,8 +122,9 @@ describe('move data', () => {
       expect(m.accuracy).toBeLessThanOrEqual(100);
     }
     expect(m.pp).toBeGreaterThan(0);
-    expect(['opponent', 'allOpponents', 'allAdjacent', 'self', 'ally', 'field']).toContain(m.target);
-    if (m.target === 'field') expect(m.weather).toBeDefined();
+    expect(['opponent', 'allOpponents', 'allAdjacent', 'self', 'ally', 'field', 'userSide', 'foeSide', 'userAndAllies']).toContain(m.target);
+    if (m.target === 'field') expect(m.weather ?? m.field ?? m.special, `${m.id} needs an effect`).toBeDefined();
+    if (m.target === 'userSide' || m.target === 'foeSide') expect(m.field ?? m.hazard ?? m.special ?? m.weather, `${m.id} needs an effect`).toBeDefined();
     if (m.statusChance !== undefined) {
       expect(m.statusChance).toBeGreaterThan(0);
       expect(m.statusChance).toBeLessThanOrEqual(100);
@@ -196,7 +197,7 @@ describe('item data', () => {
     for (const it of items) expect(cats, `${it.id} has no category`).toContain(it.category);
     expect(items.filter((i) => i.category === 'berries').length).toBeGreaterThanOrEqual(38);
     expect(items.filter((i) => i.category === 'choice').length).toBe(3);
-    expect(items.filter((i) => i.category === 'offense').length).toBe(44); // 38 boosters + Life Orb, Expert Belt, bands, glasses, lens, claw
+    expect(items.filter((i) => i.category === 'offense').length).toBe(48); // 38 boosters + Life Orb, Expert Belt, bands, glasses, lens, claw, King's Rock, Razor Fang, Binding Band, Grip Claw
   });
   it('has one or more 1.2x booster per type (classic items, plates and incenses)', () => {
     const boosters = items.filter((i) => i.effect.kind === 'typeBoost') as { effect: { type: TypeName; multiplier: number } }[];

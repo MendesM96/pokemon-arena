@@ -43,6 +43,7 @@ export class BattleScene extends Scene {
   private format: 'singles' | 'doubles' = 'singles';
   private message!: GameObjects.Text;
   private weatherText!: GameObjects.Text;
+  private fieldText!: GameObjects.Text;
   private weatherOverlay!: GameObjects.Rectangle;
   private teamDots: GameObjects.Container[] = [];
   private failed = new Set<string>();
@@ -83,6 +84,7 @@ export class BattleScene extends Scene {
     this.add.rectangle(0, BAND_Y, W, H - BAND_Y, 0x1d2033, 0.95).setOrigin(0).setDepth(10);
     this.message = this.add.text(24, BAND_Y + 14, '', { fontFamily: 'system-ui, sans-serif', fontSize: '26px', color: '#ffffff', wordWrap: { width: W - 48 }, resolution: 2 }).setDepth(11);
     this.weatherText = this.add.text(W - 16, 12, '', { fontFamily: 'system-ui, sans-serif', fontSize: '18px', color: '#1d2033', backgroundColor: '#ffffffcc', padding: { x: 8, y: 4 }, resolution: 2 }).setOrigin(1, 0).setDepth(12);
+    this.fieldText = this.add.text(W / 2 + 60, 10, '', { fontFamily: 'system-ui, sans-serif', fontSize: '14px', color: '#1d2033', backgroundColor: '#ffffffcc', padding: { x: 8, y: 4 }, align: 'center', wordWrap: { width: 300 }, resolution: 2 }).setOrigin(0.5, 0).setDepth(12).setVisible(false);
     for (const key of this.textures.getTextureKeys()) this.textures.get(key).setFilter(Textures.FilterMode.NEAREST);
     this.markReady();
   }
@@ -225,6 +227,7 @@ export class BattleScene extends Scene {
       }
     }
     this.setWeather(view.weather?.type ?? null, view.weather?.turns);
+    this.setField(view);
     this.drawTeamDots(view);
   }
 
@@ -275,6 +278,16 @@ export class BattleScene extends Scene {
     }
     const [tag, color] = STATUS_TAG[st];
     s.statusText.setText(tag).setBackgroundColor(color);
+  }
+
+  /** Terrain, rooms, screens and hazards, as a small label at the top of the field. */
+  private setField(view: BattleView) {
+    const lines: string[] = [...view.field.global];
+    const mine = view.field.sides[this.you];
+    const theirs = view.field.sides[this.you === 0 ? 1 : 0];
+    if (mine.length) lines.push(`You: ${mine.join(', ')}`);
+    if (theirs.length) lines.push(`Foe: ${theirs.join(', ')}`);
+    this.fieldText.setText(lines.join('\n')).setVisible(lines.length > 0);
   }
 
   private setWeather(w: string | null, turns?: number) {

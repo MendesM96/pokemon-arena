@@ -5,7 +5,8 @@
 // transfer and the flavor berries' confusion are not modeled, Toxic Orb inflicts regular poison,
 // and Custap Berry acts as +1 priority. Species-specific items (Light Ball, Soul Dew, Deep Sea
 // Tooth, Adamant/Lustrous/Griseous Orb, Eviolite), flinch items (King's Rock, Razor Fang) and
-// out-of-battle/utility items are not included.
+// out-of-battle/utility items are not included. Light Clay, Terrain Extender, Binding Band, Grip Claw,
+// Shed Shell and Iron Ball are 'marker' items: the engine looks them up by id.
 import type { ItemData, TypeName } from '../types';
 
 const list: ItemData[] = [
@@ -60,6 +61,16 @@ const list: ItemData[] = [
   { id: 'smooth-rock', name: 'Smooth Rock', description: 'Duststorm lasts 8 turns instead of 5 when this creature summons it. Never consumed.', effect: { kind: 'weatherRock', weather: 'duststorm' }, category: 'utility' },
   { id: 'icy-rock', name: 'Icy Rock', description: 'Frostfall lasts 8 turns instead of 5 when this creature summons it. Never consumed.', effect: { kind: 'weatherRock', weather: 'frostfall' }, category: 'utility' },
   { id: 'blunder-policy', name: 'Blunder Policy', description: 'Once, when the holder\'s move misses, its Speed rises by two stages. Single use.', effect: { kind: 'blunderPolicy' }, category: 'utility' },
+  { id: 'king-s-rock', name: "King's Rock", description: '10% chance to make the target flinch when the holder hits with a damaging move. Never consumed.', effect: { kind: 'flinchItem' }, category: 'offense' },
+  { id: 'razor-fang', name: 'Razor Fang', description: '10% chance to make the target flinch when the holder hits with a damaging move. Never consumed.', effect: { kind: 'flinchItem' }, category: 'offense' },
+  { id: 'persim-berry', name: 'Persim Berry', description: 'Once, when the holder becomes confused, the confusion is cured immediately. Single use.', effect: { kind: 'cureStatus', status: 'confusion' }, category: 'berries' },
+  { id: 'light-clay', name: 'Light Clay', description: 'Reflect, Light Screen and Aurora Veil set by the holder last 8 turns instead of 5.', effect: { kind: 'marker' }, category: 'utility' },
+  { id: 'terrain-extender', name: 'Terrain Extender', description: 'Terrain set by the holder lasts 8 turns instead of 5.', effect: { kind: 'marker' }, category: 'utility' },
+  { id: 'binding-band', name: 'Binding Band', description: 'Trapping moves used by the holder deal 1/6 max HP per turn instead of 1/8.', effect: { kind: 'marker' }, category: 'offense' },
+  { id: 'grip-claw', name: 'Grip Claw', description: 'Trapping moves used by the holder always last 7 turns.', effect: { kind: 'marker' }, category: 'offense' },
+  { id: 'shed-shell', name: 'Shed Shell', description: 'The holder can always switch out, even when trapped.', effect: { kind: 'marker' }, category: 'utility' },
+  { id: 'iron-ball', name: 'Iron Ball', description: "Halves the holder's Speed and keeps it on the ground (Ground moves hit it, hazards affect it).", effect: { kind: 'marker' }, category: 'utility' },
+  { id: 'heavy-duty-boots', name: 'Heavy-Duty Boots', description: 'The holder takes no damage from entry hazards (Stealth Rock, Spikes, Toxic Spikes, Sticky Web). Never consumed.', effect: { kind: 'hazardBoots' }, category: 'defense' },
   { id: 'assault-vest', name: 'Assault Vest', description: 'Sp. Defense x1.5, but the holder cannot use status moves.', effect: { kind: 'assaultVest' } , category: 'defense' },
 
   // ---- attacker punishment

@@ -2,6 +2,7 @@
 // It plays fair: it reads its own team, and about the opponent only what a human could see
 // (species, types, HP, status, stat stages, and the moves that were revealed by using them).
 import { calcDamage } from './damage';
+import { typeEffectiveness } from './typechart';
 import { effectiveSpeed, foeOf, getRequest, statusImmune, usableMoves } from './engine';
 import { Rng } from './rng';
 import type {
@@ -129,13 +130,29 @@ function threatMoves(dex: Dex, c: BattleCreature): MoveData[] {
 /** Expected fraction of the defender's current HP removed by one use of the move (no crit, average roll). */
 function dmgFraction(state: BattleState, dex: Dex, att: BattleCreature, def: BattleCreature, move: MoveData, spread: boolean): number {
   if (move.category === 'status' || def.hp <= 0) return 0;
+  // Moves with their own damage rule do not follow the usual formula.
+  if (move.damageRule) {
+    if (!move.typeless && typeEffectiveness(move.type, def.types) === 0) return 0;
+    const acc = move.accuracy === true ? 1 : move.accuracy / 100;
+    switch (move.damageRule) {
+      case 'level': return (att.level * acc) / def.hp;
+      case 'fixed': return ((move.fixedDamage ?? 1) * acc) / def.hp;
+      case 'halfHp': return 0.5 * acc;
+      case 'ohko': return 1 * acc;
+      case 'endeavor': return Math.max(0, def.hp - att.hp) / def.hp;
+      case 'psywave': return (att.level * acc) / def.hp;
+      case 'finalGambit': return att.hp / def.hp;
+      default: break;
+    }
+  }
   const r = calcDamage({
     attacker: { ...att, item: att.item ? dex.items[att.item] ?? null : null },
     defender: { ...def, item: null },
     move, crit: false, roll: 92, spread, weather: state.weather?.type ?? null,
   });
   const acc = move.accuracy === true ? 1 : move.accuracy / 100;
-  return (r.damage * acc) / def.hp;
+  const hits = move.multiHit ? (move.multiHit[0] === move.multiHit[1] ? move.multiHit[0] : 3.1) : 1;
+  return (r.damage * acc * hits) / def.hp;
 }
 
 /** How much damage (fraction of my current HP) the foes are expected to do to me per turn. */
@@ -228,7 +245,9 @@ export class Bot {
               case 'allAdjacent': return [{ foes, ally: !!allyOk, self: false }];
               case 'self': return [{ foes: [], ally: false, self: true }];
               case 'ally': return allyOk ? [{ foes: [], ally: true, self: false }] : [];
-              case 'field': return [{ foes: [], ally: false, self: false }];
+              case 'field': case 'userSide': return [{ foes: [], ally: false, self: false }];
+              case 'foeSide': return [{ foes, ally: false, self: false }];
+              case 'userAndAllies': return [{ foes: [], ally: false, self: true }];
             }
           };
           for (const t of targetsFor()) {
@@ -268,7 +287,39 @@ export class Bot {
             }
             // ---- status moves
             let score = 0;
-            if (move.protect) {
+            const foeSideId = foeOf(side);
+            const hasSpecialHeal = move.special === 'roost' || move.special === 'rest' || move.special === 'wish' || move.special === 'life-dew' || move.special === 'jungle-healing';
+            if (move.hazard) {
+              const hz = state.hazards[foeSideId];
+              const layers = move.hazard === 'spikes' ? hz.spikes : move.hazard === 'toxicSpikes' ? hz.toxicSpikes : hz[move.hazard] ? 1 : 0;
+              const max = move.hazard === 'spikes' ? 3 : move.hazard === 'toxicSpikes' ? 2 : 1;
+              const reserves = foeSide.team.filter((x) => !x.fainted && !foeSide.active.includes(x.teamIndex)).length;
+              score = layers >= max || reserves === 0 ? -1 : Math.min(0.55, 0.12 * reserves + 0.1);
+            } else if (move.field) {
+              const f = move.field;
+              const mineCond = state.conditions[side];
+              const sideField = ['reflect', 'lightScreen', 'auroraVeil', 'safeguard', 'mist', 'luckyChant', 'tailwind'].includes(f);
+              if (sideField && mineCond[f as keyof typeof mineCond] > 0) score = -1;
+              else if (f === 'reflect' || f === 'lightScreen' || f === 'auroraVeil') score = f === 'auroraVeil' && state.weather?.type !== 'frostfall' ? -1 : 0.3 + threat * 0.15;
+              else if (f === 'tailwind') score = foes.some(foeFaster) ? 0.35 : 0.1;
+              else if (f === 'trickRoom') {
+                const slower = foes.length > 0 && foes.every(foeFaster);
+                score = state.rooms.trickRoom > 0 ? (slower ? -0.5 : 0.3) : slower ? 0.4 : -0.3;
+              } else score = state.terrain || state.rooms[f as keyof typeof state.rooms] ? -0.2 : 0.08;
+            } else if (hasSpecialHeal) {
+              const missing = 1 - myHp;
+              score = move.special === 'wish' ? missing * 0.9 - 0.1 : missing > 0.3 ? missing * 1.7 - threat * 0.25 : -0.5;
+            } else if (move.special === 'substitute') {
+              score = me.substitute > 0 || myHp < 0.5 ? -1 : 0.15 + (foes.some((f) => f.c.status === 'sleep') ? 0.3 : 0);
+            } else if (move.confuseChance && !move.special) {
+              score = foes.reduce((n, f) => n + (f.c.confusedTurns > 0 ? 0 : 0.4 * (f.c.hp / f.c.maxHp)), 0);
+            } else if (move.leechSeed) {
+              score = foes.reduce((n, f) => n + (f.c.seeded || f.c.types.includes('Grass') ? 0 : 0.35), 0);
+            } else if (move.taunt || move.encore || move.disable || move.torment) {
+              score = 0.12;
+            } else if (move.special && !move.protect) {
+              score = 0.05;
+            } else if (move.protect) {
               if (protectUsed || me.protectCount > 0) score = -1;
               else {
                 score = 0.04;
@@ -327,7 +378,7 @@ export class Bot {
       }
 
       // ---- switching (hard only): leave a bad matchup for a clearly better creature
-      const canSwitch = bench().length > 0;
+      const canSwitch = bench().length > 0 && !slot.trapped;
       if (this.smart && canSwitch && foes.length && !slot.struggle) {
         const lastTurn = this.lastSwitch.get(me.teamIndex) ?? -9;
         const recently = state.turn - lastTurn < 3;

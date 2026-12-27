@@ -221,12 +221,12 @@ export class BattleController {
         }));
     const benchHost = h('div');
     const switchBtn = h('button', {
-      class: 'ghost', id: 'btn-switch', disabled: !bench.length,
+      class: 'ghost', id: 'btn-switch', disabled: !bench.length || slot.trapped, title: slot.trapped ? 'This creature is trapped and cannot switch out' : '',
       onclick: () => {
         showBench = !showBench;
         mount(benchHost, showBench ? benchGrid('Switch to:') : null);
       },
-    }, `Switch (${bench.length})`);
+    }, slot.trapped ? 'Trapped!' : `Switch (${bench.length})`);
     mount(this.controls,
       h('div', { class: 'prompt' }, h('span', { id: 'prompt' }, `What will ${c?.name ?? 'your creature'} do?${req.slots.length > 1 ? (slotIdx === 0 ? ' (left)' : ' (right)') : ''}`), h('span', { class: 'row' }, back, this.timer)),
       moveGrid,

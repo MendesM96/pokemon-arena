@@ -679,7 +679,7 @@ function randomChoice(state: BattleState, side: SideId, rng: Rng): SideChoice {
   return req.slots.map((slot): SlotChoice => {
     if (!slot.needed) return P;
     const free = req.switchTargets.filter((t) => !used.has(t));
-    if (slot.forceSwitch || (free.length && rng.chance(1, 8))) {
+    if (slot.forceSwitch || (free.length && !slot.trapped && rng.chance(1, 8))) {
       const to = free[rng.int(free.length)];
       used.add(to);
       return S(to);

@@ -23,6 +23,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { MoveData, Species, StatusName, TypeName, WeatherName } from '../shared/src/types';
+import { MECH_BY_EFFECT, MECH_BY_NAME, STILL_DENIED, UNDENY } from './mechanics-map';
 
 const CSV_DIR = process.env.KANTO_CSV_DIR ?? '/tmp/opencode/kanto';
 const OUT = path.resolve(import.meta.dirname, '../shared/src/data');
@@ -61,6 +62,9 @@ const DENY = new Set([
   // the engine has its own Struggle (typeless, 1/4 max HP recoil):
   'struggle',
 ]);
+
+for (const n of UNDENY) DENY.delete(n);
+for (const n of STILL_DENIED) DENY.add(n);
 
 type Eff = Partial<MoveData> & { note?: string };
 
@@ -178,8 +182,8 @@ const EFFECTS: Record<string, Eff> = {
   transform: { target: 'self', selfBoosts: { atk: 1, def: 1, spa: 1, spd: 1, spe: 1 }, note: 'Copies the target in the real games; approximated as raising every stat.' },
 };
 
-// Flinch moves: flinching is not implemented; those moves are plain hits (the note in the file
-// header covers them). Damaging moves with a secondary status (chance from the dataset):
+// Flinch moves: flinchChance comes from the dataset's effect_chance via the effect-id handlers.
+// Damaging moves with a secondary status (chance from the dataset):
 const STATUS_DAMAGING: Record<string, StatusName> = {
   'body-slam': 'paralysis', lick: 'paralysis', 'tri-attack': 'paralysis',
   thunderbolt: 'paralysis', thunder: 'paralysis', 'thunder-shock': 'paralysis',
@@ -214,8 +218,13 @@ const SELF_BOOSTS: Record<string, Partial<Record<'atk' | 'def' | 'spa' | 'spd' |
 };
 // High critical-hit ratio moves (Gen 1):
 const CRIT_MOVES = new Set(['karate-chop', 'slash', 'razor-leaf', 'crabhammer']);
-// Moves that flinch in the real games (not modeled; see header note):
-const FLINCH_MOVES = ['bite', 'headbutt', 'bone-club', 'hyper-fang', 'rock-slide', 'stomp', 'rolling-kick', 'sky-attack'];
+// Moves that flinch in the real games, with their flinch chances (effect_chance in the dataset
+// for effect ids 32/151/147; fixed values for the Gen-1 moves whose chance is not in the dataset).
+const FLINCH_MOVES: Record<string, number> = {
+  bite: 30, headbutt: 30, 'bone-club': 10, 'hyper-fang': 10, 'rock-slide': 30, stomp: 30,
+  'rolling-kick': 30, 'sky-attack': 30, 'iron-head': 30, 'zen-headbutt': 20, 'ice-fang': 10,
+  'thunder-fang': 10, 'fire-fang': 10, 'dragon-rush': 20, 'waterfall': 20, snore: 30, bump: 0,
+};
 // Added moves (later-generation, so the engine's mechanics stay covered by the real move set):
 const ADDITIONS = [
   'sunny-day', 'rain-dance', 'sandstorm', 'hail', // weather
@@ -347,9 +356,9 @@ const EFFECT_ID: Record<number, EffHandler> = {
   304: { eff: { ignoreStages: true }, note: 'Ignores stat changes in the real games; implemented here.' },
   // conditions not modeled — plain hit with a note
   229: { note: 'Switches the user out in the real games; not modeled here.' },
-  249: { note: 'Fails unless the target is about to attack in the real games; a plain hit here.' },
-  159: { note: 'Only works on the user\'s first turn in the real games; a plain hit here.' },
-  383: { note: 'Only works on the user\'s first turn in the real games; a plain hit here.' },
+  249: { suckerPunch: true },
+  159: { fakeOut: true, flinchChance: 100 },
+  383: { fakeOut: true, flinchChance: 100 },
   93: { note: 'Only works while asleep in the real games; a plain hit here.' },
   476: { note: 'Switches between physical and special in the real games; a plain hit here.' },
   298: { note: 'Uses the target\'s Attack in the real games; a normal hit here.' },
@@ -461,9 +470,9 @@ const TARGET_MAP: Record<string, MoveData['target'] | null> = {
   '10': 'opponent', '2': 'opponent', '8': 'opponent', '1': 'opponent', // selected / me-first / random / specific-move
   '11': 'allOpponents', '9': 'allAdjacent', '14': 'allAdjacent',
   '7': 'self', '5': 'ally', '3': 'ally',
-  '4': 'field', '12': 'field', '13': 'allAdjacent',
+  '4': 'userSide', '12': 'field', '13': 'userAndAllies',
   // hazards and other unsupported targets: the move gets denied
-  '6': null, '15': null, '16': null,
+  '6': 'foeSide', '15': 'userAndAllies', '16': null,
 };
 const titleCase = (idf: string) => idf.split('-').map((w) => w[0]!.toUpperCase() + w.slice(1)).join(' ');
 const cleanText = (t: string) => t.replace(/\f/g, ' ').replace(/\s+/g, ' ').trim();
@@ -494,7 +503,9 @@ for (const id of [...include].sort((a, b) => a - b)) {
   const category = m.damage_class_id === '1' ? 'status' : m.damage_class_id === '2' ? 'physical' : 'special';
   const type = typeName(+m.type_id);
   if (category === 'status' && STATUS_DAMAGING[idf]) throw new Error(`${idf}: damaging-status map vs status category`);
-  const eff = EFFECTS[idf] ?? {};
+  const mechName = MECH_BY_NAME[idf];
+  const mechEffect = MECH_BY_EFFECT[+m.effect_id];
+  const eff = mechName || mechEffect ? {} : EFFECTS[idf] ?? {};
   const move: MoveData = {
     id: idf,
     name: titleCase(idf),
@@ -531,7 +542,7 @@ for (const id of [...include].sort((a, b) => a - b)) {
     denied.push(idf);
     continue;
   }
-  if (!EFFECTS[idf] && eh) {
+  if (!EFFECTS[idf] && eh && !mechName && !mechEffect) {
     if (eh.power !== undefined) move.power = eh.power;
     if (eh.scale && move.power) move.power = Math.round(move.power * eh.scale);
     if (eh.eff) {
@@ -547,21 +558,36 @@ for (const id of [...include].sort((a, b) => a - b)) {
     }
     if (eh.note && !note) note = eh.note;
   }
+  // Real battle mechanics (flinch, confusion, multi-hit, field effects, special effects...).
+  const mech = { ...(mechEffect ?? {}), ...(mechName ?? {}) };
+  const hasMech = Object.keys(mech).length > 0;
+  if (hasMech) {
+    const { note: mechNote, chance: _chance, ...fields } = mech;
+    void _chance;
+    for (const [k, v] of Object.entries(fields)) {
+      if (k === 'target') { move.target = v as MoveData['target']; continue; }
+      if ((k === 'flinchChance' || k === 'confuseChance') && v === -1) { (move as unknown as Record<string, unknown>)[k] = +m.effect_chance || 100; continue; }
+      (move as unknown as Record<string, unknown>)[k] = v;
+    }
+    note = mechNote;
+  }
   if (category === 'status') {
-    if (SELF_BOOSTS[idf]) {
+    if (SELF_BOOSTS[idf] && !mech.field && !mech.hazard && !mech.protectKind && !mech.special) {
       move.selfBoosts = SELF_BOOSTS[idf];
       if (move.target !== 'self') throw new Error(`${idf}: self boosts but target ${move.target}`);
     }
-    if (!move.protect && !move.weather && !move.heal && !move.boosts && !move.selfBoosts && !move.status && !EFFECT_ID[+m.effect_id] && !STATUS_EFFECT_ID[+m.effect_id]) {
+    if (!hasMech && !move.protect && !move.weather && !move.heal && !move.boosts && !move.selfBoosts && !move.status && !EFFECT_ID[+m.effect_id] && !STATUS_EFFECT_ID[+m.effect_id]) {
       denied.push(idf);
       continue;
     }
-    if (move.target === 'field' && !move.weather) { denied.push(idf); continue; }
+    if (move.target === 'field' && !move.weather && !move.field && !move.special) { denied.push(idf); continue; }
   } else {
     if (!move.power) {
       move.power = 60;
-      note = note ?? 'Variable power in the real games; fixed here.';
-      variablePower.push(idf);
+      if (!hasMech) {
+        note = note ?? 'Variable power in the real games; fixed here.';
+        variablePower.push(idf);
+      }
     }
     if (move.target === 'field' || move.target === 'ally') { denied.push(idf); continue; }
   }
@@ -575,14 +601,14 @@ for (const id of [...include].sort((a, b) => a - b)) {
 // Each entry: display name + a description that states the trigger (and any simplification).
 type AbilityDef = { name: string; description: string };
 const ABILITY_DEFS: Record<string, AbilityDef> = {
-  'inner-focus': { name: 'Inner Focus', description: 'Has no effect in this game: flinching is not modeled.' },
-  'steadfast': { name: 'Steadfast', description: 'Has no effect in this game: flinching is not modeled.' },
+  'inner-focus': { name: 'Inner Focus', description: 'The creature cannot be made to flinch.' },
+  'steadfast': { name: 'Steadfast', description: 'Speed rises by one stage each time the creature flinches.' },
   'run-away': { name: 'Run Away', description: 'Has no effect in this game: there are no wild battles.' },
   'pressure': { name: 'Pressure', description: 'Has no effect in this game: opponents using your moves does not cost extra PP here.' },
-  'own-tempo': { name: 'Own Tempo', description: 'Has no effect in this game: confusion is not modeled.' },
-  'oblivious': { name: 'Oblivious', description: 'Has no effect in this game: infatuation and taunt are not modeled.' },
+  'own-tempo': { name: 'Own Tempo', description: "The creature cannot be confused." },
+  'oblivious': { name: 'Oblivious', description: "The creature cannot be taunted or infatuated." },
   'cute-charm': { name: 'Cute Charm', description: 'Has no effect in this game: infatuation is not modeled.' },
-  'infiltrator': { name: 'Infiltrator', description: 'Has no effect in this game: there are no walls, substitutes or safeguards to bypass.' },
+  'infiltrator': { name: 'Infiltrator', description: "The creature's moves ignore the foe's screens (Reflect, Light Screen, Aurora Veil) and Substitute." },
   'anticipation': { name: 'Anticipation', description: "Has no effect in this game: learning the foe's moves has no gameplay effect here." },
   'forewarn': { name: 'Forewarn', description: "Has no effect in this game: learning the foe's moves has no gameplay effect here." },
   'stakeout': { name: 'Stakeout', description: 'Has no effect in this game: switch-in tracking is not modeled.' },
@@ -590,23 +616,23 @@ const ABILITY_DEFS: Record<string, AbilityDef> = {
   'honey-gather': { name: 'Honey Gather', description: 'Has no effect in this game: there is no out-of-battle gathering.' },
   'pickup': { name: 'Pickup', description: 'Has no effect in this game: there is no out-of-battle item pickup.' },
   'rivalry': { name: 'Rivalry', description: 'Has no effect in this game: creatures have no genders in this game.' },
-  'stench': { name: 'Stench', description: 'Has no effect in this game: flinching is not modeled.' },
+  'stench': { name: 'Stench', description: '10% chance to make the target flinch when the creature hits with a damaging move. (Contact-only in the real games; approximated as all damaging hits.)' },
   'slow-start': { name: 'Slow Start', description: 'Has no effect in this game: temporary form/timer tracking is not modeled.' },
-  'truant': { name: 'Truant', description: 'Has no effect in this game: every-other-turn idling is not modeled.' },
+  'truant': { name: 'Truant', description: "The creature can only act every other turn." },
   'flower-veil': { name: 'Flower Veil', description: 'Has no effect in this game: ally protection is not modeled.' },
   'aroma-veil': { name: 'Aroma Veil', description: 'Has no effect in this game: ally protection is not modeled.' },
-  'shadow-tag': { name: 'Shadow Tag', description: 'Has no effect in this game: opponent trapping is not modeled.' },
-  'arena-trap': { name: 'Arena Trap', description: 'Has no effect in this game: opponent trapping is not modeled.' },
-  'magnet-pull': { name: 'Magnet Pull', description: 'Has no effect in this game: opponent trapping is not modeled.' },
-  'suction-cups': { name: 'Suction Cups', description: 'Has no effect in this game: opponent trapping is not modeled.' },
+  'shadow-tag': { name: 'Shadow Tag', description: "Opposing creatures cannot switch out (except Ghost types and other Shadow Tag holders)." },
+  'arena-trap': { name: 'Arena Trap', description: "Grounded opposing creatures cannot switch out (Ghost types excepted)." },
+  'magnet-pull': { name: 'Magnet Pull', description: "Opposing Steel types cannot switch out (Ghost types excepted)." },
+  'suction-cups': { name: 'Suction Cups', description: "The creature cannot be forced out by Roar, Whirlwind, Dragon Tail or Circle Throw." },
   'stall': { name: 'Stall', description: 'Has no effect in this game: moving last has no extra effect.' },
-  'analytic': { name: 'Analytic', description: 'Has no effect in this game: moving-last detection is not modeled.' },
+  'analytic': { name: 'Analytic', description: "Moves deal 1.3x damage if the target has already moved this turn." },
   'wandering-spirit': { name: 'Wandering Spirit', description: 'Has no effect in this game: ability swapping is not modeled.' },
   'mummy': { name: 'Mummy', description: 'Has no effect in this game: ability spreading is not modeled.' },
   'lingering-aroma': { name: 'Lingering Aroma', description: 'Has no effect in this game: ability spreading is not modeled.' },
   'receiver': { name: 'Receiver', description: 'Has no effect in this game: ability copying is not modeled.' },
   'power-of-alchemy': { name: 'Power of Alchemy', description: 'Has no effect in this game: ability copying is not modeled.' },
-  'imposter': { name: 'Imposter', description: 'Has no effect in this game: transformation on entry is not modeled.' },
+  'imposter': { name: 'Imposter', description: "On entry, the creature transforms into the opposing creature, copying its types, stats, moves and ability." },
   'illusion': { name: 'Illusion', description: 'Has no effect in this game: disguising as another creature is not modeled.' },
   'forecast': { name: 'Forecast', description: 'Has no effect in this game: weather-based type changes are not modeled.' },
   'zen-mode': { name: 'Zen Mode', description: 'Has no effect in this game: form changes are not modeled for this creature.' },
@@ -621,35 +647,35 @@ const ABILITY_DEFS: Record<string, AbilityDef> = {
   'opportunist': { name: 'Opportunist', description: 'Has no effect in this game: copying stat boosts is not modeled.' },
   'cud-chew': { name: 'Cud Chew', description: 'Has no effect in this game: repeat berry consumption is not modeled.' },
   'mycelium-might': { name: 'Mycelium Might', description: 'Has no effect in this game: ignoring abilities with slower status moves is not modeled.' },
-  'toxic-debris': { name: 'Toxic Debris', description: 'Has no effect in this game: hazards are not modeled.' },
+  'toxic-debris': { name: 'Toxic Debris', description: "When hit by a physical move, scatters Toxic Spikes on the attacker's side (up to 2 layers)." },
   'wind-rider': { name: 'Wind Rider', description: 'Has no effect in this game: wind moves are not flagged.' },
   'wind-power': { name: 'Wind Power', description: 'Has no effect in this game: being hit by wind moves is not flagged.' },
   'electromorphosis': { name: 'Electromorphosis', description: 'Has no effect in this game: charge tracking is not modeled.' },
   'ball-fetch': { name: 'Ball Fetch', description: 'Has no effect in this game: it only copies used items, which are not tracked.' },
   'gulp-missile': { name: 'Gulp Missile', description: 'Has no effect in this game: gulping and spitting is not modeled.' },
-  'perish-body': { name: 'Perish Body', description: 'Has no effect in this game: perish effects are not modeled.' },
-  'screen-cleaner': { name: 'Screen Cleaner', description: 'Has no effect in this game: there are no screens to remove.' },
+  'perish-body': { name: 'Perish Body', description: "When hit by a physical move, both the creature and the attacker get a 3-turn Perish count." },
+  'screen-cleaner': { name: 'Screen Cleaner', description: "On entry, removes Reflect, Light Screen and Aurora Veil from both sides." },
   'stalwart': { name: 'Stalwart', description: 'Has no effect in this game: redirecting moves is not modeled.' },
   'propeller-tail': { name: 'Propeller Tail', description: 'Has no effect in this game: redirecting moves is not modeled.' },
   'guard-dog': { name: 'Guard Dog', description: 'Has no effect in this game: intimidate immunity (works) plus rivalry immunity (no genders) is partial.' },
   'poison-puppeteer': { name: 'Poison Puppeteer', description: 'Has no effect in this game: confusion is not modeled.' },
   'tera-shift': { name: 'Tera Shift', description: 'Has no effect in this game: form changes are not modeled for this creature.' },
   'orichalcum-pulse': { name: 'Orichalcum Pulse', description: 'Has no effect in this game: terrains are not modeled.' },
-  'hadron-engine': { name: 'Hadron Engine', description: 'Has no effect in this game: terrains are not modeled.' },
-  'tablets-of-ruin': { name: 'Tablets of Ruin', description: 'Has no effect in this game: field-wide stat reduction is not modeled.' },
-  'sword-of-ruin': { name: 'Sword of Ruin', description: 'Has no effect in this game: field-wide stat reduction is not modeled.' },
-  'vessel-of-ruin': { name: 'Vessel of Ruin', description: 'Has no effect in this game: field-wide stat reduction is not modeled.' },
-  'beads-of-ruin': { name: 'Beads of Ruin', description: 'Has no effect in this game: field-wide stat reduction is not modeled.' },
-  'fairy-aura': { name: 'Fairy Aura', description: 'Has no effect in this game: field-wide power auras are not modeled.' },
-  'dark-aura': { name: 'Dark Aura', description: 'Has no effect in this game: field-wide power auras are not modeled.' },
-  'aura-break': { name: 'Aura Break', description: 'Has no effect in this game: field-wide power auras are not modeled.' },
+  'hadron-engine': { name: 'Hadron Engine', description: "On entry, creates Electric Terrain for 5 turns." },
+  'tablets-of-ruin': { name: 'Tablets of Ruin', description: "Other creatures' physical moves deal 0.75x damage while this creature is on the field." },
+  'sword-of-ruin': { name: 'Sword of Ruin', description: "Physical hits against every other creature deal 1.33x damage while this creature is on the field." },
+  'vessel-of-ruin': { name: 'Vessel of Ruin', description: "Other creatures' special moves deal 0.75x damage while this creature is on the field." },
+  'beads-of-ruin': { name: 'Beads of Ruin', description: "Special hits against every other creature deal 1.33x damage while this creature is on the field." },
+  'fairy-aura': { name: 'Fairy Aura', description: "Fairy moves from every creature on the field deal 4/3x damage (0.75x if Aura Break is out)." },
+  'dark-aura': { name: 'Dark Aura', description: "Dark moves from every creature on the field deal 4/3x damage (0.75x if Aura Break is out)." },
+  'aura-break': { name: 'Aura Break', description: "Reverses Fairy Aura and Dark Aura: their moves deal 0.75x instead." },
   'battery': { name: 'Battery', description: 'Has no effect in this game: ally power boosts are not modeled.' },
   'dancer': { name: 'Dancer', description: 'Has no effect in this game: copying dance moves is not modeled.' },
   'victory-star': { name: 'Victory Star', description: 'Has no effect in this game: ally accuracy boosts are not modeled.' },
   'plus': { name: 'Plus', description: 'Has no effect in this game: ally ability pairing is not modeled.' },
   'minus': { name: 'Minus', description: 'Has no effect in this game: ally ability pairing is not modeled.' },
-  'light-metal': { name: 'Light Metal', description: 'Has no effect in this game: weight is not modeled.' },
-  'heavy-metal': { name: 'Heavy Metal', description: 'Has no effect in this game: weight is not modeled.' },
+  'light-metal': { name: 'Light Metal', description: "The creature weighs half as much (affects Heavy Slam, Heat Crash, Low Kick, Grass Knot)." },
+  'heavy-metal': { name: 'Heavy Metal', description: "The creature weighs twice as much (affects Heavy Slam, Heat Crash, Low Kick, Grass Knot)." },
   'grass-pelt': { name: 'Grass Pelt', description: 'Has no effect in this game: terrains are not modeled.' },
   'healer': { name: 'Healer', description: 'Has no effect in this game: healing allies is only modeled for the Hospitality ability.' },
   'symbiosis': { name: 'Symbiosis', description: 'Has no effect in this game: passing items to allies is not modeled.' },
@@ -670,15 +696,15 @@ const ABILITY_DEFS: Record<string, AbilityDef> = {
   'wonder-skin': { name: 'Wonder Skin', description: "Has no effect in this game: blocking status moves by chance is not modeled." },
   'solid-rock': { name: 'Solid Rock', description: "Super-effective moves deal 3/4 damage to this creature instead of the usual reduction." },
   'corrosion': { name: 'Corrosion', description: "Can poison even Poison and Steel creatures with its status moves." },
-  'grassy-surge': { name: 'Grassy Surge', description: "Has no effect in this game: terrains are not modeled." },
+  'grassy-surge': { name: 'Grassy Surge', description: "On entry, creates Grassy Terrain for 5 turns." },
   'filter': { name: 'Filter', description: "Super-effective moves deal 3/4 damage to this creature instead of the usual reduction." },
   'long-reach': { name: 'Long Reach', description: "Has no effect in this game: contact is not modeled." },
   'liquid-voice': { name: 'Liquid Voice', description: "Has no effect in this game: sound-based Water moves are not flagged." },
   'ripen': { name: 'Ripen', description: "Berries the creature eats have double their usual effect." },
   'neutralizing-gas': { name: 'Neutralizing Gas', description: "Has no effect in this game: suppressing other abilities is not modeled." },
-  'electric-surge': { name: 'Electric Surge', description: "Has no effect in this game: terrains are not modeled." },
-  'psychic-surge': { name: 'Psychic Surge', description: "Has no effect in this game: terrains are not modeled." },
-  'misty-surge': { name: 'Misty Surge', description: "Has no effect in this game: terrains are not modeled." },
+  'electric-surge': { name: 'Electric Surge', description: "On entry, creates Electric Terrain for 5 turns." },
+  'psychic-surge': { name: 'Psychic Surge', description: "On entry, creates Psychic Terrain for 5 turns." },
+  'misty-surge': { name: 'Misty Surge', description: "On entry, creates Misty Terrain for 5 turns." },
   'cotton-down': { name: 'Cotton Down', description: "When hit, every other creature's Speed falls by one stage." },
   'air-lock': { name: 'Air Lock', description: "Has no effect in this game: suppressing the weather is not modeled." },
   'wimp-out': { name: 'Wimp Out', description: "Has no effect in this game: auto-switching below half HP is not modeled." },
@@ -883,14 +909,14 @@ const ABILITY_DEFS: Record<string, AbilityDef> = {
   reckless: { name: 'Reckless', description: 'Recoil moves deal 1.2x damage (the recoil itself is not reduced).' },
   'pastel-veil': { name: 'Pastel Veil', description: 'Cannot be poisoned. (It also cures its allies on entry in the real games; not modeled.)' },
   'sand-spit': { name: 'Sand Spit', description: 'When hit by a Ground move, it summons a Duststorm.' },
-'inner-focus': { name: 'Inner Focus', description: 'Has no effect in this game: flinching is not modeled.' },
-  'steadfast': { name: 'Steadfast', description: 'Has no effect in this game: flinching is not modeled.' },
+'inner-focus': { name: 'Inner Focus', description: 'The creature cannot be made to flinch.' },
+  'steadfast': { name: 'Steadfast', description: 'Speed rises by one stage each time the creature flinches.' },
   'run-away': { name: 'Run Away', description: 'Has no effect in this game: there are no wild battles.' },
   'pressure': { name: 'Pressure', description: 'Has no effect in this game: opponents using your moves does not cost extra PP here.' },
-  'own-tempo': { name: 'Own Tempo', description: 'Has no effect in this game: confusion is not modeled.' },
-  'oblivious': { name: 'Oblivious', description: 'Has no effect in this game: infatuation and taunt are not modeled.' },
+  'own-tempo': { name: 'Own Tempo', description: "The creature cannot be confused." },
+  'oblivious': { name: 'Oblivious', description: "The creature cannot be taunted or infatuated." },
   'cute-charm': { name: 'Cute Charm', description: 'Has no effect in this game: infatuation is not modeled.' },
-  'infiltrator': { name: 'Infiltrator', description: 'Has no effect in this game: there are no walls, substitutes or safeguards to bypass.' },
+  'infiltrator': { name: 'Infiltrator', description: "The creature's moves ignore the foe's screens (Reflect, Light Screen, Aurora Veil) and Substitute." },
   'anticipation': { name: 'Anticipation', description: "Has no effect in this game: learning the foe's moves has no gameplay effect here." },
   'forewarn': { name: 'Forewarn', description: "Has no effect in this game: learning the foe's moves has no gameplay effect here." },
   'stakeout': { name: 'Stakeout', description: 'Has no effect in this game: switch-in tracking is not modeled.' },
@@ -898,23 +924,23 @@ const ABILITY_DEFS: Record<string, AbilityDef> = {
   'honey-gather': { name: 'Honey Gather', description: 'Has no effect in this game: there is no out-of-battle gathering.' },
   'pickup': { name: 'Pickup', description: 'Has no effect in this game: there is no out-of-battle item pickup.' },
   'rivalry': { name: 'Rivalry', description: 'Has no effect in this game: creatures have no genders in this game.' },
-  'stench': { name: 'Stench', description: 'Has no effect in this game: flinching is not modeled.' },
+  'stench': { name: 'Stench', description: '10% chance to make the target flinch when the creature hits with a damaging move. (Contact-only in the real games; approximated as all damaging hits.)' },
   'slow-start': { name: 'Slow Start', description: 'Has no effect in this game: temporary form/timer tracking is not modeled.' },
-  'truant': { name: 'Truant', description: 'Has no effect in this game: every-other-turn idling is not modeled.' },
+  'truant': { name: 'Truant', description: "The creature can only act every other turn." },
   'flower-veil': { name: 'Flower Veil', description: 'Has no effect in this game: ally protection is not modeled.' },
   'aroma-veil': { name: 'Aroma Veil', description: 'Has no effect in this game: ally protection is not modeled.' },
-  'shadow-tag': { name: 'Shadow Tag', description: 'Has no effect in this game: opponent trapping is not modeled.' },
-  'arena-trap': { name: 'Arena Trap', description: 'Has no effect in this game: opponent trapping is not modeled.' },
-  'magnet-pull': { name: 'Magnet Pull', description: 'Has no effect in this game: opponent trapping is not modeled.' },
-  'suction-cups': { name: 'Suction Cups', description: 'Has no effect in this game: opponent trapping is not modeled.' },
+  'shadow-tag': { name: 'Shadow Tag', description: "Opposing creatures cannot switch out (except Ghost types and other Shadow Tag holders)." },
+  'arena-trap': { name: 'Arena Trap', description: "Grounded opposing creatures cannot switch out (Ghost types excepted)." },
+  'magnet-pull': { name: 'Magnet Pull', description: "Opposing Steel types cannot switch out (Ghost types excepted)." },
+  'suction-cups': { name: 'Suction Cups', description: "The creature cannot be forced out by Roar, Whirlwind, Dragon Tail or Circle Throw." },
   'stall': { name: 'Stall', description: 'Has no effect in this game: moving last has no extra effect.' },
-  'analytic': { name: 'Analytic', description: 'Has no effect in this game: moving-last detection is not modeled.' },
+  'analytic': { name: 'Analytic', description: "Moves deal 1.3x damage if the target has already moved this turn." },
   'wandering-spirit': { name: 'Wandering Spirit', description: 'Has no effect in this game: ability swapping is not modeled.' },
   'mummy': { name: 'Mummy', description: 'Has no effect in this game: ability spreading is not modeled.' },
   'lingering-aroma': { name: 'Lingering Aroma', description: 'Has no effect in this game: ability spreading is not modeled.' },
   'receiver': { name: 'Receiver', description: 'Has no effect in this game: ability copying is not modeled.' },
   'power-of-alchemy': { name: 'Power of Alchemy', description: 'Has no effect in this game: ability copying is not modeled.' },
-  'imposter': { name: 'Imposter', description: 'Has no effect in this game: transformation on entry is not modeled.' },
+  'imposter': { name: 'Imposter', description: "On entry, the creature transforms into the opposing creature, copying its types, stats, moves and ability." },
   'illusion': { name: 'Illusion', description: 'Has no effect in this game: disguising as another creature is not modeled.' },
   'forecast': { name: 'Forecast', description: 'Has no effect in this game: weather-based type changes are not modeled.' },
   'zen-mode': { name: 'Zen Mode', description: 'Has no effect in this game: form changes are not modeled for this creature.' },
@@ -929,35 +955,35 @@ const ABILITY_DEFS: Record<string, AbilityDef> = {
   'opportunist': { name: 'Opportunist', description: 'Has no effect in this game: copying stat boosts is not modeled.' },
   'cud-chew': { name: 'Cud Chew', description: 'Has no effect in this game: repeat berry consumption is not modeled.' },
   'mycelium-might': { name: 'Mycelium Might', description: 'Has no effect in this game: ignoring abilities with slower status moves is not modeled.' },
-  'toxic-debris': { name: 'Toxic Debris', description: 'Has no effect in this game: hazards are not modeled.' },
+  'toxic-debris': { name: 'Toxic Debris', description: "When hit by a physical move, scatters Toxic Spikes on the attacker's side (up to 2 layers)." },
   'wind-rider': { name: 'Wind Rider', description: 'Has no effect in this game: wind moves are not flagged.' },
   'wind-power': { name: 'Wind Power', description: 'Has no effect in this game: being hit by wind moves is not flagged.' },
   'electromorphosis': { name: 'Electromorphosis', description: 'Has no effect in this game: charge tracking is not modeled.' },
   'ball-fetch': { name: 'Ball Fetch', description: 'Has no effect in this game: it only copies used items, which are not tracked.' },
   'gulp-missile': { name: 'Gulp Missile', description: 'Has no effect in this game: gulping and spitting is not modeled.' },
-  'perish-body': { name: 'Perish Body', description: 'Has no effect in this game: perish effects are not modeled.' },
-  'screen-cleaner': { name: 'Screen Cleaner', description: 'Has no effect in this game: there are no screens to remove.' },
+  'perish-body': { name: 'Perish Body', description: "When hit by a physical move, both the creature and the attacker get a 3-turn Perish count." },
+  'screen-cleaner': { name: 'Screen Cleaner', description: "On entry, removes Reflect, Light Screen and Aurora Veil from both sides." },
   'stalwart': { name: 'Stalwart', description: 'Has no effect in this game: redirecting moves is not modeled.' },
   'propeller-tail': { name: 'Propeller Tail', description: 'Has no effect in this game: redirecting moves is not modeled.' },
   'guard-dog': { name: 'Guard Dog', description: 'Has no effect in this game: intimidate immunity (works) plus rivalry immunity (no genders) is partial.' },
   'poison-puppeteer': { name: 'Poison Puppeteer', description: 'Has no effect in this game: confusion is not modeled.' },
   'tera-shift': { name: 'Tera Shift', description: 'Has no effect in this game: form changes are not modeled for this creature.' },
   'orichalcum-pulse': { name: 'Orichalcum Pulse', description: 'Has no effect in this game: terrains are not modeled.' },
-  'hadron-engine': { name: 'Hadron Engine', description: 'Has no effect in this game: terrains are not modeled.' },
-  'tablets-of-ruin': { name: 'Tablets of Ruin', description: 'Has no effect in this game: field-wide stat reduction is not modeled.' },
-  'sword-of-ruin': { name: 'Sword of Ruin', description: 'Has no effect in this game: field-wide stat reduction is not modeled.' },
-  'vessel-of-ruin': { name: 'Vessel of Ruin', description: 'Has no effect in this game: field-wide stat reduction is not modeled.' },
-  'beads-of-ruin': { name: 'Beads of Ruin', description: 'Has no effect in this game: field-wide stat reduction is not modeled.' },
-  'fairy-aura': { name: 'Fairy Aura', description: 'Has no effect in this game: field-wide power auras are not modeled.' },
-  'dark-aura': { name: 'Dark Aura', description: 'Has no effect in this game: field-wide power auras are not modeled.' },
-  'aura-break': { name: 'Aura Break', description: 'Has no effect in this game: field-wide power auras are not modeled.' },
+  'hadron-engine': { name: 'Hadron Engine', description: "On entry, creates Electric Terrain for 5 turns." },
+  'tablets-of-ruin': { name: 'Tablets of Ruin', description: "Other creatures' physical moves deal 0.75x damage while this creature is on the field." },
+  'sword-of-ruin': { name: 'Sword of Ruin', description: "Physical hits against every other creature deal 1.33x damage while this creature is on the field." },
+  'vessel-of-ruin': { name: 'Vessel of Ruin', description: "Other creatures' special moves deal 0.75x damage while this creature is on the field." },
+  'beads-of-ruin': { name: 'Beads of Ruin', description: "Special hits against every other creature deal 1.33x damage while this creature is on the field." },
+  'fairy-aura': { name: 'Fairy Aura', description: "Fairy moves from every creature on the field deal 4/3x damage (0.75x if Aura Break is out)." },
+  'dark-aura': { name: 'Dark Aura', description: "Dark moves from every creature on the field deal 4/3x damage (0.75x if Aura Break is out)." },
+  'aura-break': { name: 'Aura Break', description: "Reverses Fairy Aura and Dark Aura: their moves deal 0.75x instead." },
   'battery': { name: 'Battery', description: 'Has no effect in this game: ally power boosts are not modeled.' },
   'dancer': { name: 'Dancer', description: 'Has no effect in this game: copying dance moves is not modeled.' },
   'victory-star': { name: 'Victory Star', description: 'Has no effect in this game: ally accuracy boosts are not modeled.' },
   'plus': { name: 'Plus', description: 'Has no effect in this game: ally ability pairing is not modeled.' },
   'minus': { name: 'Minus', description: 'Has no effect in this game: ally ability pairing is not modeled.' },
-  'light-metal': { name: 'Light Metal', description: 'Has no effect in this game: weight is not modeled.' },
-  'heavy-metal': { name: 'Heavy Metal', description: 'Has no effect in this game: weight is not modeled.' },
+  'light-metal': { name: 'Light Metal', description: "The creature weighs half as much (affects Heavy Slam, Heat Crash, Low Kick, Grass Knot)." },
+  'heavy-metal': { name: 'Heavy Metal', description: "The creature weighs twice as much (affects Heavy Slam, Heat Crash, Low Kick, Grass Knot)." },
   'grass-pelt': { name: 'Grass Pelt', description: 'Has no effect in this game: terrains are not modeled.' },
   'healer': { name: 'Healer', description: 'Has no effect in this game: healing allies is only modeled for the Hospitality ability.' },
   'symbiosis': { name: 'Symbiosis', description: 'Has no effect in this game: passing items to allies is not modeled.' },
@@ -1165,6 +1191,7 @@ const megaAbilityOf = (pid: number): string => {
   return idfs[0] ?? '';
 };
 const idToIdentifier = new Map(pokemon.filter((r) => +r.id <= 1025).map((r) => [+r.id, r.identifier]));
+const weightOf = (idf: string) => { const row = pokemon.find((r) => r.identifier === idf); return row ? +row.weight / 10 : 0; };
 const FORM_STONE: Record<string, string> = {
   'charizard-mega-x': 'charizardite-x', 'charizard-mega-y': 'charizardite-y',
   'mewtwo-mega-x': 'mewtwonite-x', 'mewtwo-mega-y': 'mewtwonite-y',
@@ -1315,6 +1342,36 @@ for (const [type, ms] of movesByType) {
     if (m.hitsPhysicalDefense) fields.push('hitsPhysicalDefense: true');
     if (m.usesDefense) fields.push('usesDefense: true');
     if (m.ignoreStages) fields.push('ignoreStages: true');
+    if (m.flinchChance) fields.push(`flinchChance: ${m.flinchChance}`);
+    if (m.confuseChance) fields.push(`confuseChance: ${m.confuseChance}`);
+    if (m.toxic) fields.push('toxic: true');
+    if (m.hazard) fields.push(`hazard: ${J(m.hazard)}`);
+    if (m.trap) fields.push('trap: true');
+    if (m.forceSwitch) fields.push('forceSwitch: true');
+    if (m.taunt) fields.push('taunt: true');
+    if (m.leechSeed) fields.push('leechSeed: true');
+    if (m.counter) fields.push(`counter: ${J(m.counter)}`);
+    if (m.destinyBond) fields.push('destinyBond: true');
+    if (m.grudge) fields.push('grudge: true');
+    if (m.perishSong) fields.push('perishSong: true');
+    if (m.encore) fields.push('encore: true');
+    if (m.disable) fields.push('disable: true');
+    if (m.torment) fields.push('torment: true');
+    if (m.rapidSpin) fields.push('rapidSpin: true');
+    if (m.multiHit) fields.push(`multiHit: ${JSON.stringify(m.multiHit)}`);
+    if (m.escalating) fields.push('escalating: true');
+    if (m.weightPower) fields.push(`weightPower: ${J(m.weightPower)}`);
+    if (m.suckerPunch) fields.push('suckerPunch: true');
+    if (m.fakeOut) fields.push('fakeOut: true');
+    if (m.rampage) fields.push('rampage: true');
+    if (m.escalateTurns) fields.push('escalateTurns: true');
+    if (m.special) fields.push(`special: ${J(m.special)}`);
+    if (m.damageRule) fields.push(`damageRule: ${J(m.damageRule)}`);
+    if (m.fixedDamage !== undefined) fields.push(`fixedDamage: ${m.fixedDamage}`);
+    if (m.powerRule) fields.push(`powerRule: ${J(m.powerRule)}`);
+    if (m.pivot) fields.push(`pivot: ${J(m.pivot)}`);
+    if (m.field) fields.push(`field: ${J(m.field)}`);
+    if (m.protectKind) fields.push(`protectKind: ${J(m.protectKind)}`);
     fields.push(`description: ${J(m.description)}`);
     movesTs += `  { ${fields.join(', ')} },\n`;
   }
@@ -1358,6 +1415,7 @@ for (const c of creatures) {
     description: ${J(c.description)},
     learnset: ${JSON.stringify(c.learnset)},
     abilities: ${JSON.stringify(c.abilities)},
+    weight: ${JSON.stringify(Math.round(weightOf(c.id) * 10) / 10)},
   },
 `;
 }

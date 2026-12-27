@@ -33,11 +33,44 @@ export interface SideView {
   remaining: number;
 }
 
+export interface FieldView {
+  /** e.g. 'Electric Terrain (4)', 'Trick Room (3)'. */
+  global: string[];
+  /** Per side: screens, Tailwind, hazards... */
+  sides: [string[], string[]];
+}
+
+const COND_NAMES: Record<string, string> = {
+  reflect: 'Reflect', lightScreen: 'Light Screen', auroraVeil: 'Aurora Veil', safeguard: 'Safeguard', mist: 'Mist', luckyChant: 'Lucky Chant', tailwind: 'Tailwind',
+};
+const ROOM_NAMES: Record<string, string> = { trickRoom: 'Trick Room', gravity: 'Gravity', wonderRoom: 'Wonder Room', magicRoom: 'Magic Room' };
+
+function fieldView(state: BattleState): FieldView {
+  const global: string[] = [];
+  if (state.terrain) global.push(`${state.terrain.type[0].toUpperCase()}${state.terrain.type.slice(1)} Terrain (${state.terrain.turns})`);
+  for (const [k, n] of Object.entries(state.rooms)) if (n > 0) global.push(`${ROOM_NAMES[k]} (${n})`);
+  if (state.sports.mudSport > 0) global.push(`Mud Sport (${state.sports.mudSport})`);
+  if (state.sports.waterSport > 0) global.push(`Water Sport (${state.sports.waterSport})`);
+  const side = (i: 0 | 1): string[] => {
+    const out: string[] = [];
+    for (const [k, n] of Object.entries(state.conditions[i])) if (n > 0) out.push(`${COND_NAMES[k]} (${n})`);
+    const hz = state.hazards[i];
+    if (hz.stealthRock) out.push('Stealth Rock');
+    if (hz.spikes) out.push(`Spikes x${hz.spikes}`);
+    if (hz.toxicSpikes) out.push(`Toxic Spikes x${hz.toxicSpikes}`);
+    if (hz.stickyWeb) out.push('Sticky Web');
+    return out;
+  };
+  return { global, sides: [side(0), side(1)] };
+}
+
 export interface BattleView {
   format: Format;
   turn: number;
   phase: BattleState['phase'];
   weather: { type: WeatherName; turns: number } | null;
+  /** Field-wide and per-side conditions, ready to display. */
+  field: FieldView;
   winner: SideId | null;
   endReason: BattleState['endReason'];
   you: SideId;
@@ -77,7 +110,7 @@ export function viewFor(state: BattleState, you: SideId): BattleView {
     };
   }) as [SideView, SideView];
   return {
-    format: state.format, turn: state.turn, phase: state.phase, weather: state.weather ? { ...state.weather } : null,
+    format: state.format, turn: state.turn, phase: state.phase, weather: state.weather ? { ...state.weather } : null, field: fieldView(state),
     winner: state.winner, endReason: state.endReason, you, sides,
   };
 }
