@@ -57,7 +57,7 @@ function emptyBoosts(): Boosts {
 export function buildCreature(dex: Dex, set: TeamSet['members'][number], side: SideId, index: number): BattleCreature {
   const sp = dex.species[set.species];
   if (!sp) throw new Error(`Unknown species ${set.species}`);
-  const stats = calcStats(sp.baseStats, LEVEL);
+  const stats = calcStats(sp.baseStats, LEVEL, set.nature);
   return {
     uid: `${side}-${index}`,
     teamIndex: index,
@@ -76,6 +76,7 @@ export function buildCreature(dex: Dex, set: TeamSet['members'][number], side: S
     item: set.item,
     originalItem: set.item,
     ability: set.ability ?? '',
+    nature: set.nature,
     status: null,
     sleepTurns: 0,
     boosts: emptyBoosts(),
@@ -820,7 +821,8 @@ function applyForm(ctx: Ctx, pos: Pos, c: BattleCreature, form: MegaForm) {
   c.name = form.name;
   c.types = [...form.types] as typeof c.types;
   c.baseTypes = [...c.types];
-  const stats = calcStats(form.baseStats);
+  // Nature applies to the transformed stats too (it belongs to the creature, not the forme).
+  const stats = calcStats(form.baseStats, LEVEL, c.nature);
   c.stats = { hp: c.stats.hp, atk: stats.atk, def: stats.def, spa: stats.spa, spd: stats.spd, spe: stats.spe };
   c.ability = form.ability;
   c.revealed.ability = false;

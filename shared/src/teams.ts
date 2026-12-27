@@ -1,5 +1,6 @@
 import { blockedClass, type TeamRules } from './data/rarity';
 import { blockedRegion } from './data/regions';
+import { NATURE_LIST } from './data/natures';
 import { Rng } from './rng';
 import type { Dex, TeamSet } from './types';
 import { TEAM_SIZE } from './validate';
@@ -25,6 +26,7 @@ export function randomTeam(dex: Dex, seed: number, name = 'Random Team', rules?:
       moves: shuffle(dex.species[id].learnset, rng).slice(0, 4),
       item: items[i % items.length],
       ability: pickAbility(dex, id, rng),
+      nature: NATURE_LIST[rng.int(NATURE_LIST.length)].id,
     })),
   };
 }

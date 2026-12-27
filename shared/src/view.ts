@@ -20,6 +20,8 @@ export interface CreatureView {
   item?: string | null;
   /** Chosen ability; undefined = unknown (opponent, not yet revealed) or none. */
   ability?: string;
+  /** Chosen nature id; undefined = neutral or hidden (the opponent's nature is never sent). */
+  nature?: string;
   stats?: Record<StatName, number>;
 }
 
@@ -84,7 +86,7 @@ function own(c: BattleCreature): CreatureView {
     uid: c.uid, teamIndex: c.teamIndex, species: c.species, name: c.name, types: [...c.types], level: c.level,
     hp: c.hp, maxHp: c.maxHp, status: c.status, boosts: { ...c.boosts }, fainted: c.fainted,
     moves: c.moves.map((m) => ({ id: m.id, pp: m.pp, maxPp: m.maxPp })),
-    item: c.item, ability: c.ability || undefined, stats: { ...c.stats },
+    item: c.item, ability: c.ability || undefined, nature: c.nature, stats: { ...c.stats },
   };
 }
 

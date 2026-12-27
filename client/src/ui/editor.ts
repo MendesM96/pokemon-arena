@@ -1,4 +1,4 @@
-import { calcStats, DEX, GENERATIONS, MEGAS, MOVES_PER_CREATURE, TEAM_SIZE, TYPES, speciesClass, validateTeam, type MoveCategory, type MoveData, type MoveTarget, type SavedTeam, type TeamMemberSet, type TypeName } from '@arena/shared';
+import { calcStats, DEX, GENERATIONS, MEGAS, MOVES_PER_CREATURE, NATURE_LIST, TEAM_SIZE, TYPES, natureLabel, speciesClass, validateTeam, type MoveCategory, type MoveData, type MoveTarget, type SavedTeam, type TeamMemberSet, type TypeName } from '@arena/shared';
 import { ABILITIES } from '@arena/shared';
 
 import { api, ApiError } from '../net/api';
@@ -210,7 +210,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
     const view = megaView === 'normal' ? '' : (megaView || heldMega?.id || '');
     const mega = megas.find((mg) => mg.id === view);
     const usedI = usedItems(active);
-    const stats = calcStats(sp.baseStats);
+    const stats = calcStats(sp.baseStats, 50, m.nature);
 
     const statRows = (shown: typeof sp.baseStats, base: typeof sp.baseStats) => (['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const).map((k) => {
       const delta = shown[k] - base[k];
@@ -220,6 +220,18 @@ export function renderEditor(app: App, existing?: SavedTeam) {
         h('div', null, h('div', { class: 'bar', style: `width:${Math.min(100, shown[k] / 1.5)}%` })),
       );
     });
+
+    // Nature picker: a plain select (phone-friendly, 25 options) inside the identity card.
+    // Changing it repaints the panel, so the Lv50 stat line reflects the +10% / −10% immediately.
+    const natureSel = h('select', {
+      id: 'nature-select',
+      title: 'A nature raises one stat 10% and lowers another 10% at Lv50 (never HP)',
+      onchange: () => { m.nature = natureSel.value || undefined; dirty = true; paintAll(natureSel); },
+    },
+      h('option', { value: '', selected: !m.nature }, 'None (neutral)'),
+      NATURE_LIST.map((n) => h('option', { value: n.id, selected: m.nature === n.id }, natureLabel(n.id))));
+    const natureRow = h('div', { class: 'row', style: 'margin-top:8px' },
+      h('label', { for: 'nature-select', class: 'muted small' }, 'Nature'), natureSel);
 
     // ---- 1 · Creature: identity card + forme tabs + change/remove ----
     const formeToggle = megas.length ? h('div', { class: 'regions', style: 'margin:10px 0 0' },
@@ -235,8 +247,9 @@ export function renderEditor(app: App, existing?: SavedTeam) {
           ? h('p', { class: 'ok small' }, `Holding ${DEX.items[heldMega.stone]?.name ?? heldMega.stone} — this creature can Mega Evolve into ${heldMega.name} in battle (once per battle, you choose when). Its ability and stats then change: check the ${heldMega.name} tab.`)
           : null,
         h('div', { class: 'muted small' }, mega
-          ? `Lv50 stats: ${calcStats({ ...mega.baseStats, hp: sp.baseStats.hp }).hp} HP · ${calcStats(mega.baseStats).atk} Atk · ${calcStats(mega.baseStats).def} Def · ${calcStats(mega.baseStats).spa} SpA · ${calcStats(mega.baseStats).spd} SpD · ${calcStats(mega.baseStats).spe} Spe`
-          : `Lv50 stats: ${stats.hp} HP · ${stats.atk} Atk · ${stats.def} Def · ${stats.spa} SpA · ${stats.spd} SpD · ${stats.spe} Spe`)),
+          ? `Lv50 stats: ${calcStats({ ...mega.baseStats, hp: sp.baseStats.hp }, 50, m.nature).hp} HP · ${calcStats(mega.baseStats, 50, m.nature).atk} Atk · ${calcStats(mega.baseStats, 50, m.nature).def} Def · ${calcStats(mega.baseStats, 50, m.nature).spa} SpA · ${calcStats(mega.baseStats, 50, m.nature).spd} SpD · ${calcStats(mega.baseStats, 50, m.nature).spe} Spe`
+          : `Lv50 stats: ${stats.hp} HP · ${stats.atk} Atk · ${stats.def} Def · ${stats.spa} SpA · ${stats.spd} SpD · ${stats.spe} Spe`),
+        natureRow),
       h('div', { class: 'statbox' }, statRows(mega ? { ...mega.baseStats, hp: sp.baseStats.hp } : sp.baseStats, sp.baseStats)));
 
     const changeHost = h('div', { id: 'change-host' });

@@ -257,6 +257,8 @@ export interface TeamMemberSet {
   item: string;
   /** Chosen ability id; empty = no ability (older teams). */
   ability?: string;
+  /** Chosen nature id; missing = neutral (older teams). */
+  nature?: string;
 }
 export interface TeamSet {
   name: string;
@@ -292,6 +294,8 @@ export interface BattleCreature {
   originalItem: string;
   /** Chosen ability ('' = none). Hidden from the opponent until it first activates. */
   ability: string;
+  /** Chosen nature id (undefined = neutral). Own-side information only. */
+  nature?: string;
   status: StatusName | null;
   sleepTurns: number;
   boosts: Boosts;
