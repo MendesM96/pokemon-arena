@@ -1,12 +1,17 @@
-import { GameObjects, Scene, Textures } from 'phaser';
-import { DEX, MEGAS, WEATHER_NAMES, type BattleEvent, type BattlePayload, type BattleView, type Pos, type SideId, type StatusName, type TypeName } from '@arena/shared';
+import { GameObjects, Scene, Textures, TintModes } from 'phaser';
+import { DEX, MEGAS, type BattleEvent, type BattlePayload, type BattleView, type Pos, type SideId, type StatusName, type TerrainName, type TypeName, type WeatherName } from '@arena/shared';
 import { sfx } from '../../sound';
 import { speciesColor, spriteUrl, TYPE_COLORS } from '../../sprites';
 import { describe, type NameCtx } from '../../text';
+import { BAND_Y, H, makeParticleTextures, W } from '../art';
+import { DEPTH, Platforms, TerrainLayer, WeatherLayer } from '../atmosphere';
+import { aura, burst, floatText, impact, projectile, statShift, statusPuff, typeColor, type Point } from '../fx';
+import { Banners, StateChips, TERRAIN_INFO, WEATHER_INFO, type HudState } from '../hud';
 
-export const W = 960;
-export const H = 540;
-const BAND_Y = 466;
+export { H, W };
+
+const FONT = 'system-ui, sans-serif';
+const HP_W = 220;
 
 interface SlotDisplay {
   pos: Pos;
@@ -21,6 +26,8 @@ interface SlotDisplay {
   box: GameObjects.Container;
   nameText: GameObjects.Text;
   hpBar: GameObjects.Rectangle;
+  /** Trails behind the real bar so the size of a hit is visible. */
+  hpGhost: GameObjects.Rectangle;
   hpText: GameObjects.Text;
   statusText: GameObjects.Text;
   boostText: GameObjects.Text;
@@ -29,9 +36,9 @@ interface SlotDisplay {
 }
 
 const STATUS_TAG: Record<StatusName, [string, string]> = {
-  burn: ['BRN', '#ee8130'], poison: ['PSN', '#a33ea1'], paralysis: ['PAR', '#d4b000'], sleep: ['SLP', '#8a8fb0'], freeze: ['FRZ', '#5bc0d6'],
+  burn: ['BRN', '#ee8130'], poison: ['PSN', '#a33ea1'], paralysis: ['PAR', '#d4b000'], sleep: ['SLP', '#8a8fb0'], freeze: ['FRZ', '#2b9fc0'],
 };
-const WEATHER_TINT: Record<string, number> = { heatwave: 0xff9a3c, downpour: 0x3c6cff, duststorm: 0xc9a25a, frostfall: 0xbfefff };
+const CLEARED_COLOR = 0x4a5075;
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -42,10 +49,15 @@ export class BattleScene extends Scene {
   private names: [string, string] = ['', ''];
   private format: 'singles' | 'doubles' = 'singles';
   private message!: GameObjects.Text;
-  private weatherText!: GameObjects.Text;
-  private fieldText!: GameObjects.Text;
-  private weatherOverlay!: GameObjects.Rectangle;
+  private weather!: WeatherLayer;
+  private terrain!: TerrainLayer;
+  private platforms!: Platforms;
+  private chips!: StateChips;
+  private banners!: Banners;
+  private hud: HudState = { weather: null, terrain: null, notes: [] };
   private teamDots: GameObjects.Container[] = [];
+  /** Type of the move being resolved, so its hits are coloured to match. */
+  private moveType: TypeName = 'Normal';
   private failed = new Set<string>();
   private ready!: Promise<void>;
   private markReady!: () => void;
@@ -104,19 +116,31 @@ export class BattleScene extends Scene {
   }
 
   create() {
-    // Background: sky, horizon and two arenas.
-    this.add.rectangle(0, 0, W, H, 0x9fd3ff).setOrigin(0);
-    this.add.rectangle(0, 210, W, H - 210, 0x7cc46a).setOrigin(0);
-    this.add.rectangle(0, 205, W, 10, 0x5fa34f).setOrigin(0);
-    this.add.ellipse(700, 285, 360, 70, 0x6bb35b);
-    this.add.ellipse(260, 445, 420, 80, 0x6bb35b);
-    this.weatherOverlay = this.add.rectangle(0, 0, W, H, 0xffffff, 0).setOrigin(0).setDepth(5);
-    this.add.rectangle(0, BAND_Y, W, H - BAND_Y, 0x1d2033, 0.95).setOrigin(0).setDepth(10);
-    this.message = this.add.text(24, BAND_Y + 14, '', { fontFamily: 'system-ui, sans-serif', fontSize: '26px', color: '#ffffff', wordWrap: { width: W - 48 }, resolution: 2 }).setDepth(11);
-    this.weatherText = this.add.text(W - 16, 12, '', { fontFamily: 'system-ui, sans-serif', fontSize: '18px', color: '#1d2033', backgroundColor: '#ffffffcc', padding: { x: 8, y: 4 }, resolution: 2 }).setOrigin(1, 0).setDepth(12);
-    this.fieldText = this.add.text(W / 2 + 60, 10, '', { fontFamily: 'system-ui, sans-serif', fontSize: '14px', color: '#1d2033', backgroundColor: '#ffffffcc', padding: { x: 8, y: 4 }, align: 'center', wordWrap: { width: 300 }, resolution: 2 }).setOrigin(0.5, 0).setDepth(12).setVisible(false);
-    for (const key of this.textures.getTextureKeys()) this.textures.get(key).setFilter(Textures.FilterMode.NEAREST);
+    makeParticleTextures(this);
+    this.weather = new WeatherLayer(this);
+    this.terrain = new TerrainLayer(this);
+    this.platforms = new Platforms(this);
+    this.chips = new StateChips(this);
+    this.banners = new Banners(this);
+    // Message band.
+    const band = this.add.graphics().setDepth(DEPTH.band);
+    band.fillStyle(0x10132a, 0.97).fillRect(0, BAND_Y, W, H - BAND_Y);
+    band.fillStyle(0xffb347, 1).fillRect(0, BAND_Y, W, 3);
+    this.message = this.add.text(24, (BAND_Y + H) / 2 + 1, '', { fontFamily: FONT, fontSize: '27px', fontStyle: 'bold', color: '#ffffff', wordWrap: { width: W - 48 }, resolution: 2 }).setOrigin(0, 0.5).setDepth(DEPTH.band + 1);
+    this.time.addEvent({
+      delay: 700, loop: true,
+      callback: () => {
+        for (const s of this.slots.values()) if (s.status && s.sprite.visible && !document.hidden) statusPuff(this, s.sprite, s.status);
+      },
+    });
     this.markReady();
+  }
+
+  /** Gentle breathing: moves the drawn origin only, so it never fights the movement tweens. */
+  update(time: number) {
+    for (const s of this.slots.values()) {
+      if (s.sprite.visible) s.sprite.displayOriginY = s.sprite.height / 2 + Math.sin(time / 430 + s.pos.side * 2 + s.pos.slot) * (s.status === 'sleep' ? 0.6 : 1.4);
+    }
   }
 
   // ------------------------------------------------------------------ textures
@@ -152,12 +176,12 @@ export class BattleScene extends Scene {
     const mine = pos.side === this.you;
     if (this.format === 'singles') {
       return mine
-        ? { x: 260, y: 360, scale: 2.2, box: { x: 580, y: 362 } }
-        : { x: 700, y: 190, scale: 2, box: { x: 40, y: 40 } };
+        ? { x: 260, y: 360, scale: 2.2, plat: 0.92, box: { x: 590, y: 368 } }
+        : { x: 690, y: 190, scale: 2, plat: 0.82, box: { x: 30, y: 28 } };
     }
     return mine
-      ? { x: pos.slot === 0 ? 170 : 370, y: pos.slot === 0 ? 370 : 385, scale: 1.65, box: { x: 610, y: pos.slot === 0 ? 284 : 364 } }
-      : { x: pos.slot === 0 ? 610 : 810, y: pos.slot === 0 ? 185 : 200, scale: 1.45, box: { x: 20, y: pos.slot === 0 ? 20 : 100 } };
+      ? { x: pos.slot === 0 ? 170 : 375, y: pos.slot === 0 ? 370 : 385, scale: 1.65, plat: 0.52, box: { x: 608, y: pos.slot === 0 ? 292 : 378 } }
+      : { x: pos.slot === 0 ? 590 : 800, y: pos.slot === 0 ? 185 : 200, scale: 1.45, plat: 0.47, box: { x: 16, y: pos.slot === 0 ? 14 : 100 } };
   }
 
   private key(pos: Pos) {
@@ -167,22 +191,24 @@ export class BattleScene extends Scene {
   private makeSlot(pos: Pos): SlotDisplay {
     const L = this.layout(pos);
     const mine = pos.side === this.you;
-    const shadow = this.add.ellipse(L.x, L.y + 44 * L.scale, 70 * L.scale, 16 * L.scale, 0x000000, 0.18);
-    const sprite = this.add.image(L.x, L.y, '__DEFAULT').setScale(L.scale).setVisible(false);
-    const box = this.add.container(L.box.x, L.box.y).setDepth(6);
-    const bg = this.add.rectangle(0, 0, 330, 78, 0xffffff, 0.92).setOrigin(0).setStrokeStyle(3, 0x1d2033);
-    const nameText = this.add.text(12, 6, '', { fontFamily: 'system-ui, sans-serif', fontSize: '20px', color: '#1d2033', fontStyle: 'bold', resolution: 2 });
-    const statusText = this.add.text(318, 8, '', { fontFamily: 'system-ui, sans-serif', fontSize: '14px', color: '#ffffff', fontStyle: 'bold', padding: { x: 5, y: 2 }, resolution: 2 }).setOrigin(1, 0);
-    this.add.existing(statusText);
-    const hpBack = this.add.rectangle(12, 38, 230, 12, 0x3a3f5c).setOrigin(0);
-    const hpBar = this.add.rectangle(12, 38, 230, 12, 0x5fd68a).setOrigin(0);
-    const hpText = this.add.text(250, 32, '', { fontFamily: 'system-ui, sans-serif', fontSize: '16px', color: '#1d2033', resolution: 2 });
-    const typeBox = this.add.container(12, 55);
-    const boostText = this.add.text(160, 55, '', { fontFamily: 'system-ui, sans-serif', fontSize: '13px', color: '#4a4f74', resolution: 2 });
-    box.add([bg, nameText, statusText, hpBack, hpBar, hpText, typeBox, boostText]);
+    const shadow = this.add.ellipse(L.x, L.y + 38 * L.scale, 66 * L.scale, 15 * L.scale, 0x000000, 0.28).setDepth(DEPTH.shadow).setVisible(false);
+    const sprite = this.add.image(L.x, L.y, '__DEFAULT').setScale(L.scale).setDepth(DEPTH.sprite).setVisible(false);
+    const box = this.add.container(L.box.x, L.box.y).setDepth(DEPTH.hud);
+    const bg = this.add.graphics();
+    bg.fillStyle(0x10132a, 0.9).fillRoundedRect(0, 0, 340, 80, 14);
+    bg.fillStyle(mine ? 0x4fb3ff : 0xff6b6b, 1).fillRoundedRect(0, 0, 8, 80, { tl: 14, bl: 14, tr: 0, br: 0 });
+    bg.lineStyle(2, 0xffffff, 0.35).strokeRoundedRect(0, 0, 340, 80, 14);
+    const nameText = this.add.text(18, 4, '', { fontFamily: FONT, fontSize: '23px', color: '#ffffff', fontStyle: 'bold', resolution: 2 });
+    const statusText = this.add.text(328, 8, '', { fontFamily: FONT, fontSize: '16px', color: '#ffffff', fontStyle: 'bold', padding: { x: 6, y: 1 }, resolution: 2 }).setOrigin(1, 0);
+    const hpBack = this.add.rectangle(18, 36, HP_W, 14, 0x343a5e).setOrigin(0).setStrokeStyle(2, 0x000000, 0.5);
+    const hpGhost = this.add.rectangle(18, 36, HP_W, 14, 0xffffff, 0.85).setOrigin(0);
+    const hpBar = this.add.rectangle(18, 36, HP_W, 14, 0x5fd68a).setOrigin(0);
+    const hpText = this.add.text(331, 43, '', { fontFamily: FONT, fontSize: '18px', fontStyle: 'bold', color: '#ffffff', resolution: 2 }).setOrigin(1, 0.5);
+    const typeBox = this.add.container(18, 57);
+    const boostText = this.add.text(330, 58, '', { fontFamily: FONT, fontSize: '13px', fontStyle: 'bold', color: '#ffd58a', resolution: 2 }).setOrigin(1, 0);
+    box.add([bg, nameText, statusText, hpBack, hpGhost, hpBar, hpText, typeBox, boostText]);
     box.setVisible(false);
-    if (!mine) hpText.setVisible(true);
-    return { pos, uid: null, species: '', name: '', hp: 0, maxHp: 1, status: null, sprite, shadow, box, nameText, hpBar, hpText, statusText, boostText, typeBox, home: { x: L.x, y: L.y, scale: L.scale } };
+    return { pos, uid: null, species: '', name: '', hp: 0, maxHp: 1, status: null, sprite, shadow, box, nameText, hpBar, hpGhost, hpText, statusText, boostText, typeBox, home: { x: L.x, y: L.y, scale: L.scale } };
   }
 
   private slot(pos: Pos): SlotDisplay {
@@ -217,7 +243,25 @@ export class BattleScene extends Scene {
     this.you = p.you;
     this.names = p.names;
     this.format = p.format;
+    const spots: { x: number; y: number; scale: number }[] = [];
+    for (const side of [0, 1] as SideId[]) {
+      for (let slot = 0; slot < (this.format === 'doubles' ? 2 : 1); slot++) {
+        const L = this.layout({ side, slot });
+        spots.push({ x: L.x, y: L.y + 38 * L.scale, scale: L.plat });
+      }
+    }
+    this.platforms.layout(spots);
     this.sync(p.view);
+  }
+
+  /** Drops weather, terrain and banners (leaving a battle, or before a new one). */
+  clearField() {
+    this.banners.clear();
+    this.weather.set(null, true);
+    this.terrain.set(null, true);
+    this.platforms.setStyle('clear');
+    this.hud = { weather: null, terrain: null, notes: [] };
+    this.chips.set(this.hud);
   }
 
   /**
@@ -225,6 +269,7 @@ export class BattleScene extends Scene {
    * Later switches during the battle are still animated.
    */
   showStart(p: BattlePayload) {
+    this.clearField();
     this.show(p);
     const ctx = this.ctx();
     for (const e of p.events) for (const line of describe(e, ctx)) this.onLog(line);
@@ -253,11 +298,18 @@ export class BattleScene extends Scene {
         }
         this.setCreature(s, c.uid, c.species, c.name, c.hp, c.maxHp, c.status, c.types);
         const b = Object.entries(c.boosts).filter(([, v]) => v !== 0).map(([k, v]) => `${k === 'accuracy' ? 'Acc' : k === 'evasion' ? 'Eva' : k[0].toUpperCase() + k.slice(1)} ${v > 0 ? '+' : ''}${v}`);
-        s.boostText.setText(b.join('  '));
+        s.boostText.setText(b.join(' '));
       }
     }
+    // Terrain and the other conditions first, so the chips are complete when the weather is applied.
+    const mine = view.field.sides[this.you];
+    const theirs = view.field.sides[this.you === 0 ? 1 : 0];
+    this.hud.notes = view.field.global.filter((l) => !/ Terrain \(/.test(l));
+    if (mine.length) this.hud.notes.push(`You: ${mine.join(', ')}`);
+    if (theirs.length) this.hud.notes.push(`Foe: ${theirs.join(', ')}`);
     this.setWeather(view.weather?.type ?? null, view.weather?.turns);
-    this.setField(view);
+    // A server that predates `view.terrain` sends nothing: keep what the events said.
+    if (view.terrain !== undefined) this.setTerrain(view.terrain?.type ?? null, view.terrain?.turns);
     this.drawTeamDots(view);
   }
 
@@ -267,11 +319,13 @@ export class BattleScene extends Scene {
     s.species = species;
     s.name = name;
     s.sprite.setTexture(this.textureFor(species, mine ? 'back' : 'front')).setVisible(true).setAlpha(1);
+    s.sprite.clearTint().setTintMode(TintModes.MULTIPLY);
     s.sprite.setPosition(s.home.x, s.home.y).setScale(s.home.scale);
     s.shadow.setVisible(true);
     s.box.setVisible(true).setAlpha(1);
     s.nameText.setText(`${name}  Lv50`);
     this.setHp(s, hp, maxHp);
+    s.hpGhost.width = s.hpBar.width;
     this.setStatus(s, status);
     s.boostText.setText('');
     this.setTypes(s, types);
@@ -283,8 +337,8 @@ export class BattleScene extends Scene {
     let x = 0;
     for (const t of types) {
       const pill = this.add.text(x, 0, t.toUpperCase(), {
-        fontFamily: 'system-ui, sans-serif', fontSize: '12px', color: '#ffffff', fontStyle: 'bold',
-        backgroundColor: TYPE_COLORS[t], padding: { x: 6, y: 2 }, resolution: 2,
+        fontFamily: FONT, fontSize: '13px', color: '#ffffff', fontStyle: 'bold',
+        backgroundColor: TYPE_COLORS[t], padding: { x: 6, y: 1 }, resolution: 2,
       }).setShadow(0, 1, '#000000', 2, false, true);
       s.typeBox.add(pill);
       x += pill.width + 5;
@@ -295,7 +349,7 @@ export class BattleScene extends Scene {
     s.hp = hp;
     s.maxHp = maxHp;
     const f = Math.max(0, Math.min(1, hp / maxHp));
-    s.hpBar.width = 230 * f;
+    s.hpBar.width = HP_W * f;
     s.hpBar.fillColor = f > 0.5 ? 0x5fd68a : f > 0.2 ? 0xf2c14e : 0xff6b6b;
     s.hpText.setText(`${hp}/${maxHp}`);
   }
@@ -310,37 +364,50 @@ export class BattleScene extends Scene {
     s.statusText.setText(tag).setBackgroundColor(color);
   }
 
-  /** Terrain, rooms, screens and hazards, as a small label at the top of the field. */
-  private setField(view: BattleView) {
-    const lines: string[] = [...view.field.global];
-    const mine = view.field.sides[this.you];
-    const theirs = view.field.sides[this.you === 0 ? 1 : 0];
-    if (mine.length) lines.push(`You: ${mine.join(', ')}`);
-    if (theirs.length) lines.push(`Foe: ${theirs.join(', ')}`);
-    this.fieldText.setText(lines.join('\n')).setVisible(lines.length > 0);
+  private restylePlatforms() {
+    this.platforms.setStyle(this.terrain.type ?? this.weather.type ?? 'clear');
   }
 
-  private setWeather(w: string | null, turns?: number) {
-    this.weatherText.setText(w ? `${WEATHER_NAMES[w]}${turns ? ` (${turns})` : ''}` : '').setVisible(!!w);
-    this.weatherOverlay.fillColor = w ? WEATHER_TINT[w] ?? 0xffffff : 0xffffff;
-    this.weatherOverlay.fillAlpha = w ? 0.16 : 0;
+  /** Applies a weather; a change is announced with a banner. */
+  private setWeather(type: WeatherName | null, turns?: number) {
+    const changed = type !== this.weather.type;
+    this.weather.set(type, this.instant);
+    this.restylePlatforms();
+    this.hud.weather = type ? { type, turns } : null;
+    this.chips.set(this.hud);
+    if (!changed || this.instant) return;
+    this.banners.speed = this.speed;
+    this.banners.show(type ? { icon: type, ...WEATHER_INFO[type] } : { icon: null, title: 'The weather cleared', detail: '', color: CLEARED_COLOR });
+  }
+
+  private setTerrain(type: TerrainName | null, turns?: number) {
+    const changed = type !== this.terrain.type;
+    this.terrain.set(type, this.instant);
+    this.restylePlatforms();
+    this.hud.terrain = type ? { type, turns } : null;
+    this.chips.set(this.hud);
+    if (!changed || this.instant) return;
+    this.banners.speed = this.speed;
+    this.banners.show(type ? { icon: type, ...TERRAIN_INFO[type] } : { icon: null, title: 'The terrain faded', detail: '', color: CLEARED_COLOR });
   }
 
   private drawTeamDots(view: BattleView) {
     for (const d of this.teamDots) d.destroy();
     this.teamDots = [];
+    const doubles = this.format === 'doubles';
     for (const side of view.sides) {
       const mine = side.id === this.you;
-      const x0 = mine ? W - 16 - 6 * 22 : W - 16 - 6 * 22;
-      const y = mine ? BAND_Y - 18 : 52;
-      const cont = this.add.container(x0, y).setDepth(7);
-      const seen = side.team;
+      // Next to the matching HP cards: above yours, below the foe's.
+      const x = mine ? W - 16 - 6 * 22 : doubles ? 18 : 32;
+      const y = mine ? (doubles ? 278 : 353) : doubles ? 193 : 122;
+      const cont = this.add.container(x, y).setDepth(DEPTH.hud);
+      const back = this.add.graphics();
+      back.fillStyle(0x10132a, 0.75).fillRoundedRect(-4, -12, side.teamSize * 22 + 8, 24, 12);
+      cont.add(back);
       for (let i = 0; i < side.teamSize; i++) {
-        const c = mine ? side.team[i] : seen[i];
+        const c = side.team[i];
         const color = !c ? 0xffffff : c.fainted ? 0x666a80 : c.status ? 0xf2c14e : 0xff5a5a;
-        const dot = this.add.circle(i * 22 + 9, 0, 8, color).setStrokeStyle(2, 0x1d2033);
-        if (!c) dot.setFillStyle(0xffffff, 0.6);
-        cont.add(dot);
+        cont.add(this.add.circle(i * 22 + 11, 0, 8, color, c ? 1 : 0.45).setStrokeStyle(2, 0xffffff, c ? 0.9 : 0.4));
       }
       this.teamDots.push(cont);
     }
@@ -376,6 +443,87 @@ export class BattleScene extends Scene {
     });
   }
 
+  private pause(ms: number) {
+    return this.instant ? Promise.resolve() : sleep(ms / this.speed);
+  }
+
+  /** Where effects aim at: the middle of the creature (or its spot, if it is not on screen). */
+  private center(s: SlotDisplay): Point {
+    return { x: s.home.x, y: s.home.y + 6 };
+  }
+
+  private dust(s: SlotDisplay) {
+    burst(this, { x: s.home.x, y: s.home.y + 38 * s.home.scale }, 'p-soft', [0xffffff, 0xd9d2c0], 10, 0.8, this.speed);
+  }
+
+  /** Solid white silhouette for an instant: the classic "got hit" read. */
+  private async flash(s: SlotDisplay, color = 0xffffff, times = 2) {
+    if (this.instant) return;
+    for (let i = 0; i < times; i++) {
+      s.sprite.setTint(color).setTintMode(TintModes.FILL);
+      await sleep(65 / this.speed);
+      s.sprite.clearTint().setTintMode(TintModes.MULTIPLY);
+      await sleep(55 / this.speed);
+    }
+  }
+
+  private ghosts(s: SlotDisplay) {
+    for (const delay of [40, 80, 120]) {
+      this.time.delayedCall(delay / this.speed, () => {
+        if (!s.sprite.visible) return;
+        const g = this.add.image(s.sprite.x, s.sprite.y, s.sprite.texture.key).setScale(s.home.scale).setDepth(DEPTH.sprite - 0.1).setAlpha(0.45).setTint(typeColor(this.moveType));
+        this.tweens.add({ targets: g, alpha: 0, duration: 220 / this.speed, onComplete: () => g.destroy() });
+      });
+    }
+  }
+
+  /** Physical moves lunge, special moves fire a projectile, status moves glow around the user. */
+  private async attack(e: Extract<BattleEvent, { t: 'move' }>) {
+    const s = this.slot(e.pos);
+    const md = DEX.moves[e.move];
+    this.moveType = md?.type ?? 'Normal';
+    if (this.instant) return;
+    const foes = e.targets.filter((t) => this.key(t) !== this.key(e.pos)).map((t) => this.slot(t)).filter((t) => t.sprite.visible);
+    const dir = e.pos.side === this.you ? 1 : -1;
+    if (!md || md.category === 'status' || !foes.length) {
+      aura(this, this.center(s), this.moveType, this.speed);
+      await this.tween({ targets: s.sprite, y: s.home.y - 22, yoyo: true, ease: 'Quad.easeOut' }, 170);
+    } else if (md.category === 'physical') {
+      const t = foes[0];
+      await this.tween({ targets: s.sprite, x: s.home.x - 26 * dir, ease: 'Quad.easeOut' }, 110);
+      this.ghosts(s);
+      await this.tween({ targets: s.sprite, x: s.home.x + (t.home.x - s.home.x) * 0.62, y: s.home.y + (t.home.y - s.home.y) * 0.62, ease: 'Cubic.easeIn' }, 170);
+      // Spring home while the hit lands.
+      void this.tween({ targets: s.sprite, x: s.home.x, y: s.home.y, ease: 'Quad.easeOut' }, 230);
+    } else {
+      await this.tween({ targets: s.sprite, x: s.home.x - 18 * dir, yoyo: true, ease: 'Sine.easeOut' }, 120);
+      for (const t of foes) projectile(this, this.center(s), this.center(t), this.moveType, 340 / this.speed);
+      await sleep(330 / this.speed);
+    }
+  }
+
+  private async hit(s: SlotDisplay, e: Extract<BattleEvent, { t: 'damage' }>) {
+    const at = this.center(s);
+    if (e.source !== 'move') {
+      if (!this.instant) floatText(this, at, `-${e.amount}`, '#ffd0d0', this.speed, 30);
+      await this.flash(s, 0xff5a5a, 1);
+      return;
+    }
+    const eff = e.effectiveness ?? 1;
+    (eff > 1 ? sfx.superHit : eff < 1 ? sfx.weakHit : sfx.hit)();
+    if (this.instant) return;
+    const strong = eff > 1 || !!e.crit;
+    impact(this, at, this.moveType, strong, this.speed);
+    floatText(this, at, `-${e.amount}`, strong ? '#ffe066' : '#ffffff', this.speed, strong ? 42 : 34);
+    const note = e.crit ? 'CRITICAL!' : eff > 1 ? 'SUPER EFFECTIVE' : eff < 1 ? 'RESISTED' : '';
+    if (note) floatText(this, { x: at.x, y: at.y + 36 }, note, strong ? '#ffb03a' : '#c9cdf0', this.speed, 22);
+    if (strong) this.cameras.main.shake(180 / this.speed, 0.007);
+    const back = e.target.side === this.you ? -1 : 1;
+    void this.tween({ targets: s.sprite, x: s.home.x + back * (strong ? 28 : 16), yoyo: true, ease: 'Quad.easeOut' }, 80);
+    await this.flash(s);
+    s.sprite.x = s.home.x;
+  }
+
   // ------------------------------------------------------------------ action popups
 
   /** Popups currently showing per slot, so several in a row stack instead of overlapping. */
@@ -397,22 +545,23 @@ export class BattleScene extends Scene {
     const stack = this.popupCount.get(key) ?? 0;
     this.popupCount.set(key, stack + 1);
 
-    const font = 'system-ui, sans-serif';
-    const tag = this.add.text(0, 0, style.tag, { fontFamily: font, fontSize: '11px', color: '#ffffffcc', fontStyle: 'bold', resolution: 2 });
-    const name = this.add.text(0, 0, title, { fontFamily: font, fontSize: '20px', color: '#ffffff', fontStyle: 'bold', resolution: 2 });
+    const tag = this.add.text(0, 0, style.tag, { fontFamily: FONT, fontSize: '11px', color: '#ffffffcc', fontStyle: 'bold', resolution: 2 });
+    const name = this.add.text(0, 0, title, { fontFamily: FONT, fontSize: '20px', color: '#ffffff', fontStyle: 'bold', resolution: 2 });
     const w = Math.ceil(Math.max(tag.width, name.width)) + 64;
     const h = 46;
     const g = this.add.graphics();
     g.fillStyle(0x10132a, 0.92).fillRoundedRect(0, 0, w, h, 12);
     g.fillStyle(style.color, 1).fillRoundedRect(0, 0, 44, h, { tl: 12, bl: 12, tr: 0, br: 0 });
     g.lineStyle(2, 0xffffff, 0.85).strokeRoundedRect(0, 0, w, h, 12);
-    const icon = this.add.text(22, h / 2, style.icon, { fontFamily: font, fontSize: '24px', color: '#ffffff', fontStyle: 'bold', resolution: 2 }).setOrigin(0.5);
+    const icon = this.add.text(22, h / 2, style.icon, { fontFamily: FONT, fontSize: '24px', color: '#ffffff', fontStyle: 'bold', resolution: 2 }).setOrigin(0.5);
     tag.setPosition(54, 6);
     name.setPosition(54, 19);
 
-    const x = Math.min(W - w - 8, Math.max(8, s.home.x - w / 2));
     const baseY = Math.max(8, s.home.y - 96 * s.home.scale * 0.6 - h - 6 - stack * (h + 6));
-    const box = this.add.container(x, baseY + 16, [g, icon, tag, name]).setDepth(30).setAlpha(0).setScale(0.7);
+    // High popups stay left of the weather/terrain chips in the top-right corner.
+    const right = baseY < 130 ? W - 310 : W - 8;
+    const x = Math.min(right - w, Math.max(8, s.home.x - w / 2));
+    const box = this.add.container(x, baseY + 16, [g, icon, tag, name]).setDepth(DEPTH.popup).setAlpha(0).setScale(0.7);
     box.setSize(w, h);
 
     const done = () => {
@@ -437,9 +586,17 @@ export class BattleScene extends Scene {
   }
 
   private async say(line: string) {
-    this.message.setText(line);
+    this.showMessage(line);
     this.onLog(line);
-    if (!this.instant) await sleep(750 / this.speed);
+    await this.pause(750);
+  }
+
+  private showMessage(text: string) {
+    this.message.setText(text);
+    if (this.instant) return;
+    this.tweens.killTweensOf(this.message);
+    this.message.setAlpha(0).setX(40);
+    this.tweens.add({ targets: this.message, alpha: 1, x: 24, duration: 140 / this.speed });
   }
 
   /** Plays events in order, then snaps to the final view. */
@@ -465,12 +622,17 @@ export class BattleScene extends Scene {
       case 'switch': {
         const s = this.slot(e.pos);
         if (s.uid && s.sprite.visible) {
-          await this.tween({ targets: s.sprite, alpha: 0, scale: s.home.scale * 0.6 }, 250);
+          await this.tween({ targets: s.sprite, alpha: 0, scale: s.home.scale * 0.3, y: s.home.y + 30, ease: 'Back.easeIn' }, 260);
         }
         this.setCreature(s, e.uid, e.species, e.name, e.hp, e.maxHp, e.status, DEX.species[e.species]?.types ?? []);
-        s.sprite.setAlpha(0).setScale(s.home.scale * 0.6);
         sfx.click();
-        await this.tween({ targets: s.sprite, alpha: 1, scale: s.home.scale }, 300);
+        if (!this.instant) {
+          s.sprite.setAlpha(0).setY(s.home.y - 130);
+          await this.tween({ targets: s.sprite, alpha: 1, y: s.home.y, ease: 'Quad.easeIn' }, 260);
+          this.dust(s);
+          await this.tween({ targets: s.sprite, scaleX: s.home.scale * 1.14, scaleY: s.home.scale * 0.84, yoyo: true, ease: 'Quad.easeOut' }, 90);
+          s.sprite.setScale(s.home.scale);
+        }
         for (const l of lines) await this.say(l);
         return;
       }
@@ -483,27 +645,24 @@ export class BattleScene extends Scene {
       case 'mega': {
         const s = this.slot(e.pos);
         sfx.boost();
-        await this.tween({ targets: s.sprite, alpha: 0.2, yoyo: true, repeat: 2 }, 120);
+        if (!this.instant) {
+          aura(this, this.center(s), 'Psychic', this.speed);
+          s.sprite.setTint(0xffffff).setTintMode(TintModes.FILL);
+          await this.tween({ targets: s.sprite, scale: s.home.scale * 1.3, alpha: 0.4, yoyo: true, repeat: 1 }, 170);
+        }
         if (s.uid) this.setCreature(s, s.uid, e.species, e.name, s.hp, s.maxHp, s.status, MEGAS[e.species]?.types ?? DEX.species[e.species]?.types ?? []);
+        if (!this.instant) burst(this, this.center(s), 'p-star', [0xff7ad9, 0x7a8bff, 0xffffff], 28, 1.3, this.speed);
         for (const l of lines) await this.say(l);
         return;
       }
       case 'move': {
         for (const l of lines) await this.say(l);
-        const s = this.slot(e.pos);
-        const dx = e.pos.side === this.you ? 30 : -30;
-        await this.tween({ targets: s.sprite, x: s.home.x + dx, yoyo: true, ease: 'Quad.easeOut' }, 160);
-        s.sprite.x = s.home.x;
+        await this.attack(e);
         return;
       }
       case 'damage': {
         const s = this.slot(e.target);
-        if (e.source === 'move') {
-          const eff = e.effectiveness ?? 1;
-          (eff > 1 ? sfx.superHit : eff < 1 ? sfx.weakHit : sfx.hit)();
-          await this.tween({ targets: s.sprite, alpha: 0.2, yoyo: true, repeat: 1 }, 90);
-          s.sprite.setAlpha(1);
-        }
+        await this.hit(s, e);
         await this.tweenHp(s, e.hp, e.maxHp);
         for (const l of lines) await this.say(l);
         return;
@@ -511,29 +670,53 @@ export class BattleScene extends Scene {
       case 'heal': {
         const s = this.slot(e.target);
         sfx.heal();
+        if (!this.instant) {
+          burst(this, this.center(s), 'p-star', [0x8dffb0, 0xffffff], 12, 0.7, this.speed);
+          floatText(this, this.center(s), `+${e.amount}`, '#8dffb0', this.speed);
+        }
         await this.tweenHp(s, e.hp, e.maxHp);
         for (const l of lines) await this.say(l);
         return;
       }
       case 'status': {
-        this.setStatus(this.slot(e.target), e.status);
+        const s = this.slot(e.target);
+        this.setStatus(s, e.status);
         sfx.status();
+        if (!this.instant && s.sprite.visible) {
+          for (let i = 0; i < 4; i++) statusPuff(this, this.center(s), e.status);
+          await this.flash(s, parseInt(STATUS_TAG[e.status][1].slice(1), 16), 2);
+        }
         break;
       }
       case 'cure':
         this.setStatus(this.slot(e.target), null);
         break;
-      case 'boost':
+      case 'boost': {
         (e.amount >= 0 ? sfx.boost : sfx.drop)();
+        const s = this.slot(e.target);
+        if (!this.instant && e.amount !== 0 && s.sprite.visible) statShift(this, this.center(s), e.amount > 0, this.speed);
         break;
+      }
       case 'weather':
         this.setWeather(e.weather);
+        // Give the change a beat to land before the battle moves on.
+        await this.pause(800);
+        break;
+      case 'field':
+        if (e.effect.endsWith('Terrain')) {
+          const type = e.effect.replace('Terrain', '') as TerrainName;
+          if (e.on) this.setTerrain(type);
+          else if (this.terrain.type === type) this.setTerrain(null);
+          await this.pause(800);
+        }
         break;
       case 'faint': {
         const s = this.slot(e.pos);
         sfx.faint();
         for (const l of lines) await this.say(l);
-        await this.tween({ targets: s.sprite, y: s.home.y + 60, alpha: 0 }, 400);
+        if (!this.instant) s.sprite.setTint(0x777a99);
+        await this.tween({ targets: s.sprite, y: s.home.y + 60, scaleY: s.home.scale * 0.4, alpha: 0, ease: 'Quad.easeIn' }, 420);
+        if (!this.instant) this.dust(s);
         s.sprite.setVisible(false);
         s.shadow.setVisible(false);
         s.box.setVisible(false);
@@ -551,8 +734,14 @@ export class BattleScene extends Scene {
     const from = { v: s.hp };
     if (this.instant) {
       this.setHp(s, hp, maxHp);
+      s.hpGhost.width = s.hpBar.width;
       return;
     }
+    const target = HP_W * Math.max(0, Math.min(1, hp / maxHp));
+    // Healing: the pale bar jumps ahead; damage: it lags behind.
+    this.tweens.killTweensOf(s.hpGhost);
+    if (hp > s.hp) s.hpGhost.width = target;
+    else this.tweens.add({ targets: s.hpGhost, width: target, delay: 380 / this.speed, duration: 420 / this.speed, ease: 'Sine.easeIn' });
     await new Promise<void>((resolve) => {
       let done = false;
       const finish = () => {
@@ -562,11 +751,11 @@ export class BattleScene extends Scene {
         resolve();
       };
       this.tweens.add({
-        targets: from, v: hp, duration: 450 / this.speed,
+        targets: from, v: hp, duration: 500 / this.speed, ease: 'Cubic.easeOut',
         onUpdate: () => this.setHp(s, Math.round(from.v), maxHp),
         onComplete: finish,
       });
-      setTimeout(finish, 450 / this.speed + 400);
+      setTimeout(finish, 500 / this.speed + 400);
     });
   }
 

@@ -1,6 +1,6 @@
 // Per-player redacted views. A player never receives the opponent's unrevealed moves,
 // items or bench creatures.
-import type { BattleCreature, BattleState, Boosts, Format, SideId, StatName, StatusName, TypeName, WeatherName } from './types';
+import type { BattleCreature, BattleState, Boosts, Format, SideId, StatName, StatusName, TerrainName, TypeName, WeatherName } from './types';
 
 export interface CreatureView {
   uid: string;
@@ -69,6 +69,8 @@ export interface BattleView {
   turn: number;
   phase: BattleState['phase'];
   weather: { type: WeatherName; turns: number } | null;
+  /** Active terrain, so the client can paint the ground (display only; public to both players). */
+  terrain: { type: TerrainName; turns: number } | null;
   /** Field-wide and per-side conditions, ready to display. */
   field: FieldView;
   winner: SideId | null;
@@ -110,7 +112,8 @@ export function viewFor(state: BattleState, you: SideId): BattleView {
     };
   }) as [SideView, SideView];
   return {
-    format: state.format, turn: state.turn, phase: state.phase, weather: state.weather ? { ...state.weather } : null, field: fieldView(state),
+    format: state.format, turn: state.turn, phase: state.phase, weather: state.weather ? { ...state.weather } : null,
+    terrain: state.terrain ? { ...state.terrain } : null, field: fieldView(state),
     winner: state.winner, endReason: state.endReason, you, sides,
   };
 }

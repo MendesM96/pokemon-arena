@@ -13,6 +13,13 @@ const animSpeed = () => Math.max(0.5, Math.min(10, Number(localStorage.getItem('
 // One Phaser game is created lazily and reused across battles (its parent div moves between screens).
 let game: Game | null = null;
 const canvasHost = h('div', { id: 'battle-canvas' });
+// The host leaves the page between battles, and Phaser can then keep a stale 0x0 size (a blank battlefield).
+// Re-measure whenever the host's own size changes, including when it comes back.
+new ResizeObserver(() => {
+  if (!game || !canvasHost.clientWidth) return;
+  game.scale.getParentBounds();
+  game.scale.refresh();
+}).observe(canvasHost);
 
 /** Battle screen: Phaser field + DOM controls. Sends only choices; the server decides everything. */
 export class BattleController {
@@ -41,6 +48,7 @@ export class BattleController {
 
   destroy() {
     window.clearInterval(this.tick);
+    this.scene?.clearField(); // no particles left simulating behind the lobby
   }
 
   private async ensureScene(): Promise<BattleScene> {
