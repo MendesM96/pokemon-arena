@@ -2084,3 +2084,11 @@ by type (boosters, plates, incenses, resist berries) or a fixed palette. They ar
 
 UI, type badges and backgrounds are drawn in code;
 sound effects are synthesized at runtime with the Web Audio API (`client/src/sound.ts`).
+
+<!-- custom-formes:start -->
+## Custom forme sprites
+
+- `dragonite-mega` (front + back): Mega Dragonite fan sprite by **RetroNC**
+  (https://www.deviantart.com/retronc) — Gen 5 style animated sprite, used with the
+  artist's requested credit: check out RetroNC's YouTube channel.
+<!-- custom-formes:end -->
