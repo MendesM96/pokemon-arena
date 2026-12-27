@@ -2088,7 +2088,7 @@ sound effects are synthesized at runtime with the Web Audio API (`client/src/sou
 <!-- custom-formes:start -->
 ## Custom forme sprites
 
-- `dragonite-mega` (front + back): Mega Dragonite fan sprite by **RetroNC**
+- `dragonite-mega` (front + back): Mega Dragonite (official Legends Z-A forme) fan sprite by **RetroNC**
   (https://www.deviantart.com/retronc) — Gen 5 style animated sprite, used with the
   artist's requested credit: check out RetroNC's YouTube channel.
 <!-- custom-formes:end -->

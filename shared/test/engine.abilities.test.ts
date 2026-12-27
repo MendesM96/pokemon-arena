@@ -145,7 +145,7 @@ describe('weather setters on entry', () => {
     expect(triggered(r.events, 'drought')).toBe(true);
   });
 
-  it('Mega Dragonite (custom forme): the stone enables the player-chosen transformation', () => {
+  it('Mega Dragonite (Legends Z-A forme): the stone enables the player-chosen transformation', () => {
     const t0 = set('dragonite', 'multiscale', ['dragon-ascent', 'tackle', 'tackle', 'tackle']);
     t0.members[0].item = 'dragoniteite';
     const foe = fill(set('machamp', 'no-guard', ['protect', firstDamaging('machamp'), firstDamaging('machamp'), firstDamaging('machamp')]));
@@ -156,10 +156,12 @@ describe('weather setters on entry', () => {
     expect(active(r.state, 0).species).toBe('dragonite-mega');
     expect(active(r.state, 0).types).toEqual(['Dragon', 'Flying']);
     expect(active(r.state, 0).ability).toBe('multiscale'); // the forme keeps Dragonite's signature ability
-    // The custom design trades Attack away for a special set: the editor's delta shows it clearly.
-    expect(calcStats(MEGAS['dragonite-mega']!.baseStats).atk).toBeLessThan(calcStats(DEX.species['dragonite']!.baseStats).atk);
-    expect(MEGAS['dragonite-mega']!.baseStats.atk).toBe(105); // 134 -> 105: the Attack reduction
-    expect(MEGAS['dragonite-mega']!.baseStats.spa).toBe(150); // 100 -> 150: where the power goes
+    // Official Legends Z-A stats: 91/124/115/145/125/100.
+    expect(MEGAS['dragonite-mega']!.baseStats.atk).toBe(124);
+    expect(MEGAS['dragonite-mega']!.baseStats.def).toBe(115);
+    expect(MEGAS['dragonite-mega']!.baseStats.spa).toBe(145);
+    expect(MEGAS['dragonite-mega']!.baseStats.spe).toBe(100);
+    expect(calcStats(MEGAS['dragonite-mega']!.baseStats).atk).toBeLessThan(calcStats(DEX.species['dragonite']!.baseStats).atk); // Attack drops
     // Multiscale carries over while transformed: a hit at full HP is halved
     const r2 = turn(r.state, [M(1)], [M(1)]); // Machamp attacks, Dragonite at full HP
     const full = moveDamage(r2.events, 0); // Machamp's hit on Dragonite
