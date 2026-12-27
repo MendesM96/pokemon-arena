@@ -1,0 +1,178 @@
+// Focused tests that every weather ability triggers: Solar Power was reported silent.
+// Style follows the existing suite: real dex, seeded battles, fixed rolls.
+import { describe, expect, it } from 'vitest';
+import { ABILITIES, DEX } from '../src/data';
+import { applyTurn, createBattle, effectiveSpeed, type EngineOptions, getRequest } from '../src/engine';
+import type { BattleEvent, BattleState, Format, SideChoice, SideId, SlotChoice, TeamSet } from '../src/types';
+
+const M = (move: number, target?: number): SlotChoice => ({ type: 'move', move, target });
+const fixed = { forceCrit: false, forceRoll: 100, forceHit: true, forceSecondary: undefined as boolean | undefined };
+/** Like `fixed` but leaves accuracy to the engine (Sand Veil / Snow Cloak miss chances). */
+const unfixed = { forceCrit: false, forceRoll: 100, forceSecondary: undefined as boolean | undefined };
+
+function battle(format: Format, t0: TeamSet, t1: TeamSet, seed = 7) {
+  return createBattle(DEX, format, [t0, t1], ['A', 'B'], seed).state;
+}
+function turn(s: BattleState, c0: SideChoice, c1: SideChoice, opts: EngineOptions = fixed) {
+  return applyTurn(s, DEX, [c0, c1], opts);
+}
+const of = <T extends BattleEvent['t']>(events: BattleEvent[], t: T) => events.filter((e) => e.t === t) as Extract<BattleEvent, { t: T }>[];
+const active = (s: BattleState, side: SideId, slot = 0) => s.sides[side].team[s.sides[side].active[slot]!];
+const set = (id: string, ability: string, moves?: string[]): TeamSet => ({
+  name: 'x',
+  members: [{ species: id, moves: moves ?? DEX.species[id]!.learnset.slice(0, 4), item: '', ability }],
+});
+const fill = (t: TeamSet): TeamSet => {
+  const lead = t.members[0]?.species;
+  const fillers = ['pikachu', 'snorlax', 'machamp', 'alakazam', 'gengar'].filter((f) => f !== lead);
+  const i0 = t.members.length;
+  while (t.members.length < 6) {
+    const f = fillers[t.members.length - i0] ?? 'pikachu';
+    t.members.push({ species: f, moves: DEX.species[f]!.learnset.slice(0, 4), item: FILLERS[t.members.length]! });
+  }
+  return t;
+};
+const FILLERS = ['leftovers', 'choice-band', 'choice-specs', 'choice-scarf', 'life-orb', 'focus-sash'];
+const mv = (id: string, pred: (mid: string) => boolean): string => {
+  const m = DEX.species[id]!.learnset.find(pred);
+  if (!m) throw new Error(`${id} has no matching move`);
+  return m;
+};
+/** A straightforward single-hit damaging move. */
+const plainMove = (m: string) => {
+  const d = DEX.moves[m]!;
+  return !d.damageRule && !d.special && !d.powerRule && !d.weightPower && !d.multiHit && !d.escalating && !d.escalateTurns && !d.charge && !d.recharge
+    && !d.rampage && !d.pivot && !d.flinchChance && !d.confuseChance && !d.counter && !d.trap && !d.forceSwitch;
+};
+const firstDamaging = (id: string) => mv(id, (m) => (DEX.moves[m]!.power ?? 0) > 0 && plainMove(m));
+const firstSpecial = (id: string) => mv(id, (m) => DEX.moves[m]!.category === 'special' && (DEX.moves[m]!.power ?? 0) > 0 && plainMove(m));
+const moveDamage = (events: BattleEvent[], side: SideId): number =>
+  of(events, 'damage').find((e): e is Extract<BattleEvent, { t: 'damage' }> => e.t === 'damage' && e.source === 'move' && e.target.side === side)!.amount;
+const triggered = (events: BattleEvent[], ability: string) => of(events, 'ability').some((e) => e.ability === ability);
+
+describe('Solar Power', () => {
+  it('boosts special damage by 1.5x while a Heatwave is active', () => {
+    const ms = [firstSpecial('charizard'), firstDamaging('charizard'), firstDamaging('charizard'), firstDamaging('charizard')];
+    const s = battle('singles', fill(set('charizard', 'solar-power', ms)), fill(set('ninetales', 'immunity')));
+    s.weather = { type: 'heatwave', turns: 5 };
+    const s2 = battle('singles', fill(set('charizard', 'blaze', ms)), fill(set('ninetales', 'immunity')));
+    s2.weather = { type: 'heatwave', turns: 5 };
+    const dmgSolar = moveDamage(turn(s, [M(0)], [M(0)]).events, 1);
+    const dmgPlain = moveDamage(turn(s2, [M(0)], [M(0)]).events, 1);
+    expect(dmgSolar).toBeGreaterThan(dmgPlain * 1.45);
+    expect(dmgSolar).toBeLessThan(dmgPlain * 1.55);
+  });
+
+  it('announces itself and chips 1/8 max HP at the end of every turn in the sun', () => {
+    const s = battle('singles', fill(set('charizard', 'solar-power')), fill(set('ninetales', 'immunity', ['protect', firstDamaging('ninetales'), firstDamaging('ninetales'), firstDamaging('ninetales')])));
+    s.weather = { type: 'heatwave', turns: 5 };
+    const hp = active(s, 0).hp;
+    const r = turn(s, [M(0)], [M(0)]);
+    expect(triggered(r.events, 'solar-power')).toBe(true);
+    expect(active(r.state, 0).hp).toBe(hp - Math.max(1, Math.floor(active(s, 0).maxHp / 8)));
+    expect(of(r.events, 'damage').some((e) => e.source === 'weather' && e.target.side === 0)).toBe(true);
+  });
+
+  it('still boosts special attacks in a Drought-summoned Heatwave on turn 1', () => {
+    const ms = [firstSpecial('charizard'), firstDamaging('charizard'), firstDamaging('charizard'), firstDamaging('charizard')];
+    const s = battle('singles', fill(set('charizard', 'solar-power', ms)), fill(set('ninetales', 'drought')));
+    expect(s.weather?.type).toBe('heatwave');
+    const s2 = battle('singles', fill(set('charizard', 'blaze', ms)), fill(set('ninetales', 'drought')));
+    const dmgSolar = moveDamage(turn(s, [M(0)], [M(0)]).events, 1);
+    const dmgPlain = moveDamage(turn(s2, [M(0)], [M(0)]).events, 1);
+    expect(dmgSolar).toBeGreaterThan(dmgPlain * 1.45);
+  });
+
+  it('does nothing without a Heatwave', () => {
+    const ms = [firstSpecial('charizard'), firstDamaging('charizard'), firstDamaging('charizard'), firstDamaging('charizard')];
+    const s = battle('singles', fill(set('charizard', 'solar-power', ms)), fill(set('ninetales', 'immunity')));
+    const s2 = battle('singles', fill(set('charizard', 'blaze', ms)), fill(set('ninetales', 'immunity')));
+    expect(moveDamage(turn(s, [M(0)], [M(0)]).events, 1)).toBe(moveDamage(turn(s2, [M(0)], [M(0)]).events, 1));
+  });
+});
+
+describe('weather speed and heal abilities', () => {
+  const SPEED_ABILITIES: [string, string][] = [
+    ['swift-swim', 'downpour'], ['chlorophyll', 'heatwave'], ['sand-rush', 'duststorm'], ['slush-rush', 'frostfall'],
+  ];
+  it.each(SPEED_ABILITIES)('%s doubles Speed while its weather is active', (ability, weather) => {
+    const c = active(battle('singles', fill(set('golduck', ability)), fill(set('snorlax', 'immunity'))), 0);
+    const base = effectiveSpeed(c, DEX, null);
+    c.ability = 'inner-focus';
+    expect(effectiveSpeed(c, DEX, weather as 'downpour')).toBe(base);
+    c.ability = ability;
+    expect(effectiveSpeed(c, DEX, weather as 'downpour')).toBe(Math.floor(base * 2));
+  });
+
+  it.each([['rain-dish', 'downpour'], ['ice-body', 'frostfall']] as [string, 'downpour' | 'frostfall'][])(
+    '%s heals 1/16 max HP at the end of every turn in %s', (ability, weather) => {
+      const s = battle('singles', fill(set('vaporeon', ability)), fill(set('snorlax', 'immunity', ['protect', firstDamaging('snorlax'), firstDamaging('snorlax'), firstDamaging('snorlax')])));
+      s.weather = { type: weather, turns: 5 };
+      active(s, 0).hp = 50;
+      const r = turn(s, [M(0)], [M(0)]);
+      expect(triggered(r.events, ability)).toBe(true);
+      expect(active(r.state, 0).hp).toBe(50 + Math.floor(active(r.state, 0).maxHp / 16));
+    });
+});
+
+describe('weather setters on entry', () => {
+  it.each([
+    ['drizzle', 'downpour'], ['drought', 'heatwave'], ['sand-stream', 'duststorm'], ['snow-warning', 'frostfall'],
+    ['primordial-sea', 'downpour'], ['desolate-land', 'heatwave'],
+  ] as [string, 'downpour' | 'heatwave' | 'duststorm' | 'frostfall'][])('%s summons %s', (ability, weather) => {
+    const s = battle('singles', fill(set('politoed', ability)), fill(set('snorlax', 'immunity')));
+    expect(s.weather?.type).toBe(weather);
+  });
+});
+
+describe('weather evasion and chip abilities', () => {
+  it.each([['sand-veil', 'duststorm'], ['snow-cloak', 'frostfall']] as [string, 'duststorm' | 'frostfall'][])(
+    '%s gives incoming attacks a 20% miss chance in %s', (ability, weather) => {
+      const enemyMove = mv('mamoswine', (m) => DEX.moves[m]!.category !== 'status');
+      // 20% of 40 seeds must miss: a 20%-chance ability has to show up statistically.
+      let misses = 0;
+      for (let seed = 1; seed <= 40; seed++) {
+        const s = battle('singles', fill(set('gengar', ability)), fill(set('mamoswine', 'immunity', [enemyMove, firstDamaging('mamoswine'), firstDamaging('mamoswine'), firstDamaging('mamoswine')])), seed);
+        s.weather = { type: weather, turns: 5 };
+        const r = turn(s, [M(0)], [M(0)], unfixed);
+        if (of(r.events, 'miss').some((e) => e.target.side === 0)) misses++;
+      }
+      expect(misses).toBeGreaterThan(0);
+    });
+
+  it('Dry Skin chips 1/8 max HP at the end of every turn in the sun and announces it', () => {
+    const s = battle('singles', fill(set('parasect', 'dry-skin')), fill(set('ninetales', 'immunity', ['protect', firstDamaging('ninetales'), firstDamaging('ninetales'), firstDamaging('ninetales')])));
+    s.weather = { type: 'heatwave', turns: 5 };
+    const hp = active(s, 0).hp;
+    const r = turn(s, [M(0)], [M(0)]);
+    expect(triggered(r.events, 'dry-skin')).toBe(true);
+    expect(active(r.state, 0).hp).toBe(hp - Math.max(1, Math.floor(active(s, 0).maxHp / 8)));
+  });
+
+  it('Sand Spit summons a Duststorm when hit by a Ground move', () => {
+    const ground = mv('mamoswine', (m) => DEX.moves[m]!.type === 'Ground' && plainMove(m));
+    const s = battle('singles', fill(set('whiscash', 'sand-spit')), fill(set('mamoswine', 'immunity', [ground, firstDamaging('mamoswine'), firstDamaging('mamoswine'), firstDamaging('mamoswine')])));
+    const r = turn(s, [M(0)], [M(0)]);
+    expect(triggered(r.events, 'sand-spit')).toBe(true);
+    expect(r.state.weather?.type).toBe('duststorm');
+  });
+
+  it('Sand Force boosts Ground/Rock/Steel moves in a Duststorm', () => {
+    const ground = mv('mamoswine', (m) => DEX.moves[m]!.type === 'Ground' && plainMove(m));
+    const ms = [ground, firstDamaging('mamoswine'), firstDamaging('mamoswine'), firstDamaging('mamoswine')];
+    // Snorlax survives the hit, so the amount is the raw damage, not the clamped KO.
+    const s = battle('singles', fill(set('mamoswine', 'sand-force', ms)), fill(set('snorlax', 'immunity', [firstDamaging('snorlax'), firstDamaging('snorlax'), firstDamaging('snorlax'), firstDamaging('snorlax')])));
+    s.weather = { type: 'duststorm', turns: 5 };
+    const s2 = battle('singles', fill(set('mamoswine', 'thick-fat', ms)), fill(set('snorlax', 'immunity', [firstDamaging('snorlax'), firstDamaging('snorlax'), firstDamaging('snorlax'), firstDamaging('snorlax')])));
+    s2.weather = { type: 'duststorm', turns: 5 };
+    expect(moveDamage(turn(s, [M(0)], [M(0)]).events, 1)).toBeGreaterThan(moveDamage(turn(s2, [M(0)], [M(0)]).events, 1));
+  });
+
+  it('Leaf Guard blocks status in the sun', () => {
+    const sleep = mv('hypno', (m) => DEX.moves[m]!.status === 'sleep');
+    const s = battle('singles', fill(set('leafeon', 'leaf-guard')), fill(set('hypno', 'immunity', [sleep, firstDamaging('hypno'), firstDamaging('hypno'), firstDamaging('hypno')])));
+    s.weather = { type: 'heatwave', turns: 5 };
+    const r = turn(s, [M(0)], [M(0)]);
+    expect(active(r.state, 0).status).toBeNull();
+  });
+});
