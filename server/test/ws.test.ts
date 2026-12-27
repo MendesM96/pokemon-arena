@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import crypto from 'node:crypto';
-import { DEX, randomTeam, type BattlePayload, ServerMessage, SideChoice } from '@arena/shared';
+import { CREATURE_LIST, DEX, randomTeam, type BattlePayload, ServerMessage, SideChoice } from '@arena/shared';
 import { registerWithTeam, startServer, TestClient, type TestServer } from './helpers';
 
 let srv: TestServer;
@@ -194,6 +194,66 @@ describe('online play', () => {
     const b = await c.next('battle');
     expect(b.rules).toEqual({ blockLegendary: false, blockMythical: false });
     // The bot's visible lead respects rules when asked: covered by shared tests.
+  });
+
+  it('bot match: the bot roster respects region rules', async () => {
+    const token = (await srv.api('POST', '/register', { username: 'regio', password: 'password1' })).body.token;
+    const user = (await srv.store.getUserByName('regio'))!;
+    const team = randomTeam(DEX, 21, 'R', { blockLegendary: false, blockMythical: false, regions: ['kanto'] });
+    const now = Date.now();
+    await srv.store.putTeam({ id: crypto.randomUUID(), userId: user.id, name: 'R', members: team.members, createdAt: now, updatedAt: now });
+    const teamId = (await srv.store.listTeams(user.id))[0].id;
+    const c = new TestClient(srv.port);
+    clients.push(c);
+    await c.login(token);
+    const rules = { blockLegendary: false, blockMythical: false, regions: ['kanto'] };
+    c.send({ t: 'botMatch', format: 'singles', teamId, level: 'hard', rules });
+    const b = await c.next('battle');
+    expect(b.rules).toEqual(rules);
+    // Only what a human could see: the bot's revealed lead is from Kanto too.
+    for (const f of b.view.sides[1 - b.you].team) {
+      const i = CREATURE_LIST.findIndex((s) => s.id === f.species);
+      expect(i, f.species).toBeGreaterThanOrEqual(0);
+      expect(i, f.species).toBeLessThanOrEqual(150);
+    }
+    c.send({ t: 'forfeit', battleId: b.battleId });
+    await c.next('battleEnd');
+    await srv.hub.flush();
+    // The stored record shows the bot's full roster: every creature from the single allowed region.
+    const rec = srv.store.matches[0];
+    const bot = rec.players.findIndex((p) => p.username.startsWith('Arena Bot'));
+    const roster = rec.teams[bot].members.map((m) => m.species);
+    expect(roster).toHaveLength(6);
+    for (const id of roster) {
+      const i = CREATURE_LIST.findIndex((s) => s.id === id);
+      expect(i, id).toBeGreaterThanOrEqual(0);
+      expect(i, id).toBeLessThanOrEqual(150);
+    }
+  });
+
+  it('players with different regions are not paired; matching regions are', async () => {
+    const mk = async (name: string, seed: number, regions: string[]) => {
+      const r = await srv.api('POST', '/register', { username: name, password: 'secret123' });
+      const team = randomTeam(DEX, seed, `${name} team`, { blockLegendary: false, blockMythical: false, regions });
+      const tr = await srv.api('POST', '/teams', team, r.body.token as string);
+      const c = new TestClient(srv.port);
+      clients.push(c);
+      await c.login(r.body.token as string);
+      return { c, teamId: tr.body.id as string };
+    };
+    const a = await mk('rega', 41, ['kanto']);
+    const b = await mk('regb', 42, ['johto']);
+    a.c.send({ t: 'queue', format: 'singles', teamId: a.teamId, rules: { blockLegendary: false, blockMythical: false, regions: ['kanto'] } });
+    await a.c.next('queued');
+    b.c.send({ t: 'queue', format: 'singles', teamId: b.teamId, rules: { blockLegendary: false, blockMythical: false, regions: ['johto'] } });
+    await b.c.next('queued');
+    await new Promise((r) => setTimeout(r, 100));
+    expect(a.c.inbox.some((m) => m.t === 'battle')).toBe(false);
+    const c = await mk('regc', 43, ['kanto']);
+    c.c.send({ t: 'queue', format: 'singles', teamId: c.teamId, rules: { blockLegendary: false, blockMythical: false, regions: ['kanto'] } });
+    const [sa] = await Promise.all([a.c.next('battle'), c.c.next('battle')]);
+    expect(sa.rules).toEqual({ blockLegendary: false, blockMythical: false, regions: ['kanto'] });
+    expect(b.c.inbox.some((m) => m.t === 'battle')).toBe(false);
   });
 
   it('players with different rules are not paired; matching rules are', async () => {
