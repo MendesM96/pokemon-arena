@@ -15,6 +15,23 @@ export type Boosts = Record<BoostStat, number>;
 export type StatusName = 'burn' | 'poison' | 'paralysis' | 'sleep' | 'freeze';
 export type WeatherName = 'heatwave' | 'downpour' | 'duststorm' | 'frostfall';
 export type MoveCategory = 'physical' | 'special' | 'status';
+
+/**
+ * Move flags, as in the current (Gen IX) games. Sourced from the PokeAPI CSV dump
+ * (tools/make-move-flags.ts) plus the `slicing` and `wind` flags that dump does not
+ * carry yet (curated from the real Gen IX data). Flags that duplicate a first-class
+ * engine field (charge, recharge, protect) are not stored.
+ */
+export type MoveFlag =
+  | 'contact' | 'punch' | 'bite' | 'pulse' | 'slicing' | 'sound' | 'ballistics' | 'powder'
+  | 'dance' | 'heal' | 'wind' | 'gravity' | 'defrost' | 'distance' | 'authentic' | 'mental'
+  | 'reflectable' | 'snatch' | 'mirror' | 'non-sky-battle';
+/** The canonical runtime list (used by the generator, tests and validation). */
+export const MOVE_FLAGS: MoveFlag[] = [
+  'contact', 'punch', 'bite', 'pulse', 'slicing', 'sound', 'wind', 'ballistics', 'powder',
+  'dance', 'heal', 'defrost', 'gravity', 'authentic', 'mental', 'distance', 'non-sky-battle',
+  'reflectable', 'snatch', 'mirror',
+];
 /**
  * opponent      – one opponent (chosen in Doubles; retargets if it faints)
  * allOpponents  – every opponent
@@ -58,6 +75,8 @@ export interface MoveData {
   pp: number;
   priority: number;
   target: MoveTarget;
+  /** Move flags (slicing, punch, sound, contact...); see tools/make-move-flags.ts. */
+  flags?: MoveFlag[];
   description?: string;
   /** +1 = high critical ratio. */
   critStage?: number;
@@ -186,7 +205,7 @@ export type ItemEffect =
   | { kind: 'resistBerry'; type: TypeName }
   | { kind: 'onceHalf'; side: 'physical' | 'special' }
   | { kind: 'superEffectiveHeal'; fraction: number }
-  | { kind: 'hurtAttacker'; side: 'physical' | 'special'; fraction: number }
+  | { kind: 'hurtAttacker'; side: 'physical' | 'special'; fraction: number; /** Rocky Helmet: only moves that make contact trigger it. */ contact?: boolean }
   | { kind: 'airBalloon' }
   | { kind: 'assaultVest' }
   | { kind: 'shellBell'; fraction: number }
@@ -212,7 +231,9 @@ export type ItemEffect =
   | { kind: 'blunderPolicy' }
   | { kind: 'weatherGoggles' }
   | { kind: 'megaStone'; form: string }
-  | { kind: 'typeBoost'; type: TypeName; multiplier: number };
+  | { kind: 'typeBoost'; type: TypeName; multiplier: number }
+  /** Boosts moves carrying a move flag (Punching Glove: punch). A future flag item plugs in here too. */
+  | { kind: 'flagBoost'; flag: MoveFlag; multiplier: number; /** Removes the contact flag from the boosted moves (Punching Glove). */ noContact?: boolean };
 
 export interface ItemData {
   id: string;

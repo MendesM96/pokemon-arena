@@ -21,6 +21,7 @@
     "fetch-item-icons": "tsx tools/fetch-item-icons.ts",
     "fetch-sprites": "tsx tools/fetch-sprites.ts",
     "kanto-data": "tsx tools/make-kanto-data.ts",
+    "flags-data": "tsx tools/make-move-flags.ts",
     "e2e": "node e2e/play.mjs",
     "prod:start": "PM2_HOME=.pm2 pm2 start ecosystem.config.cjs",
     "prod:restart": "PM2_HOME=.pm2 pm2 restart creature-arena --update-env",
