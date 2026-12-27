@@ -396,8 +396,10 @@ export interface BattleState {
   needsReplace: [number[], number[]];
   /** Entry hazards per side. */
   hazards: { stealthRock: boolean; spikes: number; toxicSpikes: number; stickyWeb: boolean }[];
-  /** Whether each side has already Mega Evolved this battle. */
+  /** Whether each side has already used its one Mega Evolution this battle (a player choice, see SlotChoice). */
   mega: [boolean, boolean];
+  /** Whether each side's automatic on-entry reversion (Primal Reversion, Crowned formes) already happened. */
+  autoForm: [boolean, boolean];
   terrain: { type: TerrainName; turns: number } | null;
   /** Turns left for each room-style field effect (0 = inactive). */
   rooms: Record<RoomName, number>;
@@ -419,7 +421,8 @@ export interface BattleState {
 
 // ---------- Choices ----------
 export type SlotChoice =
-  | { type: 'move'; move: number; target?: number }
+  /** `mega`: also Mega Evolve the user this turn (server-validated; one per player per battle). */
+  | { type: 'move'; move: number; target?: number; mega?: boolean }
   | { type: 'switch'; to: number }
   | { type: 'pass' };
 export type SideChoice = SlotChoice[];

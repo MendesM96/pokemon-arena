@@ -259,17 +259,20 @@ describe('ability mechanics', () => {
     expect(of(r.events, 'ability').some((e) => e.ability === 'regenerator')).toBe(true);
     expect(r.state.sides[0].team[0]!.hp).toBe(50 + Math.floor(r.state.sides[0].team[0]!.maxHp / 3));
   });
-  it('mega evolution transforms on entry once per side', () => {
+  it('a mega stone holder starts normal and Mega Evolves when the player chooses to', () => {
     const t0 = set('charizard', '', ['fire-punch', 'flamethrower', 'air-slash', 'fly']);
     t0.members[0].item = 'charizardite-x';
     const s = battle('singles', fill(t0), fill(set('snorlax', 'immunity')));
-    const c = active(s, 0);
+    expect(active(s, 0).species).toBe('charizard');
+    expect(s.mega[0]).toBe(false);
+    const r = turn(s, [{ type: 'move', move: 0, mega: true }], [M(0)]);
+    const c = active(r.state, 0);
     expect(c.species).toBe('charizard-mega-x');
     expect(c.name).toBe('Mega Charizard X');
     expect(c.types).toEqual(['Fire', 'Dragon']);
     expect(c.ability).toBe('tough-claws');
     expect(c.item).toBe('charizardite-x'); // the stone is kept, like the real games
-    expect(s.mega[0]).toBe(true);
+    expect(r.state.mega[0]).toBe(true);
   });
   it('a wrong species holding the stone does not transform', () => {
     const t0 = set('blastoise', '', ['water-gun', 'surf', 'ice-beam', 'protect']);

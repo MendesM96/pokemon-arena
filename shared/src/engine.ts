@@ -1,7 +1,7 @@
 // Creature Arena battle engine. Pure, deterministic given the seed and the choices.
 import { calcDamage, critOdds } from './damage';
 import { ABILITIES } from './data/abilities';
-import { MEGAS } from './data/megas';
+import { MEGAS, type MegaForm } from './data/megas';
 import { Rng } from './rng';
 import { accuracyStageMultiplier, calcStats, clampStage, LEVEL, stageMultiplier } from './stats';
 import { typeEffectiveness } from './typechart';
@@ -136,6 +136,7 @@ export function createBattle(
     ],
     needsReplace: [[], []],
     mega: [false, false],
+    autoForm: [false, false],
     terrain: null,
     rooms: { trickRoom: 0, gravity: 0, wonderRoom: 0, magicRoom: 0 },
     sports: { mudSport: 0, waterSport: 0 },
@@ -158,8 +159,8 @@ export function createBattle(
       const c = side.team[idx];
       c.revealed.seen = true;
       events.push(switchEvent({ side: side.id, slot }, c));
-      // Mega Evolution on entry (once per side).
-      tryMega(entryCtx, { side: side.id, slot }, c);
+      // Primal Reversion / Crowned formes happen on entry (Mega Evolution is a battle choice instead).
+      tryAutoForm(entryCtx, { side: side.id, slot }, c);
       // Entry abilities (weather setters inline; Intimidate and the Gen-8 entry boosts).
       const w = ({ drizzle: 'downpour', drought: 'heatwave', 'sand-stream': 'duststorm', 'snow-warning': 'frostfall', 'primordial-sea': 'downpour', 'desolate-land': 'heatwave' } as Record<string, WeatherName>)[c.ability];
       if (w) {
@@ -257,6 +258,39 @@ function switchTargets(state: BattleState, side: SideId): number[] {
   return s.team.filter((c) => !c.fainted && !s.active.includes(c.teamIndex)).map((c) => c.teamIndex);
 }
 
+/** Primal Reversion and the Crowned formes are automatic on entry; only real Mega formes are a player choice. */
+const isMegaForm = (formId: string) => formId.includes('-mega');
+
+/** The Mega forme this creature could Mega Evolve into right now, or null. It needs: a Mega Stone matching
+ * its own (untransformed) species, a still-unused Mega for its player, and to be alive. The stone is read
+ * straight from the slot (Embargo / Magic Room do not stop a Mega Evolution). */
+export function megaFormOf(state: BattleState, dex: Dex, side: SideId, c: BattleCreature): MegaForm | null {
+  if (state.mega[side] || c.fainted) return null;
+  return megaHeldForm(dex, c);
+}
+
+/** The Mega forme this creature's held stone would give it (ignoring whether the player already used theirs). */
+function megaHeldForm(dex: Dex, c: BattleCreature): MegaForm | null {
+  const item = c.item ? dex.items[c.item] : null;
+  if (!item || item.effect.kind !== 'megaStone' || !isMegaForm(item.effect.form)) return null;
+  const mega = MEGAS[item.effect.form];
+  if (!mega || mega.base !== c.species || c.transformBackup) return null;
+  return mega;
+}
+
+/** 'available': it can Mega Evolve this turn; 'used': it holds a stone but the player's Mega is spent (or it
+ * already is Mega); 'none': no Mega Evolution applies. Only ever sent to the creature's own player. */
+function megaStatus(state: BattleState, dex: Dex, side: SideId, c: BattleCreature | null): 'available' | 'used' | 'none' {
+  if (!c || c.fainted) return 'none';
+  if (megaFormOf(state, dex, side, c)) return 'available';
+  if (state.mega[side]) {
+    // Spent: still show 'used' on creatures that hold a stone (or already are Mega), 'none' otherwise.
+    const alreadyMega = !!MEGAS[c.species] && isMegaForm(c.species);
+    return alreadyMega || megaHeldForm(dex, c) ? 'used' : 'none';
+  }
+  return 'none';
+}
+
 export interface SlotRequest {
   slot: number;
   teamIndex: number | null;
@@ -267,6 +301,8 @@ export interface SlotRequest {
   trapped: boolean;
   moves: { index: number; id: string; name: string; pp: number; maxPp: number; disabled: boolean; target: MoveData['target']; type: string; category: string; power: number }[];
   struggle: boolean;
+  /** Mega Evolution control state for this slot's creature (own side only; never reveals the opponent's item). */
+  mega: 'available' | 'used' | 'none';
 }
 export interface SideRequest {
   side: SideId;
@@ -304,6 +340,7 @@ export function getRequest(state: BattleState, dex: Dex, side: SideId): SideRequ
           })
         : [],
       struggle: !!c && mustStruggle(c, dex, state),
+      mega: state.phase === 'choose' ? megaStatus(state, dex, side, c) : 'none',
     };
   });
   return {
@@ -323,6 +360,7 @@ export function validateChoice(state: BattleState, dex: Dex, side: SideId, choic
   const req = getRequest(state, dex, side);
   if (choice.length !== req.slots.length) return `Expected ${req.slots.length} slot choices`;
   const usedSwitch = new Set<number>();
+  let megaSlots = 0;
   for (let i = 0; i < req.slots.length; i++) {
     const slot = req.slots[i];
     const ch = choice[i] as SlotChoice;
@@ -344,6 +382,12 @@ export function validateChoice(state: BattleState, dex: Dex, side: SideId, choic
     }
     if (ch.type === 'move') {
       if (slot.forceSwitch) return `Slot ${i}: you must switch`;
+      if (ch.mega !== undefined && typeof ch.mega !== 'boolean') return `Slot ${i}: invalid mega flag`;
+      if (ch.mega) {
+        if (state.phase !== 'choose') return `Slot ${i}: cannot Mega Evolve now`;
+        if (slot.mega !== 'available') return `Slot ${i}: ${slot.mega === 'used' ? 'Mega Evolution was already used' : 'this creature cannot Mega Evolve'}`;
+        if (++megaSlots > 1) return `Slot ${i}: only one Mega Evolution per turn`;
+      }
       if (!Number.isInteger(ch.move)) return `Slot ${i}: invalid move`;
       if (!slot.struggle) {
         const m = slot.moves[ch.move];
@@ -508,6 +552,18 @@ function resolveTurn(ctx: Ctx, choices: [SideChoice, SideChoice]) {
       actions.push({ kind: ch.type === 'switch' ? 'switch' : 'move', pos, uid: c.uid, choice: ch, priority: 0, speed: 0, tie: 0 });
     });
   }
+
+  // 0. Mega Evolution happens before anything else in the turn (real-games rule, Gen 7+): megas evolve in
+  // speed order (random ties, only drawn when both players mega), and every later speed lookup - this turn's
+  // move order included - uses the creature's POST-Mega Speed, so the move executes in the new forme.
+  const megas = actions.filter((a) => a.choice.type === 'move' && a.choice.mega);
+  for (const a of megas) {
+    a.speed = effectiveSpeed(ctx.creature(a.pos)!, ctx.dex, s.weather?.type ?? null, s);
+    a.tie = megas.length > 1 ? ctx.rng.next() : 0;
+  }
+  const trMega = s.rooms.trickRoom > 0;
+  megas.sort((a, b) => (trMega ? a.speed - b.speed : b.speed - a.speed) || a.tie - b.tie);
+  for (const a of megas) megaEvolve(ctx, a.pos);
 
   // 1. Switches first (faster creature switches first, random ties).
   const switches = actions.filter((a) => a.kind === 'switch');
@@ -770,29 +826,48 @@ function applyHazards(ctx: Ctx, pos: Pos, c: BattleCreature) {
   }
 }
 
-/** Mega Evolution / Primal Reversion: the species' stone (or orb) transforms it on entry,
- * once per side per battle. HP stays as it is; stats, types and ability switch to the forme's. */
-function tryMega(ctx: Ctx, pos: Pos, c: BattleCreature) {
-  const item = ctx.item(c);
-  if (!item || item.effect.kind !== 'megaStone' || ctx.s.mega[pos.side]) return;
-  const mega = MEGAS[item.effect.form];
-  if (!mega || mega.base !== c.species) return;
-  ctx.s.mega[pos.side] = true;
-  c.species = mega.id;
-  c.name = mega.name;
-  c.types = [...mega.types] as typeof c.types;
+/** Swaps a creature into a stone's forme: new stats / types / ability, HP kept. */
+function applyForm(ctx: Ctx, pos: Pos, c: BattleCreature, form: MegaForm) {
+  c.species = form.id;
+  c.name = form.name;
+  c.types = [...form.types] as typeof c.types;
   c.baseTypes = [...c.types];
-  const stats = calcStats(mega.baseStats);
+  const stats = calcStats(form.baseStats);
   c.stats = { hp: c.stats.hp, atk: stats.atk, def: stats.def, spa: stats.spa, spd: stats.spd, spe: stats.spe };
-  c.ability = mega.ability;
+  c.ability = form.ability;
   c.revealed.ability = false;
-  ctx.ev.push({ t: 'mega', pos, species: mega.id, name: mega.name });
+  ctx.ev.push({ t: 'mega', pos, species: form.id, name: form.name });
+}
+
+/** Primal Reversion and the Crowned formes (Red/Blue Orb, Rusted Sword/Shield): automatic on entry, once per side
+ * per battle. Real Mega Evolution is NOT automatic: it is a player choice (see megaEvolve). */
+function tryAutoForm(ctx: Ctx, pos: Pos, c: BattleCreature) {
+  const item = ctx.item(c);
+  if (!item || item.effect.kind !== 'megaStone' || ctx.s.autoForm[pos.side]) return;
+  const form = MEGAS[item.effect.form];
+  if (!form || isMegaForm(form.id) || form.base !== c.species) return;
+  ctx.s.autoForm[pos.side] = true;
+  applyForm(ctx, pos, c, form);
+}
+
+/** Mega Evolution, resolved at the start of the turn. Spends the player's one Mega for the battle; the forme (and
+ * the spent flag) persist through switching out until the creature faints. The stone is revealed publicly. */
+function megaEvolve(ctx: Ctx, pos: Pos): boolean {
+  const c = ctx.creature(pos);
+  const form = c ? megaFormOf(ctx.s, ctx.dex, pos.side, c) : null;
+  if (!c || !form) return false;
+  ctx.s.mega[pos.side] = true;
+  c.revealed.item = true;
+  applyForm(ctx, pos, c, form);
+  // The new forme's ability takes effect right away (Drought, Intimidate, ...).
+  onEntry(ctx, pos, c);
+  return true;
 }
 
 /** Entry abilities: weather setters, Intimidate, the Gen-8 entry boosts, Download/Frisk/Trace.
- * Plus Mega/Primal transformation on entry. */
+ * Plus the automatic Primal / Crowned formes on entry. */
 function onEntry(ctx: Ctx, pos: Pos, c: BattleCreature) {
-  tryMega(ctx, pos, c);
+  tryAutoForm(ctx, pos, c);
   const weather: Record<string, WeatherName> = {
     drizzle: 'downpour', drought: 'heatwave', 'sand-stream': 'duststorm', 'snow-warning': 'frostfall',
     'primordial-sea': 'downpour', 'desolate-land': 'heatwave',
