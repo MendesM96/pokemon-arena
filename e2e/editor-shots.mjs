@@ -68,7 +68,10 @@ for (const [kind, options] of [['desktop', { viewport: { width: 1280, height: 90
   await shot(p, `${kind}-4-items`);
 
   // Scroll the move list, then pick an item: the move list must not jump back to the top.
-  const before = await p.evaluate(() => (document.getElementById('move-list').scrollTop = 600));
+  // (On desktop/landscape the list is a capped inner scroller; on portrait phones it is
+  // uncapped and flows with the page — in both cases its scrollTop must survive the pick.)
+  await p.evaluate(() => (document.getElementById('move-list').scrollTop = 600));
+  const before = await p.evaluate(() => document.getElementById('move-list').scrollTop);
   await tap('#item-expert-belt');
   const after = await p.evaluate(() => document.getElementById('move-list').scrollTop);
   check(`${kind}: move list keeps its scroll when an item is picked`, Math.abs(after - before) <= 2, `${before} -> ${after}`);
