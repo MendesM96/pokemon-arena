@@ -93,6 +93,20 @@ for (const [kind, options] of [['desktop', { viewport: { width: 1280, height: 90
   await shot(p, `${kind}-7-three-flags-list`);
   await overflow(p, `${kind} flags`);
 
+  // Physical vs special vs status side by side: Raichu's "thunder" family covers all three
+  // categories, so one framed shot shows the type+category identity line on every card.
+  await p.fill('#move-search', 'thunder');
+  const cats = await p.evaluate(() => [...document.querySelectorAll('#move-list .mv .mv-cat')].map((c) => c.textContent));
+  const paired = await p.evaluate(() => [...document.querySelectorAll('#move-list .mv')]
+    .every((c) => c.querySelector('.card-title .badge') && c.querySelector('.card-title .mv-cat')));
+  const bareStats = await p.evaluate(() => [...document.querySelectorAll('#move-list .mv .mv-facts .meta')]
+    .filter((m) => /^(physical|special|status)\b/i.test(m.textContent ?? '')).length);
+  check(`${kind}: category pill sits next to the type badge on every move card`, cats.length === 5 && paired, cats.join(','));
+  check(`${kind}: stats line carries no category token`, bareStats === 0);
+  await settle(p);
+  await p.locator('#move-list').screenshot({ path: `${out}/${kind}-8-categories.png` });
+  await overflow(p, `${kind} categories`);
+
   if (kind === 'phone') {
     const small = await p.evaluate(() => [...document.querySelectorAll('.ed button, .ed input, .ed select, .ed .slot')]
       .map((e) => ({ id: e.id || e.textContent.trim().slice(0, 20), h: Math.round(e.getBoundingClientRect().height) }))
