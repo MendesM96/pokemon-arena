@@ -11,7 +11,7 @@ import { Banners, StateChips, TERRAIN_INFO, WEATHER_INFO, type HudState } from '
 export { H, W };
 
 const FONT = 'system-ui, sans-serif';
-const HP_W = 232;
+const HP_W = 220;
 
 interface SlotDisplay {
   pos: Pos;
@@ -557,8 +557,10 @@ export class BattleScene extends Scene {
     tag.setPosition(54, 6);
     name.setPosition(54, 19);
 
-    const x = Math.min(W - w - 8, Math.max(8, s.home.x - w / 2));
     const baseY = Math.max(8, s.home.y - 96 * s.home.scale * 0.6 - h - 6 - stack * (h + 6));
+    // High popups stay left of the weather/terrain chips in the top-right corner.
+    const right = baseY < 130 ? W - 310 : W - 8;
+    const x = Math.min(right - w, Math.max(8, s.home.x - w / 2));
     const box = this.add.container(x, baseY + 16, [g, icon, tag, name]).setDepth(DEPTH.popup).setAlpha(0).setScale(0.7);
     box.setSize(w, h);
 

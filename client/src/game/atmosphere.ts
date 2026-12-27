@@ -119,7 +119,7 @@ export class WeatherLayer {
     t.add({ targets: glow, scale: 3.3, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.layer.add(this.scene.add.circle(x, y, 34, 0xfff6c8).setStrokeStyle(7, 0xffc53d).setDepth(d));
     // Heat shimmer rising off the ground, and drifting embers.
-    this.layer.emit('p-shimmer', d, { x: { min: 0, max: W }, y: { min: HORIZON + 10, max: BAND_Y }, speedY: { min: -36, max: -16 }, scaleX: { min: 0.6, max: 1.3 }, alpha: { start: 0.6, end: 0 }, lifespan: 1800, frequency: 70, maxAliveParticles: 24, blendMode: 'ADD' });
+    this.layer.emit('p-shimmer', d, { x: { min: 0, max: W }, y: { min: HORIZON + 10, max: BAND_Y }, speedY: { min: -36, max: -16 }, scaleX: { min: 0.6, max: 1.3 }, alpha: { start: 0.42, end: 0 }, lifespan: 1800, frequency: 70, maxAliveParticles: 24, blendMode: 'ADD' });
     this.layer.emit('p-dot', d, { x: { min: 0, max: W }, y: { min: 250, max: BAND_Y }, speedY: { min: -70, max: -25 }, speedX: { min: -18, max: 18 }, scale: { start: 0.45, end: 0 }, tint: [0xfff2a8, 0xffb347, 0xff7b39], lifespan: 3000, frequency: 80, maxAliveParticles: 34, blendMode: 'ADD' });
   }
 

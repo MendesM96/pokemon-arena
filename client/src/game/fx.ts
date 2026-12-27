@@ -49,9 +49,10 @@ export function projectile(scene: Scene, from: Point, to: Point, type: TypeName,
   const color = typeColor(type);
   const shape = SHAPE[type] ?? 'p-dot';
   const orb = scene.add.container(from.x, from.y, [
+    scene.add.image(0, 0, 'p-soft').setTint(0x10132a).setScale(1), // dark halo: readable against bright skies
     scene.add.image(0, 0, 'p-soft').setTint(color).setScale(0.8),
-    scene.add.image(0, 0, 'p-dot').setTint(color).setScale(1.5),
-    scene.add.image(0, 0, shape).setScale(1.1),
+    scene.add.image(0, 0, 'p-dot').setTint(color).setScale(2.2),
+    scene.add.image(0, 0, shape).setScale(1.3),
   ]).setDepth(DEPTH.fx);
   const trail = scene.add.particles(0, 0, shape, {
     speed: { min: 10, max: 60 }, scale: { start: shape === 'p-soft' ? 0.3 : 0.9, end: 0 }, alpha: { start: 0.9, end: 0 },
