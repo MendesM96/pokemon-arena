@@ -93,20 +93,24 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
 .pick { background: var(--panel2); border: 2px solid transparent; border-radius: 8px; padding: 6px; text-align: center; cursor: pointer; color: var(--text); font-weight: 600; min-height: 0; }
 .pick.on { border-color: var(--accent); background: #3a4069; }
 .pick:disabled { opacity: .35; }
-.move { display: flex; flex-direction: column; align-items: flex-start; text-align: left; background: var(--panel2); color: var(--text); border: 2px solid transparent; font-weight: 600; padding: 8px 10px; }
+.move { display: flex; flex-direction: column; align-items: flex-start; text-align: left; background: var(--panel2); color: var(--text); border: 2px solid transparent; font-weight: 600; padding: 8px 10px; gap: 4px; }
 .move.on { border-color: var(--accent); background: #3a4069; }
 .move .meta { font-size: 12px; color: var(--muted); font-weight: 400; }
 .move:disabled { opacity: .55; }
 .card-title { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; align-self: stretch; }
 .card-title .tag { margin-left: 0; }
 .tick { margin-left: auto; color: var(--accent); font-weight: 800; }
-.mv { gap: 3px; }
 .mv .card-title { flex-wrap: nowrap; }
 .mv-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* category pill: the type badge + this pill form the move's identity line */
+.mv-cat { flex: none; padding: 1px 8px; border-radius: 99px; font-size: 12px; font-weight: 700; }
+.mv-cat.physical { color: #ff8f8f; background: #ff6b6b2b; }
+.mv-cat.special { color: #9db9ff; background: #6390f02b; }
+.mv-cat.status { color: #c8ccf4; background: #ffffff14; }
 .mv-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 4px; line-height: 1.3; }
 .mv-facts .meta { margin-right: 2px; }
-.move .mv-desc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.35; }
-.move.on .mv-desc { -webkit-line-clamp: unset; }
+.move .card-desc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.35; }
+.move.on .card-desc { -webkit-line-clamp: unset; }
 .moveflags { display: flex; flex-wrap: wrap; gap: 4px; } /* one group: the chips move to the next line together */
 .moveflags .flag { font-size: 10px; font-weight: 700; line-height: 15px; padding: 0 7px; border-radius: 99px; background: #ffffff14; color: #c8ccf4; white-space: nowrap; }
 .cards .move.it { display: grid; grid-template-columns: 26px minmax(0, 1fr); column-gap: 8px; align-content: center; }

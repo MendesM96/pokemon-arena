@@ -1,4 +1,4 @@
-import { calcStats, DEX, GENERATIONS, MEGAS, MOVES_PER_CREATURE, TEAM_SIZE, TYPES, speciesClass, validateTeam, type MoveData, type MoveTarget, type SavedTeam, type TeamMemberSet, type TypeName } from '@arena/shared';
+import { calcStats, DEX, GENERATIONS, MEGAS, MOVES_PER_CREATURE, TEAM_SIZE, TYPES, speciesClass, validateTeam, type MoveCategory, type MoveData, type MoveTarget, type SavedTeam, type TeamMemberSet, type TypeName } from '@arena/shared';
 import { ABILITIES } from '@arena/shared';
 
 import { api, ApiError } from '../net/api';
@@ -33,6 +33,14 @@ function moveFlags(mv: MoveData) {
   return tags.length ? h('span', { class: 'moveflags' }, tags.map((f) =>
     h('span', { class: 'flag', title: FLAG_LABEL[f].title }, FLAG_LABEL[f].label))) : null;
 }
+/** Category pill: pairs with the type badge on the title row as the move's identity line. */
+const CATEGORY_CAP: Record<MoveCategory, string> = { physical: 'Physical', special: 'Special', status: 'Status' };
+const categoryBadge = (mv: MoveData) =>
+  h('span', { class: `mv-cat ${mv.category}`, title: `${CATEGORY_CAP[mv.category]} move` }, CATEGORY_CAP[mv.category]);
+/** Stats line for a move card: power / accuracy / PP / priority / target — the category lives on the title row. */
+const moveStats = (mv: MoveData) =>
+  `${mv.power ? `${mv.power} pow · ` : ''}${mv.accuracy === true ? '—' : mv.accuracy + '%'} acc · ${mv.pp} PP`
+  + `${mv.priority ? ` · priority ${mv.priority > 0 ? '+' : ''}${mv.priority}` : ''} · ${TARGET_LABEL[mv.target]}`;
 const tick = (on: boolean) => (on ? h('span', { class: 'tick' }, '✓') : null);
 /** Lists with their own scrollbar, whose position must survive a repaint of the detail panel. */
 const SCROLL_LISTS = ['species-grid', 'move-list', 'item-list'];
@@ -306,11 +314,11 @@ export function renderEditor(app: App, existing?: SavedTeam) {
             paintAll(e.currentTarget as HTMLElement);
           },
         },
-        h('span', { class: 'card-title' }, typeBadge(mv.type), h('span', { class: 'mv-name' }, mv.name), tick(on)),
+        h('span', { class: 'card-title' }, typeBadge(mv.type), categoryBadge(mv), h('span', { class: 'mv-name' }, mv.name), tick(on)),
         h('span', { class: 'mv-facts' },
-          h('span', { class: 'meta' }, `${mv.category}${mv.power ? ` · ${mv.power} pow` : ''} · ${mv.accuracy === true ? '—' : mv.accuracy + '%'} acc · ${mv.pp} PP${mv.priority ? ` · priority ${mv.priority > 0 ? '+' : ''}${mv.priority}` : ''} · ${TARGET_LABEL[mv.target]}`),
+          h('span', { class: 'meta' }, moveStats(mv)),
           moveFlags(mv)),
-        h('span', { class: 'meta mv-desc' }, mv.description ?? ''));
+        h('span', { class: 'meta card-desc' }, mv.description ?? ''));
       }) : h('p', { class: 'muted' }, 'No move matches.'));
     };
     const moveSearchInput = h('input', { id: 'move-search', placeholder: `Filter ${sp.learnset.length} moves…`, value: moveSearch, oninput: () => ((moveSearch = moveSearchInput.value), paintMoveList()) });
@@ -325,13 +333,13 @@ export function renderEditor(app: App, existing?: SavedTeam) {
       const list = Object.values(DEX.items).filter((it) => !itemTab || it.category === itemTab);
       mount(itemListEl, list.length ? list.map((it) => h('button', {
         class: `move it${m.item === it.id ? ' on' : ''}`, id: `item-${it.id}`,
-        disabled: usedI.has(it.id), title: usedI.has(it.id) ? 'Another creature holds this item' : '',
+        disabled: usedI.has(it.id), title: usedI.has(it.id) ? 'Another creature holds this item' : it.description,
         onclick: (e: Event) => {
           m.item = m.item === it.id ? '' : it.id;
           dirty = true;
           paintAll(e.currentTarget as HTMLElement);
         },
-      }, itemIcon(it.id), h('span', { class: 'card-title' }, it.name, tick(m.item === it.id)), h('span', { class: 'meta' }, it.description))) :h('p', { class: 'muted' }, 'No items in this category.'));
+      }, itemIcon(it.id), h('span', { class: 'card-title' }, it.name, tick(m.item === it.id)), h('span', { class: 'meta card-desc', title: it.description }, it.description))) :h('p', { class: 'muted' }, 'No items in this category.'));
     };
     paintItemTabs();
     paintItemList();
