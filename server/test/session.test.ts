@@ -116,3 +116,46 @@ describe('battle session', () => {
     expect(logs.at(-1)!.events.some((e) => e.t === 'end')).toBe(true);
   });
 });
+
+describe('mega evolution through the session (server authoritative)', () => {
+  const member = (species: string, item: string) => ({ species, moves: ['tackle', 'protect', 'tackle', 'tackle'], item, ability: '' });
+  const withMega = () => {
+    const sent: { userId: string; msg: ServerMessage }[] = [];
+    const fill = ['snorlax', 'machamp', 'pikachu', 'golem', 'lapras'].map((s) => member(s, ''));
+    const mk = (first: ReturnType<typeof member>) => ({ name: 't', members: [first, ...fill] });
+    const s = new BattleSession({
+      id: 'b2', format: 'singles', seed: 5,
+      players: [
+        { userId: 'u0', username: 'alice', team: mk(member('charizard', 'charizardite-x')) },
+        { userId: 'u1', username: 'bob', team: mk(member('gengar', 'gengarite')) },
+      ],
+      send: (userId, msg) => sent.push({ userId, msg }),
+    });
+    s.start();
+    return { s, sent };
+  };
+
+  it('rejects a Mega request from a player whose creature cannot Mega Evolve and never trusts the client', () => {
+    const { s } = withMega();
+    s.state.sides[1].team[0].item = 'leftovers'; // bob's holder lost the stone
+    expect(s.choose('u1', 1, [{ type: 'move', move: 0, mega: true }])).toMatch(/cannot Mega Evolve/);
+    expect(s.choose('u0', 1, [{ type: 'move', move: 0, mega: 1 }])).toMatch(/invalid mega flag/);
+    expect(s.choose('u0', 1, [{ type: 'move', move: 0, mega: true }])).toBeNull();
+  });
+
+  it('starts normal, shows the Mega control only to its owner, and announces the transformation to both', () => {
+    const { s, sent } = withMega();
+    const first = (u: string) => sent.find((x) => x.userId === u && x.msg.t === 'battle')!.msg as Extract<ServerMessage, { t: 'battle' }>;
+    expect(first('u0').view.sides[0].team[0].species).toBe('charizard');
+    expect(first('u0').request.slots[0].mega).toBe('available');
+    expect(first('u1').request.slots[0].mega).toBe('available');
+    expect(JSON.stringify(first('u0'))).not.toContain('gengarite'); // the foe's stone stays hidden
+    s.choose('u0', 1, [{ type: 'move', move: 1, mega: true }]);
+    s.choose('u1', 1, [{ type: 'move', move: 1 }]);
+    for (const u of ['u0', 'u1']) {
+      const upd = [...sent].reverse().find((x) => x.userId === u && x.msg.t === 'battleUpdate')!.msg as Extract<ServerMessage, { t: 'battleUpdate' }>;
+      expect(upd.events.some((e) => e.t === 'mega' && e.name === 'Mega Charizard X')).toBe(true);
+    }
+    expect(JSON.stringify(sent.filter((x) => x.userId === 'u0').map((x) => x.msg))).not.toContain('gengarite');
+  });
+});

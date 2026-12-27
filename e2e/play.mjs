@@ -41,7 +41,7 @@ log('registered', nameA, nameB);
 await A.click('text=My teams');
 await A.click('#btn-new-team');
 const picks = [
-  ['charizard', ['flamethrower', 'fire-blast', 'earthquake', 'swords-dance'], 'charcoal'],
+  ['charizard', ['flamethrower', 'fire-blast', 'earthquake', 'swords-dance'], 'charizardite-x'],
   ['blastoise', ['hydro-pump', 'surf', 'ice-beam', 'rain-dance'], 'mystic-water'],
   ['venusaur', ['solar-beam', 'razor-leaf', 'sleep-powder', 'sunny-day'], 'miracle-seed'],
   ['pikachu', ['thunderbolt', 'thunder-wave', 'quick-attack', 'agility'], 'magnet'],
@@ -89,6 +89,7 @@ await Promise.all([A.waitForSelector('#battle-canvas canvas'), B.waitForSelector
 log('battle started');
 
 const rnd = (n) => Math.floor(Math.random() * n);
+let megaClicks = 0;
 async function act(p, tap) {
   if (await p.$('#result')) return 'done';
   const click = (el) => (tap ? el.tap() : el.click());
@@ -107,7 +108,14 @@ async function act(p, tap) {
       const b = await p.$$('#controls .benchbtn');
       if (b.length) return click(b[rnd(b.length)]).then(() => 'acted');
     }
-    return click(moves[rnd(moves.length)]).then(() => 'acted');
+    // Mega Evolve whenever the control is offered (mouse and touch alike), then pick the move.
+    const mega = await p.$('#btn-mega:not([disabled])');
+    if (mega) {
+      await click(mega);
+      megaClicks++;
+    }
+    const again = await p.$$('#controls .movebtn:not([disabled])');
+    return click(again[rnd(again.length)]).then(() => 'acted');
   }
   return 'wait';
 }
@@ -133,6 +141,9 @@ const resB = await B.textContent('#result');
 const turns = await A.$$eval('#battle-log .turn', (x) => x.length);
 await A.screenshot({ path: `${out}/${format}-A-result.png` });
 await B.screenshot({ path: `${out}/${format}-B-result.png` });
+const megaLines = await A.$$eval('#battle-log div', (x) => x.map((d) => d.textContent).filter((t) => /Mega Evolved into/.test(t)));
+log(`mega evolve clicks: ${megaClicks}; log announcements: ${JSON.stringify(megaLines)}`);
+if (megaClicks && !megaLines.length) errors.push('Mega Evolve was chosen but never announced in the log');
 log(`finished after ${turns} turns in ${Math.round((Date.now() - start) / 1000)}s — A: "${resA}" | B: "${resB}"`);
 await A.click('#btn-back-lobby');
 await A.waitForSelector(`text=vs ${nameB}`);

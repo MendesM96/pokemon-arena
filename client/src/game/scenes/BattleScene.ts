@@ -484,7 +484,7 @@ export class BattleScene extends Scene {
         const s = this.slot(e.pos);
         sfx.boost();
         await this.tween({ targets: s.sprite, alpha: 0.2, yoyo: true, repeat: 2 }, 120);
-        if (s.uid) this.setCreature(s, s.uid, e.species, e.name, s.hp, s.maxHp, s.status, DEX.species[e.species]?.types ?? []);
+        if (s.uid) this.setCreature(s, s.uid, e.species, e.name, s.hp, s.maxHp, s.status, MEGAS[e.species]?.types ?? DEX.species[e.species]?.types ?? []);
         for (const l of lines) await this.say(l);
         return;
       }

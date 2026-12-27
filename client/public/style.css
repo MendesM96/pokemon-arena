@@ -87,6 +87,10 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
 .movegrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .movebtn { color: #fff; text-shadow: 0 1px 2px #0009; min-height: 58px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; text-align: left; }
 .movebtn .meta { font-size: 12px; font-weight: 500; opacity: .9; }
+.megabtn { background: linear-gradient(135deg, #ff7ad9, #7a8bff); color: #fff; text-shadow: 0 1px 2px #0008; min-width: 44px; }
+.megabtn.on { outline: 3px solid #fff; outline-offset: 1px; }
+.megabtn:disabled { background: transparent; color: var(--muted); text-shadow: none; border: 1px solid var(--line); opacity: .8; }
+.movegrid.armed .movebtn:not(:disabled) { box-shadow: 0 0 0 2px #ff7ad9 inset; }
 .benchgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .benchbtn { background: var(--panel2); color: var(--text); display: flex; align-items: center; gap: 6px; text-align: left; padding: 6px; }
 .benchbtn .sprite { width: 40px; height: 40px; }
