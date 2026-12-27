@@ -7,7 +7,7 @@ const base = (m: Partial<MoveData> & { id: string }): MoveData => ({
   name: m.id, type: 'Normal', category: 'physical', power: 40, accuracy: 100, pp: 20, priority: 0, target: 'opponent', ...m,
 });
 const extra: MoveData[] = [
-  base({ id: 'hit' }),
+  base({ id: 'hit', flags: ['contact'] }),
   base({ id: 'idle', category: 'status', power: 0, target: 'self' }),
   base({ id: 'hit-fast', priority: 1 }),
   base({ id: 'flincher', flinchChance: 100 }),

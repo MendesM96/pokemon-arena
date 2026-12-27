@@ -197,7 +197,7 @@ describe('item data', () => {
     for (const it of items) expect(cats, `${it.id} has no category`).toContain(it.category);
     expect(items.filter((i) => i.category === 'berries').length).toBeGreaterThanOrEqual(38);
     expect(items.filter((i) => i.category === 'choice').length).toBe(3);
-    expect(items.filter((i) => i.category === 'offense').length).toBe(48); // 38 boosters + Life Orb, Expert Belt, bands, glasses, lens, claw, King's Rock, Razor Fang, Binding Band, Grip Claw
+    expect(items.filter((i) => i.category === 'offense').length).toBe(49); // 38 boosters + Life Orb, Expert Belt, bands, glasses, lens, claw, King's Rock, Razor Fang, Binding Band, Grip Claw, Punching Glove
   });
   it('has one or more 1.2x booster per type (classic items, plates and incenses)', () => {
     const boosters = items.filter((i) => i.effect.kind === 'typeBoost') as { effect: { type: TypeName; multiplier: number } }[];

@@ -1,19 +1,20 @@
 // Real Pokémon held items and berries (names and effects as in the current games). Every effect
 // maps to an engine mechanic; each description states exactly WHEN the item triggers and whether
 // it is consumed (one-time battle use). Deliberate simplifications are noted in the description:
-// Rocky Helmet's contact requirement is approximated as physical hits, Sticky Barb's contact
-// transfer and the flavor berries' confusion are not modeled, Toxic Orb inflicts regular poison,
+// Sticky Barb's transfer keeps the 1/8 chip on the new holder, Toxic Orb inflicts regular poison,
 // and Custap Berry acts as +1 priority. Species-specific items (Light Ball, Soul Dew, Deep Sea
 // Tooth, Adamant/Lustrous/Griseous Orb, Eviolite), flinch items (King's Rock, Razor Fang) and
 // out-of-battle/utility items are not included. Light Clay, Terrain Extender, Binding Band, Grip Claw,
 // Shed Shell and Iron Ball are 'marker' items: the engine looks them up by id.
+// Items keyed on move flags (Punching Glove's punch boost, Rocky Helmet's contact trigger,
+// Safety Goggles' powder immunity, Sticky Barb's contact transfer) use the shared move-flag data.
 import type { ItemData, TypeName } from '../types';
 
 const list: ItemData[] = [
   // ---- constant / recurring effects
   { id: 'leftovers', name: 'Leftovers', description: 'Restores 1/16 of max HP at the end of every turn.', effect: { kind: 'residualHeal', fraction: 1 / 16 } , category: 'recovery' },
   { id: 'black-sludge', name: 'Black Sludge', description: 'Restores 1/8 of max HP at the end of every turn for Poison types; everyone else loses 1/8 instead.', effect: { kind: 'blackSludge', fraction: 1 / 8 } , category: 'recovery' },
-  { id: 'sticky-barb', name: 'Sticky Barb', description: 'The holder loses 1/8 of its max HP at the end of every turn. (It would transfer on contact in the real games; not modeled.)', effect: { kind: 'stickyBarb', fraction: 1 / 8 } , category: 'utility' },
+  { id: 'sticky-barb', name: 'Sticky Barb', description: 'The holder loses 1/8 of its max HP at the end of every turn. When the holder is hit by a contact move, the barb sticks to the attacker instead (if it has no item).', effect: { kind: 'stickyBarb', fraction: 1 / 8 } , category: 'utility' },
   { id: 'shell-bell', name: 'Shell Bell', description: 'After the holder deals damage with a move, it heals 1/4 of the damage dealt.', effect: { kind: 'shellBell', fraction: 1 / 4 } , category: 'recovery' },
   { id: 'big-root', name: 'Big Root', description: 'Drain moves (Giga Drain, Drain Punch, ...) heal the holder 1.3x more.', effect: { kind: 'drainAmp', multiplier: 1.3 } , category: 'recovery' },
 
@@ -39,7 +40,7 @@ const list: ItemData[] = [
   { id: 'focus-sash', name: 'Focus Sash', description: 'Once, if the holder is at full HP, it survives one knockout hit with 1 HP. Single use.', effect: { kind: 'focusSurvive' } , category: 'defense' },
   { id: 'focus-band', name: 'Focus Band', description: 'Whenever a hit would knock the holder out, it has a 10% chance to hang on with 1 HP instead. Not consumed; it can trigger again.', effect: { kind: 'chanceSurvive', fraction: 0.1 } , category: 'defense' },
   { id: 'air-balloon', name: 'Air Balloon', description: 'The holder is immune to Ground moves while it holds this. Pops (single use) when the holder is hit by any damaging move.', effect: { kind: 'airBalloon' } , category: 'defense' },
-  { id: 'safety-goggles', name: 'Safety Goggles', description: 'The holder takes no damage from sandstorms and hail. Never consumed.', effect: { kind: 'weatherGoggles' } , category: 'defense' },
+  { id: 'safety-goggles', name: 'Safety Goggles', description: 'The holder takes no damage from sandstorms and hail, and is immune to powder and spore moves. Never consumed.', effect: { kind: 'weatherGoggles' } , category: 'defense' },
 
   // ---- self-inflicted status
   { id: 'flame-orb', name: 'Flame Orb', description: 'At the end of the turn, if the holder has no status, it burns itself. Never consumed.', effect: { kind: 'selfStatus', status: 'burn' } , category: 'utility' },
@@ -74,7 +75,7 @@ const list: ItemData[] = [
   { id: 'assault-vest', name: 'Assault Vest', description: 'Sp. Defense x1.5, but the holder cannot use status moves.', effect: { kind: 'assaultVest' } , category: 'defense' },
 
   // ---- attacker punishment
-  { id: 'rocky-helmet', name: 'Rocky Helmet', description: 'When the holder is hit by a physical move, the attacker loses 1/6 of its max HP. Never consumed. (Contact-only in the real games; approximated as all physical hits.)', effect: { kind: 'hurtAttacker', side: 'physical', fraction: 1 / 6 } , category: 'defense' },
+  { id: 'rocky-helmet', name: 'Rocky Helmet', description: 'When the holder is hit by a contact move, the attacker loses 1/6 of its max HP. Never consumed.', effect: { kind: 'hurtAttacker', side: 'physical', fraction: 1 / 6, contact: true } , category: 'defense' },
   { id: 'jaboca-berry', name: 'Jaboca Berry', description: 'Once, when the holder is hit by a physical move, the attacker loses 1/8 of its max HP. Single use.', effect: { kind: 'hurtAttacker', side: 'physical', fraction: 1 / 8 } , category: 'berries' },
   { id: 'rowap-berry', name: 'Rowap Berry', description: 'Once, when the holder is hit by a special move, the attacker loses 1/8 of its max HP. Single use.', effect: { kind: 'hurtAttacker', side: 'special', fraction: 1 / 8 } , category: 'berries' },
 
@@ -125,6 +126,10 @@ const list: ItemData[] = [
   { id: 'kee-berry', name: 'Kee Berry', description: 'Once, when the holder is hit by a physical move, that hit deals half damage. Single use.', effect: { kind: 'onceHalf', side: 'physical' } , category: 'berries' },
   { id: 'maranga-berry', name: 'Maranga Berry', description: 'Once, when the holder is hit by a special move, that hit deals half damage. Single use.', effect: { kind: 'onceHalf', side: 'special' } , category: 'berries' },
   { id: 'enigma-berry', name: 'Enigma Berry', description: 'Once, when the holder is hit by a super-effective move, it restores 1/4 of its max HP. Single use.', effect: { kind: 'superEffectiveHeal', fraction: 1 / 4 } , category: 'berries' },
+
+  // ---- flag-targeting items (Punching Glove is the real Gen IX item; the generic `flagBoost`
+  // effect kind lets a future item target any move flag — e.g. a slicing item — without engine surgery)
+  { id: 'punching-glove', name: 'Punching Glove', description: 'Punch moves deal 1.1x damage and no longer make contact. Never consumed.', effect: { kind: 'flagBoost', flag: 'punch', multiplier: 1.1, noContact: true } , category: 'offense' },
 
   // ---- type plates (x1.2 like the boosters; Arceus-only type changes not modeled)
   ...([

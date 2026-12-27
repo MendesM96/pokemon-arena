@@ -1,7 +1,19 @@
 import { stageMultiplier } from './stats';
 import { typeEffectiveness } from './typechart';
-import type { ItemData, MoveData, StatName, TypeName, WeatherName } from './types';
+import type { ItemData, MoveData, MoveFlag, StatName, TypeName, WeatherName } from './types';
 
+/** True when the move carries a move flag (see tools/make-move-flags.ts). */
+export function hasFlag(move: MoveData, flag: MoveFlag): boolean {
+  return !!move.flags?.includes(flag);
+}
+
+/** True when the attacker's hit actually makes contact (Long Reach and Punching Glove remove it). */
+export function makesContact(user: { ability?: string; item?: ItemData | null }, move: MoveData): boolean {
+  if (!hasFlag(move, 'contact') || user.ability === 'long-reach') return false;
+  if (user.ability === 'klutz') return true; // Klutz ignores held items, so Punching Glove cannot remove the contact
+  const eff = user.item?.effect;
+  return !(eff?.kind === 'flagBoost' && eff.noContact && hasFlag(move, eff.flag));
+}
 /** Critical hit odds by stage: 1/24, 1/8, 1/2, always. Returns [num, den]. */
 export function critOdds(stage: number): [number, number] {
   if (stage <= 0) return [1, 24];
@@ -101,6 +113,16 @@ export function calcDamage(input: DamageInput): DamageResult {
   if (itemEff?.kind === 'typeBoost' && itemEff.type === move.type && !move.typeless) {
     power = Math.floor(power * itemEff.multiplier);
   }
+  // Flag-targeting items (Punching Glove: punch moves 1.1x; no contact on the boosted moves).
+  if (itemEff?.kind === 'flagBoost' && hasFlag(move, itemEff.flag) && !move.typeless) {
+    power = Math.floor(power * itemEff.multiplier);
+  }
+  // Iron Fist / Strong Jaw / Mega Launcher / Sharpness / Punk Rock: flag-based move-class boosts.
+  if (attacker.ability === 'iron-fist' && hasFlag(move, 'punch')) power = Math.floor(power * 1.2);
+  if (attacker.ability === 'strong-jaw' && hasFlag(move, 'bite')) power = Math.floor(power * 1.5);
+  if (attacker.ability === 'mega-launcher' && hasFlag(move, 'pulse')) power = Math.floor(power * 1.5);
+  if (attacker.ability === 'sharpness' && hasFlag(move, 'slicing')) power = Math.floor(power * 1.5);
+  if (attacker.ability === 'punk-rock' && hasFlag(move, 'sound')) power = Math.floor(power * 1.3);
   // Reckless: recoil moves deal 1.2x damage.
   if (attacker.ability === 'reckless' && move.recoil) power = Math.floor(power * 1.2);
   // Technician boosts moves of 60 power or less.
@@ -114,9 +136,9 @@ export function calcDamage(input: DamageInput): DamageResult {
   if (attacker.ability === 'sand-force' && weather === 'duststorm' && ['Ground', 'Rock', 'Steel'].includes(move.type)) power = Math.floor(power * 1.3);
   if (attacker.ability === 'flare-boost' && attacker.status === 'burn' && atkStat === 'spa') A = Math.floor(A * 1.5);
   if (attacker.ability === 'toxic-boost' && attacker.status === 'poison' && atkStat === 'atk') A = Math.floor(A * 1.5);
-  // Tough Claws boosts physical moves; Defeatist halves everything below half HP;
+  // Tough Claws boosts contact moves; Defeatist halves everything below half HP;
   // Neuroforce amplifies super-effective damage.
-  if (attacker.ability === 'tough-claws' && physical) power = Math.floor(power * 1.3);
+  if (attacker.ability === 'tough-claws' && makesContact(attacker, move)) power = Math.floor(power * 1.3);
   if (attacker.ability === 'defeatist' && attacker.hp !== undefined && attacker.maxHp !== undefined && attacker.hp * 2 <= attacker.maxHp) power = Math.floor(power * 0.5);
   // Blaze / Overgrow / Torrent / Swarm: 1.5x same-type damage below 1/3 HP.
   const PINCH_BOOST: Record<string, TypeName> = { blaze: 'Fire', overgrow: 'Grass', torrent: 'Water', swarm: 'Bug' };
@@ -128,9 +150,11 @@ export function calcDamage(input: DamageInput): DamageResult {
   if (!move.typeless) {
     if (defender.ability === 'thick-fat' && (move.type === 'Fire' || move.type === 'Ice')) power = Math.floor(power * 0.5);
     if (defender.ability === 'heatproof' && move.type === 'Fire') power = Math.floor(power * 0.5);
+    if (defender.ability === 'punk-rock' && hasFlag(move, 'sound')) power = Math.floor(power * 0.5);
     if (defender.ability === 'fluffy') {
-      if (physical) power = Math.floor(power * 2);
-      if (move.type === 'Fire') power = Math.floor(power * 0.5);
+      // Contact is halved and Fire is doubled (a contact Fire move ends up regular).
+      if (makesContact(defender, move)) power = Math.floor(power * 0.5);
+      if (move.type === 'Fire') power = Math.floor(power * 2);
     }
     if (defender.ability === 'fur-coat' && physical) power = Math.floor(power * 0.5);
     if (defender.ability === 'prism-armor' && effectiveness > 1) power = Math.floor(power * 0.5);
