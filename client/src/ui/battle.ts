@@ -130,7 +130,7 @@ export class BattleController {
   private paintHeader() {
     const p = this.latest!;
     mount(this.header,
-      h('h2', { class: 'grow' }, `${p.names[p.you]} vs ${p.names[1 - p.you]}`, h('span', { class: 'muted small' }, ` · ${p.format === 'doubles' ? 'Doubles' : 'Singles'}`), (p.rules.blockLegendary || p.rules.blockMythical) ? h('span', { class: 'rulesbadge', id: 'rules-badge' }, ` · ${describeRules(p.rules)}`) : null),
+      h('h2', { class: 'grow' }, `${p.names[p.you]} vs ${p.names[1 - p.you]}`, h('span', { class: 'muted small' }, ` · ${p.format === 'doubles' ? 'Doubles' : 'Singles'}`), (p.rules.blockLegendary || p.rules.blockMythical || !!p.rules.regions?.length) ? h('span', { class: 'rulesbadge', id: 'rules-badge' }, ` · ${describeRules(p.rules)}`) : null),
       h('button', {
         class: 'ghost small', id: 'btn-speed', title: 'Animation speed',
         onclick: (e: Event) => {

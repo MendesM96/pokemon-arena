@@ -1,4 +1,4 @@
-import { DEX, describeRules, validateTeam, type Format, type SavedTeam, type TeamRules } from '@arena/shared';
+import { DEX, GENERATIONS, ROMAN_GENERATIONS, describeRules, validateTeam, type Format, type SavedTeam, type TeamRules } from '@arena/shared';
 import { api } from '../net/api';
 import { memberChip } from '../sprites';
 import type { App } from './app';
@@ -24,15 +24,37 @@ export function renderLobby(app: App) {
     const locked = !!app.queued || !!app.outgoing;
     const box = (key: keyof TeamRules, id: string, label: string, names: string) => {
       const input = h('input', {
-        type: 'checkbox', id, checked: app.rules[key], disabled: locked,
+        type: 'checkbox', id, checked: app.rules[key] as boolean, disabled: locked,
         onchange: () => { app.setRules({ ...app.rules, [key]: input.checked }); refresh(); },
       });
       return h('label', { class: 'check', for: id }, input, h('span', null, h('b', null, label), ' ', h('span', { class: 'muted small' }, names)));
     };
+    // Regions (generations) that may be used. `app.rules.regions` lists the allowed ones; empty/missing = all.
+    const regionChips = () => {
+      const allowed = app.rules.regions ?? [];
+      const set = (list: string[]) => {
+        const all = list.length === GENERATIONS.length;
+        app.setRules({ ...app.rules, regions: all || !list.length ? undefined : list });
+        refresh();
+      };
+      const toggle = (id: string) => set(allowed.length
+        ? (allowed.includes(id) ? allowed.filter((x) => x !== id) : [...allowed, id])
+        : GENERATIONS.filter((g) => g.id !== id).map((g) => g.id)); // everything on -> all but this one
+      const chip = (id: string, label: string, on: boolean, title: string) => h('button', {
+        class: `region${on ? ' on' : ''}`, id, title, disabled: locked,
+        onclick: () => (id === 'ruleregion-all' ? set([]) : toggle(id.slice('ruleregion-'.length))),
+      }, label);
+      return h('div', { class: 'regions' },
+        chip('ruleregion-all', 'All', !allowed.length, 'Every region allowed'),
+        GENERATIONS.map((g, i) => chip(`ruleregion-${g.id}`, g.name, !allowed.length || allowed.includes(g.id),
+          `Gen ${ROMAN_GENERATIONS[i]} · #${g.first + 1}–${g.last + 1}`)));
+    };
     return h('div', { class: 'rules' },
       h('div', { class: 'muted small' }, locked ? 'Rules for this battle (cancel to change):' : 'Rules for the battle you start:'),
       box('blockLegendary', 'rule-legendary', 'Block legendary', '(e.g. Articuno, Reshiram, Kyurem)'),
-      box('blockMythical', 'rule-mythical', 'Block mythical', '(e.g. Mew, Mewtwo, Arceus)'));
+      box('blockMythical', 'rule-mythical', 'Block mythical', '(e.g. Mew, Mewtwo, Arceus)'),
+      h('div', { class: 'muted small', style: 'margin-top:6px' }, 'Allowed regions — a creature belongs to the generation it was introduced in:'),
+      regionChips());
   };
 
   const teamSelect = () => {
