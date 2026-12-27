@@ -41,6 +41,7 @@ export class BattleController {
 
   destroy() {
     window.clearInterval(this.tick);
+    this.scene?.clearField(); // no particles left simulating behind the lobby
   }
 
   private async ensureScene(): Promise<BattleScene> {
