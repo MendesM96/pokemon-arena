@@ -96,6 +96,7 @@ export interface MemberSpec {
   species: string;
   moves?: string[];
   item?: string;
+  nature?: string;
 }
 
 /** Builds a 6-creature team: given members first, then filler. Unknown items ('none') are ignored by the engine. */
@@ -108,7 +109,7 @@ export function team(members: (MemberSpec | string)[], fillMoves = ['tackle', 'g
   }
   return {
     name: 'test',
-    members: list.map((m) => ({ species: m.species, moves: m.moves ?? fillMoves, item: m.item ?? 'none' })),
+    members: list.map((m) => ({ species: m.species, moves: m.moves ?? fillMoves, item: m.item ?? 'none', nature: m.nature })),
   };
 }
 
