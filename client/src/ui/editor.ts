@@ -202,15 +202,30 @@ export function renderEditor(app: App, existing?: SavedTeam) {
         h('button', { class: 'ghost small', onclick: () => { draft.members[active] = empty(); megaView = ''; dirty = true; paintAll(); } }, 'Remove')),
       h('div', { id: 'change-host' }),
       h('h3', null, 'Ability'),
-      heldMega ? h('p', { class: 'muted small' }, `While Mega Evolved with ${DEX.items[heldMega.stone]?.name ?? heldMega.stone}, this ability is replaced by ${ABILITIES[heldMega.ability]?.name ?? heldMega.ability}.`) : null,
-      sp.abilities.length
-        ? h('div', { class: 'items' }, sp.abilities.map((a) => h('button', {
-            class: `move${m.ability === a ? ' on' : ''}`, id: `ability-${a}`,
-            onclick: () => { m.ability = a; dirty = true; paintAll(); },
+      (() => {
+        const stoneTaken = (stone: string) => usedI.has(stone) && m.item !== stone;
+        const baseCards = sp.abilities.map((a) => h('button', {
+          class: `move${mega ? '' : m.ability === a ? ' on' : ''}`, id: `ability-${a}`,
+          onclick: () => { m.ability = a; dirty = true; paintAll(); },
+        },
+          h('span', null, ABILITIES[a]?.name ?? a, !mega && m.ability === a ? ' ✓' : ''),
+          h('span', { class: 'meta' }, ABILITIES[a]?.description ?? '')));
+        // The forme's fixed ability as a pickable card: choosing it equips the stone and previews the forme.
+        const formeCards = megas.map((mg) => {
+          const taken = stoneTaken(mg.stone);
+          const stoneName = DEX.items[mg.stone]?.name ?? mg.stone;
+          const ability = ABILITIES[mg.ability]?.name ?? mg.ability;
+          return h('button', {
+            class: `move${view === mg.id ? ' on' : ''}`, id: `ability-${mg.id}`,
+            disabled: taken, title: taken ? `${stoneName} is held by another creature` : '',
+            onclick: () => { if (m.item !== mg.stone) m.item = mg.stone; megaView = mg.id; dirty = true; paintAll(); },
           },
-          h('span', null, ABILITIES[a]?.name ?? a, m.ability === a ? ' ✓' : ''),
-          h('span', { class: 'meta' }, ABILITIES[a]?.description ?? ''))))
-        : h('span', { class: 'muted small' }, 'This creature has no battle ability.'),
+            h('span', null, ability || 'No battle ability', h('span', { class: 'tag' }, mg.name), view === mg.id ? ' ✓' : ''),
+            h('span', { class: 'meta' }, `${ABILITIES[mg.ability]?.description ?? 'This forme has no battle ability.'} Fixed while transformed: requires holding ${stoneName}.`));
+        });
+        return h('div', { class: 'items' }, [...baseCards, ...formeCards]);
+      })(),
+      mega ? h('p', { class: 'muted small' }, 'The ✓ marks the ability the creature will have in its current forme: the base abilities apply until it Mega Evolves, the tagged card applies while transformed.') : null,
       h('h3', null, `Moves (${m.moves.length}/${MOVES_PER_CREATURE})`), moveList,
       h('h3', { style: 'margin-top:12px' }, 'Held item'), itemTabs, itemList,
     );
