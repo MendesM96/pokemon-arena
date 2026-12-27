@@ -198,6 +198,7 @@ export class Bot {
     const planned = new Map<number, number>(); // foe slot -> HP already planned to be dealt this turn
     let protectUsed = false;
     let weatherSet = false;
+    let megaUsed = false;
 
     const bench = () => req.switchTargets.filter((t) => !used.has(t));
 
@@ -402,6 +403,11 @@ export class Bot {
         if (md.protect) protectUsed = true;
         if (md.weather) weatherSet = true;
         for (const [fs, hp] of best.plan ?? []) planned.set(fs, (planned.get(fs) ?? 0) + hp);
+      }
+      // Mega Evolve whenever it is possible (one per turn; the engine allows one per battle).
+      if (best.choice.type === 'move' && slot.mega === 'available' && !megaUsed) {
+        megaUsed = true;
+        return { ...best.choice, mega: true };
       }
       return best.choice;
     });

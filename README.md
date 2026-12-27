@@ -25,10 +25,17 @@ engine implements; the few moves that still have no mechanic are listed there. M
 - 1025 Pokémon (Gen 1–9: Kanto, Johto, Hoenn, Sinnoh, Unova, Kalos, Alola, Galar and Paldea),
   626 real moves, 168 real held items/berries (incl. 51 Mega Stones / Orbs / Rusted items),
   98 battle abilities, the standard 18-type chart, 4 weathers
-- **Mega Evolution**: a creature holding its species' Mega Stone (or the Red/Blue Orb) transforms
-  into its Mega/Primal forme on entry — new stats, types and ability — once per side per battle,
-  keeping its current HP. Simplification vs the real games: it triggers on entry instead of a
-  mid-battle button press
+- **Mega Evolution** is a battle choice, as in the real games: a creature holding its species' Mega Stone
+  starts in its normal forme, and on its move pick the player can also press **Mega Evolve**. It
+  transforms (new stats, types and ability, HP kept) at the start of that turn, before any switch or move, so
+  the chosen move runs in the Mega forme and the turn's move order uses the **post-Mega Speed** (Gen 7+ rule).
+  One Mega Evolution per player per battle, even with several stones on the team; the forme persists through
+  switching out and back in until the creature faints, and creatures sent out later stay normal while the
+  player's Mega is unspent. The server re-validates every request (stone, species, unspent, one per turn).
+  The opponent's stone stays hidden until the transformation, which is public (and reveals the stone).
+  Primal Reversion (Red/Blue Orb) and the Crowned formes (Rusted Sword/Shield) stay automatic on entry and do
+  not use up the Mega. Replay note: the match log stores choices (with the `mega` flag) and events; there is no
+  engine-version marker, and matches stored before this change replay their events, not the old pre-evolved start
   (the engine's Heatwave / Downpour / Duststorm / Frostfall are started by Sunny Day / Rain Dance /
   Sandstorm / Hail; no Gen-1 Pokémon is Dark-typed, and no Gen-1 move protects — Protect and Detect
   were added)

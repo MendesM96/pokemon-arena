@@ -28,6 +28,8 @@ export class BattleController {
   private timer = h('span', { class: 'timer', id: 'timer' });
   private tick: number;
   private picks: SlotChoice[] = [];
+  /** The player armed the Mega Evolve toggle for the slot being chosen (sent along with the move pick). */
+  private megaArmed = false;
   private result: { winner: SideId | null; reason: string } | null = null;
   private oppDeadline: number | null = null;
   private sentTurn: string | null = null;
@@ -81,6 +83,7 @@ export class BattleController {
       return;
     }
     this.picks = [];
+    this.megaArmed = false;
     this.enqueue(async () => {
       const scene = await this.ensureScene();
       await scene.play(p.events, p.view);
@@ -96,6 +99,7 @@ export class BattleController {
   onError() {
     this.sentTurn = null;
     this.picks = [];
+    this.megaArmed = false;
     if (!this.animating) this.paintControls();
   }
 
@@ -191,7 +195,7 @@ export class BattleController {
     const takenSwitches = new Set(this.picks.filter((x): x is Extract<SlotChoice, { type: 'switch' }> => x?.type === 'switch').map((x) => x.to));
     const bench = req.switchTargets.filter((t) => !takenSwitches.has(t)).map((t) => mine.team.find((x) => x.teamIndex === t)!);
     const back = this.picks.some(Boolean)
-      ? h('button', { class: 'ghost small', onclick: () => { this.picks = []; this.paintControls(); } }, 'Back')
+      ? h('button', { class: 'ghost small', onclick: () => { this.picks = []; this.megaArmed = false; this.paintControls(); } }, 'Back')
       : null;
 
     const benchGrid = (title: string) => h('div', null,
@@ -211,7 +215,7 @@ export class BattleController {
     let showBench = false;
     const moveGrid = slot.struggle
       ? h('div', { class: 'movegrid' }, h('button', { class: 'movebtn', style: `background:${TYPE_COLORS.Normal}`, id: 'move-struggle', onclick: () => this.pick(slotIdx, { type: 'move', move: 0 }) }, 'Struggle', h('span', { class: 'meta' }, 'No PP left')))
-      : h('div', { class: 'movegrid' }, slot.moves.map((m) => {
+      : h('div', { class: `movegrid${this.megaArmed ? ' armed' : ''}` }, slot.moves.map((m) => {
           const md = DEX.moves[m.id];
           return h('button', {
             class: 'movebtn', id: `move-${m.id}`, disabled: m.disabled,
@@ -221,6 +225,7 @@ export class BattleController {
           }, h('span', null, m.name), h('span', { class: 'meta' }, `${md.type} · ${m.pp}/${m.maxPp} PP${md.power ? ` · ${md.power}` : ''} · ${TARGET_LABEL[md.target]}`));
         }));
     const benchHost = h('div');
+    const megaBtn = this.megaButton(slotIdx);
     const switchBtn = h('button', {
       class: 'ghost', id: 'btn-switch', disabled: !bench.length || slot.trapped, title: slot.trapped ? 'This creature is trapped and cannot switch out' : '',
       onclick: () => {
@@ -231,7 +236,7 @@ export class BattleController {
     mount(this.controls,
       h('div', { class: 'prompt' }, h('span', { id: 'prompt' }, `What will ${c?.name ?? 'your creature'} do?${req.slots.length > 1 ? (slotIdx === 0 ? ' (left)' : ' (right)') : ''}`), h('span', { class: 'row' }, back, this.timer)),
       moveGrid,
-      h('div', { class: 'row', style: 'margin-top:8px' }, switchBtn),
+      h('div', { class: 'row', style: 'margin-top:8px' }, megaBtn, switchBtn),
       benchHost);
   }
 
@@ -261,8 +266,26 @@ export class BattleController {
 
   private pick(slotIdx: number, choice: SlotChoice) {
     sfx.click();
-    this.picks[slotIdx] = choice;
+    // Mega Evolve rides on the move pick (the server re-validates it: stone, species, one per player per battle).
+    const slot = this.latest?.request.slots[slotIdx];
+    this.picks[slotIdx] = choice.type === 'move' && this.megaArmed && slot?.mega === 'available' ? { ...choice, mega: true } : choice;
+    this.megaArmed = false;
     this.paintControls();
+  }
+
+  /** The Mega Evolve control: a toggle when available, a disabled note when spent or not applicable. */
+  private megaButton(slotIdx: number): HTMLElement {
+    const slot = this.latest!.request.slots[slotIdx];
+    if (slot.mega === 'none') return h('span', { class: 'muted small', id: 'mega-state', title: 'This creature cannot Mega Evolve' }, 'Mega Evolution: n/a');
+    if (slot.mega === 'used') return h('button', { class: 'ghost megabtn', id: 'btn-mega', disabled: true, title: 'Your one Mega Evolution this battle is spent' }, 'Mega Evolution used');
+    // Doubles: one Mega per turn, so a second slot cannot arm it once the other slot picked it.
+    const takenByOther = this.picks.some((x, i) => i !== slotIdx && x?.type === 'move' && x.mega);
+    if (takenByOther) return h('button', { class: 'ghost megabtn', id: 'btn-mega', disabled: true, title: 'Only one Mega Evolution per turn' }, 'Mega Evolve');
+    return h('button', {
+      class: `megabtn${this.megaArmed ? ' on' : ''}`, id: 'btn-mega', 'aria-pressed': String(this.megaArmed),
+      title: 'Mega Evolve this creature before it moves (one per battle)',
+      onclick: () => { sfx.click(); this.megaArmed = !this.megaArmed; this.paintControls(); },
+    }, this.megaArmed ? 'Mega Evolve: ON (pick a move)' : 'Mega Evolve');
   }
 
   private submit() {
