@@ -33,6 +33,9 @@ function moveFlags(mv: MoveData) {
   return tags.length ? h('span', { class: 'moveflags' }, tags.map((f) =>
     h('span', { class: 'flag', title: FLAG_LABEL[f].title }, FLAG_LABEL[f].label))) : null;
 }
+const tick = (on: boolean) => (on ? h('span', { class: 'tick' }, '✓') : null);
+/** Lists with their own scrollbar, whose position must survive a repaint of the detail panel. */
+const SCROLL_LISTS = ['species-grid', 'move-list', 'item-list'];
 
 type Draft = { name: string; members: TeamMemberSet[] };
 type Body = (HTMLElement | string | number | null | undefined | Body[])[];
@@ -98,6 +101,8 @@ export function renderEditor(app: App, existing?: SavedTeam) {
   /** Whether the inline "change creature" picker is open. */
   let changing = false;
   let dirty = false;
+  /** Slot + species the detail panel currently shows: list scroll positions only carry over within it. */
+  let shown = '';
 
   const slotsEl = h('div', { class: 'slots' });
   const detailEl = h('div', { class: 'editor-detail' });
@@ -111,13 +116,15 @@ export function renderEditor(app: App, existing?: SavedTeam) {
     mount(slotsEl, draft.members.map((m, i) => {
       const sp = DEX.species[m.species];
       const forme = Object.values(MEGAS).find((mg) => mg.base === m.species && mg.stone && mg.stone === m.item);
-      return h('div', { class: `slot${i === active ? ' active' : ''}${sp ? '' : ' empty'}`, id: `slot-${i}`, onclick: () => ((active = i), (megaView = ''), (changing = false), paintAll(), landOn('sec-creature')) },
+      const title = sp ? `${sp.name} · ${m.item ? (DEX.items[m.item]?.name ?? m.item) : 'no item'} · ${m.moves.length}/4 moves` : `Empty slot ${i + 1}`;
+      return h('div', { class: `slot${i === active ? ' active' : ''}${sp ? '' : ' empty'}`, id: `slot-${i}`, title, onclick:() => ((active = i), (megaView = ''), (changing = false), paintAll(), landOn('sec-creature')) },
         h('span', { class: 'idx' }, String(i + 1)),
         sp
-          ? [spriteImg(sp.id), h('div', { class: 'name' }, sp.name, forme ? h('span', { class: 'tag' }, 'FORME') : null),
-             h('div', { class: 'mini' }, m.item ? [itemIcon(m.item), h('span', null, DEX.items[m.item]?.name ?? '')] : h('span', { class: 'muted' }, 'no item')),
-             h('div', { class: 'mini muted' }, `${m.moves.length}/4 moves`)]
-          : h('span', { class: 'mini muted' }, `+ Slot ${i + 1}`));
+          ? [spriteImg(sp.id), h('div', { class: 'slot-info' },
+              h('div', { class: 'name' }, sp.name, forme ? h('span', { class: 'tag' }, 'FORME') : null),
+              h('div', { class: 'mini held' }, m.item ? [itemIcon(m.item), h('span', null, DEX.items[m.item]?.name ?? '')] : h('span', { class: 'muted' }, 'no item')),
+              h('div', { class: 'mini muted' }, `${m.moves.length}/4`, h('span', { class: 'word' }, ' moves')))]
+          : h('span', { class: 'mini muted' }, '+ Slot ', String(i + 1)));
     }));
   };
 
@@ -130,7 +137,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
   };
 
   const speciesPicker = (m: TeamMemberSet) => {
-    const grid = h('div', { class: 'picker' });
+    const grid = h('div', { class: 'picker', id: 'species-grid' });
     const regionsEl = h('div', { class: 'regions' });
     const paintRegions = () => mount(regionsEl, [{ id: '', name: 'All' }, ...GENERATIONS].map((g) =>
       h('button', { class: `region${region === g.id ? ' on' : ''}`, id: `region-${g.id || 'all'}`, onclick: () => { region = g.id; paintRegions(); paintGrid(); } }, g.name)));
@@ -261,7 +268,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
       class: `move${mega ? '' : m.ability === a ? ' on' : ''}`, id: `ability-${a}`,
       onclick: (e: Event) => { m.ability = a; dirty = true; paintAll(e.currentTarget as HTMLElement); },
     },
-      h('span', null, ABILITIES[a]?.name ?? a, !mega && m.ability === a ? ' ✓' : ''),
+      h('span', { class: 'card-title' }, ABILITIES[a]?.name ?? a, tick(!mega && m.ability === a)),
       h('span', { class: 'meta' }, ABILITIES[a]?.description ?? '')));
     // The forme's fixed ability as a pickable card: choosing it equips the stone and previews the forme.
     const formeCards = megas.map((mg) => {
@@ -274,7 +281,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
         disabled: taken, title: taken ? `${stoneName} is held by another creature` : '',
         onclick: (e: Event) => { if (mg.stone && m.item !== mg.stone) m.item = mg.stone; megaView = mg.id; dirty = true; paintAll(e.currentTarget as HTMLElement); },
       },
-        h('span', null, ability || 'No battle ability', h('span', { class: 'tag' }, mg.name), view === mg.id ? ' ✓' : ''),
+        h('span', { class: 'card-title' }, ability || 'No battle ability', h('span', { class: 'tag' }, mg.name), tick(view === mg.id)),
         h('span', { class: 'meta' }, `${ABILITIES[mg.ability]?.description ?? 'This forme has no battle ability.'} ${requirement}`));
     });
     const abilityBody = [
@@ -283,7 +290,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
     ];
 
     // ---- 3 · Moves: filter + card list (repaints only the list while typing) ----
-    const moveListEl = h('div', { class: 'cards' });
+    const moveListEl = h('div', { class: 'cards ed-list', id: 'move-list' });
     const paintMoveList = () => {
       const q = moveSearch.toLowerCase();
       const list = sp.learnset.filter((id) => !q || DEX.moves[id].name.toLowerCase().includes(q));
@@ -291,7 +298,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
         const mv = DEX.moves[id];
         const on = m.moves.includes(id);
         return h('button', {
-          class: `move${on ? ' on' : ''}`, id: `move-${id}`,
+          class: `move mv${on ? ' on' : ''}`, id: `move-${id}`, title: mv.description ?? '',
           disabled: !on && m.moves.length >= MOVES_PER_CREATURE,
           onclick: (e: Event) => {
             m.moves = on ? m.moves.filter((x) => x !== id) : [...m.moves, id];
@@ -299,10 +306,11 @@ export function renderEditor(app: App, existing?: SavedTeam) {
             paintAll(e.currentTarget as HTMLElement);
           },
         },
-        h('span', null, typeBadge(mv.type), ' ', mv.name, on ? ' ✓' : ''),
-        moveFlags(mv),
-        h('span', { class: 'meta' }, `${mv.category}${mv.power ? ` · ${mv.power} pow` : ''} · ${mv.accuracy === true ? '—' : mv.accuracy + '%'} acc · ${mv.pp} PP${mv.priority ? ` · priority ${mv.priority > 0 ? '+' : ''}${mv.priority}` : ''} · ${TARGET_LABEL[mv.target]}`),
-        h('span', { class: 'meta' }, mv.description ?? ''));
+        h('span', { class: 'card-title' }, typeBadge(mv.type), h('span', { class: 'mv-name' }, mv.name), tick(on)),
+        h('span', { class: 'mv-facts' },
+          h('span', { class: 'meta' }, `${mv.category}${mv.power ? ` · ${mv.power} pow` : ''} · ${mv.accuracy === true ? '—' : mv.accuracy + '%'} acc · ${mv.pp} PP${mv.priority ? ` · priority ${mv.priority > 0 ? '+' : ''}${mv.priority}` : ''} · ${TARGET_LABEL[mv.target]}`),
+          moveFlags(mv)),
+        h('span', { class: 'meta mv-desc' }, mv.description ?? ''));
       }) : h('p', { class: 'muted' }, 'No move matches.'));
     };
     const moveSearchInput = h('input', { id: 'move-search', placeholder: `Filter ${sp.learnset.length} moves…`, value: moveSearch, oninput: () => ((moveSearch = moveSearchInput.value), paintMoveList()) });
@@ -310,20 +318,20 @@ export function renderEditor(app: App, existing?: SavedTeam) {
 
     // ---- 4 · Held item: category tabs + card list (repaints only the list) ----
     const tabsEl = h('div', { class: 'regions', style: 'margin-bottom:8px' });
-    const itemListEl = h('div', { class: 'cards' });
+    const itemListEl = h('div', { class: 'cards ed-list', id: 'item-list' });
     const paintItemTabs = () => mount(tabsEl, ITEM_TABS.map((t) =>
-      h('button', { class: `region${itemTab === t.id ? ' on' : ''}`, id: t.id ? `itemtab-${t.id}` : 'itemtab-all', onclick: () => { itemTab = t.id; paintItemTabs(); paintItemList(); } }, t.name)));
+      h('button', { class: `region${itemTab === t.id ? ' on' : ''}`, id: t.id ? `itemtab-${t.id}` : 'itemtab-all', onclick: () => { itemTab = t.id; paintItemTabs(); paintItemList(); itemListEl.scrollTop = 0; } }, t.name)));
     const paintItemList = () => {
       const list = Object.values(DEX.items).filter((it) => !itemTab || it.category === itemTab);
       mount(itemListEl, list.length ? list.map((it) => h('button', {
-        class: `move${m.item === it.id ? ' on' : ''}`, id: `item-${it.id}`,
+        class: `move it${m.item === it.id ? ' on' : ''}`, id: `item-${it.id}`,
         disabled: usedI.has(it.id), title: usedI.has(it.id) ? 'Another creature holds this item' : '',
         onclick: (e: Event) => {
           m.item = m.item === it.id ? '' : it.id;
           dirty = true;
           paintAll(e.currentTarget as HTMLElement);
         },
-      }, itemIcon(it.id), h('span', null, it.name, m.item === it.id ? ' ✓' : ''), h('span', { class: 'meta' }, it.description))) : h('p', { class: 'muted' }, 'No items in this category.'));
+      }, itemIcon(it.id), h('span', { class: 'card-title' }, it.name, tick(m.item === it.id)), h('span', { class: 'meta' }, it.description))) :h('p', { class: 'muted' }, 'No items in this category.'));
     };
     paintItemTabs();
     paintItemList();
@@ -346,7 +354,11 @@ export function renderEditor(app: App, existing?: SavedTeam) {
   const paintAll = (anchor?: HTMLElement | null) => {
     const restore = anchor?.id ? preserveScroll(anchor) : null;
     paintSlots();
+    const kept = SCROLL_LISTS.map((id) => document.getElementById(id)?.scrollTop ?? 0);
     paintDetail();
+    const now = `${active}:${draft.members[active].species}`;
+    if (now === shown) SCROLL_LISTS.forEach((id, i) => { const list = document.getElementById(id); if (list) list.scrollTop = kept[i]; });
+    shown = now;
     paintIssues();
     restore?.();
   };
@@ -377,11 +389,11 @@ export function renderEditor(app: App, existing?: SavedTeam) {
   };
 
   paintAll();
-  return h('div', null,
-    h('div', { class: 'row', style: 'margin-bottom:10px' },
+  return h('div', { class: 'ed' },
+    h('div', { class: 'row ed-top' },
       h('button', { class: 'ghost small', onclick: back }, '← Teams'),
       h('h2', { class: 'grow' }, existing ? 'Edit team' : 'New team')),
-    h('div', { class: 'panel' },
+    h('div', { class: 'panel ed-name' },
       h('label', { for: 'team-name' }, 'Team name'), nameInput),
     slotsEl,
     detailEl,
