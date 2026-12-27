@@ -104,7 +104,7 @@ const move = await page.evaluate(() => {
   const list = [...document.querySelectorAll('button[id^="move-"]')];
   return list[Math.floor(list.length * 0.85)].id;
 });
-await check('move pick (far down)', move, 180);
+await check('move pick (far down)', move, 180, 'inner'); // the move list scrolls inside its section
 
 // 3. Item: on the ALL tab the list is long and lives in an inner scroll container
 //    (max-height + overflow:auto) — pick an item deep enough that the container had to scroll.
@@ -117,7 +117,7 @@ const item = await page.evaluate(() => {
 await check('item pick (deep in inner scroller)', item, 180, 'inner');
 
 // 4. Move un-pick (toggle off) at the same deep position, for good measure.
-await check('move un-pick', move, 180);
+await check('move un-pick', move, 180, 'inner');
 
 // 5. Species change: scroll deep into the picker grid (inner scroller), pick a creature.
 //    The view intentionally switches to that creature's detail — but it must be IN VIEW,
