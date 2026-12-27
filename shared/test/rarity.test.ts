@@ -76,23 +76,44 @@ describe('legendary and mythical creatures', () => {
       expect(blockedClass(id, { blockLegendary: true, blockMythical: false })).toBe('legendary');
       expect(blockedClass(id, { blockLegendary: false, blockMythical: true })).toBeNull();
     }
-    // Every legendary, mythical or Ultra Beast through Generation 9 must be classified.
+    // Every creature the CSV flags as legendary or mythical (plus the box-art convention) must be
+    // classified; Ultra Beasts are NOT flagged in pokemon_species.csv and stay common.
     const restricted = [
       'articuno', 'zapdos', 'moltres', 'mewtwo', 'mew', 'raikou', 'entei', 'suicune', 'lugia', 'ho-oh', 'celebi', 'regirock', 'regice',
       'registeel', 'latias', 'latios', 'kyogre', 'groudon', 'rayquaza', 'jirachi', 'deoxys-normal', 'uxie', 'mesprit', 'azelf', 'dialga',
       'palkia', 'heatran', 'regigigas', 'giratina-altered', 'cresselia', 'phione', 'manaphy', 'darkrai', 'shaymin-land', 'arceus', 'victini',
       'cobalion', 'terrakion', 'virizion', 'tornadus-incarnate', 'thundurus-incarnate', 'reshiram', 'zekrom', 'landorus-incarnate', 'kyurem',
       'keldeo-ordinary', 'meloetta-aria', 'genesect', 'xerneas', 'yveltal', 'zygarde-50', 'diancie', 'hoopa', 'volcanion', 'type-null',
-      'silvally', 'tapu-koko', 'tapu-lele', 'tapu-bulu', 'tapu-fini', 'cosmog', 'cosmoem', 'solgaleo', 'lunala', 'nihilego', 'buzzwole',
-      'pheromosa', 'xurkitree', 'celesteela', 'kartana', 'guzzlord', 'necrozma', 'magearna', 'marshadow', 'poipole', 'naganadel',
-      'stakataka', 'blacephalon', 'zeraora', 'meltan', 'melmetal',
+      'silvally', 'tapu-koko', 'tapu-lele', 'tapu-bulu', 'tapu-fini', 'cosmog', 'cosmoem', 'solgaleo', 'lunala', 'necrozma', 'magearna',
+      'marshadow', 'zeraora', 'meltan', 'melmetal',
       // Galar
       'zacian', 'zamazenta', 'eternatus', 'kubfu', 'urshifu-single-strike', 'calyrex', 'regieleki', 'regidrago', 'glastrier', 'spectrier', 'zarude',
-      // Paldea
-      'koraidon', 'miraidon', 'wo-chien', 'chien-pao', 'ting-lu', 'chi-yu', 'terapagos', 'pecharunt',
+      // Hisui
+      'enamorus-incarnate',
+      // Paldea + Kitakami
+      'koraidon', 'miraidon', 'wo-chien', 'chien-pao', 'ting-lu', 'chi-yu', 'okidogi', 'munkidori', 'fezandipiti', 'ogerpon', 'terapagos', 'pecharunt',
     ];
     expect(restricted.filter((id) => DEX.species[id] && !speciesClass(id))).toEqual([]);
-    // ...and no ordinary creature is classified by mistake.
+    // ...and no ordinary creature is classified by mistake (Ultra Beasts included).
+    const ultraBeasts = ['nihilego', 'buzzwole', 'pheromosa', 'xurkitree', 'celesteela', 'kartana', 'guzzlord', 'poipole', 'naganadel', 'stakataka', 'blacephalon'];
+    expect(ultraBeasts.map((id) => speciesClass(id))).toEqual(Array(ultraBeasts.length).fill(null));
     expect(Object.keys(DEX.species).filter((id) => speciesClass(id) && !restricted.includes(id))).toEqual([]);
+  });
+
+  it('classifies Paldea special creatures per the PokeAPI CSV flags', () => {
+    // pokemon_species.csv: is_legendary = 1
+    for (const id of ['koraidon', 'wo-chien', 'ogerpon', 'terapagos', 'okidogi']) {
+      expect(speciesClass(id)).toBe('legendary');
+      expect(blockedClass(id, { blockLegendary: true, blockMythical: false })).toBe('legendary');
+    }
+    // pokemon_species.csv: is_mythical = 1
+    expect(speciesClass('pecharunt')).toBe('mythical');
+    // Not flagged in the CSV: stay common even though they look special.
+    for (const id of ['walking-wake', 'iron-leaves', 'gouging-fire', 'iron-boulder', 'sinistcha', 'ursaluna']) {
+      expect(speciesClass(id), id).toBeNull();
+    }
+    // Ordinary Paldea species are common.
+    expect(speciesClass('meowscarada')).toBeNull();
+    expect(speciesClass('gholdengo')).toBeNull();
   });
 });
