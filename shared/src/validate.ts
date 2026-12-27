@@ -1,4 +1,5 @@
 import { blockedClass, type TeamRules } from './data/rarity';
+import { blockedRegion } from './data/regions';
 import type { Dex, TeamMemberSet, TeamSet } from './types';
 
 export const TEAM_SIZE = 6;
@@ -39,6 +40,8 @@ export function validateTeam(dex: Dex, input: unknown, rules?: TeamRules): TeamV
     }
     const blocked = blockedClass(species.id, rules);
     if (blocked) errors.push(`${label}: ${species.name} is a ${blocked} creature and is not allowed here`);
+    const region = blockedRegion(species.id, rules);
+    if (region) errors.push(`${label}: ${species.name} is from ${region.name} and is not allowed here`);
     if (seenSpecies.has(species.id)) errors.push(`${label}: ${species.name} is already on the team`);
     seenSpecies.add(species.id);
 

@@ -1,4 +1,5 @@
 import { blockedClass, type TeamRules } from './data/rarity';
+import { blockedRegion } from './data/regions';
 import { Rng } from './rng';
 import type { Dex, TeamSet } from './types';
 import { TEAM_SIZE } from './validate';
@@ -15,7 +16,7 @@ function shuffle<T>(arr: T[], rng: Rng): T[] {
 /** A random legal team (6 different creatures, 4 moves each, 6 different items). */
 export function randomTeam(dex: Dex, seed: number, name = 'Random Team', rules?: TeamRules): TeamSet {
   const rng = new Rng({ rng: seed | 0 });
-  const species = shuffle(Object.keys(dex.species).filter((id) => !blockedClass(id, rules)), rng).slice(0, TEAM_SIZE);
+  const species = shuffle(Object.keys(dex.species).filter((id) => !blockedClass(id, rules) && !blockedRegion(id, rules)), rng).slice(0, TEAM_SIZE);
   const items = shuffle(Object.keys(dex.items), rng);
   return {
     name,
