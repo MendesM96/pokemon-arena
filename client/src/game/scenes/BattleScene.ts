@@ -1,5 +1,5 @@
 import { GameObjects, Scene, Textures } from 'phaser';
-import { CREATURE_LIST, DEX, MEGAS, WEATHER_NAMES, type BattleEvent, type BattlePayload, type BattleView, type Pos, type SideId, type StatusName, type TypeName } from '@arena/shared';
+import { DEX, MEGAS, WEATHER_NAMES, type BattleEvent, type BattlePayload, type BattleView, type Pos, type SideId, type StatusName, type TypeName } from '@arena/shared';
 import { sfx } from '../../sound';
 import { speciesColor, spriteUrl, TYPE_COLORS } from '../../sprites';
 import { describe, type NameCtx } from '../../text';
@@ -63,14 +63,44 @@ export class BattleScene extends Scene {
   }
 
   preload() {
+    // Sprites are loaded on demand (see ensureTextures): preloading all of them took 10+ seconds.
     this.load.on('loaderror', (file: { key: string }) => this.failed.add(file.key));
-    for (const sp of CREATURE_LIST) {
-      for (const view of ['front', 'back'] as const) this.load.image(`${sp.id}-${view}`, spriteUrl(sp.id, view));
+  }
+
+  /**
+   * Loads the sprites a battle needs: every creature in the view (front and back), the species in the events
+   * (switch-ins, Mega Evolutions) and the Mega forme of any creature holding its stone. Resolves when done.
+   */
+  async ensureTextures(view: BattleView, events: BattleEvent[] = []): Promise<void> {
+    const ids = new Set<string>();
+    for (const side of view.sides) {
+      for (const c of side.team) {
+        ids.add(c.species);
+        if (c.item) for (const m of Object.values(MEGAS)) if (m.base === c.species && m.stone === c.item) ids.add(m.id);
+      }
     }
-    // Mega formes are loaded on demand by key, so they must be preloaded too.
-    for (const mega of Object.values(MEGAS)) {
-      for (const view of ['front', 'back'] as const) this.load.image(`${mega.id}-${view}`, spriteUrl(mega.id, view));
-    }
+    for (const e of events) if (e.t === 'switch' || e.t === 'mega') ids.add(e.species);
+    const keys = [...ids].flatMap((id) => [`${id}-front`, `${id}-back`]);
+    const need = keys.filter((k) => !this.textures.exists(k) && !this.failed.has(k));
+    if (!need.length) return;
+    await new Promise<void>((resolve) => {
+      const done = () => need.every((k) => this.textures.exists(k) || this.failed.has(k));
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        this.load.off('filecomplete', check);
+        this.load.off('loaderror', check);
+        for (const k of need) if (this.textures.exists(k)) this.textures.get(k).setFilter(Textures.FilterMode.NEAREST);
+        resolve();
+      };
+      const check = () => { if (done()) finish(); };
+      this.load.on('filecomplete', check);
+      this.load.on('loaderror', check);
+      for (const k of need) this.load.image(k, spriteUrl(k.slice(0, k.lastIndexOf('-')), k.endsWith('-back') ? 'back' : 'front'));
+      if (!this.load.isLoading()) this.load.start();
+      setTimeout(finish, 12000); // never leave the player on a black screen
+    });
   }
 
   create() {
@@ -414,6 +444,7 @@ export class BattleScene extends Scene {
 
   /** Plays events in order, then snaps to the final view. */
   async play(events: BattleEvent[], finalView: BattleView) {
+    await this.ensureTextures(finalView, events);
     for (const e of events) {
       try {
         await this.animate(e);

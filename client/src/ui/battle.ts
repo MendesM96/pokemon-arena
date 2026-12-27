@@ -66,6 +66,7 @@ export class BattleController {
     this.paintBanner();
     this.enqueue(async () => {
       const scene = await this.ensureScene();
+      await scene.ensureTextures(p.view, p.events);
       // Both leads appear right away; no ball-throwing / send-out animation at the start.
       if (p.events.length) scene.showStart(p);
       else scene.show(p);
