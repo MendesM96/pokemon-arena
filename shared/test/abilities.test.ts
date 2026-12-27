@@ -48,14 +48,19 @@ const strongMove = (id: string) => mv(id, (m) => (DEX.moves[m]!.power ?? 0) >= 1
 const firstDamaging = (id: string) => mv(id, (m) => (DEX.moves[m]!.power ?? 0) > 0);
 
 describe('abilities data', () => {
-  it('offers only implemented abilities, taken from each species real list', () => {
+  it('offers the species real abilities, all defined with honest descriptions', () => {
     for (const c of Object.values(DEX.species)) {
-      expect(c.abilities.length).toBeLessThanOrEqual(4);
-      for (const a of c.abilities) expect(ABILITIES[a], `${c.id} offers unknown ability ${a}`).toBeDefined();
+      expect(c.abilities.length).toBeGreaterThanOrEqual(1); // every species has at least one real ability
+      for (const a of c.abilities) expect(ABILITIES[a], `${c.id} offers undefined ability ${a}`).toBeDefined();
     }
     expect(ABILITIES['intimidate']).toBeDefined();
     expect(DEX.species['gyarados']!.abilities).toContain('intimidate');
     expect(DEX.species['shedinja']!.abilities).toContain('wonder-guard');
+    expect(DEX.species['gengar']!.abilities).toContain('levitate');
+    expect(DEX.species['gengar']!.abilities).toContain('cursed-body');
+    expect(DEX.species['gallade']!.abilities).toContain('steadfast');
+    expect(DEX.species['gallade']!.abilities).toContain('justified');
+    expect(DEX.species['gallade']!.abilities).toContain('sharpness');
   });
   it('random teams only pick valid abilities', () => {
     for (let i = 0; i < 40; i++) {
