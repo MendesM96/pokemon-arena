@@ -86,7 +86,7 @@ describe('defense modifiers', () => {
     expect(moveDamage(turn(s3, [M(0)], [M(0)]).events, 1)).toBe(Math.floor(moveDamage(turn(s4, [M(0)], [M(0)]).events, 1) / 2));
   });
 
-  it('fur coat halves and fluffy doubles physical damage', () => {
+  it('fur coat halves physical damage; fluffy halves contact damage (real semantics)', () => {
     const jab = firstPhysical('machamp');
     const target = spWith('fur-coat');
     const mk = (ability: string) => {
@@ -106,8 +106,9 @@ describe('defense modifiers', () => {
     };
     const doubled = mk2('fluffy');
     const plain2 = mk2(neutral('fluffy', DEX.species[fluffTarget.id]!));
-    expect(doubled).toBeGreaterThan(plain2 * 1.9);
-    expect(doubled).toBeLessThan(plain2 * 2.1);
+    // Real Fluffy: contact moves deal HALF damage (the old data had this inverted).
+    expect(doubled).toBeGreaterThan(plain2 * 0.45);
+    expect(doubled).toBeLessThan(plain2 * 0.55);
   });
 
   it('prism armor halves super-effective damage; neuroforce boosts it', () => {

@@ -188,16 +188,20 @@ describe('damage modifiers (audit fixes)', () => {
 });
 
 describe('hit-triggered abilities (audit fixes)', () => {
-  it('cursed body empties the PP of the move that hit it', () => {
+  it('cursed body disables the move that hit it (real semantics, not PP zeroing)', () => {
     const bite = mv('tyranitar', (m) => m === 'bite');
     const s = battle('singles', fill(set('tyranitar', 'sand-stream', [bite, firstDamaging('tyranitar'), firstDamaging('tyranitar'), firstDamaging('tyranitar')])), fill(set('gengar', 'cursed-body', ['confide', 'confide', 'confide', 'confide'])));
     active(s, 0).stats.atk = 40; // weaken the bite so Gengar survives it
     const r = turn(s, [M(0)], [M(0)], { ...{ forceCrit: false, forceRoll: 100, forceHit: true }, forceSecondary: true });
     expect(triggered(r.events, 'cursed-body')).toBe(true);
-    expect(active(r.state, 0).moves.find((m) => m.id === bite)!.pp).toBe(0);
+    // Real Cursed Body: the move is disabled for the next few turns, PP stays.
+    const atk = active(r.state, 0);
+    expect(atk.disableMoveId).toBe(bite);
+    expect(atk.disableTurns).toBeGreaterThan(0);
+    expect(atk.moves.find((m) => m.id === bite)!.pp).toBeGreaterThan(0);
   });
 
-  it('pickpocket takes the attacker\'s item on a physical hit', () => {
+  it('pickpocket takes the attacker\'s item on a contact hit', () => {
     const crunch = mv('tyranitar', (m) => m === 'crunch');
     const s = battle('singles', withItem(fill(set('tyranitar', 'sand-stream', [crunch, firstDamaging('tyranitar'), firstDamaging('tyranitar'), firstDamaging('tyranitar')])), 'life-orb'), fill(set('sneasel', 'pickpocket')));
     const r = turn(s, [M(0)], [M(0)]);

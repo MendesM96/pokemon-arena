@@ -1,5 +1,5 @@
 // Creature Arena battle engine. Pure, deterministic given the seed and the choices.
-import { calcDamage, critOdds } from './damage';
+import { calcDamage, critOdds, hasFlag, makesContact } from './damage';
 import { ABILITIES } from './data/abilities';
 import { MEGAS, type MegaForm } from './data/megas';
 import { Rng } from './rng';
@@ -15,7 +15,7 @@ const ABILITY_NAME = (idf: string) => ABILITIES[idf]?.name ?? idf;
 
 export const STRUGGLE: MoveData = {
   id: 'struggle', name: 'Struggle', type: 'Normal', category: 'physical', power: 50,
-  accuracy: true, pp: 1, priority: 0, target: 'opponent', typeless: true,
+  accuracy: true, pp: 1, priority: 0, target: 'opponent', typeless: true, flags: ['contact'],
   description: 'Used when no moves are left. The user takes 1/4 of its max HP as recoil.',
 };
 export const WEATHER_TURNS = 5;
@@ -572,8 +572,8 @@ function resolveTurn(ctx: Ctx, choices: [SideChoice, SideChoice]) {
     const sel = selectedMove(ctx, c, a.choice);
     if (c.ability === 'prankster' && sel.category === 'status') a.priority += 1;
     if (c.ability === 'gale-wings' && sel.type === 'Flying' && c.hp === c.maxHp) a.priority += 1;
-    // Triage: healing moves gain +3 priority.
-    if (c.ability === 'triage' && sel.heal) a.priority += 3;
+    // Triage: healing moves gain +3 priority (the heal field or the heal flag).
+    if (c.ability === 'triage' && (sel.heal || hasFlag(sel, 'heal'))) a.priority += 3;
     // Custap Berry: while the holder is at 1/4 max HP or less, its move gains priority once.
     if (ctx.item(c)?.effect.kind === 'custapBerry' && c.hp * 4 <= c.maxHp) {
       a.priority += 1;
@@ -965,6 +965,12 @@ function onEntry(ctx: Ctx, pos: Pos, c: BattleCreature) {
       if (fpos.side === pos.side) continue;
       applyBoosts(ctx, ctx.creature(fpos)!, fpos, { atk: -1 }, false, { c, pos });
     }
+  }
+  // Wind Rider: Attack rises on entry while the creature's side has Tailwind.
+  if (c.ability === 'wind-rider' && ctx.s.conditions[pos.side].tailwind > 0) {
+    c.revealed.ability = true;
+    ctx.ev.push({ t: 'ability', pos, ability: 'wind-rider', name: 'Wind Rider' });
+    applyBoosts(ctx, c, pos, { atk: 1 }, true);
   }
 }
 
@@ -1362,8 +1368,6 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
   let totalDamage = 0;
   let hitAny = false;
   let drainOoze = false; // a Liquid Ooze target was drained: the user is hurt instead of healed
-  let forcedFlinch = user.ability === 'stench' || ctx.item(user)?.effect.kind === 'flinchItem';
-  void forcedFlinch;
 
   /** Applies one hit of the move to one target. Returns true when another hit may follow. */
   const hitTarget = (tpos: Pos, hitNo: number): boolean => {
@@ -1476,12 +1480,31 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
     if (damaging) {
       const hitInfo = movePower(ctx, user, target, move, hitNo, streak);
       const hitMove: MoveData = hitInfo.power !== move.power || hitInfo.type !== move.type ? { ...move, power: hitInfo.power, type: hitInfo.type } : move;
+      // Contact status for the contact-gated abilities below (Flame Body, Gooey, Rough Skin, ...).
+      const contact = makesContact({ ability: user.ability, item: ctx.item(user) }, hitMove);
       let eff = moveEffectiveness(ctx, move, hitMove.type, target, user);
       // Dazzling / Queenly Majesty / Armor Tail: priority moves cannot hit.
       if (move.priority > 0 && (tAb === 'dazzling' || tAb === 'queenly-majesty' || tAb === 'armor-tail')) {
         target.revealed.ability = true;
         ctx.ev.push({ t: 'ability', pos: tpos, ability: target.ability, name: ABILITY_NAME(target.ability) });
         ctx.ev.push({ t: 'immune', target: tpos });
+        return false;
+      }
+      // Flag immunities: Soundproof (sound), Bulletproof (ball/bomb), Overcoat and Safety Goggles
+      // (powder), Wind Rider (wind — it boosts Attack instead of just blocking), plus the real
+      // Grass-type immunity to powder moves.
+      const flagImmune = (target.ability === 'soundproof' && hasFlag(move, 'sound'))
+        || (target.ability === 'bulletproof' && hasFlag(move, 'ballistics'))
+        || ((target.ability === 'overcoat' || ctx.item(target)?.effect.kind === 'weatherGoggles') && hasFlag(move, 'powder'))
+        || (hasFlag(move, 'powder') && target.types.includes('Grass'));
+      const windRider = target.ability === 'wind-rider' && hasFlag(move, 'wind');
+      if (flagImmune || windRider) {
+        if (windRider || ['soundproof', 'bulletproof', 'overcoat'].includes(target.ability)) {
+          target.revealed.ability = true;
+          ctx.ev.push({ t: 'ability', pos: tpos, ability: target.ability, name: ABILITY_NAME(target.ability) });
+        }
+        ctx.ev.push({ t: 'immune', target: tpos });
+        if (windRider) applyBoosts(ctx, target, tpos, { atk: 1 }, true);
         return false;
       }
       // Ability immunities (with their secondary effects where implemented).
@@ -1510,7 +1533,7 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
           default: return false;
         }
       };
-      if (!move.typeless && immuneTo(move.type)) {
+      if (!move.typeless && immuneTo(hitMove.type)) {
         ctx.ev.push({ t: 'immune', target: tpos });
         absorbHeal(target.ability!);
         return false;
@@ -1639,12 +1662,21 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
       }
       // The balloon pops on any hit that deals damage (after a non-Ground hit lands).
       if (ctx.item(target)?.effect.kind === 'airBalloon' && dmg > 0) consumeItem(ctx, target, tpos, 'pop');
-      // Rocky Helmet (contact ≈ physical) and Jaboca/Rowap: the attacker loses max HP.
+      // Rocky Helmet (contact only) and Jaboca/Rowap (any physical/special hit): the attacker loses max HP.
       const after = ctx.item(target);
       if (after?.effect.kind === 'hurtAttacker' && dmg > 0
-        && after.effect.side === (move.category === 'physical' ? 'physical' : 'special')) {
+        && after.effect.side === (move.category === 'physical' ? 'physical' : 'special')
+        && (!after.effect.contact || contact)) {
         target.revealed.item = true;
         hurt(ctx, user, pos, Math.max(1, Math.floor(user.maxHp * after.effect.fraction)), 'item');
+      }
+      // Sticky Barb: sticks to the attacker on a contact hit (when the attacker has no item).
+      if (after?.effect.kind === 'stickyBarb' && contact && !ctx.item(user) && !user.fainted) {
+        target.revealed.item = true;
+        user.revealed.item = true;
+        user.item = after.id;
+        target.item = null;
+        ctx.ev.push({ t: 'info', pos, msg: 'The Sticky Barb stuck to {p}!' });
       }
       // Enigma Berry: heal 1/4 max HP after a super-effective hit.
       const enigma = ctx.item(target);
@@ -1682,8 +1714,8 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
           ctx.ev.push({ t: 'ability', pos, ability: user.ability, name: ABILITY_NAME(user.ability) });
           applyBoosts(ctx, user, pos, boost, true);
         }
-        // Aftermath: the attacker loses 1/4 of its max HP (contact ≈ physical).
-        if (!user.fainted && target.ability === 'aftermath' && move.category === 'physical') {
+        // Aftermath: the attacker loses 1/4 of its max HP on a contact knockout.
+        if (!user.fainted && target.ability === 'aftermath' && contact) {
           target.revealed.ability = true;
           ctx.ev.push({ t: 'ability', pos: tpos, ability: 'aftermath', name: 'Aftermath' });
           hurt(ctx, user, pos, Math.max(1, Math.floor(target.maxHp / 4)), 'item');
@@ -1705,6 +1737,8 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
       }
       // Hit-trigger abilities (Stamina, Weak Armor, contact punishers).
       const hitAbility = tAb;
+      // Covert Cloak / Shield Dust also block the Poison Touch and Toxic Chain reactions.
+      const cloakNow = ctx.item(target)?.effect.kind === 'covertCloak' || tAb === 'shield-dust';
       if (dmg > 0 && hitAbility) {
         if (hitAbility === 'stamina') {
           target.revealed.ability = true;
@@ -1746,49 +1780,36 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
           target.revealed.ability = true;
           ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: 'Color Change' });
           target.types = [move.type];
-        } else if (move.category === 'physical' && (hitAbility === 'flame-body' || hitAbility === 'static' || hitAbility === 'poison-point')) {
+        } else if (hitAbility === 'toxic-debris') {
+          // Any damaging hit lays Toxic Spikes on the attacker's side.
+          target.revealed.ability = true;
+          ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: 'Toxic Debris' });
+          setHazard(ctx, user.uid[0] === '0' ? 0 : 1, 'toxicSpikes');
+        } else if (contact && (hitAbility === 'flame-body' || hitAbility === 'static' || hitAbility === 'poison-point')) {
           const status: StatusName = hitAbility === 'flame-body' ? 'burn' : hitAbility === 'static' ? 'paralysis' : 'poison';
           if (roll(ctx, 30, 100, opts.forceSecondary) && !user.fainted && !user.status) {
             target.revealed.ability = true;
             ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: ABILITY_NAME(hitAbility) });
             tryStatus(ctx, user, pos, status, false);
           }
-        } else if (move.category === 'physical' && hitAbility === 'toxic-chain') {
-          if (roll(ctx, 30, 100, opts.forceSecondary) && !user.fainted && !user.status) {
+        } else if (contact && hitAbility === 'effect-spore' && !user.fainted && !user.status && user.ability !== 'overcoat' && ctx.item(user)?.effect.kind !== 'weatherGoggles') {
+          // 30% on a contact hit: a third each of poison, paralysis and sleep (Grass types are immune).
+          if (roll(ctx, 30, 100, opts.forceSecondary)) {
             target.revealed.ability = true;
-            ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: 'Toxic Chain' });
-            tryStatus(ctx, user, pos, 'poison', false);
+            ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: ABILITY_NAME(hitAbility) });
+            const status: StatusName = user.types.includes('Grass') ? 'poison'
+              : (['poison', 'paralysis', 'sleep'] as StatusName[])[ctx.rng.int(3)];
+            tryStatus(ctx, user, pos, status, false);
           }
-        } else if (move.category === 'physical' && hitAbility === 'effect-spore'
-          && roll(ctx, 30, 100, opts.forceSecondary) && !user.fainted && !user.status) {
+        } else if (contact && hitAbility === 'gooey' && !user.fainted) {
           target.revealed.ability = true;
-          ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: 'Effect Spore' });
-          tryStatus(ctx, user, pos, (['poison', 'paralysis', 'sleep'] as const)[ctx.rng.int(3)], false);
-        } else if (move.category === 'physical' && hitAbility === 'cursed-body'
-          && roll(ctx, 30, 100, opts.forceSecondary)) {
-          // Cursed Body: empties the PP of the move that hit it.
-          const bm = user.moves.find((m) => m.id === move.id);
-          if (bm && bm.pp > 0) {
-            target.revealed.ability = true;
-            ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: 'Cursed Body' });
-            bm.pp = 0;
-          }
-        } else if (move.category === 'physical' && hitAbility === 'pickpocket'
-          && !target.item && user.item && user.ability !== 'sticky-hold' && !user.fainted) {
-          // Pickpocket: takes the attacker's held item.
+          ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: 'Gooey' });
+          applyBoosts(ctx, user, pos, { spe: -1 }, false);
+        } else if (contact && hitAbility === 'iron-barbs') {
           target.revealed.ability = true;
-          ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: 'Pickpocket' });
-          target.item = user.item;
-          user.item = null;
-          target.revealed.item = true;
-          user.revealed.item = true;
-          ctx.ev.push({ t: 'item', pos, item: target.item, name: ctx.dex.items[target.item]?.name ?? 'item', effect: 'herb' });
-          info(ctx, tpos, "{p} took the attacker's item!");
-        } else if (move.category === 'physical' && hitAbility === 'toxic-debris') {
-          target.revealed.ability = true;
-          ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: 'Toxic Debris' });
-          setHazard(ctx, user.uid[0] === '0' ? 0 : 1, 'toxicSpikes');
-        } else if (move.category === 'physical' && hitAbility === 'perish-body' && target.perishCount === 0 && user.perishCount === 0) {
+          ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: 'Iron Barbs' });
+          hurt(ctx, user, pos, Math.max(1, Math.floor(user.maxHp / 8)), 'item');
+        } else if (contact && hitAbility === 'perish-body' && target.perishCount === 0 && user.perishCount === 0) {
           target.revealed.ability = true;
           ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: 'Perish Body' });
           target.perishCount = 3;
@@ -1804,44 +1825,76 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
             if (oc.uid === target.uid) continue;
             applyBoosts(ctx, oc, op, { spe: -1 }, false, { c: target, pos: tpos });
           }
-        } else if (move.category === 'physical' && hitAbility === 'gooey' && !user.fainted) {
-          target.revealed.ability = true;
-          ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: 'Gooey' });
-          applyBoosts(ctx, user, pos, { spe: -1 }, false, { c: target, pos: tpos });
-        } else if (move.category === 'physical' && hitAbility === 'iron-barbs') {
-          target.revealed.ability = true;
-          ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: 'Iron Barbs' });
-          hurt(ctx, user, pos, Math.max(1, Math.floor(user.maxHp / 8)), 'item');
         } else if (hitAbility === 'sand-spit' && move.type === 'Ground') {
           target.revealed.ability = true;
           ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: 'Sand Spit' });
           setWeather(ctx, pos, 'duststorm');
-        } else if (move.category === 'physical' && hitAbility === 'rough-skin') {
+        } else if (contact && hitAbility === 'rough-skin') {
           target.revealed.ability = true;
           ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: 'Rough Skin' });
           hurt(ctx, user, pos, Math.max(1, Math.floor(user.maxHp / 8)), 'item');
+        } else if (hitAbility === 'wind-power' && hasFlag(move, 'wind') && !target.charged) {
+          target.revealed.ability = true;
+          ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: 'Wind Power' });
+          target.charged = true;
+          ctx.ev.push({ t: 'info', pos: tpos, msg: '{p} is charged with electricity!' });
+        } else if (hitAbility === 'toxic-chain' && !cloakNow && !user.fainted && !user.status) {
+          // Any damaging hit (not just contact): 30% to poison the attacker (badly poisoned there; regular here).
+          if (roll(ctx, 30, 100, opts.forceSecondary)) {
+            target.revealed.ability = true;
+            ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: 'Toxic Chain' });
+            tryStatus(ctx, user, pos, 'poison', false);
+          }
+        } else if (hitAbility === 'cursed-body' && !user.fainted && move.id !== 'struggle' && user.disableTurns === 0) {
+          // 30% to disable the move that hit it (any move, not just contact).
+          if (roll(ctx, 30, 100, opts.forceSecondary)) {
+            const bm = user.moves.find((m) => m.id === move.id);
+            if (bm && bm.pp > 0) {
+              target.revealed.ability = true;
+              ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: 'Cursed Body' });
+              user.disableMoveId = move.id;
+              user.disableTurns = 3;
+              ctx.ev.push({ t: 'disabled', pos, move: move.id });
+            }
+          }
+        }
+        // Poison Touch: 30% to poison on a contact hit (Covert Cloak / Shield Dust block it).
+        if (user.ability === 'poison-touch' && contact && !cloakNow && dmg > 0 && !target.fainted && !target.status && !user.fainted) {
+          if (roll(ctx, 30, 100, opts.forceSecondary)) {
+            user.revealed.ability = true;
+            ctx.ev.push({ t: 'ability', pos, ability: 'poison-touch', name: 'Poison Touch' });
+            tryStatus(ctx, target, tpos, 'poison', false);
+          }
+        }
+        // Pickpocket (contact hits) and Magician (any damaging hit): item steal, each with its own
+        // preconditions — Pickpocket's holder must be empty-handed and the attacker must hold an item;
+        // Magician is the reverse.
+        const pickpocketSteal = hitAbility === 'pickpocket' && contact;
+        const magicianSteal = user.ability === 'magician' && !isSelf && dmg > 0;
+        if (pickpocketSteal && !target.fainted && !user.fainted && !ctx.item(target) && ctx.item(user) && user.ability !== 'sticky-hold') {
+          // Pickpocket: the defender takes the attacker's held item.
+          target.revealed.ability = true;
+          const itemName = ctx.item(user)!.name;
+          target.item = ctx.item(user)!.id;
+          user.item = null;
+          user.revealed.item = true;
+          target.revealed.item = true;
+          ctx.ev.push({ t: 'ability', pos: tpos, ability: 'pickpocket', name: ABILITY_NAME('pickpocket') });
+          ctx.ev.push({ t: 'info', pos: tpos, msg: `{p} took the attacker's ${itemName}!` });
+        } else if (magicianSteal && !user.fainted && !ctx.item(user) && ctx.item(target) && target.ability !== 'sticky-hold') {
+          // Magician: the attacker takes the victim's held item.
+          user.revealed.ability = true;
+          const itemName = ctx.item(target)!.name;
+          user.item = ctx.item(target)!.id;
+          target.item = null;
+          user.revealed.item = true;
+          target.revealed.item = true;
+          ctx.ev.push({ t: 'ability', pos, ability: 'magician', name: ABILITY_NAME('magician') });
+          ctx.ev.push({ t: 'info', pos: tpos, msg: `{p}'s ${itemName} was stolen!` });
         }
       }
-      // Poison Touch: 30% to poison the target on a physical hit.
-      if (dmg > 0 && move.category === 'physical' && user.ability === 'poison-touch'
-        && !target.fainted && !target.status && roll(ctx, 30, 100, opts.forceSecondary)) {
-        user.revealed.ability = true;
-        ctx.ev.push({ t: 'ability', pos, ability: 'poison-touch', name: 'Poison Touch' });
-        tryStatus(ctx, target, tpos, 'poison', false);
-      }
-      // Magician: takes the target's held item after damaging it.
-      if (dmg > 0 && user.ability === 'magician' && !isSelf && !user.item && !user.fainted && target.item && tAb !== 'sticky-hold') {
-        user.revealed.ability = true;
-        ctx.ev.push({ t: 'ability', pos, ability: 'magician', name: 'Magician' });
-        user.item = target.item;
-        target.item = null;
-        user.revealed.item = true;
-        target.revealed.item = true;
-        ctx.ev.push({ t: 'item', pos, item: user.item, name: ctx.dex.items[user.item]?.name ?? 'item', effect: 'herb' });
-        info(ctx, tpos, "{p}'s item was taken!");
-      }
       // Secondary effects. Covert Cloak shields the holder from a move's additional effects.
-      const cloak = ctx.item(target)?.effect.kind === 'covertCloak' || tAb === 'shield-dust';
+      const cloak = cloakNow;
       const grace = user.ability === 'serene-grace';
       // Sheer Force removes the additional effects of boosted moves.
       const sheer = user.ability === 'sheer-force' && !!(move.status || move.boosts || move.flinchChance || move.confuseChance);
@@ -1925,6 +1978,17 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
   if (user.lockOnUid && move.category !== 'status' && hitAny) { /* Lock-On lasts for one move */ user.lockOnUid = null; }
   if (user.laserFocus && damaging) user.laserFocus = false;
   ctx.s.lastMove = move.id;
+  // Dancer: every other active Dancer copies a dance move (the copies do not trigger Dancer again).
+  if (!nested && !struggling && hasFlag(move, 'dance')) {
+    for (const dpos of ctx.activePositions()) {
+      if (dpos.side === pos.side && dpos.slot === pos.slot) continue;
+      const dancer = ctx.creature(dpos);
+      if (!dancer || dancer.fainted || dancer.ability !== 'dancer') continue;
+      dancer.revealed.ability = true;
+      ctx.ev.push({ t: 'ability', pos: dpos, ability: 'dancer', name: 'Dancer' });
+      executeMove(ctx, dpos, dancer, move, choice, foeChoice, 0, false, true);
+    }
+  }
 }
 
 type BatonPass = Pick<BattleCreature, 'boosts' | 'substitute' | 'focusEnergy' | 'seeded' | 'seededBy' | 'confusedTurns' | 'ingrain' | 'aquaRing' | 'magnetRise' | 'telekinesis' | 'embargo' | 'healBlock' | 'cursed' | 'nightmare' | 'yawn' | 'perishCount' | 'lockOnUid' | 'identified'>;
@@ -2354,8 +2418,11 @@ function movePower(ctx: Ctx, user: BattleCreature, target: BattleCreature, move:
   if (move.special === 'spit-up') power = 100 * user.stockpile;
   if (user.charged && type === 'Electric') power *= 2;
   if (user.helpingHand) power *= 1.5;
+  // Liquid Voice: sound moves become Water-type (before the -ate abilities, so a Normal sound
+  // move becomes Water rather than being converted again by Refrigerate/Pixilate/...).
+  if (user.ability === 'liquid-voice' && hasFlag(move, 'sound')) type = 'Water';
   // Normalize and the -ate abilities: the user's moves change type (-ate boosts Normal moves 1.2x).
-  if (!move.typeless) {
+  else if (!move.typeless) {
     if (user.ability === 'normalize') {
       type = 'Normal';
     } else if (type === 'Normal') {
@@ -2477,6 +2544,28 @@ function applyVolatileStatus(ctx: Ctx, user: BattleCreature, pos: Pos, target: B
 
 /** Non-damaging effects of a move on one target: status, confusion, stat changes, healing, volatile conditions. */
 function applyNonDamageEffects(ctx: Ctx, user: BattleCreature, pos: Pos, target: BattleCreature, tpos: Pos, move: MoveData): void {
+  // Flag immunities for status moves: Soundproof (sound), Bulletproof (ball/bomb), Overcoat and
+  // Safety Goggles (powder), plus the real Grass-type immunity to powder moves.
+  const flagImmune = (target.ability === 'soundproof' && hasFlag(move, 'sound'))
+    || (target.ability === 'bulletproof' && hasFlag(move, 'ballistics'))
+    || ((target.ability === 'overcoat' || ctx.item(target)?.effect.kind === 'weatherGoggles') && hasFlag(move, 'powder'))
+    || (hasFlag(move, 'powder') && target.types.includes('Grass'));
+  if (flagImmune) {
+    if (['soundproof', 'bulletproof', 'overcoat'].includes(target.ability)) {
+      target.revealed.ability = true;
+      ctx.ev.push({ t: 'ability', pos: tpos, ability: target.ability, name: ABILITY_NAME(target.ability) });
+    }
+    ctx.ev.push({ t: 'immune', target: tpos });
+    return;
+  }
+  // Wind Rider: immune to wind moves and boosts Attack instead.
+  if (target.ability === 'wind-rider' && hasFlag(move, 'wind')) {
+    target.revealed.ability = true;
+    ctx.ev.push({ t: 'ability', pos: tpos, ability: 'wind-rider', name: 'Wind Rider' });
+    ctx.ev.push({ t: 'immune', target: tpos });
+    applyBoosts(ctx, target, tpos, { atk: 1 }, true);
+    return;
+  }
   if (move.status) tryStatus(ctx, target, tpos, move.status, true, !!move.toxic, tpos.side !== pos.side || tpos.slot !== pos.slot, user.ability === 'corrosion', { c: user, pos });
   if (move.confuseChance) tryConfuse(ctx, target, tpos, true);
   if (move.boosts) applyBoosts(ctx, target, tpos, move.boosts, false, { c: user, pos });
@@ -2527,7 +2616,8 @@ function applyDamagingSecondaries(ctx: Ctx, user: BattleCreature, pos: Pos, targ
 
 /** The creature (if any) whose protection stops this move from reaching the target. */
 function protectingCreature(ctx: Ctx, user: BattleCreature, target: BattleCreature, tpos: Pos, move: MoveData): BattleCreature | null {
-  if (user.ability === 'unseen-fist' && move.category === 'physical') return null;
+  // Unseen Fist: contact moves hit through protection.
+  if (user.ability === 'unseen-fist' && makesContact({ ability: user.ability, item: ctx.item(user) }, move)) return null;
   if (target.protectedThisTurn) return target;
   const spread = move.target === 'allOpponents' || move.target === 'allAdjacent';
   for (let slot = 0; slot < ctx.s.activeCount; slot++) {
@@ -2543,7 +2633,7 @@ function protectingCreature(ctx: Ctx, user: BattleCreature, target: BattleCreatu
 
 /** Reactions of King's Shield, Spiky Shield, Baneful Bunker, Silk Trap and Obstruct to a blocked contact move. */
 function onProtectContact(ctx: Ctx, user: BattleCreature, pos: Pos, guard: BattleCreature, move: MoveData) {
-  if (move.category !== 'physical' || user.fainted) return;
+  if (!makesContact({ ability: user.ability, item: ctx.item(user) }, move) || user.fainted) return;
   const guardPos = ctx.posOf(guard);
   const guardSource = guardPos ? { c: guard, pos: guardPos } : undefined;
   switch (guard.protectKind) {
@@ -3403,10 +3493,11 @@ function endOfTurn(ctx: Ctx) {
     if (immune) {
       for (const pos of ctx.bySpeed()) {
         const c = ctx.creature(pos);
-        // Safety Goggles and Ice Body also shield against weather chip damage; Overcoat and
-        // Magic Guard block chip as well (Overcoat covers every weather in the real games).
+        // Safety Goggles and Ice Body also shield against weather chip damage; Magic Guard blocks all chip.
+        // Overcoat only blocks the sandstorm (Duststorm) part of the weather in the real games.
         if (!c || c.types.some((t) => immune.includes(t)) || ctx.item(c)?.effect.kind === 'weatherGoggles'
-          || (c.ability === 'ice-body' && w === 'frostfall') || c.ability === 'overcoat' || c.ability === 'magic-guard') continue;
+          || (c.ability === 'ice-body' && w === 'frostfall') || (c.ability === 'overcoat' && w === 'duststorm')
+          || c.ability === 'magic-guard') continue;
         hurt(ctx, c, pos, Math.max(1, Math.floor(c.maxHp / 16)), 'weather');
         if (ctx.ended) return;
       }
