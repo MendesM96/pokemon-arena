@@ -151,6 +151,14 @@ export function createBattle(
     s: state, dex, ev: events, opts: {},
     item: (c: BattleCreature) => (c.item ? dex.items[c.item] ?? null : null),
     creature: (p: Pos) => activeCreature(state, p),
+    activePositions: () => {
+      const out: Pos[] = [];
+      for (const side of [0, 1] as SideId[]) {
+        for (let slot = 0; slot < state.activeCount; slot++) if (state.sides[side].active[slot] !== null) out.push({ side, slot });
+      }
+      return out;
+    },
+    rng: new Rng(state),
   } as unknown as Ctx;
   for (const side of state.sides) {
     side.active.forEach((idx, slot) => {
@@ -158,33 +166,8 @@ export function createBattle(
       const c = side.team[idx];
       c.revealed.seen = true;
       events.push(switchEvent({ side: side.id, slot }, c));
-      // Mega Evolution on entry (once per side).
-      tryMega(entryCtx, { side: side.id, slot }, c);
-      // Entry abilities (weather setters inline; Intimidate and the Gen-8 entry boosts).
-      const w = ({ drizzle: 'downpour', drought: 'heatwave', 'sand-stream': 'duststorm', 'snow-warning': 'frostfall', 'primordial-sea': 'downpour', 'desolate-land': 'heatwave' } as Record<string, WeatherName>)[c.ability];
-      if (w) {
-        setWeather(entryCtx, { side: side.id, slot }, w);
-        c.revealed.ability = true;
-      }
-      if (c.ability === 'intrepid-sword') {
-        c.revealed.ability = true;
-        events.push({ t: 'ability', pos: { side: side.id, slot }, ability: 'intrepid-sword', name: 'Intrepid Sword' });
-        applyBoosts(entryCtx, c, { side: side.id, slot }, { atk: 1 }, true);
-      }
-      if (c.ability === 'dauntless-shield') {
-        c.revealed.ability = true;
-        events.push({ t: 'ability', pos: { side: side.id, slot }, ability: 'dauntless-shield', name: 'Dauntless Shield' });
-        applyBoosts(entryCtx, c, { side: side.id, slot }, { def: 1 }, true);
-      }
-      if (c.ability === 'intimidate') {
-        c.revealed.ability = true;
-        events.push({ t: 'ability', pos: { side: side.id, slot }, ability: 'intimidate', name: 'Intimidate' });
-        for (let oslot = 0; oslot < state.activeCount; oslot++) {
-          const foeC = state.sides[foeOf(side.id)].active[oslot];
-          if (foeC === null || foeC === undefined) continue;
-          applyBoosts(entryCtx, state.sides[foeOf(side.id)].team[foeC], { side: foeOf(side.id), slot: oslot }, { atk: -1 }, false, { c, pos: { side: side.id, slot } });
-        }
-      }
+      // The full entry ability set runs for the leads too (weather, terrains, Intimidate, ...).
+      onEntry(entryCtx, { side: side.id, slot }, c);
     });
   }
   events.push({ t: 'turn', turn: 1 });
@@ -1368,6 +1351,13 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
         ctx.ev.push({ t: 'immune', target: tpos });
         return false;
       }
+      // Good as Gold: status moves cannot touch the holder at all.
+      if (tAb === 'good-as-gold' && move.category === 'status') {
+        target.revealed.ability = true;
+        ctx.ev.push({ t: 'ability', pos: tpos, ability: 'good-as-gold', name: 'Good as Gold' });
+        ctx.ev.push({ t: 'immune', target: tpos });
+        return false;
+      }
     }
     // Semi-invulnerability: while a charge move with an invulnerability state is charging
     // (Fly, Dig, Dive, ...), only moves whose chargeHit list includes that state can hit it
@@ -1380,7 +1370,9 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
     if (!isSelf && move.accuracy !== true && !opts.forceHit && (hitNo === 0 || move.escalating)
       && user.ability !== 'no-guard' && target.ability !== 'no-guard') {
       const evasion = target.identified ? Math.min(0, target.boosts.evasion) : target.boosts.evasion;
-      const stage = clampStage(user.boosts.accuracy - evasion);
+      // Simple: the holder's own accuracy and evasion stages count twice.
+      const targetEvasion = tAb === 'simple' ? Math.max(-6, Math.min(6, evasion * 2)) : evasion;
+      const stage = clampStage((user.ability === 'simple' ? Math.max(-6, Math.min(6, user.boosts.accuracy * 2)) : user.boosts.accuracy) - targetEvasion);
       const uItem = ctx.item(user);
       const dItem = ctx.item(target);
       const uAcc = (uItem?.effect.kind === 'accuracyAmp' ? uItem.effect.multiplier : 1)
@@ -1410,13 +1402,7 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
       const hitInfo = movePower(ctx, user, target, move, hitNo, streak);
       const hitMove: MoveData = hitInfo.power !== move.power || hitInfo.type !== move.type ? { ...move, power: hitInfo.power, type: hitInfo.type } : move;
       let eff = moveEffectiveness(ctx, move, hitMove.type, target, user);
-      // Good as Gold / Dazzling / Queenly Majesty / Armor Tail: status moves and priority moves cannot hit.
-      if (tAb === 'good-as-gold' && move.category === 'status') {
-        target.revealed.ability = true;
-        ctx.ev.push({ t: 'ability', pos: tpos, ability: 'good-as-gold', name: 'Good as Gold' });
-        ctx.ev.push({ t: 'immune', target: tpos });
-        return false;
-      }
+      // Dazzling / Queenly Majesty / Armor Tail: priority moves cannot hit.
       if (move.priority > 0 && (tAb === 'dazzling' || tAb === 'queenly-majesty' || tAb === 'armor-tail')) {
         target.revealed.ability = true;
         ctx.ev.push({ t: 'ability', pos: tpos, ability: target.ability, name: ABILITY_NAME(target.ability) });
@@ -1427,7 +1413,7 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
       const absorbHeal = (ability: string) => {
         target.revealed.ability = true;
         ctx.ev.push({ t: 'ability', pos: tpos, ability, name: ABILITY_NAME(target.ability) });
-        if (tAb === 'water-absorb' || tAb === 'volt-absorb' || tAb === 'dry-skin') {
+        if (tAb === 'water-absorb' || tAb === 'volt-absorb' || tAb === 'dry-skin' || tAb === 'earth-eater') {
           const amount = Math.min(target.maxHp - target.hp, Math.floor(target.maxHp / 4));
           if (amount > 0) {
             target.hp += amount;

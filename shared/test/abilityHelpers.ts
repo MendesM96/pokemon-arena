@@ -66,6 +66,22 @@ export const triggered = (events: BattleEvent[], ability: string) => of(events, 
 export const boost = (events: BattleEvent[], side: SideId, stat: string, amount?: number) =>
   of(events, 'boost').some((e) => e.target.side === side && e.stat === stat && (amount === undefined || e.amount === amount));
 
+/** A status move that keeps a creature busy without touching HP, protection or the field. */export const busyMove = (id: string): string => {
+  const m = DEX.species[id]!.learnset.find((x) => {
+    const d = DEX.moves[x]!;
+    return d.category === 'status' && !d.protect && !d.protectKind && !d.heal && !d.hazard && !d.weather && !d.field
+      && !d.special && !d.status && !d.confuseChance && !d.taunt && !d.encore && !d.disable && !d.torment
+      && !d.trap && !d.forceSwitch && !d.leechSeed && !d.destinyBond && !d.grudge && !d.perishSong;
+  });
+  if (!m) throw new Error(`${id} has no busy status move`);
+  return m;
+};
+/** Four copies of the busy move: the creature does nothing meaningful all turn. */
+export const busy = (id: string): string[] => {
+  const m = busyMove(id);
+  return [m, m, m, m];
+};
+
 /** Compares the damage of the same move with two abilities (same seed and roll). */
 export function damageWithAbility(ability: string, moves: string[], attacker: string, defender: TeamSet): number {
   const s = battle('singles', fill(set(attacker, ability, moves)), defender);

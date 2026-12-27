@@ -76,6 +76,9 @@ export function calcDamage(input: DamageInput): DamageResult {
   // Unaware: both sides of the matchup ignore the other creature's offensive/defensive stat changes.
   if (defender.ability === 'unaware') atkStage = 0;
   if (attacker.ability === 'unaware') defStage = 0;
+  // Simple: the holder's own stat stages count twice.
+  if (attacker.ability === 'simple' && (atkStat === 'atk' || atkStat === 'spa')) atkStage = Math.max(-6, Math.min(6, atkStage * 2));
+  if (defender.ability === 'simple' && (defStat === 'def' || defStat === 'spd')) defStage = Math.max(-6, Math.min(6, defStage * 2));
 
   let A = Math.floor(attacker.stats[atkStat] * stageMultiplier(atkStage));
   // Huge Power / Pure Power double the final Attack stat.
