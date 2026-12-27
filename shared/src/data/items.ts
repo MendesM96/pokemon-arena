@@ -55,6 +55,11 @@ const list: ItemData[] = [
   { id: 'cell-battery', name: 'Cell Battery', description: 'Once, when the holder is hit by an Electric move, its Sp. Attack rises by one stage. Single use.', effect: { kind: 'hitBoost', type: 'Electric', boosts: { spa: 1 } }, category: 'defense' },
   { id: 'luminous-moss', name: 'Luminous Moss', description: 'Once, when the holder is hit by a Water move, its Sp. Defense rises by one stage. Single use.', effect: { kind: 'hitBoost', type: 'Water', boosts: { spd: 1 } }, category: 'defense' },
   { id: 'power-herb', name: 'Power Herb', description: 'Once, a two-turn charge move (Solar Beam, Fly, Dig, ...) is executed immediately without charging. Single use.', effect: { kind: 'powerHerb' } , category: 'utility' },
+  { id: 'damp-rock', name: 'Damp Rock', description: 'Downpour lasts 8 turns instead of 5 when this creature summons it. Never consumed.', effect: { kind: 'weatherRock', weather: 'downpour' }, category: 'utility' },
+  { id: 'heat-rock', name: 'Heat Rock', description: 'Heatwave lasts 8 turns instead of 5 when this creature summons it. Never consumed.', effect: { kind: 'weatherRock', weather: 'heatwave' }, category: 'utility' },
+  { id: 'smooth-rock', name: 'Smooth Rock', description: 'Duststorm lasts 8 turns instead of 5 when this creature summons it. Never consumed.', effect: { kind: 'weatherRock', weather: 'duststorm' }, category: 'utility' },
+  { id: 'icy-rock', name: 'Icy Rock', description: 'Frostfall lasts 8 turns instead of 5 when this creature summons it. Never consumed.', effect: { kind: 'weatherRock', weather: 'frostfall' }, category: 'utility' },
+  { id: 'blunder-policy', name: 'Blunder Policy', description: 'Once, when the holder\'s move misses, its Speed rises by two stages. Single use.', effect: { kind: 'blunderPolicy' }, category: 'utility' },
   { id: 'assault-vest', name: 'Assault Vest', description: 'Sp. Defense x1.5, but the holder cannot use status moves.', effect: { kind: 'assaultVest' } , category: 'defense' },
 
   // ---- attacker punishment

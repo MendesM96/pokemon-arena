@@ -72,6 +72,8 @@ export function calcDamage(input: DamageInput): DamageResult {
   if (atkStat === 'atk' && (attacker.ability === 'huge-power' || attacker.ability === 'pure-power')) A = Math.floor(A * 2);
   // Guts: x1.5 attack while statused (the burn drop is ignored).
   if (attacker.ability === 'guts' && attacker.status) A = Math.floor(A * 1.5);
+  // Solar Power: Sp. Attack x1.5 in the sun.
+  if (attacker.ability === 'solar-power' && weather === 'heatwave' && atkStat === 'spa') A = Math.floor(A * 1.5);
   if (physical && atkStat === 'atk' && attacker.item?.effect.kind === 'choiceAtk') {
     A = Math.floor(A * attacker.item.effect.multiplier);
   }
@@ -92,6 +94,8 @@ export function calcDamage(input: DamageInput): DamageResult {
   if (itemEff?.kind === 'typeBoost' && itemEff.type === move.type && !move.typeless) {
     power = Math.floor(power * itemEff.multiplier);
   }
+  // Reckless: recoil moves deal 1.2x damage.
+  if (attacker.ability === 'reckless' && move.recoil) power = Math.floor(power * 1.2);
   // Technician boosts moves of 60 power or less.
   if (attacker.ability === 'technician' && power <= 60) power = Math.floor(power * 1.5);
   // Sheer Force: moves with additional effects deal 1.3x damage (the effects are skipped in the engine).

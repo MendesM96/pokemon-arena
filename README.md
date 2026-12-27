@@ -23,9 +23,9 @@ does not implement (flinch, confusion, variable power, trapping, badly-poisoned 
 switch-outs), the closest existing effect is used and the move description says so. See the header
 of `shared/src/data/moves.ts` and `tools/make-kanto-data.ts`.
 
-- 809 Pokémon (Gen 1–7: Kanto, Johto, Hoenn, Sinnoh, Unova, Kalos, Alola), 570 real moves,
-  162 real held items/berries (incl. 49 Mega Stones and the Red/Blue Orbs), 72 battle abilities,
-  the standard 18-type chart, 4 weathers
+- 1025 Pokémon (Gen 1–9: Kanto, Johto, Hoenn, Sinnoh, Unova, Kalos, Alola, Galar and Paldea),
+  626 real moves, 168 real held items/berries (incl. 51 Mega Stones / Orbs / Rusted items),
+  98 battle abilities, the standard 18-type chart, 4 weathers
 - **Mega Evolution**: a creature holding its species' Mega Stone (or the Red/Blue Orb) transforms
   into its Mega/Primal forme on entry — new stats, types and ability — once per side per battle,
   keeping its current HP. Simplification vs the real games: it triggers on entry instead of a
@@ -206,7 +206,7 @@ WebSockets pass through cloudflared automatically. The client connects to `wss:/
 ## Battle rules (summary)
 
 - Level 50, max IVs, no EVs, neutral nature.
-- **Abilities**: each creature can choose one of its real abilities (72 battle-relevant ones are
+- **Abilities**: each creature can choose one of its real abilities (98 battle-relevant ones are
   implemented — weather setters and speed doublers, immunities like Levitate and Flash Fire,
   Intimidate, Sturdy, Huge Power, Technician, Adaptability, Speed Boost, Poison Heal, Magic Guard,
   Wonder Guard, Prankster, Moxie, ...). Hidden from the opponent until it first activates;

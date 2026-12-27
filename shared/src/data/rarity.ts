@@ -17,6 +17,11 @@ export const LEGENDARY_IDS: readonly string[] = [
   'zygarde-50', 'type-null', 'silvally', 'tapu-koko', 'tapu-lele', 'tapu-bulu', 'tapu-fini', 'cosmog', 'cosmoem',
   'nihilego', 'buzzwole', 'pheromosa', 'xurkitree', 'celesteela', 'kartana', 'guzzlord', 'poipole', 'naganadel',
   'stakataka', 'blacephalon',
+  // Galar
+  'zacian', 'zamazenta', 'eternatus', 'kubfu', 'urshifu-single-strike', 'calyrex',
+  'regieleki', 'regidrago', 'glastrier', 'spectrier',
+  // Paldea
+  'koraidon', 'miraidon', 'wo-chien', 'chien-pao', 'ting-lu', 'chi-yu',
 ];
 export const MYTHICAL_IDS: readonly string[] = [
   // Kanto
@@ -32,6 +37,8 @@ export const MYTHICAL_IDS: readonly string[] = [
   // Kalos + Alola
   'xerneas', 'yveltal', 'diancie', 'hoopa', 'volcanion', 'solgaleo', 'lunala', 'necrozma',
   'magearna', 'marshadow', 'zeraora', 'meltan', 'melmetal',
+  // Galar + Paldea mythicals
+  'zarude', 'terapagos', 'pecharunt',
 ];
 
 export type SpeciesClass = 'legendary' | 'mythical' | null;

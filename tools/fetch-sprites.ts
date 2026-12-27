@@ -66,6 +66,7 @@ const FORM_ID: Record<string, number> = {
   'glalie-mega': 10074, 'diancie-mega': 10075, 'metagross-mega': 10076, 'kyogre-primal': 10077,
   'groudon-primal': 10078, 'camerupt-mega': 10087, 'lopunny-mega': 10088, 'salamence-mega': 10089,
   'beedrill-mega': 10090,
+  'zacian-crowned': 10188, 'zamazenta-crowned': 10189,
 };
 for (const [megaId, formId] of Object.entries(FORM_ID)) {
   for (const view of ['front', 'back'] as const) {

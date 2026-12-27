@@ -5,8 +5,8 @@
 // types.csv, pokemon_stats.csv, moves.csv, pokemon_moves.csv, move_flavor_text.csv.
 //
 // Rules:
-// - The species are pokemon ids 1..809: all of Gen 1-7 (Kanto, Johto, Hoenn, Sinnoh, Unova,
-//   Kalos and Alola), with their modern canonical types and base stats
+// - The species are pokemon ids 1..1025: all of Gen 1-9 (Kanto, Johto, Hoenn, Sinnoh, Unova,
+//   Kalos, Alola, Galar and Paldea), with their modern canonical types and base stats
 //   (type chart and stats as they are in the current games; Gen-1-era stat values are not used).
 // - The move list is every move that appears in the Red/Blue (version group 1) learnsets of those
 //   151 species, plus a small set of additions (weather moves, Protect/Detect, Fairy moves and
@@ -443,7 +443,7 @@ const typeName = (id: number): TypeName => {
   const idf = types.find((r) => +r.id === id)!.identifier;
   return (idf[0]!.toUpperCase() + idf.slice(1)) as TypeName;
 };
-const pokemon = table('pokemon.csv').filter((r) => +r.id >= 1 && +r.id <= 809);
+const pokemon = table('pokemon.csv').filter((r) => +r.id >= 1 && +r.id <= 1025);
 const speciesNames = table('pokemon_species_names.csv').filter((r) => +r.local_language_id === 9);
 const pokemonTypes = table('pokemon_types.csv');
 const pokemonStats = table('pokemon_stats.csv');
@@ -455,7 +455,7 @@ const FLAVOR_VG = [27, 26, 25, 24, 23, 20, 19, 18, 17, 16, 15, 14, 11, 10, 9, 8,
 // ---------------------------------------------------------------- build move list
 // Every move any of the 151 species can learn in ANY game (Gen 1 through the latest), so the
 // movepools include modern staples like Dragon Dance, Outrage, Shadow Ball and Energy Ball.
-const include = new Set(pokemonMoves.filter((r) => +r.pokemon_id >= 1 && +r.pokemon_id <= 809).map((r) => +r.move_id));
+const include = new Set(pokemonMoves.filter((r) => +r.pokemon_id >= 1 && +r.pokemon_id <= 1025).map((r) => +r.move_id));
 const byId = new Map(movesCsv.map((r) => [+r.id, r]));
 const TARGET_MAP: Record<string, MoveData['target'] | null> = {
   '10': 'opponent', '2': 'opponent', '8': 'opponent', '1': 'opponent', // selected / me-first / random / specific-move
@@ -501,7 +501,7 @@ for (const id of [...include].sort((a, b) => a - b)) {
     type,
     category,
     power: eff.power ?? (category === 'status' ? 0 : +m.power || 0),
-    accuracy: m.accuracy === '' ? true : +m.accuracy,
+    accuracy: m.accuracy === '' || m.accuracy === '0' ? true : +m.accuracy,
     pp: +m.pp,
     priority: +m.priority,
     target: eff.target ?? target,
@@ -688,6 +688,32 @@ const ABILITY_DEFS: Record<string, AbilityDef> = {
   'leaf-guard': { name: 'Leaf Guard', description: 'Cannot be statused while a Heatwave is active.' },
   'dry-skin': { name: 'Dry Skin', description: 'Immune to Water moves and heals 1/4 of its max HP instead; Fire moves deal 1.25x damage to it; it loses 1/8 of its max HP at the end of every turn while a Heatwave is active.' },
   justified: { name: 'Justified', description: 'Attack rises by one stage when hit by a Dark move.' },
+  // Gen 8/9 additions
+  'ice-scales': { name: 'Ice Scales', description: 'Special moves deal half damage to this creature.' },
+  'purifying-salt': { name: 'Purifying Salt', description: 'Cannot be statused, and Ghost moves deal half damage.' },
+  'good-as-gold': { name: 'Good as Gold', description: 'Immune to status moves entirely.' },
+  'well-baked-body': { name: 'Well-Baked Body', description: 'Immune to Dark moves; its Defense rises by one stage instead.' },
+  'earth-eater': { name: 'Earth Eater', description: 'Immune to Ground moves and heals 1/4 of its max HP instead.' },
+  'intrepid-sword': { name: 'Intrepid Sword', description: 'Attack rises by one stage when this creature enters battle.' },
+  'dauntless-shield': { name: 'Dauntless Shield', description: 'Defense rises by one stage when this creature enters battle.' },
+  libero: { name: 'Libero', description: 'The creature becomes the type of the move it is about to use.' },
+  protean: { name: 'Protean', description: 'The creature becomes the type of the move it is about to use.' },
+  rattled: { name: 'Rattled', description: 'Speed rises by one stage when hit by a Dark, Bug or Ghost move.' },
+  'chilling-neigh': { name: 'Chilling Neigh', description: 'Speed rises by one stage whenever this creature knocks another out.' },
+  merciless: { name: 'Merciless', description: 'Its moves always land critical hits on poisoned targets.' },
+  dazzling: { name: 'Dazzling', description: 'Priority moves cannot hit this creature.' },
+  'queenly-majesty': { name: 'Queenly Majesty', description: 'Priority moves cannot hit this creature (or its allies in the real games).' },
+  triage: { name: 'Triage', description: 'Healing moves gain +3 priority.' },
+  gluttony: { name: 'Gluttony', description: 'Stat-boost and power-restoring berries trigger at half HP instead of their usual thresholds.' },
+  contrary: { name: 'Contrary', description: 'Stat changes are inverted: drops raise its stats and rises lower them.' },
+  'toxic-chain': { name: 'Toxic Chain', description: '30% chance to badly poison the attacker when hit by a physical move (regular poison here). (Contact-only in the real games; approximated as all physical hits.)' },
+  'iron-barbs': { name: 'Iron Barbs', description: 'The attacker loses 1/8 of its max HP when it hits this creature. (Contact-only in the real games; approximated as all physical hits.)' },
+  aftermath: { name: 'Aftermath', description: 'When this creature is knocked out by a physical hit, the attacker loses 1/4 of its max HP. (Contact-only in the real games; approximated as all physical hits.)' },
+  'water-bubble': { name: 'Water Bubble', description: 'Water moves deal half damage, the creature cannot be burned, and its Water moves deal 2x damage.' },
+  'solar-power': { name: 'Solar Power', description: 'Sp. Attack x1.5 while a Heatwave is active, but it loses 1/8 of its max HP at the end of every turn during one.' },
+  reckless: { name: 'Reckless', description: 'Recoil moves deal 1.2x damage (the recoil itself is not reduced).' },
+  'pastel-veil': { name: 'Pastel Veil', description: 'Cannot be poisoned. (It also cures its allies on entry in the real games; not modeled.)' },
+  'sand-spit': { name: 'Sand Spit', description: 'When hit by a Ground move, it summons a Duststorm.' },
 };
 
 const ABILITIES: Record<string, AbilityDef> = ABILITY_DEFS;
@@ -752,6 +778,9 @@ const PAD: Record<string, string[]> = {
   tynamo: ['charge', 'charge-beam', 'facade', 'knock-off', 'protect', 'spark', 'tackle', 'tera-blast', 'thunder-wave', 'thunderbolt', 'thunder', 'discharge'],
   cosmog: ['splash', 'cosmic-power', 'light-screen', 'reflect', 'protect', 'rest', 'double-team', 'confusion', 'psybeam', 'hidden-power'],
   cosmoem: ['cosmic-power', 'light-screen', 'reflect', 'protect', 'rest', 'double-team', 'confusion', 'psybeam', 'hidden-power', 'amnesia'],
+  // Galar / Paldea small pools
+  blipbug: ['infestation', 'recover', 'struggle-bug', 'supersonic', 'tackle', 'bug-bite', 'string-shot', 'growl', 'confusion', 'protect', 'toxic'],
+  applin: ['astonish', 'defense-curl', 'draco-meteor', 'grassy-glide', 'pounce', 'rollout', 'sucker-punch', 'tera-blast', 'withdraw', 'tackle', 'headbutt', 'protect'],
 };
 
 const typeNameById = (id: number) => typeName(id);
@@ -766,7 +795,7 @@ const moveById = new Map(moveList.map((m) => [m.id, m]));
 const allByPokemon = new Map<number, Set<string>>();
 for (const r of pokemonMoves) {
   const pid = +r.pokemon_id;
-  if (pid < 1 || pid > 809) continue;
+  if (pid < 1 || pid > 1025) continue;
   const idf = byId.get(+r.move_id)!.identifier;
   if (!allByPokemon.has(pid)) allByPokemon.set(pid, new Set());
   allByPokemon.get(pid)!.add(idf);
@@ -824,12 +853,13 @@ const SPECIES_NAMES: Record<string, string> = Object.fromEntries(creatures.map((
 // A creature holding its species' Mega Stone transforms on entry (once per side per battle),
 // keeping its current HP. The formes PokeAPI lists beyond id 10090 are fan-made and excluded;
 // Rayquaza needs Dragon Ascent instead of a stone and is excluded too.
-const megaForms = table('pokemon.csv').filter((r) => +r.id >= 10033 && +r.id <= 10090 && /-mega|-primal/.test(r.identifier) && +r.species_id <= 809 && r.identifier !== 'rayquaza-mega');
+const megaForms = table('pokemon.csv').filter((r) => +r.id >= 10033 && +r.id <= 10090 && /-mega|-primal/.test(r.identifier) && +r.species_id <= 809 && r.identifier !== 'rayquaza-mega')
+  .concat(table('pokemon.csv').filter((r) => /^zacian-crowned$|^zamazenta-crowned$/.test(r.identifier)));
 const megaAbilityOf = (pid: number): string => {
   const idfs = (abilitiesByPokemon.get(pid) ?? []).filter((a) => implementedAbility(a));
   return idfs[0] ?? '';
 };
-const idToIdentifier = new Map(pokemon.filter((r) => +r.id <= 809).map((r) => [+r.id, r.identifier]));
+const idToIdentifier = new Map(pokemon.filter((r) => +r.id <= 1025).map((r) => [+r.id, r.identifier]));
 const FORM_STONE: Record<string, string> = {
   'charizard-mega-x': 'charizardite-x', 'charizard-mega-y': 'charizardite-y',
   'mewtwo-mega-x': 'mewtwonite-x', 'mewtwo-mega-y': 'mewtwonite-y',
@@ -838,7 +868,9 @@ const MEGA_NAME = (idf: string) => {
   const suffix = idf.endsWith('-x') ? ' X' : idf.endsWith('-y') ? ' Y' : '';
   return idf.includes('-primal')
     ? ('Primal ' + titleCase(idf.replace('-primal', ' ').replace(/-/g, ' '))).trim()
-    : ('Mega ' + titleCase(idf.replace(/-mega(-[xy])?$/, '').replace(/-/g, ' ')) + suffix).trim();
+    : idf.includes('crowned')
+      ? `${titleCase(idf.replace('-crowned', '').replace(/-/g, ' '))} (Crowned ${idf.includes('zacian') ? 'Sword' : 'Shield'})`
+      : ('Mega ' + titleCase(idf.replace(/-mega(-[xy])?$/, '').replace(/-/g, ' ')) + suffix).trim();
 };
 const megaStats = (pid: number) => {
   const stats = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
@@ -861,6 +893,7 @@ const STONE_OF: Record<string, string> = {
   sharpedo: 'sharpedonite', slowbro: 'slowbronite', steelix: 'steelixite', pidgeot: 'pidgeotite',
   glalie: 'glalitite', diancie: 'diancite', metagross: 'metagrossite', camerupt: 'cameruptite',
   lopunny: 'lopunnite', salamence: 'salamencite', beedrill: 'beedrillite',
+  zacian: 'rusted-sword', zamazenta: 'rusted-shield',
 };
 const MEGAS: { id: string; base: string; stone: string; name: string; types: string[]; baseStats: ReturnType<typeof megaStats>; ability: string }[] = [];
 for (const f of megaForms) {
@@ -895,7 +928,7 @@ for (const m of moveList) if (!learned.has(m.id)) throw new Error(`move ${m.id} 
 const seenType = new Set(creatures.flatMap((c) => c.types));
 const missingTypes = TYPE_LIST.filter((t) => !seenType.has(t));
 if (missingPad.length) throw new Error(`species below 10 moves without PAD entries:\n  ${missingPad.join('\n  ')}`);
-if (creatures.length !== 809) throw new Error(`expected 809 creatures, got ${creatures.length}`);
+if (creatures.length !== 1025) throw new Error(`expected 1025 creatures, got ${creatures.length}`);
 console.log(`moves: ${moveList.length}, creatures: ${creatures.length}, types covered: ${seenType.size}/18 (missing: ${missingTypes.join(', ') || 'none'})`);
 console.log(`padded species: ${padded.join(', ')}`);
 console.log(`priority+power moves: ${moveList.filter((m) => m.priority > 0 && m.power > 0).length}`);
@@ -1068,7 +1101,9 @@ const list: MegaEntry[] = ${JSON.stringify(MEGAS.map((m) => ({
   stoneName: m.stone === 'red-orb' ? 'Red Orb' : m.stone === 'blue-orb' ? 'Blue Orb' : m.stone[0]!.toUpperCase() + m.stone.slice(1),
   stoneDescription: m.stone.includes('-orb')
     ? `Triggers the Primal Reversion of ${SPECIES_NAMES[m.base]} on entry, once per battle.`
-    : `Mega-evolves ${SPECIES_NAMES[m.base]} on entry, once per battle.`,
+    : m.stone === 'rusted-sword' || m.stone === 'rusted-shield'
+      ? `Transforms ${SPECIES_NAMES[m.base]} into its Crowned forme on entry, once per battle.`
+      : `Mega-evolves ${SPECIES_NAMES[m.base]} on entry, once per battle.`,
 })))};
 
 export const MEGAS: Record<string, MegaForm> = Object.fromEntries(list.map((m) => [m.id, m]));

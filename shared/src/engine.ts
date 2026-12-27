@@ -112,7 +112,11 @@ export function createBattle(
     mega: [false, false],
   };
   const events: BattleEvent[] = [{ t: 'start', format }];
-  const entryCtx = { s: state, dex, ev: events, opts: {}, item: (c: BattleCreature) => (c.item ? dex.items[c.item] ?? null : null) } as unknown as Ctx;
+  const entryCtx = {
+    s: state, dex, ev: events, opts: {},
+    item: (c: BattleCreature) => (c.item ? dex.items[c.item] ?? null : null),
+    creature: (p: Pos) => activeCreature(state, p),
+  } as unknown as Ctx;
   for (const side of state.sides) {
     side.active.forEach((idx, slot) => {
       if (idx === null) return;
@@ -121,11 +125,21 @@ export function createBattle(
       events.push(switchEvent({ side: side.id, slot }, c));
       // Mega Evolution on entry (once per side).
       tryMega(entryCtx, { side: side.id, slot }, c);
-      // Entry abilities (weather setters inline; Intimidate hits the opposing actives).
+      // Entry abilities (weather setters inline; Intimidate and the Gen-8 entry boosts).
       const w = ({ drizzle: 'downpour', drought: 'heatwave', 'sand-stream': 'duststorm', 'snow-warning': 'frostfall', 'primordial-sea': 'downpour', 'desolate-land': 'heatwave' } as Record<string, WeatherName>)[c.ability];
       if (w) {
         setWeather(entryCtx, { side: side.id, slot }, w);
         c.revealed.ability = true;
+      }
+      if (c.ability === 'intrepid-sword') {
+        c.revealed.ability = true;
+        events.push({ t: 'ability', pos: { side: side.id, slot }, ability: 'intrepid-sword', name: 'Intrepid Sword' });
+        applyBoosts(entryCtx, c, { side: side.id, slot }, { atk: 1 }, true);
+      }
+      if (c.ability === 'dauntless-shield') {
+        c.revealed.ability = true;
+        events.push({ t: 'ability', pos: { side: side.id, slot }, ability: 'dauntless-shield', name: 'Dauntless Shield' });
+        applyBoosts(entryCtx, c, { side: side.id, slot }, { def: 1 }, true);
       }
       if (c.ability === 'intimidate') {
         c.revealed.ability = true;
@@ -433,6 +447,8 @@ function resolveTurn(ctx: Ctx, choices: [SideChoice, SideChoice]) {
     const sel = selectedMove(ctx, c, a.choice);
     if (c.ability === 'prankster' && sel.category === 'status') a.priority += 1;
     if (c.ability === 'gale-wings' && sel.type === 'Flying' && c.hp === c.maxHp) a.priority += 1;
+    // Triage: healing moves gain +3 priority.
+    if (c.ability === 'triage' && sel.heal) a.priority += 3;
     // Custap Berry: while the holder is at 1/4 max HP or less, its move gains priority once.
     if (ctx.item(c)?.effect.kind === 'custapBerry' && c.hp * 4 <= c.maxHp) {
       a.priority += 1;
@@ -555,6 +571,17 @@ function onEntry(ctx: Ctx, pos: Pos, c: BattleCreature) {
   if (w) {
     setWeather(ctx, pos, w);
     c.revealed.ability = true;
+  }
+  // Gen 8 signature entry boosts.
+  if (c.ability === 'intrepid-sword') {
+    c.revealed.ability = true;
+    ctx.ev.push({ t: 'ability', pos, ability: c.ability, name: 'Intrepid Sword' });
+    applyBoosts(ctx, c, pos, { atk: 1 }, true);
+  }
+  if (c.ability === 'dauntless-shield') {
+    c.revealed.ability = true;
+    ctx.ev.push({ t: 'ability', pos, ability: c.ability, name: 'Dauntless Shield' });
+    applyBoosts(ctx, c, pos, { def: 1 }, true);
   }
   if (c.ability === 'intimidate') {
     c.revealed.ability = true;
@@ -730,6 +757,12 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
 
   const damaging = move.category !== 'status';
   const spread = damaging && targets.length > 1;
+  // Libero / Protean: the creature becomes the type of the move it uses.
+  if (!struggling && !move.typeless && user.ability && (user.ability === 'libero' || user.ability === 'protean') && !user.types.includes(move.type)) {
+    user.types = [move.type];
+    user.revealed.ability = true;
+    ctx.ev.push({ t: 'ability', pos, ability: user.ability, name: ABILITY_NAME(user.ability) });
+  }
   let totalDamage = 0;
   let hitAny = false;
   let drainOoze = false; // a Liquid Ooze target was drained: the user is hurt instead of healed
@@ -764,12 +797,31 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
       const acc = Math.floor(move.accuracy * accuracyStageMultiplier(stage) * uAcc * dEvade * uHustle);
       if (ctx.rng.int(100) >= acc) {
         ctx.ev.push({ t: 'miss', pos, target: tpos });
+        // Blunder Policy: Speed +2 once when the holder's move misses.
+        const blunder = ctx.item(user);
+        if (blunder?.effect.kind === 'blunderPolicy') {
+          consumeItem(ctx, user, pos, 'boost');
+          applyBoosts(ctx, user, pos, { spe: 2 }, true);
+        }
         continue;
       }
     }
 
     if (damaging) {
       let eff = move.typeless ? 1 : typeEffectiveness(move.type, target.types);
+      // Good as Gold / Dazzling / Queenly Majesty: status moves and priority moves cannot hit.
+      if (target.ability === 'good-as-gold' && move.category === 'status') {
+        target.revealed.ability = true;
+        ctx.ev.push({ t: 'ability', pos: tpos, ability: 'good-as-gold', name: 'Good as Gold' });
+        ctx.ev.push({ t: 'immune', target: tpos });
+        continue;
+      }
+      if (move.priority > 0 && (target.ability === 'dazzling' || target.ability === 'queenly-majesty')) {
+        target.revealed.ability = true;
+        ctx.ev.push({ t: 'ability', pos: tpos, ability: target.ability, name: ABILITY_NAME(target.ability) });
+        ctx.ev.push({ t: 'immune', target: tpos });
+        continue;
+      }
       // Ability immunities (with their secondary effects where implemented).
       const absorbHeal = (ability: string) => {
         target.revealed.ability = true;
@@ -781,7 +833,7 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
             ctx.ev.push({ t: 'heal', target: tpos, amount, hp: target.hp, maxHp: target.maxHp, source: 'item' });
           }
         } else {
-          applyBoosts(ctx, target, tpos, target.ability === 'motor-drive' ? { spe: 1 } : target.ability === 'lightning-rod' || target.ability === 'storm-drain' ? { spa: 1 } : { atk: 1 }, false);
+          applyBoosts(ctx, target, tpos, target.ability === 'motor-drive' ? { spe: 1 } : target.ability === 'lightning-rod' || target.ability === 'storm-drain' ? { spa: 1 } : target.ability === 'well-baked-body' ? { def: 1 } : { atk: 1 }, false);
         }
       };
       const immuneTo = (t: TypeName): boolean => {
@@ -789,6 +841,8 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
           case 'levitate': return t === 'Ground';
           case 'flash-fire': return t === 'Fire';
           case 'water-absorb': case 'storm-drain': case 'dry-skin': return t === 'Water';
+          case 'well-baked-body': return t === 'Dark';
+          case 'earth-eater': return t === 'Ground';
           case 'volt-absorb': case 'motor-drive': case 'lightning-rod': return t === 'Electric';
           case 'sap-sipper': return t === 'Grass';
           default: return false;
@@ -816,7 +870,9 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
       }
       const [cn, cd] = critOdds((move.critStage ?? 0) + (ctx.item(user)?.effect.kind === 'critBonus' ? 1 : 0));
       const critBlocked = target.ability === 'battle-armor' || target.ability === 'shell-armor';
-      const crit = (opts.forceCrit ?? ctx.rng.chance(cn, cd)) && !critBlocked;
+      // Merciless: always crits poisoned targets.
+      const merciless = target.status === 'poison' && user.ability === 'merciless';
+      const crit = (opts.forceCrit ?? (merciless ? true : ctx.rng.chance(cn, cd))) && !critBlocked;
       const dmgRoll = opts.forceRoll ?? ctx.rng.range(85, 100);
       // Resist berries (halve one super-effective hit) and Kee/Maranga (halve one physical/special hit)
       // are consumed by the hit they weaken.
@@ -840,8 +896,21 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
       });
       let dmg = result.damage;
       if (berryHalved) dmg = Math.floor(dmg / 2);
-      // Multiscale/Shadow Shield halve damage at full HP; Sturdy survives a KO from full HP (repeatable).
+      // Multiscale/Shadow Shield halve damage at full HP; Ice Scales halves special damage;
+      // Purifying Salt halves Ghost damage; Water Bubble halves Water damage.
       if ((target.ability === 'multiscale' || target.ability === 'shadow-shield') && target.hp === target.maxHp) {
+        dmg = Math.floor(dmg / 2);
+        target.revealed.ability = true;
+      }
+      if (target.ability === 'ice-scales' && move.category === 'special') {
+        dmg = Math.floor(dmg / 2);
+        target.revealed.ability = true;
+      }
+      if (target.ability === 'purifying-salt' && move.type === 'Ghost') {
+        dmg = Math.floor(dmg / 2);
+        target.revealed.ability = true;
+      }
+      if (target.ability === 'water-bubble' && move.type === 'Water') {
         dmg = Math.floor(dmg / 2);
         target.revealed.ability = true;
       }
@@ -909,12 +978,18 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
       }
       if (checkFaint(ctx, target, tpos)) {
         // Moxie: +1 Attack per knockout. Beast Boost: +1 highest offensive stat.
-        if (!user.fainted && (user.ability === 'moxie' || user.ability === 'beast-boost')) {
-          const boost: Partial<Boosts> = user.ability === 'moxie' ? { atk: 1 }
+        if (!user.fainted && (user.ability === 'moxie' || user.ability === 'beast-boost' || user.ability === 'chilling-neigh')) {
+          const boost: Partial<Boosts> = user.ability === 'moxie' ? { atk: 1 } : user.ability === 'chilling-neigh' ? { spe: 1 }
             : user.stats.spa >= user.stats.atk ? { spa: 1 } : { atk: 1 };
           user.revealed.ability = true;
           ctx.ev.push({ t: 'ability', pos, ability: user.ability, name: ABILITY_NAME(user.ability) });
           applyBoosts(ctx, user, pos, boost, true);
+        }
+        // Aftermath: the attacker loses 1/4 of its max HP (contact ≈ physical).
+        if (!user.fainted && target.ability === 'aftermath' && move.category === 'physical') {
+          target.revealed.ability = true;
+          ctx.ev.push({ t: 'ability', pos: tpos, ability: 'aftermath', name: 'Aftermath' });
+          hurt(ctx, user, pos, Math.max(1, Math.floor(target.maxHp / 4)), 'item');
         }
         continue;
       }
@@ -955,6 +1030,14 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
           target.revealed.ability = true;
           ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: 'Gooey' });
           applyBoosts(ctx, user, pos, { spe: -1 }, false);
+        } else if (move.category === 'physical' && hitAbility === 'iron-barbs') {
+          target.revealed.ability = true;
+          ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: 'Iron Barbs' });
+          hurt(ctx, user, pos, Math.max(1, Math.floor(user.maxHp / 8)), 'item');
+        } else if (hitAbility === 'sand-spit' && move.type === 'Ground') {
+          target.revealed.ability = true;
+          ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: 'Sand Spit' });
+          setWeather(ctx, pos, 'duststorm');
         } else if (move.category === 'physical' && hitAbility === 'gooey' && !user.fainted) {
           target.revealed.ability = true;
           ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: 'Gooey' });
@@ -1046,7 +1129,11 @@ function setWeather(ctx: Ctx, pos: Pos, w: WeatherName) {
     ctx.ev.push({ t: 'fail', pos, reason: 'weather already active' });
     return;
   }
-  ctx.s.weather = { type: w, turns: WEATHER_TURNS };
+  // Damp/Heat/Smooth/Icy Rock extend the summoner's weather to 8 turns.
+  const setter = ctx.creature(pos);
+  const rock = setter ? ctx.item(setter) : null;
+  const extended = rock?.effect.kind === 'weatherRock' && rock.effect.weather === w;
+  ctx.s.weather = { type: w, turns: extended ? WEATHER_TURNS + 3 : WEATHER_TURNS };
   ctx.ev.push({ t: 'weather', weather: w, reason: 'start' });
 }
 
@@ -1107,10 +1194,12 @@ function pinchCheck(ctx: Ctx, c: BattleCreature, pos: Pos) {
     ctx.ev.push({ t: 'heal', target: pos, amount: healed, hp: c.hp, maxHp: c.maxHp, source: 'item' });
   };
   // HP berries trigger when the holder's HP drops below their threshold after damage.
-  const atOrBelow = (threshold: number) => c.hp * Math.round(1 / threshold) <= c.maxHp;
+  // Gluttony: stat-boost and power-restoring berries trigger at half HP instead.
+  const hungry = c.ability === 'gluttony' ? 2 : 1;
+  const atOrBelow = (threshold: number) => c.hp * Math.round(1 / (threshold * hungry)) <= c.maxHp;
   if (item.effect.kind === 'pinchHeal' && c.hp * 2 <= c.maxHp) heal(Math.floor(c.maxHp * item.effect.fraction), 'pinchHeal');
   else if (item.effect.kind === 'healTrigger' && atOrBelow(item.effect.threshold)) heal(Math.floor(c.maxHp * item.effect.fraction), 'pinchHeal');
-  else if (item.effect.kind === 'healFixed' && atOrBelow(item.effect.threshold)) heal(item.effect.amount, 'pinchHeal');
+  else if (item.effect.kind === 'healFixed' && c.hp * 2 <= c.maxHp) heal(item.effect.amount, 'pinchHeal');
   // Stat-boost berries trigger when the holder's HP drops below their threshold.
   if (item.effect.kind === 'pinchBoost' && atOrBelow(item.effect.threshold)) {
     consumeItem(ctx, c, pos, 'boost');
@@ -1128,8 +1217,12 @@ export function statusImmune(c: BattleCreature, status: StatusName, weather: Wea
     freeze: ['magma-armor'],
   };
   if (c.ability && abilityBlock[status].includes(c.ability)) return true;
-  // Leaf Guard: no status while the sun is up.
+  // Leaf Guard: no status while the sun is up. Pastel Veil: no poison.
+  // Purifying Salt: no status at all; Water Bubble: no burn.
   if (c.ability === 'leaf-guard' && weather === 'heatwave') return true;
+  if (c.ability === 'pastel-veil' && status === 'poison') return true;
+  if (c.ability === 'purifying-salt') return true;
+  if (c.ability === 'water-bubble' && status === 'burn') return true;
   switch (status) {
     case 'burn':
       return c.types.includes('Fire');
@@ -1166,8 +1259,10 @@ function tryStatus(ctx: Ctx, c: BattleCreature, pos: Pos, status: StatusName, an
 function applyBoosts(ctx: Ctx, c: BattleCreature, pos: Pos, boosts: Partial<Boosts>, fromSelf?: boolean) {
   if (c.fainted) return;
   for (const stat of BOOST_STATS) {
-    const delta = boosts[stat as BoostStat];
+    let delta = boosts[stat as BoostStat];
     if (!delta) continue;
+    // Contrary inverts every stat change.
+    if (c.ability === 'contrary') delta = -delta;
     // White Herb undoes the first stat drop (even self-inflicted); Clear Amulet blocks drops
     // caused by the opponent's moves.
     const item = ctx.item(c);
@@ -1283,6 +1378,11 @@ function endOfTurn(ctx: Ctx) {
         c.hp += amount;
         ctx.ev.push({ t: 'heal', target: pos, amount, hp: c.hp, maxHp: c.maxHp, source: 'item' });
       }
+    }
+    // Solar Power: loses 1/8 max HP at the end of every turn in the sun.
+    if (c.ability === 'solar-power' && s.weather?.type === 'heatwave' && !magicGuard) {
+      c.revealed.ability = true;
+      hurt(ctx, c, pos, Math.max(1, Math.floor(c.maxHp / 8)), 'weather');
     }
     // Speed Boost.
     if (c.ability === 'speed-boost' && !c.fainted) {

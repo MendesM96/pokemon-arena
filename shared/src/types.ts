@@ -128,6 +128,8 @@ export type ItemEffect =
   | { kind: 'drainAmp'; multiplier: number }
   | { kind: 'powerHerb' }
   | { kind: 'custapBerry' }
+  | { kind: 'weatherRock'; weather: WeatherName }
+  | { kind: 'blunderPolicy' }
   | { kind: 'weatherGoggles' }
   | { kind: 'megaStone'; form: string }
   | { kind: 'typeBoost'; type: TypeName; multiplier: number };

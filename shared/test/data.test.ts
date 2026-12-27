@@ -5,10 +5,10 @@ import { TYPES, type TypeName } from '../src/types';
 const byId = Object.fromEntries(CREATURE_LIST.map((c) => [c.id, c]));
 
 describe('creature data', () => {
-  it('has all 809 Gen 1-7 Pokémon with unique ids and names', () => {
-    expect(CREATURE_LIST).toHaveLength(809);
-    expect(new Set(CREATURE_LIST.map((c) => c.id)).size).toBe(809);
-    expect(new Set(CREATURE_LIST.map((c) => c.name)).size).toBe(809);
+  it('has all 1025 Gen 1-9 Pokémon with unique ids and names', () => {
+    expect(CREATURE_LIST).toHaveLength(1025);
+    expect(new Set(CREATURE_LIST.map((c) => c.id)).size).toBe(1025);
+    expect(new Set(CREATURE_LIST.map((c) => c.name)).size).toBe(1025);
   });
   it('lists them in national dex order across the five generations', () => {
     expect(CREATURE_LIST.slice(0, 9).map((c) => c.id)).toEqual([
@@ -82,9 +82,8 @@ describe('creature data', () => {
   });
   it('regions partition the roster in national dex order', () => {
     const id = (i: number) => CREATURE_LIST[i]!.id;
-    expect(GENERATIONS.map((g) => g.name)).toEqual(['Kanto', 'Johto', 'Hoenn', 'Sinnoh', 'Unova', 'Kalos', 'Alola']);
+    expect(GENERATIONS.map((g) => g.name)).toEqual(['Kanto', 'Johto', 'Hoenn', 'Sinnoh', 'Unova', 'Kalos', 'Alola', 'Galar', 'Paldea']);
     expect(GENERATIONS[0]!.first).toBe(0);
-    expect(GENERATIONS[GENERATIONS.length - 1]!.last).toBe(808);
     expect(id(GENERATIONS[0]!.first)).toBe('bulbasaur');
     expect(id(GENERATIONS[0]!.last)).toBe('mew');
     expect(id(GENERATIONS[1]!.first)).toBe('chikorita');
@@ -95,6 +94,14 @@ describe('creature data', () => {
     expect(id(GENERATIONS[3]!.last)).toBe('arceus');
     expect(id(GENERATIONS[4]!.first)).toBe('victini');
     expect(id(GENERATIONS[4]!.last)).toBe('genesect');
+    expect(id(GENERATIONS[5]!.first)).toBe('chespin');
+    expect(id(GENERATIONS[5]!.last)).toBe('volcanion');
+    expect(id(GENERATIONS[6]!.first)).toBe('rowlet');
+    expect(id(GENERATIONS[6]!.last)).toBe('melmetal');
+    expect(id(GENERATIONS[7]!.first)).toBe('grookey');
+    expect(id(GENERATIONS[7]!.last)).toBe('enamorus-incarnate');
+    expect(id(GENERATIONS[8]!.first)).toBe('sprigatito');
+    expect(id(GENERATIONS[8]!.last)).toBe('pecharunt');
     for (let i = 0; i < CREATURE_LIST.length; i++) expect(generationOf(i), `index ${i}`).not.toBeNull();
   });
 });
@@ -217,7 +224,7 @@ describe('item data', () => {
 
 describe('dex', () => {
   it('exposes species, moves and items', () => {
-    expect(Object.keys(DEX.species)).toHaveLength(809);
+    expect(Object.keys(DEX.species)).toHaveLength(1025);
     expect(DEX.moves).toBe(MOVES);
   });
 });

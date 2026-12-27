@@ -76,7 +76,7 @@ describe('legendary and mythical creatures', () => {
       expect(blockedClass(id, { blockLegendary: true, blockMythical: false })).toBe('legendary');
       expect(blockedClass(id, { blockLegendary: false, blockMythical: true })).toBeNull();
     }
-    // Every legendary, mythical or Ultra Beast through Generation 7 must be classified.
+    // Every legendary, mythical or Ultra Beast through Generation 9 must be classified.
     const restricted = [
       'articuno', 'zapdos', 'moltres', 'mewtwo', 'mew', 'raikou', 'entei', 'suicune', 'lugia', 'ho-oh', 'celebi', 'regirock', 'regice',
       'registeel', 'latias', 'latios', 'kyogre', 'groudon', 'rayquaza', 'jirachi', 'deoxys-normal', 'uxie', 'mesprit', 'azelf', 'dialga',
@@ -86,6 +86,10 @@ describe('legendary and mythical creatures', () => {
       'silvally', 'tapu-koko', 'tapu-lele', 'tapu-bulu', 'tapu-fini', 'cosmog', 'cosmoem', 'solgaleo', 'lunala', 'nihilego', 'buzzwole',
       'pheromosa', 'xurkitree', 'celesteela', 'kartana', 'guzzlord', 'necrozma', 'magearna', 'marshadow', 'poipole', 'naganadel',
       'stakataka', 'blacephalon', 'zeraora', 'meltan', 'melmetal',
+      // Galar
+      'zacian', 'zamazenta', 'eternatus', 'kubfu', 'urshifu-single-strike', 'calyrex', 'regieleki', 'regidrago', 'glastrier', 'spectrier', 'zarude',
+      // Paldea
+      'koraidon', 'miraidon', 'wo-chien', 'chien-pao', 'ting-lu', 'chi-yu', 'terapagos', 'pecharunt',
     ];
     expect(restricted.filter((id) => DEX.species[id] && !speciesClass(id))).toEqual([]);
     // ...and no ordinary creature is classified by mistake.
