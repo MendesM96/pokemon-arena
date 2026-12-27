@@ -2,16 +2,18 @@
 // Style follows the existing suite: real dex, seeded battles, fixed rolls.
 import { describe, expect, it } from 'vitest';
 import { ABILITIES, DEX } from '../src/data';
-import { applyTurn, createBattle, effectiveSpeed, getRequest } from '../src/engine';
-import type { BattleEvent, BattleState, DamageEvent, Format, SideChoice, SideId, SlotChoice, TeamSet } from '../src/types';
+import { applyTurn, createBattle, effectiveSpeed, type EngineOptions, getRequest } from '../src/engine';
+import type { BattleEvent, BattleState, Format, SideChoice, SideId, SlotChoice, TeamSet } from '../src/types';
 
 const M = (move: number, target?: number): SlotChoice => ({ type: 'move', move, target });
 const fixed = { forceCrit: false, forceRoll: 100, forceHit: true, forceSecondary: undefined as boolean | undefined };
+/** Like `fixed` but leaves accuracy to the engine (Sand Veil / Snow Cloak miss chances). */
+const unfixed = { forceCrit: false, forceRoll: 100, forceSecondary: undefined as boolean | undefined };
 
 function battle(format: Format, t0: TeamSet, t1: TeamSet, seed = 7) {
   return createBattle(DEX, format, [t0, t1], ['A', 'B'], seed).state;
 }
-function turn(s: BattleState, c0: SideChoice, c1: SideChoice, opts = fixed) {
+function turn(s: BattleState, c0: SideChoice, c1: SideChoice, opts: EngineOptions = fixed) {
   return applyTurn(s, DEX, [c0, c1], opts);
 }
 const of = <T extends BattleEvent['t']>(events: BattleEvent[], t: T) => events.filter((e) => e.t === t) as Extract<BattleEvent, { t: T }>[];
@@ -45,7 +47,7 @@ const plainMove = (m: string) => {
 const firstDamaging = (id: string) => mv(id, (m) => (DEX.moves[m]!.power ?? 0) > 0 && plainMove(m));
 const firstSpecial = (id: string) => mv(id, (m) => DEX.moves[m]!.category === 'special' && (DEX.moves[m]!.power ?? 0) > 0 && plainMove(m));
 const moveDamage = (events: BattleEvent[], side: SideId): number =>
-  of(events, 'damage').find((e): e is DamageEvent => e.t === 'damage' && e.source === 'move' && e.target.side === side)!.amount;
+  of(events, 'damage').find((e): e is Extract<BattleEvent, { t: 'damage' }> => e.t === 'damage' && e.source === 'move' && e.target.side === side)!.amount;
 const triggered = (events: BattleEvent[], ability: string) => of(events, 'ability').some((e) => e.ability === ability);
 
 describe('Solar Power', () => {
@@ -132,7 +134,7 @@ describe('weather evasion and chip abilities', () => {
       for (let seed = 1; seed <= 40; seed++) {
         const s = battle('singles', fill(set('gengar', ability)), fill(set('mamoswine', 'immunity', [enemyMove, firstDamaging('mamoswine'), firstDamaging('mamoswine'), firstDamaging('mamoswine')])), seed);
         s.weather = { type: weather, turns: 5 };
-        const r = turn(s, [M(0)], [M(0)], { ...fixed, forceHit: undefined });
+        const r = turn(s, [M(0)], [M(0)], unfixed);
         if (of(r.events, 'miss').some((e) => e.target.side === 0)) misses++;
       }
       expect(misses).toBeGreaterThan(0);
