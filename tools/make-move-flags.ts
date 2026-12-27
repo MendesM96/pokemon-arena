@@ -59,6 +59,14 @@ const WIND = [
   'twister', 'whirlwind', 'wildbolt-storm',
 ];
 
+// Flags the dump misses for real Gen IX moves (cross-checked against Bulbapedia):
+// Alluring Voice is a sound move (Soundproof must block it), and Syrup Bomb is a
+// ball-and-bomb move (Bulletproof blocks it).
+const EXTRA = [
+  ['alluring-voice', 'sound'],
+  ['syrup-bomb', 'ballistics'],
+] as const;
+
 // PokeAPI flag identifier -> our MoveFlag (unchanged unless noted).
 const FLAG_NAMES: Record<string, MoveFlag | null> = {
   contact: 'contact',
@@ -115,6 +123,11 @@ for (const id of SLICING) {
 for (const id of WIND) {
   const list = dumpFlags.get(id) ?? [];
   if (!list.includes('wind')) list.push('wind');
+  dumpFlags.set(id, list);
+}
+for (const [id, flag] of EXTRA) {
+  const list = dumpFlags.get(id) ?? [];
+  if (!list.includes(flag)) list.push(flag);
   dumpFlags.set(id, list);
 }
 

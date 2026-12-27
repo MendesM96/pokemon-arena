@@ -1417,19 +1417,9 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
       ctx.ev.push({ t: 'info', pos: tpos, msg: '{p} is protected by its substitute!' });
       return false;
     }
-    // Bulletproof / Soundproof / Overcoat: whole move families are matched by name
-    // (Ball/Bomb, Voice/Sound/Chatter, Powder/Spore).
+    // Bulletproof / Soundproof / Overcoat: whole move families are matched by flag below, together
+    // with the real Grass-type powder immunity and Wind Rider.
     if (!isSelf) {
-      const nm = move.name;
-      const family = (tAb === 'bulletproof' && /(Ball|Bomb)/.test(nm))
-        || (tAb === 'soundproof' && /(Voice|Sound|Chatter)/.test(nm))
-        || (tAb === 'overcoat' && /(Powder|Spore)/.test(nm));
-      if (family) {
-        target.revealed.ability = true;
-        ctx.ev.push({ t: 'ability', pos: tpos, ability: target.ability, name: ABILITY_NAME(target.ability) });
-        ctx.ev.push({ t: 'immune', target: tpos });
-        return false;
-      }
       // Good as Gold: status moves cannot touch the holder at all.
       if (tAb === 'good-as-gold' && move.category === 'status') {
         target.revealed.ability = true;
