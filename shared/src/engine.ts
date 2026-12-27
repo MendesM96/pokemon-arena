@@ -831,11 +831,21 @@ function applyForm(ctx: Ctx, pos: Pos, c: BattleCreature, form: MegaForm) {
  * per battle. Real Mega Evolution is NOT automatic: it is a player choice (see megaEvolve). */
 function tryAutoForm(ctx: Ctx, pos: Pos, c: BattleCreature) {
   const item = ctx.item(c);
-  if (!item || item.effect.kind !== 'megaStone' || ctx.s.autoForm[pos.side]) return;
-  const form = MEGAS[item.effect.form];
-  if (!form || isMegaForm(form.id) || form.base !== c.species) return;
-  ctx.s.autoForm[pos.side] = true;
-  applyForm(ctx, pos, c, form);
+  if (item && item.effect.kind === 'megaStone' && !ctx.s.autoForm[pos.side]) {
+    const form = MEGAS[item.effect.form];
+    if (form && !isMegaForm(form.id) && form.base === c.species) {
+      ctx.s.autoForm[pos.side] = true;
+      applyForm(ctx, pos, c, form);
+    }
+  }
+  // Mega Rayquaza: transforms on entry when it knows Dragon Ascent — no held item, no player choice.
+  if (!ctx.s.autoForm[pos.side]) {
+    const form = MEGAS['rayquaza-mega'];
+    if (form && form.base === c.species && !c.transformBackup && c.moves.some((mv) => mv.id === 'dragon-ascent')) {
+      ctx.s.autoForm[pos.side] = true;
+      applyForm(ctx, pos, c, form);
+    }
+  }
 }
 
 /** Mega Evolution, resolved at the start of the turn. Spends the player's one Mega for the battle; the forme (and
@@ -878,6 +888,12 @@ function onEntry(ctx: Ctx, pos: Pos, c: BattleCreature) {
     c.revealed.ability = true;
     ctx.ev.push({ t: 'ability', pos, ability: c.ability, name: 'Screen Cleaner' });
     for (const side of [0, 1] as SideId[]) { const k = ctx.s.conditions[side]; k.reflect = k.lightScreen = k.auroraVeil = 0; }
+  }
+  // Delta Stream: strong winds blow while Mega Rayquaza is on the field.
+  if (c.ability === 'delta-stream') {
+    c.revealed.ability = true;
+    ctx.ev.push({ t: 'ability', pos, ability: c.ability, name: 'Delta Stream' });
+    ctx.ev.push({ t: 'info', pos, msg: 'A mighty wind blows around the battlefield!' });
   }
   if (c.ability === 'imposter' && !c.transformBackup) {
     const foe = ctx.activePositions().find((p2) => p2.side !== pos.side);
@@ -2441,6 +2457,9 @@ function moveEffectiveness(ctx: Ctx, move: MoveData, type: TypeName, target: Bat
   }
   if (ctx.s.rooms.gravity > 0 && type === 'Ground') types = types.filter((t) => t !== 'Flying');
   let eff = typeEffectiveness(type, types);
+  // Delta Stream: strong winds neutralize Flying-type weaknesses while Mega Rayquaza is out.
+  if (eff > 1 && types.includes('Flying')
+    && ctx.activePositions().some((p2) => ctx.creature(p2)?.ability === 'delta-stream')) eff = 1;
   if (target.tarShot && type === 'Fire') eff *= 2;
   if (target.magnetRise > 0 && type === 'Ground') return 0;
   return eff;

@@ -47,7 +47,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
   const paintSlots = () => {
     mount(slotsEl, draft.members.map((m, i) => {
       const sp = DEX.species[m.species];
-      const forme = Object.values(MEGAS).find((mg) => mg.base === m.species && mg.stone === m.item);
+      const forme = Object.values(MEGAS).find((mg) => mg.base === m.species && mg.stone && mg.stone === m.item);
       return h('div', { class: `slot${i === active ? ' active' : ''}${sp ? '' : ' empty'}`, id: `slot-${i}`, onclick: () => ((active = i), (megaView = ''), paintAll()) },
         sp
           ? [spriteImg(sp.id), h('div', { class: 'name' }, sp.name, forme ? h('span', { class: 'tag' }, 'FORME') : null),
@@ -110,7 +110,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
       return;
     }
     const megas = Object.values(MEGAS).filter((mg) => mg.base === sp.id);
-    const heldMega = megas.find((mg) => mg.stone === m.item);
+    const heldMega = megas.find((mg) => mg.stone && mg.stone === m.item);
     if (megaView && megaView !== 'normal' && !megas.some((mg) => mg.id === megaView)) megaView = '';
     const view = megaView === 'normal' ? '' : (megaView || heldMega?.id || '');
     const mega = megas.find((mg) => mg.id === view);
@@ -212,16 +212,17 @@ export function renderEditor(app: App, existing?: SavedTeam) {
           h('span', { class: 'meta' }, ABILITIES[a]?.description ?? '')));
         // The forme's fixed ability as a pickable card: choosing it equips the stone and previews the forme.
         const formeCards = megas.map((mg) => {
-          const taken = stoneTaken(mg.stone);
+          const taken = mg.stone ? stoneTaken(mg.stone) : false;
           const stoneName = DEX.items[mg.stone]?.name ?? mg.stone;
           const ability = ABILITIES[mg.ability]?.name ?? mg.ability;
+          const requirement = mg.stone ? `Fixed while transformed: requires holding ${stoneName}.` : 'Transforms automatically on entry — no held item needed.';
           return h('button', {
             class: `move${view === mg.id ? ' on' : ''}`, id: `ability-${mg.id}`,
             disabled: taken, title: taken ? `${stoneName} is held by another creature` : '',
-            onclick: () => { if (m.item !== mg.stone) m.item = mg.stone; megaView = mg.id; dirty = true; paintAll(); },
+            onclick: () => { if (mg.stone && m.item !== mg.stone) m.item = mg.stone; megaView = mg.id; dirty = true; paintAll(); },
           },
             h('span', null, ability || 'No battle ability', h('span', { class: 'tag' }, mg.name), view === mg.id ? ' ✓' : ''),
-            h('span', { class: 'meta' }, `${ABILITIES[mg.ability]?.description ?? 'This forme has no battle ability.'} Fixed while transformed: requires holding ${stoneName}.`));
+            h('span', { class: 'meta' }, `${ABILITIES[mg.ability]?.description ?? 'This forme has no battle ability.'} ${requirement}`));
         });
         return h('div', { class: 'items' }, [...baseCards, ...formeCards]);
       })(),

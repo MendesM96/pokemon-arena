@@ -64,8 +64,8 @@ const FORM_ID: Record<string, number> = {
   'sableye-mega': 10066, 'altaria-mega': 10067, 'gallade-mega': 10068, 'audino-mega': 10069,
   'sharpedo-mega': 10070, 'slowbro-mega': 10071, 'steelix-mega': 10072, 'pidgeot-mega': 10073,
   'glalie-mega': 10074, 'diancie-mega': 10075, 'metagross-mega': 10076, 'kyogre-primal': 10077,
-  'groudon-primal': 10078, 'camerupt-mega': 10087, 'lopunny-mega': 10088, 'salamence-mega': 10089,
-  'beedrill-mega': 10090,
+  'groudon-primal': 10078, 'rayquaza-mega': 10079, 'camerupt-mega': 10087, 'lopunny-mega': 10088,
+  'salamence-mega': 10089, 'beedrill-mega': 10090,
   'zacian-crowned': 10188, 'zamazenta-crowned': 10189,
 };
 for (const [megaId, formId] of Object.entries(FORM_ID)) {

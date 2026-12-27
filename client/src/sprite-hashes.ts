@@ -1077,5 +1077,6 @@ export const SPRITE_HASHES: Record<string, string> = {
   "salamence-mega": "27a02d316b",
   "beedrill-mega": "1d1d05bcf6",
   "zacian-crowned": "d084625193",
-  "zamazenta-crowned": "6b5bbc9a9e"
+  "zamazenta-crowned": "6b5bbc9a9e",
+  "rayquaza-mega": "2b2974a0c3"
 };

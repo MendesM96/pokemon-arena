@@ -48,6 +48,12 @@ const firstDamaging = (id: string) => mv(id, (m) => (DEX.moves[m]!.power ?? 0) >
 const firstSpecial = (id: string) => mv(id, (m) => DEX.moves[m]!.category === 'special' && (DEX.moves[m]!.power ?? 0) > 0 && plainMove(m));
 const moveDamage = (events: BattleEvent[], side: SideId): number =>
   of(events, 'damage').find((e): e is Extract<BattleEvent, { t: 'damage' }> => e.t === 'damage' && e.source === 'move' && e.target.side === side)!.amount;
+const moveOf = (id: string, type: string) => mv(id, (m) => DEX.moves[m]!.type === type && (DEX.moves[m]!.power ?? 0) > 0 && plainMove(m) && !DEX.moves[m]!.recoil);
+const effOf = (events: BattleEvent[]): number => {
+  const ev = of(events, 'damage').find((e): e is Extract<BattleEvent, { t: 'damage' }> => e.t === 'damage' && e.source === 'move' && e.target.side === 1);
+  if (!ev) throw new Error('no move damage event');
+  return ev.effectiveness ?? 1;
+};
 const triggered = (events: BattleEvent[], ability: string) => of(events, 'ability').some((e) => e.ability === ability);
 
 describe('Solar Power', () => {
@@ -135,6 +141,40 @@ describe('weather setters on entry', () => {
     expect(active(r.state, 0).ability).toBe('drought'); // Solar Power is replaced by the mega's ability
     expect(r.state.weather?.type).toBe('heatwave');
     expect(triggered(r.events, 'drought')).toBe(true);
+  });
+
+  it('Mega Rayquaza transforms automatically on entry when it knows Dragon Ascent', () => {
+    const s = battle('singles', fill(set('rayquaza', 'air-lock', ['dragon-ascent', 'tackle', 'tackle', 'tackle'])), fill(set('snorlax', 'immunity')));
+    expect(active(s, 0).species).toBe('rayquaza-mega');
+    expect(active(s, 0).ability).toBe('delta-stream');
+    expect(triggered(createBattle(DEX, 'singles', [set('rayquaza', 'air-lock', ['dragon-ascent', 'tackle', 'tackle', 'tackle']), set('snorlax', 'immunity')], ['A', 'B'], 7).events, 'delta-stream')).toBe(true);
+    void s;
+  });
+
+  it('Mega Rayquaza needs no stone and no player choice', () => {
+    const t0 = fill(set('rayquaza', 'air-lock', ['dragon-ascent', 'tackle', 'tackle', 'tackle']));
+    t0.members[0].item = 'leftovers'; // an item that is not a stone: the transformation happens anyway
+    const { state, events } = createBattle(DEX, 'singles', [t0, set('snorlax', 'immunity')], ['A', 'B'], 7);
+    expect(state.sides[0].team[0]!.species).toBe('rayquaza-mega');
+    expect(triggered(events, 'delta-stream')).toBe(true);
+    expect(getRequest(state, DEX, 0).slots[0]!.mega).toBe('none'); // nothing for the player to choose
+  });
+
+  it('Delta Stream: strong winds neutralize Flying-type weaknesses', () => {
+    // Ice is 4x on Dragon/Flying: with Dragon Ascent the forme change makes it neutral.
+    const ice = moveOf('blastoise', 'Ice');
+    const mk = (moves: string[]) => {
+      const s = battle('singles', fill(set('blastoise', 'torrent', [ice, firstDamaging('blastoise'), firstDamaging('blastoise'), firstDamaging('blastoise')])), fill(set('rayquaza', 'air-lock', moves)));
+      active(s, 1).hp = 9999; // no KO clamping
+      const r = turn(s, [M(0)], [M(0)]);
+      return { eff: effOf(r.events), species: active(r.state, 1).species };
+    };
+    const winds = mk(['dragon-ascent', 'tackle', 'tackle', 'tackle']); // transforms on entry
+    expect(winds.species).toBe('rayquaza-mega');
+    expect(winds.eff).toBe(1); // the 4x is neutralized by the strong winds
+    const noWinds = mk(['twister', 'tackle', 'tackle', 'tackle']); // no Dragon Ascent: stays normal
+    expect(noWinds.species).toBe('rayquaza');
+    expect(noWinds.eff).toBe(4);
   });
 });
 
