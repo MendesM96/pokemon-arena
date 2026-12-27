@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { CREATURE_LIST, DEX, GENERATIONS, NO_RULES, blockedRegion, describeRegions } from '../src/data';
 import { buildBotTeam } from '../src/bot';
 import { randomTeam } from '../src/teams';
-import { describeRules, parseRules, sameRules } from '../src/data/rarity';
+import { describeRules, parseRules, sameRules, type TeamRules } from '../src/data/rarity';
 import { validateTeam } from '../src/validate';
-import type { TeamRules, TeamSet } from '../src/types';
+import type { TeamSet } from '../src/types';
 
 const fillers = ['pikachu', 'snorlax', 'gyarados', 'alakazam', 'machamp']; // all Kanto
 const items = ['charcoal', 'mystic-water', 'miracle-seed', 'magnet', 'spell-tag', 'choice-band'];
