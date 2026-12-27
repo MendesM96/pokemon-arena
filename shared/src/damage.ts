@@ -144,6 +144,7 @@ export function calcDamage(input: DamageInput): DamageResult {
   if (attacker.ability === 'toxic-boost' && attacker.status === 'poison' && atkStat === 'atk') A = Math.floor(A * 1.5);
   // Transistor / Rocky Payload / Dragon's Maw: single-type damage boosts.
   if (attacker.ability === 'transistor' && move.type === 'Electric') power = Math.floor(power * 1.5);
+  if (attacker.ability === 'fire-mane' && move.type === 'Fire') power = Math.floor(power * 1.5);
   if (attacker.ability === 'rocky-payload' && move.type === 'Rock') power = Math.floor(power * 1.5);
   if (attacker.ability === 'dragons-maw' && move.type === 'Dragon') power = Math.floor(power * 1.5);
   // Tough Claws boosts contact moves; Defeatist halves everything below half HP;
@@ -167,6 +168,7 @@ export function calcDamage(input: DamageInput): DamageResult {
       if (move.type === 'Fire') power = Math.floor(power * 2);
     }
     if (defender.ability === 'fur-coat' && physical) power = Math.floor(power * 0.5);
+    if (defender.ability === 'aura-guard' && physical) power = Math.floor(power * 0.5);
     if (defender.ability === 'prism-armor' && effectiveness > 1) power = Math.floor(power * 0.5);
     // Solid Rock / Filter: super-effective moves deal 3/4 damage instead of the usual reduction.
     if ((defender.ability === 'solid-rock' || defender.ability === 'filter') && effectiveness > 1) power = Math.floor(power * 0.75);

@@ -910,6 +910,12 @@ function onEntry(ctx: Ctx, pos: Pos, c: BattleCreature) {
     ctx.ev.push({ t: 'ability', pos, ability: c.ability, name: 'Dauntless Shield' });
     applyBoosts(ctx, c, pos, { def: 1 }, true);
   }
+  // Special Order: Sp. Atk +1 every time it enters battle.
+  if (c.ability === 'special-order') {
+    c.revealed.ability = true;
+    ctx.ev.push({ t: 'ability', pos, ability: c.ability, name: 'Special Order' });
+    applyBoosts(ctx, c, pos, { spa: 1 }, true);
+  }
   // Costar: copies the ally's stat stages (Doubles only).
   if (c.ability === 'costar' && ctx.s.activeCount > 1) {
     const ally = ctx.creature({ side: pos.side, slot: 1 - pos.slot });
@@ -1224,7 +1230,7 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
     const bm = user.moves[choice.move];
     // Charge moves: the first turn only charges (skipped in sunny weather for Solar Beam,
     // or once per battle by a Power Herb).
-    const chargeTurn = !!move.charge && !(move.sunSkip && ctx.s.weather?.type === 'heatwave');
+    const chargeTurn = !!move.charge && !(move.sunSkip && (ctx.s.weather?.type === 'heatwave' || user.ability === 'mega-sol'));
     const powerHerb = chargeTurn && ctx.item(user)?.effect.kind === 'powerHerb';
     if (chargeTurn && !powerHerb) {
       spend(bm);
@@ -1394,12 +1400,18 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
     const hpBefore = target.hp;
     // Mold Breaker / Teravolt / Turboblaze: the user's moves ignore the defender's ability.
     const tAb = user.ability === 'mold-breaker' || user.ability === 'teravolt' || user.ability === 'turboblaze' ? '' : target.ability;
+    // Piercing Drill: this physical hit punches through protection at 1/4 damage.
+    let drilled = false;
     if (!isSelf) {
       const guard = protectingCreature(ctx, user, target, tpos, move);
       if (guard) {
-        ctx.ev.push({ t: 'protected', target: tpos });
-        if (hitNo === 0) onProtectContact(ctx, user, pos, guard, move);
-        return false;
+        if (user.ability === 'piercing-drill' && move.category === 'physical') {
+          drilled = true;
+        } else {
+          ctx.ev.push({ t: 'protected', target: tpos });
+          if (hitNo === 0) onProtectContact(ctx, user, pos, guard, move);
+          return false;
+        }
       }
       // Telepathy: the ally refuses to be hit by the user's spread moves.
       if (tpos.side === pos.side && move.category !== 'status' && targets.length > 1 && target.ability === 'telepathy') {
@@ -1470,7 +1482,8 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
       // Hustle: physical moves have 0.8x accuracy.
       const uHustle = user.ability === 'hustle' && move.category === 'physical' ? 0.8 : 1;
       const gravity = ctx.s.rooms.gravity > 0 ? 5 / 3 : 1;
-      const acc = Math.floor(move.accuracy * accuracyStageMultiplier(stage) * uAcc * dEvade * uHustle * gravity);
+      const baseAcc = user.ability === 'mega-sol' && (move.id === 'thunder' || move.id === 'hurricane') ? 50 : move.accuracy;
+      const acc = Math.floor(baseAcc * accuracyStageMultiplier(stage) * uAcc * dEvade * uHustle * gravity);
       const sure = user.lockOnUid === target.uid;
       if (!sure && ctx.rng.int(100) >= acc) {
         ctx.ev.push({ t: 'miss', pos, target: tpos });
@@ -1518,6 +1531,7 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
       const absorbHeal = (ability: string) => {
         target.revealed.ability = true;
         ctx.ev.push({ t: 'ability', pos: tpos, ability, name: ABILITY_NAME(target.ability) });
+        if (tAb === 'eelevate') return; // immunity only; its boost comes from knockouts
         if (tAb === 'water-absorb' || tAb === 'volt-absorb' || tAb === 'dry-skin' || tAb === 'earth-eater') {
           const amount = Math.min(target.maxHp - target.hp, Math.floor(target.maxHp / 4));
           if (amount > 0) {
@@ -1534,7 +1548,7 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
           case 'flash-fire': return t === 'Fire';
           case 'water-absorb': case 'storm-drain': case 'dry-skin': return t === 'Water';
           case 'well-baked-body': return t === 'Dark';
-          case 'earth-eater': return t === 'Ground';
+          case 'earth-eater': case 'eelevate': return t === 'Ground';
           case 'volt-absorb': case 'motor-drive': case 'lightning-rod': return t === 'Electric';
           case 'sap-sipper': return t === 'Grass';
           default: return false;
@@ -1605,6 +1619,7 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
       }
       if (user.charged && hitMove.type === 'Electric') user.charged = false;
       if (berryHalved) dmg = Math.floor(dmg / 2);
+      if (drilled) dmg = Math.max(1, Math.floor(dmg / 4));
       // Multiscale/Shadow Shield halve damage at full HP; Ice Scales halves special damage;
       // Purifying Salt halves Ghost damage; Water Bubble halves Water damage.
       if ((tAb === 'multiscale' || tAb === 'shadow-shield') && target.hp === target.maxHp) {
@@ -1713,10 +1728,17 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
         onKnockedOut(ctx, target, tpos, user, pos, move);
         // Moxie / Chilling Neigh: +1 Attack or Speed per knockout. Beast Boost: +1 highest offensive stat.
         // Soul-Heart: +1 Sp. Attack. Grim Neigh: +1 Speed.
-        if (!user.fainted && (user.ability === 'moxie' || user.ability === 'beast-boost' || user.ability === 'chilling-neigh' || user.ability === 'soul-heart' || user.ability === 'grim-neigh')) {
+        if (!user.fainted && (user.ability === 'moxie' || user.ability === 'beast-boost' || user.ability === 'chilling-neigh' || user.ability === 'soul-heart' || user.ability === 'grim-neigh' || user.ability === 'eelevate')) {
           const boost: Partial<Boosts> = user.ability === 'moxie' ? { atk: 1 } : user.ability === 'beast-boost'
             ? (user.stats.spa >= user.stats.atk ? { spa: 1 } : { atk: 1 })
-            : user.ability === 'soul-heart' ? { spa: 1 } : { spe: 1 };
+            : user.ability === 'soul-heart' ? { spa: 1 }
+            : user.ability === 'eelevate' ? (() => {
+                // highest stat other than HP (ties resolve Atk > Def > SpA > SpD > Spe)
+                const order: ('atk' | 'def' | 'spa' | 'spd' | 'spe')[] = ['atk', 'def', 'spa', 'spd', 'spe'];
+                const best = order.reduce((a, b) => (user.stats[b] > user.stats[a] ? b : a));
+                return { [best]: 1 } as Partial<Boosts>;
+              })()
+            : { spe: 1 };
           user.revealed.ability = true;
           ctx.ev.push({ t: 'ability', pos, ability: user.ability, name: ABILITY_NAME(user.ability) });
           applyBoosts(ctx, user, pos, boost, true);
@@ -1732,6 +1754,12 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
           target.revealed.ability = true;
           ctx.ev.push({ t: 'ability', pos: tpos, ability: 'innards-out', name: 'Innards Out' });
           hurt(ctx, user, pos, hpBefore, 'item');
+        }
+        // Spicy Spray: burns the attacker even on the hit that knocks the holder out.
+        if (!user.fainted && !user.status && target.ability === 'spicy-spray') {
+          target.revealed.ability = true;
+          ctx.ev.push({ t: 'ability', pos: tpos, ability: 'spicy-spray', name: 'Spicy Spray' });
+          tryStatus(ctx, user, pos, 'burn', false);
         }
         return false;
       }
@@ -1852,6 +1880,10 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
             ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: 'Toxic Chain' });
             tryStatus(ctx, user, pos, 'poison', false);
           }
+        } else if (hitAbility === 'spicy-spray' && !user.fainted && !user.status) {
+          target.revealed.ability = true;
+          ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: 'Spicy Spray' });
+          tryStatus(ctx, user, pos, 'burn', false);
         } else if (hitAbility === 'cursed-body' && !user.fainted && move.id !== 'struggle' && user.disableTurns === 0) {
           // 30% to disable the move that hit it (any move, not just contact).
           if (roll(ctx, 30, 100, opts.forceSecondary)) {
@@ -2248,7 +2280,7 @@ export function isGrounded(ctx: Ctx, c: BattleCreature): boolean {
   if (ctx.s.rooms.gravity > 0) return true;
   if (c.ingrain) return true;
   if (ctx.item(c)?.id === 'iron-ball') return true;
-  if (c.magnetRise > 0 || c.telekinesis > 0 || c.ability === 'levitate') return false;
+  if (c.magnetRise > 0 || c.telekinesis > 0 || c.ability === 'levitate' || c.ability === 'eelevate') return false;
   if (ctx.item(c)?.effect.kind === 'airBalloon') return false;
   return !effTypes(c).includes('Flying');
 }
@@ -2425,6 +2457,12 @@ function movePower(ctx: Ctx, user: BattleCreature, target: BattleCreature, move:
   if (move.special === 'spit-up') power = 100 * user.stockpile;
   if (user.charged && type === 'Electric') power *= 2;
   if (user.helpingHand) power *= 1.5;
+  // Mega Sol: the user's moves behave as if the sunlight were harsh.
+  if (user.ability === 'mega-sol' && !move.typeless) {
+    if (move.powerRule === 'weatherBall') { power = 100; type = 'Fire'; }
+    if (type === 'Fire') power = Math.floor(power * 1.5);
+    else if (type === 'Water') power = Math.floor(power * 0.5);
+  }
   // Liquid Voice: sound moves become Water-type (before the -ate abilities, so a Normal sound
   // move becomes Water rather than being converted again by Refrigerate/Pixilate/...).
   if (user.ability === 'liquid-voice' && hasFlag(move, 'sound')) type = 'Water';
@@ -2433,7 +2471,7 @@ function movePower(ctx: Ctx, user: BattleCreature, target: BattleCreature, move:
     if (user.ability === 'normalize') {
       type = 'Normal';
     } else if (type === 'Normal') {
-      const ate: Record<string, TypeName> = { refrigerate: 'Ice', pixilate: 'Fairy', aerilate: 'Flying', galvanize: 'Electric' };
+      const ate: Record<string, TypeName> = { refrigerate: 'Ice', pixilate: 'Fairy', aerilate: 'Flying', galvanize: 'Electric', dragonize: 'Dragon' };
       const to = ate[user.ability];
       if (to) {
         type = to;
@@ -2585,7 +2623,8 @@ function applyNonDamageEffects(ctx: Ctx, user: BattleCreature, pos: Pos, target:
     if (target.healBlock > 0) {
       ctx.ev.push({ t: 'info', pos: tpos, msg: '{p} is prevented from healing!' });
     } else {
-      const amount = Math.min(target.maxHp - target.hp, Math.floor(target.maxHp * move.heal));
+      const healFrac = user.ability === 'mega-sol' && (move.id === 'synthesis' || move.id === 'moonlight' || move.id === 'morning-sun') ? 2 / 3 : move.heal;
+      const amount = Math.min(target.maxHp - target.hp, Math.floor(target.maxHp * healFrac));
       if (amount > 0) {
         target.hp += amount;
         ctx.ev.push({ t: 'heal', target: tpos, amount, hp: target.hp, maxHp: target.maxHp, source: 'move' });
