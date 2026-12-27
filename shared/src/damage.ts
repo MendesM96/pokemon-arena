@@ -73,6 +73,9 @@ export function calcDamage(input: DamageInput): DamageResult {
     atkStage = Math.max(0, atkStage);
     defStage = Math.min(0, defStage);
   }
+  // Unaware: both sides of the matchup ignore the other creature's offensive/defensive stat changes.
+  if (defender.ability === 'unaware') atkStage = 0;
+  if (attacker.ability === 'unaware') defStage = 0;
 
   let A = Math.floor(attacker.stats[atkStat] * stageMultiplier(atkStage));
   // Huge Power / Pure Power double the final Attack stat.
@@ -110,10 +113,22 @@ export function calcDamage(input: DamageInput): DamageResult {
   // Hustle: physical x1.5 (the accuracy drop is applied in the engine).
   if (attacker.ability === 'hustle' && physical) power = Math.floor(power * 1.5);
   // Steelworker / Sand Force / Flare & Toxic Boost.
-  if (attacker.ability === 'steelworker' && move.type === 'Steel') power = Math.floor(power * 1.5);
+  if ((attacker.ability === 'steelworker' || attacker.ability === 'steely-spirit') && move.type === 'Steel') power = Math.floor(power * 1.5);
   if (attacker.ability === 'sand-force' && weather === 'duststorm' && ['Ground', 'Rock', 'Steel'].includes(move.type)) power = Math.floor(power * 1.3);
   if (attacker.ability === 'flare-boost' && attacker.status === 'burn' && atkStat === 'spa') A = Math.floor(A * 1.5);
   if (attacker.ability === 'toxic-boost' && attacker.status === 'poison' && atkStat === 'atk') A = Math.floor(A * 1.5);
+  // Transistor / Rocky Payload / Dragon's Maw: single-type damage boosts.
+  if (attacker.ability === 'transistor' && move.type === 'Electric') power = Math.floor(power * 1.5);
+  if (attacker.ability === 'rocky-payload' && move.type === 'Rock') power = Math.floor(power * 1.5);
+  if (attacker.ability === 'dragons-maw' && move.type === 'Dragon') power = Math.floor(power * 1.5);
+  // Name-matched move families: Iron Fist, Strong Jaw, Mega Launcher, Sharpness, Punk Rock.
+  const moveName = move.name;
+  const soundMove = /(Voice|Sound|Chatter)/.test(moveName);
+  if (attacker.ability === 'iron-fist' && /Punch/.test(moveName)) power = Math.floor(power * 1.2);
+  if (attacker.ability === 'strong-jaw' && /(Bite|Fang|Jaw)/.test(moveName)) power = Math.floor(power * 1.5);
+  if (attacker.ability === 'mega-launcher' && /(Pulse|Aura)/.test(moveName)) power = Math.floor(power * 1.5);
+  if (attacker.ability === 'sharpness' && /(Blade|Cutter|Slash|Sickle)/.test(moveName)) power = Math.floor(power * 1.5);
+  if (attacker.ability === 'punk-rock' && soundMove) power = Math.floor(power * 1.3);
   // Tough Claws boosts physical moves; Defeatist halves everything below half HP;
   // Neuroforce amplifies super-effective damage.
   if (attacker.ability === 'tough-claws' && physical) power = Math.floor(power * 1.3);
@@ -134,6 +149,10 @@ export function calcDamage(input: DamageInput): DamageResult {
     }
     if (defender.ability === 'fur-coat' && physical) power = Math.floor(power * 0.5);
     if (defender.ability === 'prism-armor' && effectiveness > 1) power = Math.floor(power * 0.5);
+    // Solid Rock / Filter: super-effective moves deal 3/4 damage instead of the usual reduction.
+    if ((defender.ability === 'solid-rock' || defender.ability === 'filter') && effectiveness > 1) power = Math.floor(power * 0.75);
+    // Punk Rock: sound-based moves deal half damage to this creature.
+    if (defender.ability === 'punk-rock' && soundMove) power = Math.floor(power * 0.5);
     if (defender.ability === 'dry-skin' && move.type === 'Fire') power = Math.floor(power * 1.25);
   }
 
