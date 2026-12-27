@@ -17,7 +17,6 @@ const check = (label, ok, detail = '') => {
 };
 
 const browser = await chromium.launch();
-await browser.newContext().catch(() => {}); // warm-up (fonts/localstorage not needed; harmless)
 
 async function register(name, options) {
   const p = await (await browser.newContext(options)).newPage();
