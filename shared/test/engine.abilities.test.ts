@@ -2,7 +2,9 @@
 // Style follows the existing suite: real dex, seeded battles, fixed rolls.
 import { describe, expect, it } from 'vitest';
 import { ABILITIES, DEX } from '../src/data';
+import { MEGAS } from '../src/data/megas';
 import { applyTurn, createBattle, effectiveSpeed, type EngineOptions, getRequest } from '../src/engine';
+import { calcStats } from '../src/stats';
 import type { BattleEvent, BattleState, Format, SideChoice, SideId, SlotChoice, TeamSet } from '../src/types';
 
 const M = (move: number, target?: number): SlotChoice => ({ type: 'move', move, target });
@@ -141,6 +143,31 @@ describe('weather setters on entry', () => {
     expect(active(r.state, 0).ability).toBe('drought'); // Solar Power is replaced by the mega's ability
     expect(r.state.weather?.type).toBe('heatwave');
     expect(triggered(r.events, 'drought')).toBe(true);
+  });
+
+  it('Mega Dragonite (custom forme): the stone enables the player-chosen transformation', () => {
+    const t0 = set('dragonite', 'multiscale', ['dragon-ascent', 'tackle', 'tackle', 'tackle']);
+    t0.members[0].item = 'dragoniteite';
+    const foe = fill(set('machamp', 'no-guard', ['protect', firstDamaging('machamp'), firstDamaging('machamp'), firstDamaging('machamp')]));
+    const s = battle('singles', fill(t0), foe);
+    expect(active(s, 0).species).toBe('dragonite'); // starts normal, like every stone mega
+    expect(getRequest(s, DEX, 0).slots[0]!.mega).toBe('available');
+    const r = turn(s, [{ type: 'move', move: 0, mega: true }], [M(0)]);
+    expect(active(r.state, 0).species).toBe('dragonite-mega');
+    expect(active(r.state, 0).types).toEqual(['Dragon', 'Flying']);
+    expect(active(r.state, 0).ability).toBe('multiscale'); // the forme keeps Dragonite's signature ability
+    expect(calcStats(MEGAS['dragonite-mega']!.baseStats).atk).toBeGreaterThan(calcStats(DEX.species['dragonite']!.baseStats).atk);
+    // Multiscale carries over while transformed: a hit at full HP is halved
+    const r2 = turn(r.state, [M(1)], [M(1)]); // Machamp attacks, Dragonite at full HP
+    const full = moveDamage(r2.events, 0); // Machamp's hit on Dragonite
+    const r3 = turn(r2.state, [M(1)], [M(1)]);
+    void r3;
+    const s3 = battle('singles', fill(t0), foe);
+    const r4 = turn(s3, [{ type: 'move', move: 0, mega: true }], [M(0)]);
+    const r5 = turn(r4.state, [M(1)], [M(1)]);
+    active(r5.state, 0).hp = 100; // no longer full: Multiscale does not apply
+    const hurt = moveDamage(turn(r5.state, [M(1)], [M(1)]).events, 0);
+    expect(full).toBeLessThan(hurt);
   });
 
   it('Mega Rayquaza transforms automatically on entry when it knows Dragon Ascent', () => {

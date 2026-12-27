@@ -50,6 +50,7 @@ export const ITEM_ICON_HASHES: Record<string, string> = {
   "diancite": "100190f12b",
   "draco-plate": "52e4665f03",
   "dragon-fang": "9bcca1e7a0",
+  "dragoniteite": "a57e83a832",
   "dread-plate": "42141aed10",
   "earth-plate": "fc82c71a70",
   "enigma-berry": "82def9b910",
