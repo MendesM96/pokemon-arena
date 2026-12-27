@@ -119,9 +119,22 @@ describe('weather setters on entry', () => {
   it.each([
     ['drizzle', 'downpour'], ['drought', 'heatwave'], ['sand-stream', 'duststorm'], ['snow-warning', 'frostfall'],
     ['primordial-sea', 'downpour'], ['desolate-land', 'heatwave'],
-  ] as [string, 'downpour' | 'heatwave' | 'duststorm' | 'frostfall'][])('%s summons %s', (ability, weather) => {
-    const s = battle('singles', fill(set('politoed', ability)), fill(set('snorlax', 'immunity')));
-    expect(s.weather?.type).toBe(weather);
+  ] as [string, 'downpour' | 'heatwave' | 'duststorm' | 'frostfall'][])('%s summons %s and announces itself', (ability, weather) => {
+    const { state, events } = createBattle(DEX, 'singles', [set('politoed', ability), set('snorlax', 'immunity')], ['A', 'B'], 7);
+    expect(state.weather?.type).toBe(weather);
+    expect(triggered(events, ability)).toBe(true);
+  });
+
+  it('Mega Charizard Y summons the Heatwave and announces Drought on mega evolution', () => {
+    const t0 = set('charizard', 'solar-power', ['flamethrower', 'air-slash', 'tackle', 'tackle']);
+    t0.members[0].item = 'charizardite-y';
+    const s = battle('singles', fill(t0), fill(set('blastoise', 'torrent', ['tackle', 'tackle', 'tackle', 'tackle'])));
+    expect(active(s, 0).ability).toBe('solar-power'); // the player has not mega evolved yet
+    const r = turn(s, [{ type: 'move', move: 0, mega: true }], [M(0)]);
+    expect(active(r.state, 0).species).toBe('charizard-mega-y');
+    expect(active(r.state, 0).ability).toBe('drought'); // Solar Power is replaced by the mega's ability
+    expect(r.state.weather?.type).toBe('heatwave');
+    expect(triggered(r.events, 'drought')).toBe(true);
   });
 });
 

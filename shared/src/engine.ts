@@ -862,8 +862,9 @@ function onEntry(ctx: Ctx, pos: Pos, c: BattleCreature) {
   };
   const w = weather[c.ability];
   if (w) {
-    setWeather(ctx, pos, w);
     c.revealed.ability = true;
+    ctx.ev.push({ t: 'ability', pos, ability: c.ability, name: ABILITY_NAME(c.ability) });
+    setWeather(ctx, pos, w);
   }
   const surge: Record<string, TerrainName> = { 'electric-surge': 'electric', 'grassy-surge': 'grassy', 'misty-surge': 'misty', 'psychic-surge': 'psychic', 'hadron-engine': 'electric' };
   const terrain = surge[c.ability];
