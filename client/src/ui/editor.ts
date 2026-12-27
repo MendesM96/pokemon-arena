@@ -1,4 +1,4 @@
-import { calcStats, DEX, GENERATIONS, MEGAS, MOVES_PER_CREATURE, TEAM_SIZE, TYPES, speciesClass, validateTeam, type MoveTarget, type SavedTeam, type TeamMemberSet, type TypeName } from '@arena/shared';
+import { calcStats, DEX, GENERATIONS, MEGAS, MOVES_PER_CREATURE, TEAM_SIZE, TYPES, speciesClass, validateTeam, type MoveData, type MoveTarget, type SavedTeam, type TeamMemberSet, type TypeName } from '@arena/shared';
 import { ABILITIES } from '@arena/shared';
 
 import { api, ApiError } from '../net/api';
@@ -9,6 +9,30 @@ import { confirmBox, h, mount, toast } from './h';
 export const TARGET_LABEL: Record<MoveTarget, string> = {
   opponent: 'one foe', allOpponents: 'all foes', allAdjacent: 'all others', self: 'self', ally: 'ally', field: 'field', userSide: 'your side', foeSide: 'foe side', userAndAllies: 'you + ally',
 };
+
+/**
+ * Move "categories" (flags with a mechanical effect here), shown as tags on move cards.
+ * Plain positional/decoration flags (mirror, distance, authentic...) are not shown.
+ */
+const FLAG_LABEL: Record<string, { label: string; title: string }> = {
+  slicing: { label: 'Slicing', title: 'Slicing move: boosted 1.5× by Sharpness' },
+  punch: { label: 'Punch', title: 'Punching move: boosted 1.2× by Iron Fist' },
+  bite: { label: 'Bite', title: 'Biting move: boosted 1.5× by Strong Jaw' },
+  pulse: { label: 'Pulse', title: 'Pulse move: boosted 1.5× by Mega Launcher' },
+  sound: { label: 'Sound', title: 'Sound move: boosted 1.3× by Punk Rock, blocked by Soundproof, Water-typed by Liquid Voice' },
+  ballistics: { label: 'Ballistic', title: 'Ballistic move: blocked by Bulletproof' },
+  powder: { label: 'Powder', title: 'Powder move: blocked by Overcoat, Safety Goggles and Grass types' },
+  wind: { label: 'Wind', title: 'Wind move: triggers Wind Rider and Wind Power' },
+  dance: { label: 'Dance', title: 'Dance move: copied by Dancer' },
+  heal: { label: 'Heal', title: 'Healing move' },
+  contact: { label: 'Contact', title: 'Makes contact: triggers Rocky Helmet, Long Reach and contact abilities' },
+};
+/** Flag tag chips for a move card. */
+function moveFlags(mv: MoveData) {
+  const tags = (mv.flags ?? []).filter((f) => FLAG_LABEL[f]);
+  return tags.length ? h('span', { class: 'moveflags' }, tags.map((f) =>
+    h('span', { class: 'flag', title: FLAG_LABEL[f].title }, FLAG_LABEL[f].label))) : null;
+}
 
 type Draft = { name: string; members: TeamMemberSet[] };
 type Body = (HTMLElement | string | number | null | undefined | Body[])[];
@@ -276,6 +300,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
           },
         },
         h('span', null, typeBadge(mv.type), ' ', mv.name, on ? ' ✓' : ''),
+        moveFlags(mv),
         h('span', { class: 'meta' }, `${mv.category}${mv.power ? ` · ${mv.power} pow` : ''} · ${mv.accuracy === true ? '—' : mv.accuracy + '%'} acc · ${mv.pp} PP${mv.priority ? ` · priority ${mv.priority > 0 ? '+' : ''}${mv.priority}` : ''} · ${TARGET_LABEL[mv.target]}`),
         h('span', { class: 'meta' }, mv.description ?? ''));
       }) : h('p', { class: 'muted' }, 'No move matches.'));
