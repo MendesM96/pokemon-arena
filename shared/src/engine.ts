@@ -3306,6 +3306,7 @@ function endOfTurn(ctx: Ctx) {
     // Solar Power: loses 1/8 max HP at the end of every turn in the sun.
     if (c.ability === 'solar-power' && s.weather?.type === 'heatwave' && !magicGuard) {
       c.revealed.ability = true;
+      ctx.ev.push({ t: 'ability', pos, ability: 'solar-power', name: ABILITY_NAME('solar-power') });
       hurt(ctx, c, pos, Math.max(1, Math.floor(c.maxHp / 8)), 'weather');
     }
     // Speed Boost.
@@ -3325,6 +3326,7 @@ function endOfTurn(ctx: Ctx) {
     }
     if (c.ability === 'dry-skin' && s.weather?.type === 'heatwave' && !magicGuard) {
       c.revealed.ability = true;
+      ctx.ev.push({ t: 'ability', pos, ability: 'dry-skin', name: ABILITY_NAME('dry-skin') });
       hurt(ctx, c, pos, Math.max(1, Math.floor(c.maxHp / 8)), 'weather');
     }
     if (c.status === 'sleep') {
