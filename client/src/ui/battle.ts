@@ -1,5 +1,5 @@
 import type { Game } from 'phaser';
-import { DEX, describeRules, type BattlePayload, type SideChoice, type SlotChoice, type SideId } from '@arena/shared';
+import { DEX, describeRules, natureLabel, natureShort, type BattlePayload, type SideChoice, type SlotChoice, type SideId } from '@arena/shared';
 import StartGame, { battleScene } from '../game/main';
 import type { BattleScene } from '../game/scenes/BattleScene';
 import { sfx } from '../sound';
@@ -242,7 +242,9 @@ export class BattleController {
       },
     }, slot.trapped ? 'Trapped!' : `Switch (${bench.length})`);
     mount(this.controls,
-      h('div', { class: 'prompt' }, h('span', { id: 'prompt' }, `What will ${c?.name ?? 'your creature'} do?${req.slots.length > 1 ? (slotIdx === 0 ? ' (left)' : ' (right)') : ''}`), h('span', { class: 'row' }, back, this.timer)),
+      h('div', { class: 'prompt' }, h('span', { id: 'prompt' }, `What will ${c?.name ?? 'your creature'} do?${req.slots.length > 1 ? (slotIdx === 0 ? ' (left)' : ' (right)') : ''}`),
+        c?.nature ? h('span', { class: 'badge naturebadge', id: 'nature-tag', title: `Nature: ${natureLabel(c.nature)} — one stat is raised 10%, one lowered 10% at Lv50` }, natureShort(c.nature)) : null,
+        h('span', { class: 'row' }, back, this.timer)),
       moveGrid,
       h('div', { class: 'row', style: 'margin-top:8px' }, megaBtn, switchBtn),
       benchHost);
