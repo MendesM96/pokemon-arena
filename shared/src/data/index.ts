@@ -9,6 +9,7 @@ export { ITEMS } from './items';
 export { MOVES } from './moves';
 export { ABILITIES } from './abilities';
 export { MEGAS, MEGA_STONES } from './megas';
+export { NATURES, NATURE_LIST, natureLabel, natureShort, type NatureData } from './natures';
 export * from './regions';
 
 /** The game's data set. The engine takes a Dex, so tests can use their own. */

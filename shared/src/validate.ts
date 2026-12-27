@@ -1,5 +1,6 @@
 import { blockedClass, type TeamRules } from './data/rarity';
 import { blockedRegion } from './data/regions';
+import { NATURES } from './data/natures';
 import type { Dex, TeamMemberSet, TeamSet } from './types';
 
 export const TEAM_SIZE = 6;
@@ -32,7 +33,7 @@ export function validateTeam(dex: Dex, input: unknown, rules?: TeamRules): TeamV
       errors.push(`${label}: invalid entry`);
       return;
     }
-    const mm = m as { species?: unknown; moves?: unknown; item?: unknown; ability?: unknown };
+    const mm = m as { species?: unknown; moves?: unknown; item?: unknown; ability?: unknown; nature?: unknown };
     const species = typeof mm.species === 'string' ? dex.species[mm.species] : undefined;
     if (!species || !Object.prototype.hasOwnProperty.call(dex.species, mm.species as string)) {
       errors.push(`${label}: unknown creature`);
@@ -65,7 +66,10 @@ export function validateTeam(dex: Dex, input: unknown, rules?: TeamRules): TeamV
     const abilityId = typeof mm.ability === 'string' ? mm.ability : '';
     if (abilityId && !(species.abilities ?? []).includes(abilityId)) errors.push(`${label}: ${species.name} cannot have that ability`);
 
-    members.push({ species: species.id, moves: moves.filter((x): x is string => typeof x === 'string'), item: itemId, ability: abilityId || undefined });
+    // Unknown / missing natures fall back to neutral (undefined): old teams keep playing unchanged.
+    const natureId = typeof mm.nature === 'string' && NATURES[mm.nature] ? mm.nature : undefined;
+
+    members.push({ species: species.id, moves: moves.filter((x): x is string => typeof x === 'string'), item: itemId, ability: abilityId || undefined, nature: natureId });
   });
 
   if (errors.length) return { ok: false, errors };

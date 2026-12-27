@@ -3,6 +3,7 @@
 // (species, types, HP, status, stat stages, and the moves that were revealed by using them).
 import { calcDamage } from './damage';
 import { typeEffectiveness } from './typechart';
+import { NATURE_LIST } from './data/natures';
 import { effectiveSpeed, foeOf, getRequest, statusImmune, usableMoves } from './engine';
 import { Rng } from './rng';
 import type {
@@ -18,6 +19,13 @@ export type BotLevel = 'normal' | 'hard';
 // ---------------------------------------------------------------- team building
 
 const bst = (s: { baseStats: Record<string, number> }) => Object.values(s.baseStats).reduce((a, b) => a + b, 0);
+
+/** A nature that boosts the creature's better attacking stat, drawn from the rng (never one that lowers Speed). */
+function pickNature(rng: Rng, s: { baseStats: { atk: number; spa: number } }): string {
+  const up = s.baseStats.atk >= s.baseStats.spa ? 'atk' : 'spa';
+  const fitting = NATURE_LIST.filter((n) => n.up === up && n.down !== 'spe');
+  return fitting.length ? fitting[rng.int(fitting.length)].id : NATURE_LIST[0].id;
+}
 
 function attackValue(dex: Dex, speciesId: string, moveId: string): number {
   const sp = dex.species[speciesId];
@@ -72,7 +80,7 @@ export function buildBotTeam(dex: Dex, seed: number, name = 'Bot Team', level: B
       if (chosen.length >= 4) break;
       if (!chosen.includes(m)) chosen.push(m);
     }
-    return { species: s.id, moves: chosen.slice(0, 4), item: '', ability: s.abilities?.[0] };
+    return { species: s.id, moves: chosen.slice(0, 4), item: '', ability: s.abilities?.[0], nature: pickNature(rng, s) };
   });
 
   // Items: boosters matching a creature's best attack type, durable creatures get survival/healing items.
