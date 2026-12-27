@@ -1,4 +1,4 @@
-import { calcStats, DEX, GENERATIONS, MOVES_PER_CREATURE, TEAM_SIZE, TYPES, speciesClass, validateTeam, type MoveTarget, type SavedTeam, type TeamMemberSet, type TypeName } from '@arena/shared';
+import { calcStats, DEX, GENERATIONS, MEGAS, MOVES_PER_CREATURE, TEAM_SIZE, TYPES, speciesClass, validateTeam, type MoveTarget, type SavedTeam, type TeamMemberSet, type TypeName } from '@arena/shared';
 import { ABILITIES } from '@arena/shared';
 
 import { api, ApiError } from '../net/api';
@@ -32,6 +32,8 @@ export function renderEditor(app: App, existing?: SavedTeam) {
   let region = '';
   /** '' = all item tabs; otherwise an item category. */
   let itemTab: '' | 'berries' | 'choice' | 'offense' | 'defense' | 'recovery' | 'utility' | 'mega' = '';
+  /** Editor preview: '' = auto (the held stone's forme), 'normal' = base forme, otherwise a MEGAS id. */
+  let megaView: '' | 'normal' | string = '';
   let dirty = false;
 
   const slotsEl = h('div', { class: 'slots' });
@@ -45,9 +47,10 @@ export function renderEditor(app: App, existing?: SavedTeam) {
   const paintSlots = () => {
     mount(slotsEl, draft.members.map((m, i) => {
       const sp = DEX.species[m.species];
-      return h('div', { class: `slot${i === active ? ' active' : ''}${sp ? '' : ' empty'}`, id: `slot-${i}`, onclick: () => ((active = i), paintAll()) },
+      const forme = Object.values(MEGAS).find((mg) => mg.base === m.species && mg.stone === m.item);
+      return h('div', { class: `slot${i === active ? ' active' : ''}${sp ? '' : ' empty'}`, id: `slot-${i}`, onclick: () => ((active = i), (megaView = ''), paintAll()) },
         sp
-          ? [spriteImg(sp.id), h('div', { class: 'name' }, sp.name),
+          ? [spriteImg(sp.id), h('div', { class: 'name' }, sp.name, forme ? h('span', { class: 'tag' }, 'FORME') : null),
              h('div', { class: 'small muted memberitem' }, m.item ? [itemIcon(m.item), h('span', null, DEX.items[m.item]?.name ?? '')] : 'no item'),
              h('div', { class: 'small muted' }, `${m.moves.length}/4 moves`)]
           : h('span', null, `+ Slot ${i + 1}`));
@@ -106,14 +109,60 @@ export function renderEditor(app: App, existing?: SavedTeam) {
       mount(detailEl, h('h3', null, `Slot ${active + 1}: choose a creature`), speciesPicker(m));
       return;
     }
-    const stats = calcStats(sp.baseStats);
-    const statRows = (['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const).map((k) => h('div', { class: 'stat' },
-      h('span', null, { hp: 'HP', atk: 'Attack', def: 'Defense', spa: 'Sp. Atk', spd: 'Sp. Def', spe: 'Speed' }[k]),
-      h('b', null, sp.baseStats[k]),
-      h('div', null, h('div', { class: 'bar', style: `width:${Math.min(100, sp.baseStats[k] / 1.5)}%` })),
-    ));
+    const megas = Object.values(MEGAS).filter((mg) => mg.base === sp.id);
+    const heldMega = megas.find((mg) => mg.stone === m.item);
+    if (megaView && megaView !== 'normal' && !megas.some((mg) => mg.id === megaView)) megaView = '';
+    const view = megaView === 'normal' ? '' : (megaView || heldMega?.id || '');
+    const mega = megas.find((mg) => mg.id === view);
     const usedI = usedItems(active);
     let changing = false;
+    const stats = calcStats(sp.baseStats);
+
+    const statRows = (shown: typeof sp.baseStats, base: typeof sp.baseStats) => (['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const).map((k) => {
+      const delta = shown[k] - base[k];
+      return h('div', { class: 'stat' },
+        h('span', null, { hp: 'HP', atk: 'Attack', def: 'Defense', spa: 'Sp. Atk', spd: 'Sp. Def', spe: 'Speed' }[k]),
+        h('b', null, shown[k], delta ? h('span', { class: `small ${delta > 0 ? 'ok' : 'err'}` }, ` ${delta > 0 ? '+' : ''}${delta}`) : null),
+        h('div', null, h('div', { class: 'bar', style: `width:${Math.min(100, shown[k] / 1.5)}%` })),
+      );
+    });
+
+    const formeToggle = megas.length ? h('div', { class: 'regions', style: 'margin:8px 0' },
+      h('button', { class: `region${view ? '' : ' on'}`, onclick: () => { megaView = 'normal'; paintDetail(); } }, 'Normal'),
+      megas.map((mg) => h('button', { class: `region${view === mg.id ? ' on' : ''}`, onclick: () => { megaView = mg.id; paintDetail(); } }, mg.name))) : null;
+
+    const formeHeader = mega
+      ? h('div', { class: 'row' },
+          spriteImg(mega.id, 'front', 'sprite big'),
+          h('div', { class: 'grow' },
+            h('h2', null, mega.name, ' ', mega.types.map(typeBadge)),
+            h('div', { class: 'muted small' }, DEX.items[mega.stone]?.description ?? ''),
+            h('div', { class: 'muted small' }, mega.ability
+              ? `While transformed the ability becomes ${ABILITIES[mega.ability]?.name ?? mega.ability} (${ABILITIES[mega.ability]?.description ?? ''}).`
+              : 'This forme has no battle ability.'),
+            h('div', { class: 'muted small' }, `Lv50 stats: ${calcStats({ ...mega.baseStats, hp: sp.baseStats.hp }).hp} HP · ${calcStats(mega.baseStats).atk} Atk · ${calcStats(mega.baseStats).def} Def · ${calcStats(mega.baseStats).spa} SpA · ${calcStats(mega.baseStats).spd} SpD · ${calcStats(mega.baseStats).spe} Spe`)),
+          h('div', { style: 'min-width:220px' }, statRows({ ...mega.baseStats, hp: sp.baseStats.hp }, sp.baseStats)))
+      : h('div', { class: 'row' },
+          spriteImg(sp.id, 'front', 'sprite big'),
+          h('div', { class: 'grow' },
+            h('h2', null, sp.name, ' ', sp.types.map(typeBadge)),
+            h('div', { class: 'muted small' }, sp.description ?? ''),
+            heldMega
+              ? h('p', { class: 'ok small' }, `Holding ${DEX.items[heldMega.stone]?.name ?? heldMega.stone} — this creature can Mega Evolve into ${heldMega.name} in battle (once per battle, you choose when). Its ability and stats then change: check the ${heldMega.name} tab.`)
+              : null,
+            h('div', { class: 'muted small' }, `Lv50 stats: ${stats.hp} HP · ${stats.atk} Atk · ${stats.def} Def · ${stats.spa} SpA · ${stats.spd} SpD · ${stats.spe} Spe`)),
+          h('div', { style: 'min-width:220px' }, statRows(sp.baseStats, sp.baseStats)));
+
+    const stoneHint = mega && !heldMega
+      ? h('div', { class: 'row', style: 'margin:8px 0' },
+          h('button', {
+            class: 'small', disabled: usedI.has(mega.stone),
+            title: usedI.has(mega.stone) ? 'Another creature holds this item' : '',
+            onclick: () => { m.item = mega.stone; dirty = true; paintAll(); },
+          }, `Hold ${DEX.items[mega.stone]?.name ?? mega.stone}`),
+          h('span', { class: 'muted small' }, DEX.items[mega.stone]?.description ?? ''))
+      : null;
+
     const moveList = h('div', { class: 'moves' }, sp.learnset.map((id) => {
       const mv = DEX.moves[id];
       const on = m.moves.includes(id);
@@ -145,18 +194,16 @@ export function renderEditor(app: App, existing?: SavedTeam) {
       ITEM_TABS.map((t) => h('button', { class: `region${itemTab === t.id ? ' on' : ''}`, id: t.id ? `itemtab-${t.id}` : 'itemtab-all', onclick: () => { itemTab = t.id; paintDetail(); } }, t.name)));
 
     mount(detailEl,
-      h('div', { class: 'row' },
-        spriteImg(sp.id, 'front', 'sprite big'),
-        h('div', { class: 'grow' },
-          h('h2', null, sp.name, ' ', sp.types.map(typeBadge)),
-          h('div', { class: 'muted small' }, sp.description ?? ''),
-          h('div', { class: 'muted small' }, `Lv50 stats: ${stats.hp} HP · ${stats.atk} Atk · ${stats.def} Def · ${stats.spa} SpA · ${stats.spd} SpD · ${stats.spe} Spe`)),
-        h('div', { style: 'min-width:220px' }, statRows)),
+      formeHeader,
+      formeToggle,
+      stoneHint,
       h('div', { class: 'row', style: 'margin:8px 0' },
         h('button', { class: 'ghost small', onclick: () => { changing = !changing; paintDetailChanging(); } }, 'Change creature'),
-        h('button', { class: 'ghost small', onclick: () => { draft.members[active] = empty(); dirty = true; paintAll(); } }, 'Remove')),
+        h('button', { class: 'ghost small', onclick: () => { draft.members[active] = empty(); megaView = ''; dirty = true; paintAll(); } }, 'Remove')),
       h('div', { id: 'change-host' }),
-      h('h3', null, 'Ability'), sp.abilities.length
+      h('h3', null, 'Ability'),
+      heldMega ? h('p', { class: 'muted small' }, `While Mega Evolved with ${DEX.items[heldMega.stone]?.name ?? heldMega.stone}, this ability is replaced by ${ABILITIES[heldMega.ability]?.name ?? heldMega.ability}.`) : null,
+      sp.abilities.length
         ? h('div', { class: 'items' }, sp.abilities.map((a) => h('button', {
             class: `move${m.ability === a ? ' on' : ''}`, id: `ability-${a}`,
             onclick: () => { m.ability = a; dirty = true; paintAll(); },
