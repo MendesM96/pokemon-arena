@@ -4,6 +4,9 @@
 // (Mewtwo, Lugia, Ho-Oh, ... through Necrozma) are grouped under "mythical" alongside the event
 // mythicals, following the Gen-1 split (the birds are legendary, Mew/Mewtwo mythical).
 // Everything else (including the Ultra Beasts, which the CSV does not flag) is "common".
+// Region (generation) restrictions live in ./regions.
+import { describeRegions, sanitizeRegions } from './regions';
+
 export const LEGENDARY_IDS: readonly string[] = [
   // Kanto
   'articuno', 'zapdos', 'moltres',
@@ -53,10 +56,12 @@ export function speciesClass(id: string): SpeciesClass {
   return null;
 }
 
-/** Which restricted classes are not allowed. */
+/** Which restricted classes are not allowed, and which regions (generations) may be used. */
 export interface TeamRules {
   blockLegendary: boolean;
   blockMythical: boolean;
+  /** Allowed region (generation) ids; missing or empty = every region. */
+  regions?: string[];
 }
 
 export const NO_RULES: TeamRules = { blockLegendary: false, blockMythical: false };
@@ -71,16 +76,24 @@ export function blockedClass(id: string, rules: TeamRules | undefined): 'legenda
 
 /** Reads untrusted rules from a message; anything missing or malformed falls back to the defaults. */
 export function parseRules(input: unknown, fallback: TeamRules = NO_RULES): TeamRules {
-  if (!input || typeof input !== 'object') return { ...fallback };
+  if (!input || typeof input !== 'object') return { ...fallback, ...(fallback.regions ? { regions: [...fallback.regions] } : {}) };
   const r = input as Record<string, unknown>;
-  return { blockLegendary: r.blockLegendary === true, blockMythical: r.blockMythical === true };
+  const out: TeamRules = { blockLegendary: r.blockLegendary === true, blockMythical: r.blockMythical === true };
+  const regions = sanitizeRegions(r.regions);
+  if (regions) out.regions = regions;
+  return out;
 }
 
-export const sameRules = (a: TeamRules, b: TeamRules) => a.blockLegendary === b.blockLegendary && a.blockMythical === b.blockMythical;
+export const sameRules = (a: TeamRules, b: TeamRules) =>
+  a.blockLegendary === b.blockLegendary && a.blockMythical === b.blockMythical
+  && (sanitizeRegions(a.regions)?.join(',') ?? '') === (sanitizeRegions(b.regions)?.join(',') ?? '');
 
 export function describeRules(r: TeamRules): string {
-  if (r.blockLegendary && r.blockMythical) return 'No legendary or mythical';
-  if (r.blockLegendary) return 'No legendary';
-  if (r.blockMythical) return 'No mythical';
-  return 'All creatures allowed';
+  const classes = r.blockLegendary && r.blockMythical ? 'No legendary or mythical'
+    : r.blockLegendary ? 'No legendary'
+    : r.blockMythical ? 'No mythical'
+    : null;
+  const regions = describeRegions(r.regions);
+  if (classes && regions) return `${classes} · ${regions}`;
+  return classes ?? regions ?? 'All creatures allowed';
 }
