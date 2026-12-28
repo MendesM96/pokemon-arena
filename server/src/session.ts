@@ -27,6 +27,12 @@ export interface SessionBot {
   side: SideId;
   /** Returns a complete choice for the side. */
   act: (state: BattleState) => SideChoice;
+  /** Optional async variant (LLM opponent): the turn simply waits for the promise.
+   *  The bot side has no turn timer, so a slow brain never kills the turn; the human
+   *  side's own timer keeps running and resolves with an auto choice as usual. */
+  actAsync?: (state: BattleState) => Promise<SideChoice>;
+  /** Fired when an async opponent starts/stops thinking (UI cue for the human player). */
+  onThinking?: (thinking: boolean) => void;
   thinkMs?: number;
 }
 
@@ -194,11 +200,30 @@ export class BattleSession {
 
   private scheduleBot(side: SideId) {
     if (this.botTimer) clearTimeout(this.botTimer);
-    const think = this.opts.bot!.thinkMs ?? 700 + Math.random() * 900;
+    const bot = this.opts.bot!;
+    const think = bot.thinkMs ?? 700 + Math.random() * 900;
     this.botTimer = setTimeout(() => {
       this.botTimer = null;
       if (this.finished || this.pending[side]) return;
-      let choice = this.opts.bot!.act(this.state);
+      // Async brain (LLM): await the decision. Guarded against forfeits / stale turns.
+      if (bot.actAsync) {
+        const turn = this.state.turn;
+        bot.onThinking?.(true); // cue up before the (slow) brain starts
+        bot.actAsync(this.state).then((choice) => {
+          if (this.finished || this.pending[side] || this.state.turn !== turn) return;
+          bot.onThinking?.(false); // cue clears before the turn resolves
+          if (validateChoice(this.state, this.dex, side, choice)) choice = autoChoice(this.state, this.dex, side);
+          this.pending[side] = choice;
+          this.maybeResolve();
+        }).catch(() => {
+          if (this.finished || this.pending[side] || this.state.turn !== turn) return;
+          bot.onThinking?.(false);
+          this.pending[side] = autoChoice(this.state, this.dex, side);
+          this.maybeResolve();
+        });
+        return;
+      }
+      let choice = bot.act(this.state);
       if (validateChoice(this.state, this.dex, side, choice)) choice = autoChoice(this.state, this.dex, side);
       this.pending[side] = choice;
       this.maybeResolve();

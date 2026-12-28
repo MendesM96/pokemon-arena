@@ -23,7 +23,11 @@ export type ClientMessage =
   | { t: 'respond'; from: string; accept: boolean; teamId?: string }
   | { t: 'choose'; battleId: string; turn: number; choice: SideChoice }
   | { t: 'forfeit'; battleId: string }
-  | { t: 'botMatch'; format: Format; teamId: string; level: 'normal' | 'hard'; rules?: TeamRules }
+  /** `brain` (optional) picks an LLM opponent for the "AI challenge": 'glm' | 'qwen'.
+   *  Omitted or unknown values keep the classic heuristic bot. Protocol extension is
+   *  backward compatible: older clients never send it, the server ignores it for the
+   *  heuristic path. */
+  | { t: 'botMatch'; format: Format; teamId: string; level: 'normal' | 'hard'; rules?: TeamRules; brain?: 'glm' | 'qwen' }
   | { t: 'challengeStart'; challengeId: string; difficulty: GauntletDifficulty; teamId: string }
   | { t: 'challengeNext' }
   | { t: 'ping' };
@@ -59,6 +63,8 @@ export type ServerMessage =
   | ({ t: 'battle'; resumed?: boolean } & BattlePayload)
   | ({ t: 'battleUpdate' } & BattlePayload)
   | { t: 'opponentStatus'; battleId: string; connected: boolean; reconnectDeadline: number | null }
+  /** An AI (LLM) opponent started/stopped thinking about its move — pure UI cue, no timers attached. */
+  | { t: 'opponentThinking'; battleId: string; thinking: boolean }
   | { t: 'battleEnd'; battleId: string; winner: SideId | null; reason: string; you: SideId }
   | { t: 'challengeState'; gauntlet: GauntletView }
   | { t: 'challengeOver'; gauntlet: GauntletView; won: boolean; reason: 'victory' | 'defeat' | 'forfeit' | 'replaced' }

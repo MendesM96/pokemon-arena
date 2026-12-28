@@ -141,6 +141,19 @@ export function renderLobby(app: App) {
           class: l === app.botLevel ? 'on' : '', id: `bot-${l}`,
           onclick: () => { app.botLevel = l; localStorage.setItem('arena.bot', l); refresh(); },
         }, l === 'normal' ? 'Normal' : 'Hard')))),
+      // AI challenge: the opponent's brain is a real LLM (server falls back to offline tactics
+      // if its endpoint is unreachable). The Normal/Hard switch above still sets the team build.
+      h('div', { class: 'row', style: 'margin-top:10px' },
+        h('button', {
+          class: 'ghost', id: 'btn-ai', disabled: !!problem || !!app.outgoing,
+          title: 'Play against a real AI: an LLM picks the opponent\'s moves (falls back to offline tactics when its endpoint is down)',
+          onclick: () => send({ t: 'botMatch', format: app.format, teamId: app.selectedTeam!, level: app.botLevel, rules: app.rules, brain: app.brain }),
+        }, 'AI challenge'),
+        h('div', { class: 'seg' }, (['glm', 'qwen'] as const).map((b) => h('button', {
+          class: b === app.brain ? 'on' : '', id: `brain-${b}`,
+          title: b === 'glm' ? 'GLM 5.3 Flash, served through the opencode gateway' : 'Qwen 4 35B, served by the local Ollama',
+          onclick: () => { app.brain = b; localStorage.setItem('arena.brain', b); refresh(); },
+        }, b === 'glm' ? 'GLM 5.3 Flash' : 'Qwen 4 35B (local)')))),
       app.outgoing
         ? h('p', { class: 'row' }, h('span', { class: 'status-queue' }, `Waiting for ${app.outgoing.to} to answer your ${app.outgoing.format} challenge (${describeRules(app.outgoing.rules)})...`),
             h('button', { class: 'ghost small', onclick: () => send({ t: 'cancelChallenge' }) }, 'Cancel'))

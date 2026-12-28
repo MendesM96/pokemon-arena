@@ -6,7 +6,8 @@ import {
 } from '@arena/shared';
 import { verifyToken } from './auth';
 import { Matchmaker } from './matchmaking';
-import { BattleSession, type SessionOptions, type SessionResult } from './session';
+import { BattleSession, type SessionBot, type SessionOptions, type SessionResult } from './session';
+import { BRAIN_LABELS, createLlmOpponent, probeBrain, type BrainId } from './llm';
 import {
   battleSeed, isChallengeId, newRun, opponentOf, restoreRun, viewOf,
   type GauntletRun,
@@ -186,7 +187,9 @@ export class Hub {
         const team = await this.loadTeam(userId, msg.teamId, rules);
         if (typeof team === 'string') return this.err(conn, team);
         if (this.userBattle.has(userId)) return this.err(conn, 'You are already in a battle');
-        this.startBotBattle(userId, msg.format, team, msg.level === 'normal' ? 'normal' : 'hard', rules);
+        // Optional protocol extension: `brain` picks an LLM opponent ("AI challenge").
+        const brain: BrainId | undefined = msg.brain === 'glm' || msg.brain === 'qwen' ? msg.brain : undefined;
+        await this.startBotBattle(userId, msg.format, team, msg.level === 'normal' ? 'normal' : 'hard', rules, brain);
         return;
       }
       case 'unqueue': {
@@ -381,8 +384,10 @@ export class Hub {
     this.broadcastOnline();
   }
 
-  /** Solo play: the player against a computer opponent with a freshly built team. */
-  private startBotBattle(userId: string, format: Format, team: TeamSet, level: BotLevel, rules: TeamRules) {
+  /** Solo play: the player against a computer opponent with a freshly built team.
+   *  `brain` (optional) swaps the heuristic bot for a real LLM ("AI challenge"); the
+   *  heuristic path is byte-for-byte unchanged when it is omitted. */
+  private async startBotBattle(userId: string, format: Format, team: TeamSet, level: BotLevel, rules: TeamRules, brain?: BrainId) {
     this.mm.dequeue(userId);
     this.readyTeams.delete(userId);
     for (const c of this.mm.removeUser(userId)) {
@@ -390,19 +395,46 @@ export class Hub {
       this.sendUser(other, { t: 'challengeClosed', with: this.names.get(userId) ?? '?', reason: 'busy' });
     }
     const seed = randomSeed();
-    const botTeam = buildBotTeam(DEX, seed, 'Arena Bot', level, rules);
-    const bot = new Bot(DEX, seed ^ 0x9e3779b9, level);
     const humanSide = (seed & 1) as 0 | 1;
-    const me = { userId, username: this.names.get(userId)!, team };
-    const them = { userId: BOT_USER_ID, username: level === 'hard' ? `Arena Bot (Hard · ${bot.personality.name})` : 'Arena Bot', team: botTeam };
+    const botSide = humanSide === 0 ? 1 : 0;
     const id = crypto.randomUUID();
+    let them: { userId: string; username: string; team: TeamSet };
+    let botOpt: SessionBot;
+    if (brain) {
+      // AI challenge: the brain is a real LLM; the heuristic Bot is the fallback when the
+      // endpoint is down, times out, or answers illegally. Team build and seed are identical
+      // to the heuristic path, but LLM choices are inherently non-reproducible — stored
+      // transcripts remain a record of what happened.
+      const fallbackBot = new Bot(DEX, seed ^ 0x9e3779b9, level);
+      const alive = await probeBrain(brain);
+      const name = `Arena AI · ${BRAIN_LABELS[brain]}${alive ? '' : ' (offline tactics)'}`;
+      const llm = createLlmOpponent({
+        brain, dex: DEX, side: botSide, level, fallback: fallbackBot,
+        onDecision: ({ brain: b, ms, choiceId, fallback, error }) =>
+          console.log(`[llm] ${new Date().toISOString()} battle=${id} brain=${b} ms=${ms} choice=${choiceId} fallback=${fallback}${error ? ` error="${error}"` : ''}`),
+      });
+      them = { userId: BOT_USER_ID, username: name, team: buildBotTeam(DEX, seed, 'Arena AI', level, rules) };
+      botOpt = {
+        side: botSide,
+        act: (state) => fallbackBot.choose(state, botSide), // unused while actAsync is set
+        actAsync: (state) => llm.actAsync(state),
+        thinkMs: 0, // the LLM is the thinking time; show the cue immediately
+        onThinking: (thinking) => this.sendUser(userId, { t: 'opponentThinking', battleId: id, thinking }),
+      };
+    } else {
+      const botTeam = buildBotTeam(DEX, seed, 'Arena Bot', level, rules);
+      const bot = new Bot(DEX, seed ^ 0x9e3779b9, level);
+      them = { userId: BOT_USER_ID, username: level === 'hard' ? `Arena Bot (Hard · ${bot.personality.name})` : 'Arena Bot', team: botTeam };
+      botOpt = { side: botSide, act: (state) => bot.choose(state, botSide) };
+    }
+    const me = { userId, username: this.names.get(userId)!, team };
     const session = new BattleSession({
       id,
       format,
       rules,
       seed: randomSeed(),
       players: humanSide === 0 ? [me, them] : [them, me],
-      bot: { side: humanSide === 0 ? 1 : 0, act: (state) => bot.choose(state, humanSide === 0 ? 1 : 0) },
+      bot: botOpt,
       send: (uid, msg) => this.sendUser(uid, msg),
       onLog: (rows) => this.write(this.opts.store.appendTurns(rows)),
       onEnd: (r) => this.onBattleEnd(r),

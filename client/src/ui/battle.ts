@@ -39,6 +39,8 @@ export class BattleController {
   private megaArmed = false;
   private result: { winner: SideId | null; reason: string } | null = null;
   private oppDeadline: number | null = null;
+  /** An AI (LLM) opponent is currently thinking about its move (UI cue only). */
+  private oppThinking = false;
   private sentTurn: string | null = null;
   /** True once the controller left the screen: queued animations must not touch the scene anymore. */
   private destroyed = false;
@@ -89,6 +91,7 @@ export class BattleController {
   onUpdate(p: BattlePayload) {
     const hadEvents = p.events.length > 0;
     this.latest = p;
+    if (hadEvents) this.oppThinking = false; // a resolved turn ends any thinking cue
     if (!hadEvents) {
       if (!this.animating) this.paintControls();
       return;
@@ -104,6 +107,12 @@ export class BattleController {
   onOpponentStatus(connected: boolean, deadline: number | null) {
     this.oppDeadline = connected ? null : deadline;
     this.paintBanner();
+  }
+
+  /** The AI opponent started/stopped thinking about its move. */
+  onOpponentThinking(thinking: boolean) {
+    this.oppThinking = thinking;
+    if (!this.animating) this.paintControls();
   }
 
   /** The server rejected something (e.g. a stale choice): let the player choose again. */
@@ -188,7 +197,7 @@ export class BattleController {
     const req = p.request;
     const turnKey = `${req.turn}:${req.phase}`;
     if (req.wait || p.chosen || this.sentTurn === turnKey) {
-      mount(this.controls, h('div', { class: 'prompt muted', id: 'waiting' }, h('span', null, req.wait ? 'Waiting for your opponent...' : 'Choice sent. Waiting for your opponent...'), this.timer));
+      mount(this.controls, h('div', { class: 'prompt muted', id: 'waiting' }, h('span', null, this.oppThinking ? 'Opponent is thinking…' : req.wait ? 'Waiting for your opponent...' : 'Choice sent. Waiting for your opponent...'), this.timer));
       return;
     }
     // Next slot that still needs a choice.
