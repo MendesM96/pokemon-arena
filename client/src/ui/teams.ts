@@ -13,9 +13,9 @@ export function renderTeams(app: App) {
   const paint = () => {
     list.replaceChildren(...(app.teams.length ? app.teams.map((t) => {
       const open = openTeam === t.id;
-      // Compact summary head: name + Edit/Delete on one line, six mini sprites below.
-      // Tappable to toggle the full memberChip grid below (the chevron is the
-      // affordance; aria-expanded for assistive tech).
+      // Compact summary head: name + quiet icon actions (Edit/Delete) on one line, six
+      // mini sprite tiles below. Tappable to toggle the full memberChip grid below (the
+      // chevron is the affordance; aria-expanded for assistive tech).
       const head = h('div', {
         class: `team-head${open ? ' open' : ''}`, role: 'button', tabindex: 0,
         'aria-expanded': String(open), 'aria-label': `${open ? 'Collapse' : 'Expand'} ${t.name}`,
@@ -23,10 +23,12 @@ export function renderTeams(app: App) {
         h('div', { class: 'row team-top' },
           h('b', { class: 'grow' }, t.name),
           h('button', {
-            class: 'small', onclick: (e: Event) => { e.stopPropagation(); app.show('editor', t); },
-          }, 'Edit'),
+            class: 'tact tact-edit', 'aria-label': 'Edit team', title: 'Edit team',
+            onclick: (e: Event) => { e.stopPropagation(); app.show('editor', t); },
+          }, '✎'),
           h('button', {
-            class: 'danger small', onclick: async (e: Event) => {
+            class: 'tact tact-del', 'aria-label': 'Delete team', title: 'Delete team',
+            onclick: async (e: Event) => {
               e.stopPropagation();
               if (!(await confirmBox(`Delete "${t.name}"?`, 'Delete'))) return;
               try {
@@ -40,7 +42,7 @@ export function renderTeams(app: App) {
                 toast(e instanceof Error ? e.message : 'Delete failed', true);
               }
             },
-          }, 'Delete'),
+          }, '✕'),
           h('span', { class: 'chev', 'aria-hidden': 'true' })),
         h('div', { class: 'row team-mini' }, t.members.map((m) => memberMini(m))));
       head.addEventListener('click', () => {
@@ -50,12 +52,12 @@ export function renderTeams(app: App) {
       head.addEventListener('keydown', (ev) => {
         if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); head.click(); }
       });
-      // Full detail (today's memberChip grid): collapsed by default at phone width,
+      // Full detail (the memberChip tile grid): collapsed by default at phone width,
       // always shown on wide screens (CSS decides).
       return h('li', { class: `team-card${open ? ' open' : ''}` },
         head,
         h('div', { class: 'team-detail' },
-          h('div', { class: 'row' }, t.members.map((m) => memberChip(m)))));
+          h('div', { class: 'members' }, t.members.map((m) => memberChip(m)))));
     }) : [h('li', { class: 'muted' }, 'No teams yet. Create one!')]));
   };
   paint();

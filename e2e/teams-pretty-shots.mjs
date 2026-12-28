@@ -82,30 +82,35 @@ const audit = await page.evaluate(() => {
   const vw = window.innerWidth;
   const doc = document.documentElement.scrollWidth;
   const body = document.body.scrollWidth;
-  const ellipsized = (el) => el && el.scrollWidth > el.clientWidth + 1;
   const preview = document.querySelector('.grid2 > .panel');
   const chips = preview ? [...preview.querySelectorAll('.member')] : [];
-  const itemTexts = chips.flatMap((c) => [...c.querySelectorAll('.memberitem span')].map((s) => ({
-    text: s.textContent, cut: ellipsized(s),
+  const cut = (el) => !!el && el.scrollHeight > 0 && el.scrollWidth > el.clientWidth + 1;
+  const itemTexts = chips.flatMap((c) => [...c.querySelectorAll('.mline')].slice(0, 1).map((s) => ({
+    text: s.textContent?.trim(), cut: cut(s.querySelector('span')),
   })));
-  const abilityTexts = chips.flatMap((c) => [...c.querySelectorAll('.memberability span:last-child')].map((s) => ({
-    text: s.textContent, cut: ellipsized(s),
+  const abilityTexts = chips.flatMap((c) => [...c.querySelectorAll('.mline')].slice(1, 2).map((s) => ({
+    text: s.textContent?.trim(), cut: cut(s.querySelector('span')),
   })));
+  const nameTexts = chips.map((c) => ({ text: c.querySelector('.mname')?.textContent, cut: cut(c.querySelector('.mname')) }));
+  const anyTextCut = (root) => [...root.querySelectorAll('.member *')].filter((el) => el.children.length === 0 && cut(el)).length;
   const imgs = [...document.querySelectorAll('img')];
   return {
     vw, doc, body,
     overflowX: doc > vw || body > vw,
     chipCount: chips.length,
     chipColumns: chips.length ? getComputedStyle(chips[0].parentElement).display : null,
-    itemTexts, abilityTexts,
+    itemTexts, abilityTexts, nameTexts,
     truncatedItems: itemTexts.filter((t) => t.cut).map((t) => t.text),
     truncatedAbilities: abilityTexts.filter((t) => t.cut).map((t) => t.text),
+    truncatedNames: nameTexts.filter((t) => t.cut).map((t) => t.text),
+    clippedLeaves: preview ? anyTextCut(preview) : 0,
     imgsTotal: imgs.length,
     imgsBroken: imgs.filter((i) => i.complete && i.naturalWidth === 0).length,
     natureTitleAttr: (() => {
-      const n = preview?.querySelector('.naturebadge');
-      return n ? { title: n.getAttribute('title'), text: n.textContent } : null;
+      const n = preview?.querySelector('.npill');
+      return n ? { title: n.getAttribute('title'), text: n.textContent?.trim() } : null;
     })(),
+    chipTitle: preview ? preview.querySelector('.member')?.getAttribute('title') : null,
     miniNatureTitle: (() => {
       const m = document.querySelector('.mmini');
       return m ? m.getAttribute('title') : null;

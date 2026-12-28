@@ -161,7 +161,7 @@ async function touchDrag(page, from, to, shot) {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   await enter(page, 'login');
-  await page.click('button:has-text("Edit")'); // the team just built
+  await page.click('.team-card:first-child .tact-edit'); // the team just built
   await page.waitForSelector('.slots .slot');
   const beforeD = await stripOrder(page);
 
@@ -183,7 +183,7 @@ async function touchDrag(page, from, to, shot) {
   await page.waitForSelector('text=Team saved', { timeout: 10000 });
   await page.waitForTimeout(300);
   const payloadOrder = saved?.members?.map((m) => (DEXname(m) ?? '')) ?? null;
-  await page.click('button:has-text("Edit")');
+  await page.click('.team-card:first-child .tact-edit');
   await page.waitForSelector('.slots .slot');
   const afterE = await stripOrder(page);
   record('E. save payload carries the swapped order', eq(payloadOrder, afterD),
