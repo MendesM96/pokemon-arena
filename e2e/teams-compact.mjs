@@ -140,7 +140,7 @@ async function enter(page, mode) {
   await page.tap('.team-card:first-child .team-head');
   await page.waitForTimeout(200);
   const teamName = await page.textContent('.team-card:first-child .team-top b');
-  await page.click('.team-card:first-child button:has-text("Edit")');
+  await page.click('.team-card:first-child .tact-edit');
   await page.waitForSelector('#btn-save-team');
   const editedName = await page.inputValue('#team-name').catch(() => null);
   record('phone: Edit opens the team editor', true, `team="${teamName}" editorName=${JSON.stringify(editedName)}`);

@@ -111,36 +111,51 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
 .region { background: var(--panel2); border: 2px solid transparent; border-radius: 8px; padding: 6px 14px; cursor: pointer; color: var(--text); font-weight: 700; min-height: 0; }
 .region.on { border-color: var(--accent); background: var(--accent); color: #1d2033; }
 .itemicon { width: 24px; height: 24px; image-rendering: pixelated; vertical-align: -7px; }
-.member { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.memberitem, .memberability, .membernature { display: flex; align-items: center; gap: 4px; max-width: 110px; }
-.memberitem span, .memberability span:last-child, .membernature span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.memberability .badge { font-size: 8px; padding: 1px 4px; }
-.membernature .naturebadge { font-size: 9px; padding: 1px 6px; color: #1d2033; background: #8fd0ff; text-shadow: none; }
+/* Member tiles (My Teams expanded grid + lobby preview): panel2 tile, sprite with the
+   held item as a corner badge, species name, nature pill (dot = raised stat), then the
+   item/ability text rows in the full view. One shared discipline for both surfaces. */
+.members { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.member { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; background: var(--panel2); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 6px 8px; text-align: center; }
+.msprite { position: relative; display: inline-flex; flex: none; }
+.msprite .sprite { width: 56px; height: 56px; }
+.mheld { position: absolute; right: -5px; bottom: -3px; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; background: var(--panel); border: 1px solid var(--line); border-radius: 50%; }
+.mheld .itemicon { width: 14px; height: 14px; vertical-align: 0; }
+.mname { font-weight: 700; font-size: 13px; line-height: 1.2; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.npill { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; font-size: 11px; font-weight: 700; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; }
+.npill span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.npill .npdot { flex: none; width: 7px; height: 7px; border-radius: 50%; }
+.mline { display: flex; align-items: center; gap: 4px; max-width: 100%; font-size: 11px; line-height: 1.3; }
+.mline span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mline .itemicon { width: 14px; height: 14px; vertical-align: 0; flex: none; }
 
-/* My Teams: compact team cards. The head (name + six mini sprites + Edit/Delete) is
-   always visible; the full memberChip grid below it is the expand-on-demand detail.
-   Phone-first: collapsed by default, toggled per card (accordion). Wide screens show
-   the full chips and hide the toggle + minis (see the media query below). */
-.teams .team-card { display: block; padding: 6px 4px; }
-.team-head { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-height: 44px; cursor: pointer; border-radius: var(--radius); }
+/* My Teams: compact team cards. The head (team name + quiet icon actions + six mini
+   sprite tiles) is always visible; the memberChip tile grid below is the expand-on-demand
+   detail. Phone-first: collapsed by default, toggled per card (accordion). Wide screens
+   show the full grid and hide the toggle + minis (see the media query below). */
+.teams .team-card { display: block; padding: 8px 2px; }
+.team-head { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-height: 48px; cursor: pointer; border-radius: var(--radius); }
 .team-head:hover { background: #ffffff0a; }
 .team-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.team-top { flex-wrap: nowrap; min-height: 44px; }
+.team-top { flex-wrap: nowrap; min-height: 48px; }
 .team-top b { font-size: 15px; line-height: 1.3; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.team-head button.small { flex: none; white-space: nowrap; }
+.tact { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; min-height: 0; padding: 0; background: transparent; border: 1px solid var(--line); border-radius: var(--radius); color: var(--muted); font-size: 15px; }
+.tact:hover { color: var(--text); border-color: var(--muted); }
+.tact.del { color: var(--bad); }
 .team-head .chev { flex: none; width: 18px; color: var(--muted); font-size: 13px; text-align: center; transition: transform .15s; transform: rotate(-90deg); }
 .team-head .chev::before { content: '▾'; }
 .team-head.open .chev { transform: rotate(0deg); }
-.team-mini { flex-wrap: nowrap; gap: 4px; }
-.mmini { position: relative; display: inline-flex; flex: none; }
+/* mini strip: the editor slot-strip language (6-col grid of panel2 tiles); the tile
+   border doubles as the nature ring (colored = raised stat), the bottom dot repeats it. */
+.team-mini { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.mmini { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; max-width: 56px; aspect-ratio: 1; margin: 0 auto; background: var(--panel2); border: 2px solid var(--line); border-radius: var(--radius); }
 .sprite.mini { width: 40px; height: 40px; }
 .sprite.mini.fallback { font-size: 15px; }
-.natdot { position: absolute; right: 0; bottom: 1px; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--panel); }
-.team-detail { display: none; padding: 8px 2px 2px; margin-top: 6px; border-top: 1px dashed var(--line); }
-.team-card.open .team-detail { display: flex; }
-/* wide screens: the full chip row stays as today (no toggle, no mini strip) */
+.natdot { position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--panel); }
+.team-detail { display: none; padding: 10px 2px 2px; margin-top: 6px; border-top: 1px dashed var(--line); }
+.team-card.open .team-detail { display: block; }
+/* wide screens: the full tile grid stays visible (no toggle, no mini strip) */
 @media (min-width: 768px) {
-  .team-card .team-detail { display: flex; }
+  .team-card .team-detail { display: block; }
   .team-card .team-mini, .team-head .chev { display: none; }
   .team-head { cursor: default; }
 }
@@ -240,8 +255,9 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
 @media (max-width: 560px), (pointer: coarse) {
   .ed button.small, .ed-sec .region { min-height: 44px; }
   .ed-sec .region { min-width: 44px; }
-  /* team card toggles/buttons stay one-finger friendly */
-  .team-head button.small { min-height: 44px; }
+  /* lobby preview stays compact on phones: sprite + name + badges only (the chip
+     title and item badge tooltip carry the text detail) */
+  .members.preview .mline { display: none; }
   /* collapsed header + jump chips stay one-finger friendly */
   .sec-head { min-height: 44px; }
   .sec-chip { min-height: 44px; }

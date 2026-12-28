@@ -54,19 +54,35 @@ export function itemIcon(id: string, cls = 'itemicon'): HTMLElement {
   return img;
 }
 
-/** Sprite + held item icon + item name + chosen ability + nature pill, used on the team lists and the lobby. */
+/** Member tile for the expanded team grid and the lobby preview: sprite in a tile with
+ *  the held item as a corner badge (tooltip = item name), the species name, and a nature
+ *  pill whose dot is colored by the nature's raised stat, plus item/ability text rows.
+ *  Narrow previews hide the text rows via CSS (.members.preview) — the chip title and
+ *  the item badge tooltip carry the detail, so nothing ever truncates. */
 export function memberChip(m: { species: string; item: string; ability?: string; nature?: string }) {
   const item = m.item ? DEX.items[m.item] : undefined;
   const ability = m.ability ? ABILITIES[m.ability] : undefined;
-  const nature = m.nature && NATURES[m.nature] ? m.nature : undefined;
-  return h('div', { class: 'member' },
-    spriteImg(m.species),
-    h('div', { class: 'small memberitem' },
-      item ? [itemIcon(m.item), h('span', null, item.name)] : h('span', { class: 'muted' }, 'no item')),
-    h('div', { class: 'small muted memberability' },
-      ability ? [h('span', { class: 'badge', style: 'background:var(--accent);color:#1d2033' }, 'AB'), h('span', null, ability.name)] : 'no ability'),
-    h('div', { class: 'small muted membernature' },
-      h('span', { class: 'badge naturebadge', title: nature ? natureLabel(nature) : 'No nature: neutral stats' }, natureShort(nature))));
+  const nature = m.nature && NATURES[m.nature] ? NATURES[m.nature] : undefined;
+  const name = DEX.species[m.species]?.name ?? m.species;
+  const statColor = nature?.up ? (STAT_DOT[nature.up] ?? '#8fd0ff') : '#5a5f85';
+  const held = item ? h('i', { class: 'mheld', title: item.name }, itemIcon(m.item, 'itemicon')) : null;
+  // a few species stones have no icon asset — drop the empty badge instead of showing a circle
+  held?.querySelector('img')?.addEventListener('error', () => held.remove(), { once: true });
+  return h('div', {
+    class: 'member',
+    title: `${name} · ${item?.name ?? 'no item'} · ${ability?.name ?? 'no ability'} · ${natureLabel(nature?.id)}`,
+  },
+    h('span', { class: 'msprite' },
+      spriteImg(m.species),
+      held),
+    h('span', { class: 'mname' }, name),
+    h('span', { class: 'npill', title: nature ? natureLabel(nature.id) : 'No nature: neutral stats' },
+      h('i', { class: 'npdot', style: `background:${statColor}` }),
+      h('span', null, natureShort(nature?.id))),
+    item ? h('span', { class: 'mline' }, itemIcon(m.item, 'itemicon'), h('span', null, item.name))
+      : h('span', { class: 'mline muted' }, 'no item'),
+    h('span', { class: 'mline muted', title: ability ? ability.name : 'No ability' },
+      ability ? ability.name : 'no ability'));
 }
 
 /** Dot color for a compact nature dot: the nature's raised stat (neutral natures get gray). */
@@ -74,13 +90,19 @@ const STAT_DOT: Record<string, string> = {
   atk: '#ff6b6b', def: '#ffb347', spa: '#6390f0', spd: '#ff7ad9', spe: '#5fd68a',
 };
 
-/** Tiny one-glance member summary for compact team cards: mini sprite + a nature dot
- *  (colored by the nature's raised stat; gray = neutral / no nature). No text rows. */
+/** Tiny one-glance member summary for compact team cards: a sprite tile in the editor
+ *  slot-strip language (panel2 tile, 2px border, 10px radius). The tile's border is
+ *  colored by the nature's raised stat (the ring), with a matching dot on the bottom
+ *  edge — no floating dot, no text rows. Tooltip carries the nature name. */
 export function memberMini(m: { species: string; nature?: string }) {
   const nature = m.nature && NATURES[m.nature] ? NATURES[m.nature] : undefined;
   const name = DEX.species[m.species]?.name ?? m.species;
   const color = nature?.up ? (STAT_DOT[nature.up] ?? '#8fd0ff') : '#5a5f85';
-  return h('span', { class: 'mmini', title: nature ? `${name} · ${nature.name}` : name },
+  return h('span', {
+    class: 'mmini',
+    title: nature ? `${name} · ${nature.name}` : name,
+    style: nature?.up ? `border-color:${color}` : undefined,
+  },
     spriteImg(m.species, 'front', 'sprite mini'),
     h('i', { class: 'natdot', style: `background:${color}` }));
 }
