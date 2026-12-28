@@ -45,6 +45,15 @@ await page.waitForSelector('#species-search');
 await page.fill('#species-search', SPECIES);
 await page.waitForTimeout(300);
 await tap(`#pick-${SPECIES}`);
+
+// Collapsible sections (phone accordion default): a collapsed section renders header
+// only, so the section under test must be expanded before its controls exist.
+async function openSec(id) {
+  const closed = await page.evaluate((sid) => !document.getElementById(`sec-${sid}-body`), id);
+  if (closed) await tap(`#sec-${id} .sec-head`);
+  await page.waitForTimeout(150);
+}
+await openSec('ability');
 await page.waitForSelector('[id^="ability-"]');
 console.log(`added creature: ${SPECIES}\n`);
 
@@ -96,10 +105,12 @@ async function check(label, id, at, mode = 'window') {
 }
 
 // 1. Ability: scroll so the ability cards sit high in the viewport, click the second one.
+await openSec('ability');
 const abilities = await page.evaluate(() => [...document.querySelectorAll('button[id^="ability-"]')].map((b) => b.id));
 await check('ability pick', abilities[1], 200);
 
 // 2. Move: pick a move from far down the learnset.
+await openSec('moves');
 const move = await page.evaluate(() => {
   const list = [...document.querySelectorAll('button[id^="move-"]')];
   return list[Math.floor(list.length * 0.85)].id;
@@ -108,6 +119,7 @@ await check('move pick (far down)', move, 180, 'inner'); // the move list scroll
 
 // 3. Item: on the ALL tab the list is long and lives in an inner scroll container
 //    (max-height + overflow:auto) — pick an item deep enough that the container had to scroll.
+await openSec('item');
 await tap('#itemtab-all');
 await page.waitForTimeout(150);
 const item = await page.evaluate(() => {
@@ -122,6 +134,7 @@ await check('move un-pick', move, 180, 'inner');
 // 5. Species change: scroll deep into the picker grid (inner scroller), pick a creature.
 //    The view intentionally switches to that creature's detail — but it must be IN VIEW,
 //    not stranded mid-page or scrolled away.
+await openSec('creature');
 await tap('button:has-text("Change creature")');
 await page.waitForSelector('.picker');
 await page.fill('#species-search', '');

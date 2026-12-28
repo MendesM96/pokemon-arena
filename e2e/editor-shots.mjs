@@ -1,5 +1,6 @@
 // Screenshots of the team editor (desktop + Pixel 7), plus layout checks: no horizontal
 // overflow, 44px touch targets, and list scroll positions surviving picks elsewhere.
+// Includes the collapsible-sections evidence: accordion state on phone, jump chips row.
 // Usage (dev server + Vite running): node e2e/editor-shots.mjs [baseUrl] [outDir]
 import { chromium, devices } from 'playwright';
 import fs from 'node:fs';
@@ -38,32 +39,64 @@ const overflow = async (p, label) => {
   const [sw, cw] = await p.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
   check(`no horizontal overflow (${label})`, sw <= cw, `${sw}/${cw}`);
 };
+// Collapsible sections: open a section if (and only if) its body is not rendered.
+const openSec = async (p, tap, id) => {
+  const closed = await p.evaluate((sid) => !document.getElementById(`sec-${sid}-body`), id);
+  if (closed) await tap(`#sec-${id} .sec-head`);
+  await p.waitForTimeout(150);
+};
+// Collapse every section except `keep` (the accordion "one expanded" state).
+const collapseBut = async (p, tap, keep) => {
+  for (const id of ['creature', 'ability', 'moves', 'item']) {
+    if (id === keep) continue;
+    const isOpen = await p.evaluate((sid) => !!document.getElementById(`sec-${sid}-body`), id);
+    if (isOpen) await tap(`#sec-${id} .sec-head`);
+    await p.waitForTimeout(150);
+  }
+};
 const choose = async (p, species, tap) => {
   await p.fill('#species-search', species);
   await p.waitForTimeout(300);
   await tap(`#pick-${species}`);
-  await p.waitForSelector('[id^="ability-"]');
+  // Picking collapses the grid into the identity view; ability cards may live in a
+  // collapsed section (phone accordion), so don't wait for them here.
+  await p.waitForSelector('.idcard');
 };
 
 for (const [kind, options] of [['desktop', { viewport: { width: 1280, height: 900 } }], ['phone', devices['Pixel 7']]]) {
+  const phone = kind === 'phone';
   const p = await open(`shot_${kind[0]}_${stamp}`, options);
-  const tap = (sel) => (kind === 'phone' ? p.tap(sel) : p.click(sel));
+  const tap = (sel) => (phone ? p.tap(sel) : p.click(sel));
 
   await shot(p, `${kind}-1-picker`);
   await overflow(p, `${kind} picker`);
 
   await choose(p, 'charizard', tap);
+  await openSec(p, tap, 'ability');
   await tap('#ability-blaze');
+  await openSec(p, tap, 'moves');
   await tap('#move-flamethrower');
   await tap('#move-protect');
+  await openSec(p, tap, 'item');
   await tap('#itemtab-offense');
   await tap('#item-life-orb');
   await top(p);
   await shot(p, `${kind}-2-overview`, { fullPage: true });
   await overflow(p, `${kind} detail`);
 
+  if (phone) {
+    // Collapsible-sections evidence: everything collapsed except Moves (mid-edit state).
+    await collapseBut(p, tap, 'moves');
+    await top(p);
+    await shot(p, `${kind}-2b-collapsed`, { fullPage: true });
+    await shot(p, `${kind}-2b-collapsed-viewport`);
+    await overflow(p, `${kind} collapsed`);
+    await p.locator('.slots-wrap').screenshot({ path: `${out}/${kind}-2c-sec-nav.png` });
+  }
+
   await land(p, 'sec-moves');
   await shot(p, `${kind}-3-moves`);
+  await openSec(p, tap, 'item');
   await land(p, 'sec-item');
   await shot(p, `${kind}-4-items`);
 
@@ -76,6 +109,8 @@ for (const [kind, options] of [['desktop', { viewport: { width: 1280, height: 90
   const after = await p.evaluate(() => document.getElementById('move-list').scrollTop);
   check(`${kind}: move list keeps its scroll when an item is picked`, Math.abs(after - before) <= 2, `${before} -> ${after}`);
 
+  await openSec(p, tap, 'ability');
+  await openSec(p, tap, 'creature');
   await tap('#forme-charizard-mega-x');
   await top(p);
   await shot(p, `${kind}-5-mega-forme`, { fullPage: true });
@@ -83,7 +118,9 @@ for (const [kind, options] of [['desktop', { viewport: { width: 1280, height: 90
 
   // A move with three flags (Drain Punch: Contact + Punch + Heal).
   await tap('#slot-1');
+  await openSec(p, tap, 'creature');
   await choose(p, 'raichu', tap);
+  await openSec(p, tap, 'moves');
   await p.fill('#move-search', 'punch');
   const card = p.locator('#move-drain-punch');
   await card.scrollIntoViewIfNeeded();
@@ -110,8 +147,8 @@ for (const [kind, options] of [['desktop', { viewport: { width: 1280, height: 90
   await p.locator('#move-list').screenshot({ path: `${out}/${kind}-8-categories.png` });
   await overflow(p, `${kind} categories`);
 
-  if (kind === 'phone') {
-    const small = await p.evaluate(() => [...document.querySelectorAll('.ed button, .ed input, .ed select, .ed .slot')]
+  if (phone) {
+    const small = await p.evaluate(() => [...document.querySelectorAll('.ed button, .ed input, .ed select, .ed .slot, .ed .sec-head')]
       .map((e) => ({ id: e.id || e.textContent.trim().slice(0, 20), h: Math.round(e.getBoundingClientRect().height) }))
       .filter((e) => e.h > 0 && e.h < 44));
     check('phone: touch targets are at least 44px tall', small.length === 0, JSON.stringify(small.slice(0, 8)));

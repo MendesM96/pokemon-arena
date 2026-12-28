@@ -184,7 +184,7 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
   .slot .name .tag, .slot .word, .slot .held span { display: none; }
   .slot .held { min-height: 16px; }
   .slot.empty .mini { white-space: normal; }
-  .ed-sec, #change-host { scroll-margin-top: 148px; }
+  .ed-sec, #change-host { scroll-margin-top: 182px; }
   .idcard { padding: 10px; }
   .idcard > .sprite.big { width: 72px; height: 72px; }
   .idcard > .grow { flex: 1 1 0; min-width: 0; }
@@ -203,10 +203,10 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
   /* collapsed header + jump chips stay one-finger friendly */
   .sec-head { min-height: 44px; }
   .sec-chip { min-height: 44px; }
-}
-@media (max-width: 380px) {
-  .sec-chip { min-width: 44px; justify-content: center; }
-  .sec-chip .t { display: none; } /* number-only chips on very narrow screens */
+  /* one row of four equal chips: the sticky strip keeps a predictable height */
+  .sec-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .sec-chip { justify-content: center; padding: 2px 4px; }
+  .sec-chip .n, .sec-chip .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 .rules { margin: 8px 0;padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel2); }

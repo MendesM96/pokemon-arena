@@ -141,11 +141,12 @@ export function renderEditor(app: App, existing?: SavedTeam) {
 
   const slotsEl = h('div', { class: 'slots' });
   /** Quick section jumps: with sections collapsed this is how "change held item" is ONE tap away. */
+  const SECTION_SHORT: Record<SectionId, string> = { creature: 'Creature', ability: 'Ability', moves: 'Moves', item: 'Item' };
   const secNav = h('nav', { class: 'sec-nav', 'aria-label': 'Jump to editor section' },
     SECTIONS.map((id, i) => h('button', {
       class: 'sec-chip', id: `sec-chip-${id}`, title: `Jump to ${SECTION_NAME[id]}`,
       onclick: () => jumpTo(id),
-    }, h('span', { class: 'n' }, String(i + 1)), h('span', { class: 't' }, SECTION_NAME[id]))));
+    }, h('span', { class: 'n' }, String(i + 1)), h('span', { class: 't' }, SECTION_SHORT[id]))));
   /** Sticky wrap: creature slots on top, section jump chips under them. */
   const slotsWrap = h('div', { class: 'slots-wrap' }, slotsEl, secNav);
   const detailEl = h('div', { class: 'editor-detail' });
