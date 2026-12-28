@@ -724,6 +724,16 @@ export class BattleScene extends Scene {
       case 'cure':
         this.setStatus(this.slot(e.target), null);
         break;
+      case 'flinch': {
+        // A quick knockback-then-return wince before the log line (same shorthand as a small hit).
+        const s = this.slot(e.pos);
+        if (!this.instant && s.sprite.visible) {
+          const back = e.pos.side === this.you ? -1 : 1;
+          await this.tween({ targets: s.sprite, x: s.home.x + back * 20, yoyo: true, ease: 'Quad.easeOut' }, 240);
+          s.sprite.x = s.home.x;
+        }
+        break;
+      }
       case 'boost': {
         (e.amount >= 0 ? sfx.boost : sfx.drop)();
         const s = this.slot(e.target);
