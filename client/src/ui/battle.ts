@@ -294,7 +294,7 @@ export class BattleController {
     return h('button', {
       class: `megabtn${this.megaArmed ? ' on' : ''}`, id: 'btn-mega', 'aria-pressed': String(this.megaArmed),
       title: 'Mega Evolve this creature before it moves (one per battle)',
-      onclick: () => { sfx.click(); this.megaArmed = !this.megaArmed; this.paintControls(); },
+      onclick: () => { sfx.megaArm(); this.megaArmed = !this.megaArmed; this.paintControls(); },
     }, this.megaArmed ? 'Mega Evolve: ON (pick a move)' : 'Mega Evolve');
   }
 
