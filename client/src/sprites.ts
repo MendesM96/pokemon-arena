@@ -68,3 +68,19 @@ export function memberChip(m: { species: string; item: string; ability?: string;
     h('div', { class: 'small muted membernature' },
       h('span', { class: 'badge naturebadge', title: nature ? natureLabel(nature) : 'No nature: neutral stats' }, natureShort(nature))));
 }
+
+/** Dot color for a compact nature dot: the nature's raised stat (neutral natures get gray). */
+const STAT_DOT: Record<string, string> = {
+  atk: '#ff6b6b', def: '#ffb347', spa: '#6390f0', spd: '#ff7ad9', spe: '#5fd68a',
+};
+
+/** Tiny one-glance member summary for compact team cards: mini sprite + a nature dot
+ *  (colored by the nature's raised stat; gray = neutral / no nature). No text rows. */
+export function memberMini(m: { species: string; nature?: string }) {
+  const nature = m.nature && NATURES[m.nature] ? NATURES[m.nature] : undefined;
+  const name = DEX.species[m.species]?.name ?? m.species;
+  const color = nature?.up ? (STAT_DOT[nature.up] ?? '#8fd0ff') : '#5a5f85';
+  return h('span', { class: 'mmini', title: nature ? `${name} · ${nature.name}` : name },
+    spriteImg(m.species, 'front', 'sprite mini'),
+    h('i', { class: 'natdot', style: `background:${color}` }));
+}

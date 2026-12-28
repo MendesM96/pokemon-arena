@@ -1,34 +1,62 @@
 import { DEX, randomSeed, randomTeam } from '@arena/shared';
 import { api } from '../net/api';
 import { sfx } from '../sound';
-import { memberChip } from '../sprites';
+import { memberChip, memberMini } from '../sprites';
 import { backButton, type App } from './app';
 import { confirmBox, h, toast } from './h';
 
 export function renderTeams(app: App) {
-  const list = h('ul', { class: 'list' });
+  const list = h('ul', { class: 'list teams' });
+  // Which team's detail is expanded (accordion: opening one collapses the others).
+  // Session-level only — it lives with this screen and is never persisted.
+  let openTeam: string | null = null;
   const paint = () => {
-    list.replaceChildren(...(app.teams.length ? app.teams.map((t) => h('li', null,
-      h('div', { class: 'grow' },
-        h('div', null, h('b', null, t.name)),
-        h('div', { class: 'row' }, t.members.map((m) => memberChip(m)))),
-      h('button', { class: 'small', onclick: () => app.show('editor', t) }, 'Edit'),
-      h('button', {
-        class: 'danger small',
-        onclick: async () => {
-          if (!(await confirmBox(`Delete "${t.name}"?`, 'Delete'))) return;
-          try {
-            await api.deleteTeam(t.id);
-            app.teams = app.teams.filter((x) => x.id !== t.id);
-            if (app.selectedTeam === t.id) app.setTeam(app.teams[0]?.id ?? null);
-            paint();
-            sfx.drop(); // descending: something was removed
-            toast('Team deleted');
-          } catch (e) {
-            toast(e instanceof Error ? e.message : 'Delete failed', true);
-          }
-        },
-      }, 'Delete'))) : [h('li', { class: 'muted' }, 'No teams yet. Create one!')]));
+    list.replaceChildren(...(app.teams.length ? app.teams.map((t) => {
+      const open = openTeam === t.id;
+      // Compact summary head: name + Edit/Delete on one line, six mini sprites below.
+      // Tappable to toggle the full memberChip grid below (the chevron is the
+      // affordance; aria-expanded for assistive tech).
+      const head = h('div', {
+        class: `team-head${open ? ' open' : ''}`, role: 'button', tabindex: 0,
+        'aria-expanded': String(open), 'aria-label': `${open ? 'Collapse' : 'Expand'} ${t.name}`,
+      },
+        h('div', { class: 'row team-top' },
+          h('b', { class: 'grow' }, t.name),
+          h('button', {
+            class: 'small', onclick: (e: Event) => { e.stopPropagation(); app.show('editor', t); },
+          }, 'Edit'),
+          h('button', {
+            class: 'danger small', onclick: async (e: Event) => {
+              e.stopPropagation();
+              if (!(await confirmBox(`Delete "${t.name}"?`, 'Delete'))) return;
+              try {
+                await api.deleteTeam(t.id);
+                app.teams = app.teams.filter((x) => x.id !== t.id);
+                if (app.selectedTeam === t.id) app.setTeam(app.teams[0]?.id ?? null);
+                paint();
+                sfx.drop(); // descending: something was removed
+                toast('Team deleted');
+              } catch (e) {
+                toast(e instanceof Error ? e.message : 'Delete failed', true);
+              }
+            },
+          }, 'Delete'),
+          h('span', { class: 'chev', 'aria-hidden': 'true' })),
+        h('div', { class: 'row team-mini' }, t.members.map((m) => memberMini(m))));
+      head.addEventListener('click', () => {
+        openTeam = open ? null : t.id;
+        paint();
+      });
+      head.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); head.click(); }
+      });
+      // Full detail (today's memberChip grid): collapsed by default at phone width,
+      // always shown on wide screens (CSS decides).
+      return h('li', { class: `team-card${open ? ' open' : ''}` },
+        head,
+        h('div', { class: 'team-detail' },
+          h('div', { class: 'row' }, t.members.map((m) => memberChip(m)))));
+    }) : [h('li', { class: 'muted' }, 'No teams yet. Create one!')]));
   };
   paint();
   return h('div', null,
