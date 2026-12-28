@@ -293,8 +293,15 @@ export function renderEditor(app: App, existing?: SavedTeam) {
     const usedI = usedItems(active);
     const stats = calcStats(sp.baseStats, 50, m.nature);
 
-    const statRows = (shown: typeof sp.baseStats, base: typeof sp.baseStats) => (['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const).map((k) => {
-      const delta = shown[k] - base[k];
+    /**
+     * One statbox row. `shown` is the Lv50 stat the battle actually uses
+     * (nature applied); `neutral` is the same forme's NEUTRAL Lv50 value, so the
+     * delta chip isolates exactly what the nature changed (+10% / −10% on the
+     * raised/lowered stat, nothing elsewhere, and nothing at all when the nature
+     * is neutral). The bar is fed the effective value with the same width scale.
+     */
+    const statRows = (shown: typeof sp.baseStats, neutral: typeof sp.baseStats) => (['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const).map((k) => {
+      const delta = shown[k] - neutral[k];
       return h('div', { class: 'stat' },
         h('span', null, { hp: 'HP', atk: 'Attack', def: 'Defense', spa: 'Sp. Atk', spd: 'Sp. Def', spe: 'Speed' }[k]),
         h('b', null, shown[k], delta ? h('span', { class: `small ${delta > 0 ? 'ok' : 'err'}` }, ` ${delta > 0 ? '+' : ''}${delta}`) : null),
@@ -331,7 +338,13 @@ export function renderEditor(app: App, existing?: SavedTeam) {
           ? `Lv50 stats: ${calcStats({ ...mega.baseStats, hp: sp.baseStats.hp }, 50, m.nature).hp} HP · ${calcStats(mega.baseStats, 50, m.nature).atk} Atk · ${calcStats(mega.baseStats, 50, m.nature).def} Def · ${calcStats(mega.baseStats, 50, m.nature).spa} SpA · ${calcStats(mega.baseStats, 50, m.nature).spd} SpD · ${calcStats(mega.baseStats, 50, m.nature).spe} Spe`
           : `Lv50 stats: ${stats.hp} HP · ${stats.atk} Atk · ${stats.def} Def · ${stats.spa} SpA · ${stats.spd} SpD · ${stats.spe} Spe`),
         natureRow),
-      h('div', { class: 'statbox' }, statRows(mega ? { ...mega.baseStats, hp: sp.baseStats.hp } : sp.baseStats, sp.baseStats)));
+      // The statbox shows the forme's Lv50 effective stats (nature applied; megas keep
+      // the HP-from-species rule) with deltas vs the neutral Lv50 values, so picking a
+      // nature visibly moves the numbers and bars here — not just the text line above.
+      h('div', { class: 'statbox' }, (() => {
+        const formeBase = mega ? { ...mega.baseStats, hp: sp.baseStats.hp } : sp.baseStats;
+        return statRows(calcStats(formeBase, 50, m.nature), calcStats(formeBase, 50));
+      })()));
 
     const changeHost = h('div', { id: 'change-host' });
     const paintChangeHost = () => {
