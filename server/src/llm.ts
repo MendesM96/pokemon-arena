@@ -125,6 +125,8 @@ function creature(v: LegalTurn['view']['sides'][0]['team'][0], mine: boolean) {
 /** The user message: compact JSON built ONLY from the fair per-side view + legal choices. */
 export function buildLlmPrompt(turn: LegalTurn, side: SideId): { system: string; user: string } {
   const [you, foe] = [turn.view.sides[side], turn.view.sides[1 - side]];
+  const byTeamIndex = (v: LegalTurn['view']['sides'][0], i: number | null) =>
+    i === null ? null : v.team.find((c) => c.teamIndex === i) ?? null; // the foe view team is filtered to seen creatures, so indexes do not align
   const single = turn.slots.length === 1;
   const choices: Record<string, { id: string; label: string }[]> = {};
   turn.slots.forEach((slot, i) => {
@@ -138,14 +140,14 @@ export function buildLlmPrompt(turn: LegalTurn, side: SideId): { system: string;
     field: { global: turn.view.field.global, yourSide: turn.view.field.sides[side], opponentSide: turn.view.field.sides[1 - side] },
     you: {
       name: you.name,
-      active: you.active.map((i) => (i === null ? null : creature(you.team[i], true))),
+      active: you.active.map((i) => (byTeamIndex(you, i) ? creature(byTeamIndex(you, i)!, true) : null)),
       bench: you.team.filter((c) => !you.active.includes(c.teamIndex) && !c.fainted).map((c) => creature(c, true)),
       remaining: you.remaining,
       teamSize: you.teamSize,
     },
     opponent: {
       name: foe.name,
-      active: foe.active.map((i) => (i === null ? null : creature(foe.team[i], false))),
+      active: foe.active.map((i) => (byTeamIndex(foe, i) ? creature(byTeamIndex(foe, i)!, false) : null)),
       seenBench: foe.team.filter((c) => !foe.active.includes(c.teamIndex) && !c.fainted).map((c) => creature(c, false)),
       remaining: foe.remaining,
       teamSize: foe.teamSize,
@@ -377,6 +379,15 @@ export function createLlmOpponent(opts: LlmOpponentOpts): LlmOpponent {
         // LLM failed / timed out / answered illegally: fall back to the heuristic tactics.
         opts.onDecision?.({ brain, ms: d.ms, choiceId: 'fallback', fallback: true, error: d.error });
         return fallback.choose(state, side);
+      } catch (e) {
+        // Anything unexpected (e.g. a prompt-building bug) must ALSO go through the logged
+        // fallback — the session's own catch would silently auto-pick instead.
+        opts.onDecision?.({ brain, ms: 0, choiceId: 'fallback', fallback: true, error: e instanceof Error ? e.message : String(e) });
+        try {
+          return fallback.choose(state, side);
+        } catch {
+          return autoChoice(state, dex, side);
+        }
       } finally {
         opts.onThinking?.(false);
       }

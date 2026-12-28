@@ -208,6 +208,7 @@ export class BattleSession {
       // Async brain (LLM): await the decision. Guarded against forfeits / stale turns.
       if (bot.actAsync) {
         const turn = this.state.turn;
+        bot.onThinking?.(true); // cue up before the (slow) brain starts
         bot.actAsync(this.state).then((choice) => {
           if (this.finished || this.pending[side] || this.state.turn !== turn) return;
           bot.onThinking?.(false); // cue clears before the turn resolves

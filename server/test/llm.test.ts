@@ -144,8 +144,7 @@ describe('prompt builder (fair view)', () => {
     expect(foeMoves.every((m) => typeof m === 'string')).toBe(true); // revealed ids only, no PP
   });
 
-  it('never leaks the player\u2019s hidden info into the prompt', () => {
-    const s = battle();
+  it('never leaks the player\u2019s hidden info into the prompt', () => {    const s = battle();
     const turn = legalTurn(s.state, DEX, 0);
     const raw = buildLlmPrompt(turn, 0).user;
     const mine = randomTeam(DEX, 1); // same seed → same team as side 0
@@ -167,6 +166,54 @@ describe('prompt builder (fair view)', () => {
     const prompt = buildLlmPrompt(legalTurn(s.state, DEX, 0), 0);
     expect(prompt.system).toContain('You are the opponent in a creature battle');
     expect(prompt.system).toContain('{"choice": "<id>"}');
+  });
+
+  it('resolves foe actives correctly when the seen set has gaps (post-switch regression)', { timeout: 30_000 }, async () => {
+    const s = battle();
+    const initialActive = s.state.sides[1].active[0];
+    // Bot: always switch to the highest bench index (guarantees a non-contiguous seen set).
+    const session = new BattleSession({
+      id: 'bgap', format: 'singles', seed: 42,
+      players: [
+        { userId: 'u0', username: 'alice', team: randomTeam(DEX, 1) },
+        { userId: 'u1', username: 'bob', team: randomTeam(DEX, 2) },
+      ],
+      send: () => {},
+      bot: {
+        side: 1, act: (st) => autoChoice(st, DEX, 1),
+        actAsync: async (st) => {
+          const t = legalTurn(st, DEX, 1);
+          const sw = t.slots[0].find((a) => a.choice.type === 'switch');
+          return [sw ? sw.choice : { type: 'move', move: 0 }];
+        },
+        thinkMs: 0,
+      },
+      onEnd: () => {},
+    });
+    session.start();
+    let key = '';
+    await new Promise<void>((resolve) => {
+      const t = setInterval(() => {
+        if (session.state.phase === 'ended' || (session.state.sides[1].active[0] !== initialActive && session.state.turn >= 2)) {
+          clearInterval(t); resolve(); return;
+        }
+        const k = `${session.state.turn}:${session.state.phase}`;
+        if (k !== key) {
+          const req = getRequest(session.state, DEX, 0);
+          if (!req.wait) { key = k; void session.choose('u0', session.state.turn, autoChoice(session.state, DEX, 0)); }
+        }
+      }, 10);
+      setTimeout(() => { clearInterval(t); resolve(); }, 20_000);
+    });
+    expect(session.state.sides[1].active[0]).not.toBe(initialActive); // the gap actually happened
+    // The old code indexed the filtered foe view by raw team index and threw here.
+    const prompt = buildLlmPrompt(legalTurn(session.state, DEX, 0), 0);
+    const payload = JSON.parse(prompt.user) as { opponent: { active: ({ species: string } | null)[] } };
+    for (const idx of session.state.sides[1].active) {
+      if (idx === null) continue;
+      expect(payload.opponent.active).not.toContain(null);
+      expect(payload.opponent.active.map((a) => a?.species)).toContain(session.state.sides[1].team[idx].species);
+    }
   });
 });
 

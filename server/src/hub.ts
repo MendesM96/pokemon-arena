@@ -411,7 +411,7 @@ export class Hub {
       const llm = createLlmOpponent({
         brain, dex: DEX, side: botSide, level, fallback: fallbackBot,
         onDecision: ({ brain: b, ms, choiceId, fallback, error }) =>
-          console.log(`[llm] battle=${id} brain=${b} ms=${ms} choice=${choiceId} fallback=${fallback}${error ? ` error="${error}"` : ''}`),
+          console.log(`[llm] ${new Date().toISOString()} battle=${id} brain=${b} ms=${ms} choice=${choiceId} fallback=${fallback}${error ? ` error="${error}"` : ''}`),
       });
       them = { userId: BOT_USER_ID, username: name, team: buildBotTeam(DEX, seed, 'Arena AI', level, rules) };
       botOpt = {
