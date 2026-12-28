@@ -191,7 +191,7 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
   .idcard { padding: 10px; }
   .idcard > .sprite.big { width: 72px; height: 72px; }
   .idcard > .grow { flex: 1 1 0; min-width: 0; }
-  .statbox { min-width: 0; width: 100%; grid-template-columns: 1fr 1fr; column-gap: 12px; }
+  .statbox { min-width: 0; width: 100%; grid-template-columns: 1fr; }
   .stat { grid-template-columns: 50px 58px 1fr; gap: 4px; font-size: 12px; }
   .stat b { white-space: nowrap; }
   /* Portrait phone: one scroller — the page. The capped inner lists (max-height +
