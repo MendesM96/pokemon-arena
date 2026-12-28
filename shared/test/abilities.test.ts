@@ -217,6 +217,44 @@ describe('ability mechanics', () => {
     const without = of(r2.events, 'damage').find((e) => e.source === 'move')!.amount;
     expect(withSF).toBe(Math.floor(without * 1.3));
   });
+  it('sheer force boosts flinch moves (Headbutt) and keeps the flinch suppressed', () => {
+    const headbutt = mv2('hariyama', (m) => m === 'headbutt');
+    const ms = [headbutt, firstDamaging('hariyama'), firstDamaging('hariyama'), firstDamaging('hariyama')];
+    const s = battle('singles', fill(set('hariyama', 'sheer-force', ms)), fill(set('snorlax', 'immunity')));
+    const r = turn(s, [M(0)], [M(1)], { ...fixed, forceSecondary: true });
+    const s2 = battle('singles', fill(set('hariyama', 'keen-eye', ms)), fill(set('snorlax', 'immunity')));
+    const r2 = turn(s2, [M(0)], [M(1)], { ...fixed, forceSecondary: true });
+    // Headbutt is slower than the user here, so the flinch chance is live in the control run...
+    expect(of(r2.events, 'flinch')).toHaveLength(1);
+    // ...but Sheer Force removes the additional effect while boosting the damage.
+    expect(of(r.events, 'flinch')).toHaveLength(0);
+    const withSF = of(r.events, 'damage').find((e) => e.source === 'move')!.amount;
+    const without = of(r2.events, 'damage').find((e) => e.source === 'move')!.amount;
+    expect(withSF).toBeGreaterThan(without);
+    // The exact 1.3x math is covered in damage.test.ts (the boost is applied to base power).
+  });
+  it('sheer force boosts confusion-chance moves (Dynamic Punch) without confusing', () => {
+    const dp = mv2('hariyama', (m) => m === 'dynamic-punch');
+    const ms = [dp, firstDamaging('hariyama'), firstDamaging('hariyama'), firstDamaging('hariyama')];
+    const s = battle('singles', fill(set('hariyama', 'sheer-force', ms)), fill(set('snorlax', 'immunity')));
+    const r = turn(s, [M(0)], [M(1)], { ...fixed, forceSecondary: true });
+    const s2 = battle('singles', fill(set('hariyama', 'keen-eye', ms)), fill(set('snorlax', 'immunity')));
+    const r2 = turn(s2, [M(0)], [M(1)], { ...fixed, forceSecondary: true });
+    expect(of(r2.events, 'confused')).toHaveLength(1);
+    expect(of(r.events, 'confused')).toHaveLength(0);
+    const withSF = of(r.events, 'damage').find((e) => e.source === 'move')!.amount;
+    const without = of(r2.events, 'damage').find((e) => e.source === 'move')!.amount;
+    expect(withSF).toBeGreaterThan(without);
+  });
+  it('sheer force does not boost moves without additional effects', () => {
+    const strength = mv2('hariyama', (m) => m === 'strength');
+    const ms = [strength, firstDamaging('hariyama'), firstDamaging('hariyama'), firstDamaging('hariyama')];
+    const s = battle('singles', fill(set('hariyama', 'sheer-force', ms)), fill(set('snorlax', 'immunity')));
+    const s2 = battle('singles', fill(set('hariyama', 'keen-eye', ms)), fill(set('snorlax', 'immunity')));
+    const withSF = of(turn(s, [M(0)], [M(1)]).events, 'damage').find((e) => e.source === 'move')!.amount;
+    const without = of(turn(s2, [M(0)], [M(1)]).events, 'damage').find((e) => e.source === 'move')!.amount;
+    expect(withSF).toBe(without);
+  });
   it('defiant punishes stat drops with +2 Attack', () => {
     const s = battle('singles', fill(set('braviary', 'defiant', ['double-edge', 'tackle', 'retaliate', 'crush-grip'.replace('crush-grip', 'return')])), fill(set('rattata', 'guts', ['growl', 'tackle', 'quick-attack', 'bite'])));
     const r = turn(s, [M(1)], [M(0)]);
@@ -280,5 +318,41 @@ describe('ability mechanics', () => {
     const s = battle('singles', fill(t0), fill(set('snorlax', 'immunity')));
     expect(active(s, 0).species).toBe('blastoise');
     expect(s.mega[0]).toBe(false);
+  });
+});
+
+describe('upper hand', () => {
+  const uh = ['upper-hand', 'strength', 'strength', 'strength'];
+  it('flinches a target readying a priority move (priority +1..+3)', () => {
+    // Upper Hand (+3) beats Quick Attack (+1), hits, and its 100% flinch cancels the foe's move.
+    const s = battle('singles', fill(set('hariyama', 'thick-fat', uh)), fill(set('vaporeon', 'water-absorb', ['quick-attack', 'quick-attack', 'quick-attack', 'quick-attack'])));
+    const r = turn(s, [M(0)], [M(0)]);
+    expect(of(r.events, 'fail')).toHaveLength(0);
+    expect(of(r.events, 'move').filter((e) => e.pos.side === 1)).toHaveLength(0); // Quick Attack never happened
+    expect(of(r.events, 'flinch')).toHaveLength(1);
+    expect(of(r.events, 'damage').some((e) => e.target.side === 1 && e.source === 'move')).toBe(true);
+  });
+  it('fails when the target is not readying a priority move', () => {
+    const s = battle('singles', fill(set('hariyama', 'thick-fat', uh)), fill(set('snorlax', 'immunity', ['bite', 'bite', 'bite', 'bite'])));
+    const r = turn(s, [M(0)], [M(0)]);
+    expect(of(r.events, 'fail').some((e) => e.pos.side === 0)).toBe(true);
+    expect(of(r.events, 'flinch')).toHaveLength(0);
+    expect(of(r.events, 'damage').some((e) => e.target.side === 1 && e.source === 'move')).toBe(false); // no Upper Hand damage
+    expect(of(r.events, 'damage').some((e) => e.target.side === 0 && e.source === 'move')).toBe(true); // Bite went through
+  });
+  it('fails when the target already acted (priority +3 on both sides, foe faster)', () => {
+    const s = battle('singles', fill(set('hariyama', 'thick-fat', uh)), fill(set('aipom', 'run-away', ['fake-out', 'scratch', 'scratch', 'scratch'])));
+    const me = active(s, 0);
+    me.ability = 'inner-focus'; // stay in the fight so Upper Hand is resolved and must fail on its own gate
+    const r = turn(s, [M(0)], [M(0)]);
+    expect(of(r.events, 'fail').some((e) => e.pos.side === 0)).toBe(true);
+    expect(of(r.events, 'flinch')).toHaveLength(0); // no flinch went out from Upper Hand
+    expect(of(r.events, 'damage').some((e) => e.target.side === 1 && e.source === 'move')).toBe(false);
+  });
+  it('fails when the readying move is a priority status move (Wide Guard)', () => {
+    const s = battle('singles', fill(set('hariyama', 'thick-fat', uh)), fill(set('machamp', 'guts', ['wide-guard', 'strength', 'strength', 'strength'])));
+    const r = turn(s, [M(0)], [M(0)]);
+    expect(of(r.events, 'fail').some((e) => e.pos.side === 0)).toBe(true);
+    expect(of(r.events, 'flinch')).toHaveLength(0);
   });
 });

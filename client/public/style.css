@@ -116,6 +116,34 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
 .memberitem span, .memberability span:last-child, .membernature span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .memberability .badge { font-size: 8px; padding: 1px 4px; }
 .membernature .naturebadge { font-size: 9px; padding: 1px 6px; color: #1d2033; background: #8fd0ff; text-shadow: none; }
+
+/* My Teams: compact team cards. The head (name + six mini sprites + Edit/Delete) is
+   always visible; the full memberChip grid below it is the expand-on-demand detail.
+   Phone-first: collapsed by default, toggled per card (accordion). Wide screens show
+   the full chips and hide the toggle + minis (see the media query below). */
+.teams .team-card { display: block; padding: 6px 4px; }
+.team-head { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-height: 44px; cursor: pointer; border-radius: var(--radius); }
+.team-head:hover { background: #ffffff0a; }
+.team-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.team-top { flex-wrap: nowrap; min-height: 44px; }
+.team-top b { font-size: 15px; line-height: 1.3; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-head button.small { flex: none; white-space: nowrap; }
+.team-head .chev { flex: none; width: 18px; color: var(--muted); font-size: 13px; text-align: center; transition: transform .15s; transform: rotate(-90deg); }
+.team-head .chev::before { content: '▾'; }
+.team-head.open .chev { transform: rotate(0deg); }
+.team-mini { flex-wrap: nowrap; gap: 4px; }
+.mmini { position: relative; display: inline-flex; flex: none; }
+.sprite.mini { width: 40px; height: 40px; }
+.sprite.mini.fallback { font-size: 15px; }
+.natdot { position: absolute; right: 0; bottom: 1px; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--panel); }
+.team-detail { display: none; padding: 8px 2px 2px; margin-top: 6px; border-top: 1px dashed var(--line); }
+.team-card.open .team-detail { display: flex; }
+/* wide screens: the full chip row stays as today (no toggle, no mini strip) */
+@media (min-width: 768px) {
+  .team-card .team-detail { display: flex; }
+  .team-card .team-mini, .team-head .chev { display: none; }
+  .team-head { cursor: default; }
+}
 .pick { background: var(--panel2); border: 2px solid transparent; border-radius: 8px; padding: 6px; text-align: center; cursor: pointer; color: var(--text); font-weight: 600; min-height: 0; }
 .pick.on { border-color: var(--accent); background: #3a4069; }
 .pick:disabled { opacity: .35; }
@@ -212,6 +240,8 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
 @media (max-width: 560px), (pointer: coarse) {
   .ed button.small, .ed-sec .region { min-height: 44px; }
   .ed-sec .region { min-width: 44px; }
+  /* team card toggles/buttons stay one-finger friendly */
+  .team-head button.small { min-height: 44px; }
   /* collapsed header + jump chips stay one-finger friendly */
   .sec-head { min-height: 44px; }
   .sec-chip { min-height: 44px; }

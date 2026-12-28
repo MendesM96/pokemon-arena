@@ -14,6 +14,17 @@ export function makesContact(user: { ability?: string; item?: ItemData | null },
   const eff = user.item?.effect;
   return !(eff?.kind === 'flagBoost' && eff.noContact && hasFlag(move, eff.flag));
 }
+
+/**
+ * True when the move carries an additional effect on its target: a status or stat-stage chance, or a
+ * flinch/confusion chance. This is Sheer Force's criterion — such moves deal 1.3x damage in exchange
+ * for skipping the effects (Bulbapedia "Sheer Force (Ability)": causing the target to flinch and
+ * inflicting volatile status both count). Lives here so the damage formula and the engine's effect
+ * suppression agree on exactly which moves are boosted.
+ */
+export function hasExtraEffect(move: MoveData): boolean {
+  return !!(move.status || move.boosts || move.flinchChance || move.confuseChance);
+}
 /** Critical hit odds by stage: 1/24, 1/8, 1/2, always. Returns [num, den]. */
 export function critOdds(stage: number): [number, number] {
   if (stage <= 0) return [1, 24];
@@ -134,7 +145,7 @@ export function calcDamage(input: DamageInput): DamageResult {
   // Technician boosts moves of 60 power or less.
   if (attacker.ability === 'technician' && power <= 60) power = Math.floor(power * 1.5);
   // Sheer Force: moves with additional effects deal 1.3x damage (the effects are skipped in the engine).
-  if (attacker.ability === 'sheer-force' && (move.status || move.boosts)) power = Math.floor(power * 1.3);
+  if (attacker.ability === 'sheer-force' && hasExtraEffect(move)) power = Math.floor(power * 1.3);
   // Hustle: physical x1.5 (the accuracy drop is applied in the engine).
   if (attacker.ability === 'hustle' && physical) power = Math.floor(power * 1.5);
   // Steelworker / Sand Force / Flare & Toxic Boost.
