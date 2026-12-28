@@ -353,7 +353,7 @@ export class Hub {
     const bot = new Bot(DEX, seed ^ 0x9e3779b9, level);
     const humanSide = (seed & 1) as 0 | 1;
     const me = { userId, username: this.names.get(userId)!, team };
-    const them = { userId: BOT_USER_ID, username: level === 'hard' ? 'Arena Bot (Hard)' : 'Arena Bot', team: botTeam };
+    const them = { userId: BOT_USER_ID, username: level === 'hard' ? `Arena Bot (Hard · ${bot.personality.name})` : 'Arena Bot', team: botTeam };
     const id = crypto.randomUUID();
     const session = new BattleSession({
       id,

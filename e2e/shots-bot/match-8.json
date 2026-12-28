@@ -1,0 +1,343 @@
+{
+ "bot": "Arena Bot (Hard · Balanced)",
+ "botWon": true,
+ "turns": 17,
+ "roster": [
+  {
+   "species": "nihilego",
+   "moves": [
+    "power-gem",
+    "sludge-bomb",
+    "psychic",
+    "thunder"
+   ],
+   "item": "zap-plate",
+   "ability": "beast-boost",
+   "nature": "modest"
+  },
+  {
+   "species": "vaporeon",
+   "moves": [
+    "hydro-pump",
+    "tera-blast",
+    "calm-mind",
+    "ice-beam"
+   ],
+   "item": "life-orb",
+   "ability": "water-absorb",
+   "nature": "rash"
+  },
+  {
+   "species": "koraidon",
+   "moves": [
+    "taunt",
+    "outrage",
+    "collision-course",
+    "flare-blitz"
+   ],
+   "item": "focus-sash",
+   "ability": "orichalcum-pulse",
+   "nature": "lonely"
+  },
+  {
+   "species": "salamence",
+   "moves": [
+    "outrage",
+    "air-slash",
+    "fire-blast",
+    "double-edge"
+   ],
+   "item": "salamencite",
+   "ability": "intimidate",
+   "nature": "lonely"
+  },
+  {
+   "species": "zapdos",
+   "moves": [
+    "hurricane",
+    "protect",
+    "light-screen",
+    "thunder"
+   ],
+   "item": "sitrus-berry",
+   "ability": "pressure",
+   "nature": "modest"
+  },
+  {
+   "species": "arceus",
+   "moves": [
+    "extreme-speed",
+    "outrage",
+    "recover",
+    "steel-beam"
+   ],
+   "item": "iron-plate",
+   "ability": "multitype",
+   "nature": "naughty"
+  }
+ ],
+ "botChoices": [
+  {
+   "turn": 1,
+   "phase": "start",
+   "choice": null
+  },
+  {
+   "turn": 1,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 0,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 1,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "switch",
+     "to": 5
+    }
+   ]
+  },
+  {
+   "turn": 2,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 1,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 2,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 3,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 3,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 4,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 3,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 4,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 5,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 2,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 6,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 1,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 7,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 3,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 8,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 3,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 9,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 3,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 10,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 0,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 10,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 11,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 3,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 11,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "switch",
+     "to": 2
+    }
+   ]
+  },
+  {
+   "turn": 12,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 1,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 13,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 1,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 13,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 14,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 3,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 14,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 15,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "switch",
+     "to": 1
+    }
+   ]
+  },
+  {
+   "turn": 16,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 3,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 17,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 0,
+     "target": 0
+    }
+   ]
+  }
+ ],
+ "botStatusMoves": [
+  {
+   "turn": 5,
+   "move": "Recover"
+  }
+ ]
+}

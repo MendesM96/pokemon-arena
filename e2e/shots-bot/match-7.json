@@ -1,0 +1,321 @@
+{
+ "bot": "Arena Bot (Hard · Trickster)",
+ "botWon": true,
+ "turns": 14,
+ "roster": [
+  {
+   "species": "lunala",
+   "moves": [
+    "psychic",
+    "moongeist-beam",
+    "calm-mind",
+    "ice-beam"
+   ],
+   "item": "focus-sash",
+   "ability": "shadow-shield",
+   "nature": "mild"
+  },
+  {
+   "species": "terrakion",
+   "moves": [
+    "head-smash",
+    "reflect",
+    "stealth-rock",
+    "sacred-sword"
+   ],
+   "item": "sitrus-berry",
+   "ability": "justified",
+   "nature": "naughty"
+  },
+  {
+   "species": "garchomp",
+   "moves": [
+    "stealth-rock",
+    "outrage",
+    "stomping-tantrum",
+    "double-edge"
+   ],
+   "item": "garchompite-z",
+   "ability": "sand-veil",
+   "nature": "lonely"
+  },
+  {
+   "species": "keldeo-ordinary",
+   "moves": [
+    "focus-blast",
+    "hydro-pump",
+    "earth-power",
+    "tera-blast"
+   ],
+   "item": "life-orb",
+   "ability": "justified",
+   "nature": "modest"
+  },
+  {
+   "species": "kyurem",
+   "moves": [
+    "outrage",
+    "ice-beam",
+    "body-slam",
+    "earth-power"
+   ],
+   "item": "draco-plate",
+   "ability": "pressure",
+   "nature": "naughty"
+  },
+  {
+   "species": "crobat",
+   "moves": [
+    "brave-bird",
+    "roost",
+    "taunt",
+    "cross-poison"
+   ],
+   "item": "leftovers",
+   "ability": "inner-focus",
+   "nature": "lonely"
+  }
+ ],
+ "botChoices": [
+  {
+   "turn": 1,
+   "phase": "start",
+   "choice": null
+  },
+  {
+   "turn": 1,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 3,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 1,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 2,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 1,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 2,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 3,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 1,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 4,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 1,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 4,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "switch",
+     "to": 2
+    }
+   ]
+  },
+  {
+   "turn": 5,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 1,
+     "target": 0,
+     "mega": true
+    }
+   ]
+  },
+  {
+   "turn": 5,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 6,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 0,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 7,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 3,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 8,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 3,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 8,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 9,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 1,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 10,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 1,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 10,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 11,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 1,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 12,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 2,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 12,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "switch",
+     "to": 1
+    }
+   ]
+  },
+  {
+   "turn": 13,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 3,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 13,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 14,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 3,
+     "target": 0
+    }
+   ]
+  }
+ ],
+ "botStatusMoves": [
+  {
+   "turn": 6,
+   "move": "Stealth Rock"
+  }
+ ]
+}

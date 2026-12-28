@@ -1,0 +1,304 @@
+{
+ "bot": "Arena Bot (Hard · Tactician)",
+ "botWon": true,
+ "turns": 14,
+ "roster": [
+  {
+   "species": "arceus",
+   "moves": [
+    "stealth-rock",
+    "double-edge",
+    "outrage",
+    "steel-beam"
+   ],
+   "item": "focus-sash",
+   "ability": "multitype",
+   "nature": "lonely"
+  },
+  {
+   "species": "mewtwo",
+   "moves": [
+    "psystrike",
+    "recover",
+    "will-o-wisp",
+    "flamethrower"
+   ],
+   "item": "sitrus-berry",
+   "ability": "pressure",
+   "nature": "rash"
+  },
+  {
+   "species": "lunala",
+   "moves": [
+    "psychic",
+    "moongeist-beam",
+    "ice-beam",
+    "thunderbolt"
+   ],
+   "item": "spooky-plate",
+   "ability": "shadow-shield",
+   "nature": "rash"
+  },
+  {
+   "species": "groudon",
+   "moves": [
+    "precipice-blades",
+    "mega-kick",
+    "stone-edge",
+    "dragon-claw"
+   ],
+   "item": "red-orb",
+   "ability": "drought",
+   "nature": "adamant"
+  },
+  {
+   "species": "kyurem",
+   "moves": [
+    "outrage",
+    "reflect",
+    "protect",
+    "ice-beam"
+   ],
+   "item": "leftovers",
+   "ability": "pressure",
+   "nature": "naughty"
+  },
+  {
+   "species": "melmetal",
+   "moves": [
+    "iron-head",
+    "mega-kick",
+    "superpower",
+    "earthquake"
+   ],
+   "item": "silk-scarf",
+   "ability": "iron-fist",
+   "nature": "lonely"
+  }
+ ],
+ "botChoices": [
+  {
+   "turn": 1,
+   "phase": "start",
+   "choice": null
+  },
+  {
+   "turn": 1,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 2,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 2,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 2,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 2,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 3,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 2,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 4,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 3,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 4,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 5,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 3,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 5,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "switch",
+     "to": 5
+    }
+   ]
+  },
+  {
+   "turn": 6,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 1,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 7,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 1,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 8,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 1,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 9,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 0,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 9,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 10,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 2,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 10,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 11,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "switch",
+     "to": 1
+    }
+   ]
+  },
+  {
+   "turn": 11,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 12,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 0,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 13,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 0,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 13,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 14,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 3,
+     "target": 0
+    }
+   ]
+  }
+ ],
+ "botStatusMoves": []
+}

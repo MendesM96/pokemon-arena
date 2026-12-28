@@ -1,0 +1,278 @@
+{
+ "bot": "Arena Bot (Hard · Tactician)",
+ "botWon": true,
+ "turns": 13,
+ "roster": [
+  {
+   "species": "zapdos",
+   "moves": [
+    "thunder",
+    "hurricane",
+    "signal-beam",
+    "tera-blast"
+   ],
+   "item": "life-orb",
+   "ability": "pressure",
+   "nature": "mild"
+  },
+  {
+   "species": "iron-moth",
+   "moves": [
+    "u-turn",
+    "flamethrower",
+    "sludge-wave",
+    "energy-ball"
+   ],
+   "item": "focus-sash",
+   "ability": "quark-drive",
+   "nature": "modest"
+  },
+  {
+   "species": "magmortar",
+   "moves": [
+    "overheat",
+    "thunderbolt",
+    "psychic",
+    "hyper-voice"
+   ],
+   "item": "flame-plate",
+   "ability": "flame-body",
+   "nature": "modest"
+  },
+  {
+   "species": "groudon",
+   "moves": [
+    "precipice-blades",
+    "double-edge",
+    "bulk-up",
+    "crunch"
+   ],
+   "item": "expert-belt",
+   "ability": "drought",
+   "nature": "naughty"
+  },
+  {
+   "species": "dragonite",
+   "moves": [
+    "outrage",
+    "roost",
+    "whirlwind",
+    "extreme-speed"
+   ],
+   "item": "dragoniteite",
+   "ability": "inner-focus",
+   "nature": "lonely"
+  },
+  {
+   "species": "meloetta-aria",
+   "moves": [
+    "petal-dance",
+    "tera-blast",
+    "calm-mind",
+    "psychic"
+   ],
+   "item": "muscle-band",
+   "ability": "serene-grace",
+   "nature": "rash"
+  }
+ ],
+ "botChoices": [
+  {
+   "turn": 1,
+   "phase": "start",
+   "choice": null
+  },
+  {
+   "turn": 1,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 1,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 2,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 0,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 3,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 3,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 3,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 4,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "switch",
+     "to": 3
+    }
+   ]
+  },
+  {
+   "turn": 5,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 0,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 5,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 6,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 2,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 7,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 1,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 8,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 1,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 8,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 9,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "switch",
+     "to": 1
+    }
+   ]
+  },
+  {
+   "turn": 10,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 2,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 10,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 11,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 1,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 12,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 1,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 12,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 13,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 1,
+     "target": 0
+    }
+   ]
+  }
+ ],
+ "botStatusMoves": [
+  {
+   "turn": 6,
+   "move": "Bulk Up"
+  }
+ ]
+}
