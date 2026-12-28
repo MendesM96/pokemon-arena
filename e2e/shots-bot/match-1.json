@@ -1,0 +1,276 @@
+{
+ "bot": "Arena Bot (Hard · Trickster)",
+ "botWon": true,
+ "turns": 13,
+ "roster": [
+  {
+   "species": "metagross",
+   "moves": [
+    "iron-head",
+    "psychic-fangs",
+    "hone-claws",
+    "double-edge"
+   ],
+   "item": "metagrossite",
+   "ability": "clear-body",
+   "nature": "adamant"
+  },
+  {
+   "species": "enamorus-incarnate",
+   "moves": [
+    "moonblast",
+    "taunt",
+    "calm-mind",
+    "outrage"
+   ],
+   "item": "sitrus-berry",
+   "ability": "cute-charm",
+   "nature": "rash"
+  },
+  {
+   "species": "raikou",
+   "moves": [
+    "thunderbolt",
+    "scald",
+    "calm-mind",
+    "aura-sphere"
+   ],
+   "item": "zap-plate",
+   "ability": "pressure",
+   "nature": "mild"
+  },
+  {
+   "species": "manaphy",
+   "moves": [
+    "hydro-pump",
+    "moonblast",
+    "acid-armor",
+    "ice-beam"
+   ],
+   "item": "splash-plate",
+   "ability": "hydration",
+   "nature": "adamant"
+  },
+  {
+   "species": "giratina-altered",
+   "moves": [
+    "outrage",
+    "shadow-claw",
+    "hone-claws",
+    "psychic"
+   ],
+   "item": "draco-plate",
+   "ability": "pressure",
+   "nature": "adamant"
+  },
+  {
+   "species": "latios",
+   "moves": [
+    "flip-turn",
+    "dragon-pulse",
+    "psychic",
+    "thunderbolt"
+   ],
+   "item": "focus-sash",
+   "ability": "levitate",
+   "nature": "mild"
+  }
+ ],
+ "botChoices": [
+  {
+   "turn": 1,
+   "phase": "start",
+   "choice": null
+  },
+  {
+   "turn": 1,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 1,
+     "target": 0,
+     "mega": true
+    }
+   ]
+  },
+  {
+   "turn": 2,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 1,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 2,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 3,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 1,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 4,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 1,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 4,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 5,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 1,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 5,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 6,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 0,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 6,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 7,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 0,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 8,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 1,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 9,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 0,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 10,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 0,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 11,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 0,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 11,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 12,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 0,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 13,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 0,
+     "target": 0
+    }
+   ]
+  }
+ ],
+ "botStatusMoves": []
+}

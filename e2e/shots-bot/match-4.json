@@ -1,0 +1,294 @@
+{
+ "bot": "Arena Bot (Hard · Tactician)",
+ "botWon": true,
+ "turns": 14,
+ "roster": [
+  {
+   "species": "slither-wing",
+   "moves": [
+    "u-turn",
+    "close-combat",
+    "thrash",
+    "flare-blitz"
+   ],
+   "item": "focus-sash",
+   "ability": "protosynthesis",
+   "nature": "lonely"
+  },
+  {
+   "species": "reshiram",
+   "moves": [
+    "blue-flare",
+    "roost",
+    "tailwind",
+    "outrage"
+   ],
+   "item": "sitrus-berry",
+   "ability": "turboblaze",
+   "nature": "modest"
+  },
+  {
+   "species": "terrakion",
+   "moves": [
+    "sacred-sword",
+    "swords-dance",
+    "protect",
+    "head-smash"
+   ],
+   "item": "leftovers",
+   "ability": "justified",
+   "nature": "lonely"
+  },
+  {
+   "species": "garchomp",
+   "moves": [
+    "outrage",
+    "earthquake",
+    "protect",
+    "thrash"
+   ],
+   "item": "garchompite-z",
+   "ability": "sand-veil",
+   "nature": "adamant"
+  },
+  {
+   "species": "spectrier",
+   "moves": [
+    "shadow-ball",
+    "psychic",
+    "nasty-plot",
+    "dark-pulse"
+   ],
+   "item": "mind-plate",
+   "ability": "grim-neigh",
+   "nature": "rash"
+  },
+  {
+   "species": "porygon-z",
+   "moves": [
+    "tera-blast",
+    "psychic",
+    "shadow-ball",
+    "ice-beam"
+   ],
+   "item": "odd-incense",
+   "ability": "adaptability",
+   "nature": "mild"
+  }
+ ],
+ "botChoices": [
+  {
+   "turn": 1,
+   "phase": "start",
+   "choice": null
+  },
+  {
+   "turn": 1,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "switch",
+     "to": 2
+    }
+   ]
+  },
+  {
+   "turn": 2,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 3,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 2,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 3,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 0,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 3,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 4,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 3,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 4,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "switch",
+     "to": 4
+    }
+   ]
+  },
+  {
+   "turn": 5,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 0,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 5,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 6,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 0,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 7,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "switch",
+     "to": 1
+    }
+   ]
+  },
+  {
+   "turn": 8,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 0,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 9,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 0,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 10,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 0,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 10,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 11,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 3,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 12,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 3,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 13,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 3,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 13,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 14,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 0,
+     "target": 0
+    }
+   ]
+  }
+ ],
+ "botStatusMoves": []
+}

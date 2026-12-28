@@ -1,0 +1,424 @@
+{
+ "bot": "Arena Bot (Hard · Aggressive)",
+ "botWon": false,
+ "turns": 23,
+ "roster": [
+  {
+   "species": "volcarona",
+   "moves": [
+    "u-turn",
+    "fiery-dance",
+    "tera-blast",
+    "psychic"
+   ],
+   "item": "focus-sash",
+   "ability": "flame-body",
+   "nature": "mild"
+  },
+  {
+   "species": "pecharunt",
+   "moves": [
+    "malignant-chain",
+    "shadow-ball",
+    "tera-blast",
+    "foul-play"
+   ],
+   "item": "life-orb",
+   "ability": "poison-puppeteer",
+   "nature": "naughty"
+  },
+  {
+   "species": "iron-jugulis",
+   "moves": [
+    "hurricane",
+    "work-up",
+    "roar",
+    "dark-pulse"
+   ],
+   "item": "sitrus-berry",
+   "ability": "quark-drive",
+   "nature": "mild"
+  },
+  {
+   "species": "volcanion",
+   "moves": [
+    "flare-blitz",
+    "steam-eruption",
+    "protect",
+    "earth-power"
+   ],
+   "item": "expert-belt",
+   "ability": "water-absorb",
+   "nature": "mild"
+  },
+  {
+   "species": "iron-crown",
+   "moves": [
+    "steel-beam",
+    "psyshock",
+    "hyper-beam",
+    "focus-blast"
+   ],
+   "item": "muscle-band",
+   "ability": "quark-drive",
+   "nature": "mild"
+  },
+  {
+   "species": "zapdos",
+   "moves": [
+    "hurricane",
+    "thunderbolt",
+    "roost",
+    "signal-beam"
+   ],
+   "item": "leftovers",
+   "ability": "pressure",
+   "nature": "mild"
+  }
+ ],
+ "botChoices": [
+  {
+   "turn": 1,
+   "phase": "start",
+   "choice": null
+  },
+  {
+   "turn": 1,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "switch",
+     "to": 4
+    }
+   ]
+  },
+  {
+   "turn": 2,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 0,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 3,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 2,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 3,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 4,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 0,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 4,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "switch",
+     "to": 3
+    }
+   ]
+  },
+  {
+   "turn": 5,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 1,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 6,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 1,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 7,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 1,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 7,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 8,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 3,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 9,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 3,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 9,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "switch",
+     "to": 0
+    }
+   ]
+  },
+  {
+   "turn": 10,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 3,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 11,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 0,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 11,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "switch",
+     "to": 5
+    }
+   ]
+  },
+  {
+   "turn": 12,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 1,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 13,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 0,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 14,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 3,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 15,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 0,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 16,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 3,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 16,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 17,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 1,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 17,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "switch",
+     "to": 1
+    }
+   ]
+  },
+  {
+   "turn": 18,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 0,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 18,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "pass"
+    }
+   ]
+  },
+  {
+   "turn": 19,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 0,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 20,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 0,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 21,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "switch",
+     "to": 2
+    }
+   ]
+  },
+  {
+   "turn": 22,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 3,
+     "target": 0
+    }
+   ]
+  },
+  {
+   "turn": 22,
+   "phase": "replace",
+   "choice": [
+    {
+     "type": "switch",
+     "to": 1
+    }
+   ]
+  },
+  {
+   "turn": 23,
+   "phase": "choose",
+   "choice": [
+    {
+     "type": "move",
+     "move": 3,
+     "target": 0
+    }
+   ]
+  }
+ ],
+ "botStatusMoves": []
+}
