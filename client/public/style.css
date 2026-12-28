@@ -69,6 +69,15 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
 .slot .mini .itemicon { width: 16px; height: 16px; vertical-align: middle; }
 .slot.empty { justify-content: center; padding-top: 4px; min-height: 64px; color: var(--muted); }
 .slot .sprite { width: 48px; height: 48px; }
+/* slot drag & drop: long-press a filled slot, drop on another slot to swap (a move onto empty).
+   The ghost clone floats under the pointer and must never intercept it (pointer-events: none). */
+.slot img { -webkit-user-drag: none; -webkit-touch-callout: none; }
+.slots.dragging { user-select: none; -webkit-user-select: none; }
+.slot.lifted { opacity: .35; border-style: dashed; }
+.slot.drop-target { border-color: var(--accent); background: #3a4069; box-shadow: 0 0 0 3px #ffffff2e; }
+.slot.swapped { animation: slot-swapped .6s ease-out; }
+@keyframes slot-swapped { 0% { box-shadow: 0 0 0 4px var(--accent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+.drag-ghost { position: fixed; left: 0; top: 0; z-index: 999; pointer-events: none; margin: 0; background: var(--panel2); border: 2px solid var(--accent); border-radius: var(--radius); box-shadow: 0 14px 28px #000b; opacity: .92; will-change: transform; }
 .editor-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; margin-bottom: 12px; }
 .ed-sec { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); scroll-margin-top: 152px; }
 #change-host { scroll-margin-top: 152px; }

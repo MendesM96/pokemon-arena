@@ -159,12 +159,135 @@ export function renderEditor(app: App, existing?: SavedTeam) {
   const usedSpecies = (except: number) => new Set(draft.members.filter((_, i) => i !== except).map((m) => m.species).filter(Boolean));
   const usedItems = (except: number) => new Set(draft.members.filter((_, i) => i !== except).map((m) => m.item).filter(Boolean));
 
+  // ---- Slot drag & drop ----
+  /**
+   * Reorder creatures by dragging a filled slot onto another slot: dropping on any slot
+   * (filled or empty) swaps the two contents — onto an empty slot that is a move, so a
+   * creature can never be lost. Pointer Events only: HTML5 drag-and-drop does not fire on
+   * touch and this is a phone PWA, so mouse and finger run the exact same gesture.
+   *
+   * Gesture: press-and-hold ~250ms picks the creature up (a quick press stays a plain tap
+   * that selects the slot, exactly as before). A pending hold is cancelled once the pointer
+   * moves past a small slop, so scrolling the page with the finger resting on a slot still
+   * scrolls. Dropping outside any slot cancels and returns the creature home.
+   */
+  const HOLD_MS = 250;
+  const SLOP_PX = 10;
+  type SlotDrag = {
+    pointerId: number; from: number;
+    startX: number; startY: number; grabDX: number; grabDY: number;
+    timer: number | null; picked: boolean; ghost: HTMLElement | null; over: number | null;
+  };
+  let slotDrag: SlotDrag | null = null;
+  /** Set on pickup, cleared on the next pointerdown: swallows the click that trails a completed drag. */
+  let dragConsumed = false;
+
+  /** Slot index under a viewport point, or null when the point is not on a slot. */
+  const slotAt = (x: number, y: number): number | null => {
+    const el = document.elementFromPoint(x, y)?.closest('.slot') as HTMLElement | null;
+    return el?.id.startsWith('slot-') ? Number(el.id.slice(5)) : null;
+  };
+
+  const endHold = (rec: SlotDrag) => {
+    if (rec.timer !== null) { clearTimeout(rec.timer); rec.timer = null; }
+  };
+
+  const pickUp = (rec: SlotDrag) => {
+    endHold(rec);
+    const src = document.getElementById(`slot-${rec.from}`);
+    if (!src || !draft.members[rec.from]?.species) return;
+    rec.picked = true;
+    dragConsumed = true;
+    const r = src.getBoundingClientRect();
+    rec.grabDX = rec.startX - r.left;
+    rec.grabDY = rec.startY - r.top;
+    const ghost = src.cloneNode(true) as HTMLElement;
+    ghost.removeAttribute('id');
+    ghost.classList.remove('active', 'lifted', 'drop-target');
+    ghost.classList.add('drag-ghost');
+    ghost.style.width = `${r.width}px`;
+    ghost.style.height = `${r.height}px`;
+    ghost.style.transform = `translate(${rec.startX - rec.grabDX}px, ${rec.startY - rec.grabDY}px) scale(1.07)`;
+    document.body.appendChild(ghost);
+    rec.ghost = ghost;
+    src.classList.add('lifted');
+    slotsEl.classList.add('dragging');
+    try { slotsEl.setPointerCapture(rec.pointerId); } catch { /* pointer already gone: pointercancel cleans up */ }
+  };
+
+  /** Swap two slots' contents, follow the detail panel to the creature it showed, repaint, cue. */
+  const swapSlots = (a: number, b: number) => {
+    const tmp = draft.members[a]; draft.members[a] = draft.members[b]; draft.members[b] = tmp;
+    dirty = true;
+    if (active === a) active = b; else if (active === b) active = a;
+    paintAll();
+    for (const i of [a, b]) document.getElementById(`slot-${i}`)?.classList.add('swapped');
+    window.setTimeout(() => { for (const i of [a, b]) document.getElementById(`slot-${i}`)?.classList.remove('swapped'); }, 700);
+  };
+
+  const endDrag = (e: PointerEvent, cancelled: boolean) => {
+    const rec = slotDrag;
+    if (!rec || e.pointerId !== rec.pointerId) return;
+    endHold(rec);
+    slotDrag = null;
+    if (!rec.picked) return; // plain tap (or the start of a scroll): the click selects as before
+    rec.ghost?.remove();
+    slotsEl.classList.remove('dragging');
+    const dst = cancelled ? null : rec.over;
+    if (dst === null || dst === rec.from) {
+      // dropped outside any slot (or back onto its own slot): cancel, no data change
+      document.getElementById(`slot-${rec.from}`)?.classList.remove('lifted');
+      document.getElementById(`slot-${rec.over ?? -1}`)?.classList.remove('drop-target');
+      return;
+    }
+    swapSlots(rec.from, dst);
+  };
+
+  slotsEl.addEventListener('pointerdown', (e) => {
+    dragConsumed = false;
+    if (slotDrag || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const slotEl = (e.target as HTMLElement).closest('.slot') as HTMLElement | null;
+    if (!slotEl?.id.startsWith('slot-')) return;
+    const from = Number(slotEl.id.slice(5));
+    if (!draft.members[from]?.species) return; // an empty slot has nothing to carry
+    const rec: SlotDrag = { pointerId: e.pointerId, from, startX: e.clientX, startY: e.clientY, grabDX: 0, grabDY: 0, timer: null, picked: false, ghost: null, over: null };
+    slotDrag = rec;
+    rec.timer = window.setTimeout(() => pickUp(rec), HOLD_MS);
+  });
+  slotsEl.addEventListener('pointermove', (e) => {
+    const rec = slotDrag;
+    if (!rec || e.pointerId !== rec.pointerId) return;
+    if (!rec.picked) {
+      // moved before the hold completed: the finger is scrolling the page, not holding
+      const dx = e.clientX - rec.startX, dy = e.clientY - rec.startY;
+      if (dx * dx + dy * dy > SLOP_PX * SLOP_PX) endHold(rec);
+      return;
+    }
+    e.preventDefault();
+    rec.ghost!.style.transform = `translate(${e.clientX - rec.grabDX}px, ${e.clientY - rec.grabDY}px) scale(1.07)`;
+    const over = slotAt(e.clientX, e.clientY);
+    if (over !== rec.over) {
+      if (rec.over !== null) document.getElementById(`slot-${rec.over}`)?.classList.remove('drop-target');
+      rec.over = over === rec.from ? null : over;
+      if (rec.over !== null) document.getElementById(`slot-${rec.over}`)?.classList.add('drop-target');
+    }
+  });
+  slotsEl.addEventListener('pointerup', (e) => endDrag(e, false));
+  slotsEl.addEventListener('pointercancel', (e) => endDrag(e, true));
+  // Touch scroll lock during an active drag: the hold began while the finger was still, so
+  // no scroll was underway — preventing the first touchmove keeps the page still for the
+  // whole gesture (touch-action cannot be changed once a gesture has started).
+  slotsEl.addEventListener('touchmove', (e) => { if (slotDrag?.picked) e.preventDefault(); }, { passive: false });
+  // The long-press must not pop the touch callout / context menu mid-drag.
+  slotsEl.addEventListener('contextmenu', (e) => { if (slotDrag?.picked) e.preventDefault(); });
+
   const paintSlots = () => {
     mount(slotsEl, draft.members.map((m, i) => {
       const sp = DEX.species[m.species];
       const forme = Object.values(MEGAS).find((mg) => mg.base === m.species && mg.stone && mg.stone === m.item);
       const title = sp ? `${sp.name} · ${m.item ? (DEX.items[m.item]?.name ?? m.item) : 'no item'} · ${m.moves.length}/4 moves` : `Empty slot ${i + 1}`;
       return h('div', { class: `slot${i === active ? ' active' : ''}${sp ? '' : ' empty'}`, id: `slot-${i}`, title, onclick: () => {
+        if (dragConsumed) { dragConsumed = false; return; } // click trailing a completed drag, not a tap
         active = i;
         megaView = '';
         changing = false;
