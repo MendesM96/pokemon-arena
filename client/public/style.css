@@ -242,13 +242,20 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
 .gladder li:last-child { border-bottom: 0; }
 .gladder li.champ b { color: var(--accent); }
 .gladder .grow { flex: 1 1 auto; min-width: 0; }
-/* lobby cards: name row on top, wrapping sprite row underneath (full card width) */
-.gcard .gladder li { align-items: flex-start; }
-.gcard .gladder .grow { display: block; }
-.gwho { line-height: 1.3; }
+/* trainer-first ladder rows: portrait + name + title (teams hidden until beaten) */
+.gcard .gladder li { align-items: center; }
+.gwho { display: flex; align-items: center; gap: 10px; line-height: 1.3; }
+/* round trainer portrait: used on lobby cards and the run-screen ladder */
+.tface { flex: none; width: 72px; height: 72px; border-radius: 50%; object-fit: cover; object-position: top center; background: var(--panel); border: 1px solid var(--line); }
+.tface.fallback { display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 26px; color: var(--accent); background: var(--panel2); }
+.gwhonames { display: flex; flex-direction: column; min-width: 0; }
+.gwhonames b { font-size: 15px; }
 .gstep { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--panel2); border: 1px solid var(--line); color: var(--muted); font-weight: 800; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; }
 .gspr { width: 40px; height: 40px; }
 .gmon { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+/* run screen: a beaten trainer's team, revealed under their row */
+.greveal { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); }
+.greveal-label { display: block; letter-spacing: .06em; text-transform: uppercase; }
 /* run screen ladder states */
 .grun li.done { opacity: .55; }
 .grun li.done .gstep { background: var(--accent); color: #1d2033; border-color: var(--accent); }

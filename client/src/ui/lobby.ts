@@ -1,6 +1,6 @@
 import { CHALLENGES, DEX, GAUNTLET_DIFFICULTIES, GAUNTLET_DIFFICULTY_LIST, GENERATIONS, ROMAN_GENERATIONS, describeRules, validateTeam, type Format, type GauntletDifficulty, type SavedTeam, type TeamRules } from '@arena/shared';
 import { api } from '../net/api';
-import { memberChip, spriteImg } from '../sprites';
+import { memberChip, trainerImg } from '../sprites';
 import type { App } from './app';
 import { h, mount, toast } from './h';
 
@@ -80,13 +80,6 @@ export function renderLobby(app: App) {
     app.socket.send(m);
   };
 
-  /** Roster sprite with a hover tooltip naming the species (the img already carries alt=name). */
-  const rosterSprite = (species: string) => {
-    const img = spriteImg(species, 'front', 'sprite gspr');
-    img.title = DEX.species[species]?.name ?? species;
-    return img;
-  };
-
   /** The offline challenge gauntlets: pick a challenge, pick a difficulty, run the ladder. */
   const paintGauntlets = (problem: string | null) => {
     const cards = CHALLENGES.map((ch) => {
@@ -97,11 +90,15 @@ export function renderLobby(app: App) {
           h('h3', null, ch.name),
           h('span', { class: 'gbadge' }, `${ch.opponents.length} battles`)),
         h('p', { class: 'muted small' }, ch.blurb),
+        // Surprise rule: before the fight you see only the trainer's portrait, name and title — never their team.
         h('ol', { class: 'gladder' }, ch.opponents.map((o, i) => h('li', { class: o.champion ? 'champ' : '' },
           h('span', { class: 'gstep' }, `${i + 1}`),
           h('div', { class: 'grow' },
-            h('div', { class: 'gwho' }, h('b', null, o.name), ' ', h('span', { class: 'muted small' }, o.title)),
-            h('div', { class: 'gmon' }, o.team.members.map((m) => rosterSprite(m.species))))))),
+            h('div', { class: 'gwho' },
+              trainerImg(o.image, o.name),
+              h('span', { class: 'gwhonames' },
+                h('b', null, o.name),
+                h('span', { class: 'muted small' }, o.title))))))),
         h('div', { class: 'muted small', style: 'margin-top:8px' }, 'Difficulty — the between-battle rule:'),
         h('div', { class: 'seg gdiff' }, GAUNTLET_DIFFICULTY_LIST.map((d) => h('button', {
           class: d === diff ? 'on' : '', id: `gdiff-${ch.id}-${d}`, title: GAUNTLET_DIFFICULTIES[d].rule,
@@ -116,7 +113,7 @@ export function renderLobby(app: App) {
     });
     mount(gauntletPanel,
       h('div', { class: 'phead' }, h('span', { class: 'picon', 'aria-hidden': 'true' }, '🏆'), h('h2', null, 'Elite challenges')),
-      h('p', { class: 'muted small' }, 'Offline gauntlet runs: fight the whole ladder with one team. Each battle has its own seed; a loss ends the run — retry from battle 1.'),
+      h('p', { class: 'muted small' }, 'Offline gauntlet runs: fight the whole ladder with one team. Each battle has its own seed; a loss ends the run — retry from battle 1. Opponent teams stay a surprise until they are beaten.'),
       h('div', { class: 'gcards' }, cards));
   };
 

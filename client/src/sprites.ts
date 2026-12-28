@@ -1,5 +1,6 @@
 import { DEX, ABILITIES, NATURES, natureShort, natureLabel, type TypeName } from '@arena/shared';
 import { SPRITE_HASHES } from './sprite-hashes';
+import { TRAINER_HASHES } from './trainer-hashes';
 import { ITEM_ICON_HASHES } from './item-icon-hashes';
 import { h } from './ui/h';
 
@@ -33,6 +34,16 @@ export function spriteImg(species: string, view: 'front' | 'back' = 'front', cls
 
 export function typeBadge(t: TypeName) {
   return h('span', { class: 'badge', style: `background:${TYPE_COLORS[t]}` }, t);
+}
+
+/** Round trainer portrait for a challenge opponent (see /assets/trainers); degrades to a coloured initial disc if the file is missing. */
+export function trainerImg(image: string | undefined, name: string, cls = 'tface'): HTMLElement {
+  const fallback = () => h('span', { class: `${cls} fallback`, title: name, 'aria-hidden': 'true' }, name[0] ?? '?');
+  if (!image) return fallback();
+  const file = image.split('/').pop()?.replace(/\.png$/, '') ?? '';
+  const img = h('img', { class: cls, src: `${image}?v=${TRAINER_HASHES[file] ?? '0'}`, alt: name, draggable: false, loading: 'lazy' });
+  img.addEventListener('error', () => img.replaceWith(fallback()), { once: true });
+  return img;
 }
 
 /** <img> for a held item's icon; degrades to nothing if missing. */
