@@ -1,5 +1,5 @@
 // Creature Arena battle engine. Pure, deterministic given the seed and the choices.
-import { calcDamage, critOdds, hasFlag, makesContact } from './damage';
+import { calcDamage, critOdds, hasExtraEffect, hasFlag, makesContact } from './damage';
 import { ABILITIES } from './data/abilities';
 import { MEGAS, type MegaForm } from './data/megas';
 import { Rng } from './rng';
@@ -1999,8 +1999,8 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
       // Secondary effects. Covert Cloak shields the holder from a move's additional effects.
       const cloak = cloakNow;
       const grace = user.ability === 'serene-grace';
-      // Sheer Force removes the additional effects of boosted moves.
-      const sheer = user.ability === 'sheer-force' && !!(move.status || move.boosts || move.flinchChance || move.confuseChance);
+      // Sheer Force removes the additional effects of boosted moves (same criterion as the damage boost).
+      const sheer = user.ability === 'sheer-force' && hasExtraEffect(move);
       if (move.status && !cloak && !sheer) {
         let ch = move.statusChance ?? 100;
         if (grace) ch = Math.min(100, ch * 2);

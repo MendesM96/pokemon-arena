@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { calcDamage, critOdds, type DamageCombatant } from '../src/damage';
+import { DEX } from '../src/data';
 import { Rng } from '../src/rng';
 import { calcStats } from '../src/stats';
 import type { ItemData, MoveData, TypeName } from '../src/types';
@@ -86,6 +87,30 @@ describe('damage formula', () => {
     const ignore = calcDamage({ ...base, attacker: mon(['Normal']), defender: boosting, move: move({ power: 90, ignoreStages: true }) });
     const respects = calcDamage({ ...base, attacker: mon(['Normal']), defender: boosting, move: move({ power: 90 }) });
     expect(ignore.damage).toBeGreaterThan(respects.damage);
+  });
+
+  it('sheer force boosts flinch/confuse-chance moves by 1.3x, but not plain hits', () => {
+    // Fire attacker/defender with Normal-type moves: no STAB, neutral effectiveness.
+    const sf = mon(['Fire'], { ability: 'sheer-force' });
+    const plain = mon(['Fire'], { ability: 'keen-eye' });
+    const target = mon(['Fire']);
+    // A flinch chance (Headbutt, real dex data) and a confusion chance are additional effects.
+    const headbutt = DEX.moves['headbutt']!;
+    const boosted = calcDamage({ ...base, attacker: sf, defender: target, move: headbutt }).damage;
+    const unboosted = calcDamage({ ...base, attacker: plain, defender: target, move: headbutt }).damage;
+    expect(boosted).toBeGreaterThan(unboosted);
+    // The boost raises the move's base power (floored): the result matches the same formula run
+    // with the move's power already multiplied by 1.3.
+    const viaPower = (m: MoveData) =>
+      calcDamage({ ...base, attacker: plain, defender: target, move: { ...m, power: Math.floor(m.power! * 1.3) } }).damage;
+    expect(boosted).toBe(viaPower(headbutt));
+    const confused = calcDamage({ ...base, attacker: sf, defender: target, move: move({ power: 60, confuseChance: 20 }) }).damage;
+    expect(confused).toBe(viaPower(move({ power: 60, confuseChance: 20 })));
+    expect(confused).toBeGreaterThan(calcDamage({ ...base, attacker: plain, defender: target, move: move({ power: 60, confuseChance: 20 }) }).damage);
+    // A move with no additional effect is not boosted (40 power neutral hit is 19).
+    expect(calcDamage({ ...base, attacker: sf, defender: target, move: move({}) }).damage).toBe(19);
+    // Recoil and high crit ratio are not additional effects.
+    expect(calcDamage({ ...base, attacker: sf, defender: target, move: move({ recoil: 0.33 }) }).damage).toBe(19);
   });
 });
 

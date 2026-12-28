@@ -217,6 +217,44 @@ describe('ability mechanics', () => {
     const without = of(r2.events, 'damage').find((e) => e.source === 'move')!.amount;
     expect(withSF).toBe(Math.floor(without * 1.3));
   });
+  it('sheer force boosts flinch moves (Headbutt) and keeps the flinch suppressed', () => {
+    const headbutt = mv2('hariyama', (m) => m === 'headbutt');
+    const ms = [headbutt, firstDamaging('hariyama'), firstDamaging('hariyama'), firstDamaging('hariyama')];
+    const s = battle('singles', fill(set('hariyama', 'sheer-force', ms)), fill(set('snorlax', 'immunity')));
+    const r = turn(s, [M(0)], [M(1)], { ...fixed, forceSecondary: true });
+    const s2 = battle('singles', fill(set('hariyama', 'keen-eye', ms)), fill(set('snorlax', 'immunity')));
+    const r2 = turn(s2, [M(0)], [M(1)], { ...fixed, forceSecondary: true });
+    // Headbutt is slower than the user here, so the flinch chance is live in the control run...
+    expect(of(r2.events, 'flinch')).toHaveLength(1);
+    // ...but Sheer Force removes the additional effect while boosting the damage.
+    expect(of(r.events, 'flinch')).toHaveLength(0);
+    const withSF = of(r.events, 'damage').find((e) => e.source === 'move')!.amount;
+    const without = of(r2.events, 'damage').find((e) => e.source === 'move')!.amount;
+    expect(withSF).toBeGreaterThan(without);
+    // The exact 1.3x math is covered in damage.test.ts (the boost is applied to base power).
+  });
+  it('sheer force boosts confusion-chance moves (Dynamic Punch) without confusing', () => {
+    const dp = mv2('hariyama', (m) => m === 'dynamic-punch');
+    const ms = [dp, firstDamaging('hariyama'), firstDamaging('hariyama'), firstDamaging('hariyama')];
+    const s = battle('singles', fill(set('hariyama', 'sheer-force', ms)), fill(set('snorlax', 'immunity')));
+    const r = turn(s, [M(0)], [M(1)], { ...fixed, forceSecondary: true });
+    const s2 = battle('singles', fill(set('hariyama', 'keen-eye', ms)), fill(set('snorlax', 'immunity')));
+    const r2 = turn(s2, [M(0)], [M(1)], { ...fixed, forceSecondary: true });
+    expect(of(r2.events, 'confused')).toHaveLength(1);
+    expect(of(r.events, 'confused')).toHaveLength(0);
+    const withSF = of(r.events, 'damage').find((e) => e.source === 'move')!.amount;
+    const without = of(r2.events, 'damage').find((e) => e.source === 'move')!.amount;
+    expect(withSF).toBeGreaterThan(without);
+  });
+  it('sheer force does not boost moves without additional effects', () => {
+    const strength = mv2('hariyama', (m) => m === 'strength');
+    const ms = [strength, firstDamaging('hariyama'), firstDamaging('hariyama'), firstDamaging('hariyama')];
+    const s = battle('singles', fill(set('hariyama', 'sheer-force', ms)), fill(set('snorlax', 'immunity')));
+    const s2 = battle('singles', fill(set('hariyama', 'keen-eye', ms)), fill(set('snorlax', 'immunity')));
+    const withSF = of(turn(s, [M(0)], [M(1)]).events, 'damage').find((e) => e.source === 'move')!.amount;
+    const without = of(turn(s2, [M(0)], [M(1)]).events, 'damage').find((e) => e.source === 'move')!.amount;
+    expect(withSF).toBe(without);
+  });
   it('defiant punishes stat drops with +2 Attack', () => {
     const s = battle('singles', fill(set('braviary', 'defiant', ['double-edge', 'tackle', 'retaliate', 'crush-grip'.replace('crush-grip', 'return')])), fill(set('rattata', 'guts', ['growl', 'tackle', 'quick-attack', 'bite'])));
     const r = turn(s, [M(1)], [M(0)]);
