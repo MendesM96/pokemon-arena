@@ -1,15 +1,16 @@
-import { NO_RULES, parseRules, type Format, type OnlineUser, type SavedTeam, type ServerMessage, type TeamRules } from '@arena/shared';
+import { NO_RULES, parseRules, type Format, type GauntletView, type OnlineUser, type SavedTeam, type ServerMessage, type TeamRules } from '@arena/shared';
 import { api, ApiError, session } from '../net/api';
 import { Socket } from '../net/socket';
 import { isMuted, setMuted, sfx } from '../sound';
 import { BattleController } from './battle';
 import { renderEditor } from './editor';
+import { renderGauntlet } from './gauntlet';
 import { h, mount, toast } from './h';
 import { renderLobby } from './lobby';
 import { renderLogin } from './login';
 import { renderTeams } from './teams';
 
-export type Screen = 'login' | 'lobby' | 'teams' | 'editor' | 'battle';
+export type Screen = 'login' | 'lobby' | 'teams' | 'editor' | 'battle' | 'gauntlet';
 
 /** Top-level client state and navigation. */
 export class App {
@@ -26,6 +27,10 @@ export class App {
   botLevel: 'normal' | 'hard' = localStorage.getItem('arena.bot') === 'normal' ? 'normal' : 'hard';
   selectedTeam: string | null = localStorage.getItem('arena.team');
   battle: BattleController | null = null;
+  /** The active gauntlet run (own team only), or null. */
+  gauntlet: GauntletView | null = null;
+  /** The finished run's outcome, kept until the player leaves the result screen. */
+  gauntletOver: { won: boolean; reason: string } | null = null;
   screen: Screen = 'login';
   private refreshLobby: (() => void) | null = null;
 
@@ -102,6 +107,8 @@ export class App {
     this.socket = null;
     this.battle?.destroy();
     this.battle = null;
+    this.gauntlet = null;
+    this.gauntletOver = null;
     session.clear();
     this.username = null;
     this.teams = [];
@@ -127,6 +134,8 @@ export class App {
         return mount(this.root, renderTeams(this));
       case 'editor':
         return mount(this.root, renderEditor(this, arg as SavedTeam | undefined));
+      case 'gauntlet':
+        return mount(this.root, renderGauntlet(this));
       case 'battle':
         if (this.battle) mount(this.root, this.battle.el);
         return;
@@ -195,6 +204,25 @@ export class App {
         }
         this.show('battle');
         this.battle.onStart(m);
+        return;
+      }
+      case 'challengeState': {
+        this.gauntlet = m.gauntlet;
+        this.gauntletOver = null;
+        // Between battles (or at the start of a run) the run screen takes over.
+        if (!m.gauntlet.battleId) {
+          this.battle?.destroy();
+          this.battle = null;
+          this.show('gauntlet');
+        }
+        return;
+      }
+      case 'challengeOver': {
+        this.gauntlet = m.gauntlet;
+        this.gauntletOver = { won: m.won, reason: m.reason };
+        this.battle?.destroy();
+        this.battle = null;
+        this.show('gauntlet');
         return;
       }
       case 'battleUpdate':

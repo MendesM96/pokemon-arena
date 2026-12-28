@@ -1,19 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import {
-  applyRestoreRule, deriveSeed, GAUNTLET_DIFFICULTIES, isGauntletDifficulty, memberMaxHp,
-  type CarrySquad, type GauntletDifficulty,
+  applyRestoreRule, deriveSeed, GAUNTLET_DIFFICULTIES, isGauntletDifficulty, memberMaxHp, type GauntletDifficulty,
 } from '../src/carry';
 import { applyTurn, createBattle, extractCarry, carryOfCreature, getRequest } from '../src/engine';
 import { DEX, NO_RULES } from '../src/data';
 import { validateTeam } from '../src/validate';
 import { dex, team, type MemberSpec } from './fixtures';
-import type { CreatureCarryOver, SideChoice } from '../src/types';
+import type { CarrySquad, CreatureCarryOver, SideChoice, TeamSet } from '../src/types';
 
 const fixedOpts = { forceCrit: false, forceRoll: 100, forceHit: true, forceSecondary: true, forceStatusAct: true };
 const mover: SideChoice = [{ type: 'move', move: 0 }];
 
-function battle(initial?: [CarrySquad | undefined, CarrySquad | undefined]) {
-  const players = [team(['blazer', 'sloth']), team(['tidal', 'swift'])];
+type Initial = [CarrySquad | undefined, CarrySquad | undefined];
+/** A carry for side 0 only (the gauntlet shape: only the player carries state). */
+const mine = (carry: CarrySquad): Initial => [carry, undefined];
+function battle(initial?: Initial) {
+  const players: [TeamSet, TeamSet] = [team(['blazer', 'sloth']), team(['tidal', 'swift'])];
   return createBattle(dex, 'singles', players, ['A', 'B'], 42, initial);
 }
 
@@ -24,7 +26,7 @@ function trade(state: ReturnType<typeof battle>['state']) {
 
 describe('initial carry-over state', () => {
   it('absent initial state is byte-identical to a fresh battle', () => {
-    const players = [team(['blazer', 'sloth']), team(['tidal', 'swift'])];
+    const players: [TeamSet, TeamSet] = [team(['blazer', 'sloth']), team(['tidal', 'swift'])];
     const a = createBattle(dex, 'singles', players, ['A', 'B'], 42);
     const b = createBattle(dex, 'singles', players, ['A', 'B'], 42);
     expect(a.state).toEqual(b.state);
@@ -36,8 +38,8 @@ describe('initial carry-over state', () => {
     void t0;
     const p = team(['blazer', 'sloth']);
     const max = battle().state.sides[0].team[0].maxHp;
-    const initial: [CarrySquad, undefined] = [[{ hp: max - 20 }, { hp: 9999 }, { hp: -3 }, null, null, null]];
-    const { state } = battle([initial[0], undefined]);
+    const initial0: CarrySquad = [{ hp: max - 20 }, { hp: 9999 }, { hp: -3 }, null, null, null];
+    const { state } = battle(mine(initial0));
     const c = state.sides[0].team;
     expect(c[0].hp).toBe(max - 20);
     expect(c[1].hp).toBe(c[1].maxHp);
@@ -48,16 +50,16 @@ describe('initial carry-over state', () => {
 
   it('applies partial PP per move slot (missing slots stay full)', () => {
     const p = team([{ species: 'blazer', moves: ['ember', 'flare', 'tackle', 'rest'] }]);
-    const initial: [CarrySquad, undefined] = [[{ pp: [3, 0] }, null, null, null, null, null]];
-    const { state } = createBattle(dex, 'singles', [p, team(['tidal'])], ['A', 'B'], 42, [initial[0], undefined]);
+    const initial0: CarrySquad = [{ pp: [3, 0] }, null, null, null, null, null];
+    const { state } = createBattle(dex, 'singles', [p, team(['tidal'])] as [TeamSet, TeamSet], ['A', 'B'], 42, mine(initial0));
     const c = state.sides[0].team[0];
     expect(c.moves.map((m) => m.pp)).toEqual([3, 0, 35, 10]); // 'tackle' has 35 PP in the test dex
     expect(c.moves.map((m) => m.maxPp)).toEqual([10, 10, 35, 10]);
   });
 
   it('applies a carried status and keeps fainted creatures fainted', () => {
-    const initial: [CarrySquad, undefined] = [[{ status: 'poison' }, { fainted: true }, null, null, null, null]];
-    const { state } = battle([initial[0], undefined]);
+    const initial0: CarrySquad = [{ status: 'poison' }, { fainted: true }, null, null, null, null];
+    const { state } = battle(mine(initial0));
     expect(state.sides[0].team[0].status).toBe('poison');
     expect(state.sides[0].team[1].fainted).toBe(true);
     expect(state.sides[0].team[1].hp).toBe(0);
@@ -65,8 +67,8 @@ describe('initial carry-over state', () => {
   });
 
   it('a fainted member cannot lead: the first healthy member opens the battle', () => {
-    const initial: [CarrySquad, undefined] = [[{ fainted: true }, { hp: 1 }, null, null, null, null]];
-    const { state, events } = battle([initial[0], undefined]);
+    const initial0: CarrySquad = [{ fainted: true }, { hp: 1 }, null, null, null, null];
+    const { state, events } = battle(mine(initial0));
     expect(state.sides[0].active[0]).toBe(1); // 'sloth' leads, 'blazer' stays fainted on the bench
     const first = events.find((e) => e.t === 'switch')!;
     expect(first.t === 'switch' && first.uid).toBe('0-1');
@@ -77,8 +79,7 @@ describe('initial carry-over state', () => {
   });
 
   it('the opponent side ignores its own undefined carry and stays fresh', () => {
-    const initial: [CarrySquad | undefined, CarrySquad] = [undefined, [{ fainted: true }, null, null, null, null, null]];
-    const { state } = battle(initial);
+    const { state } = battle([undefined, [{ fainted: true }, null, null, null, null, null]]);
     expect(state.sides[1].active[0]).toBe(1);
     expect(state.sides[0].team[0].hp).toBe(state.sides[0].team[0].maxHp);
   });
@@ -86,15 +87,15 @@ describe('initial carry-over state', () => {
 
 describe('end-state extraction', () => {
   it('battle N end state == battle N+1 start state under hard rules', () => {
-    const players = [team(['blazer', 'sloth']), team(['tidal', 'swift'])];
-    const first = createBattle(dex, 'singles', players, ['A', 'B'], 7, [[null, null, null, null, null, null], undefined]);
+    const players: [TeamSet, TeamSet] = [team(['blazer', 'sloth']), team(['tidal', 'swift'])];
+    const first = createBattle(dex, 'singles', players, ['A', 'B'], 7, mine(players[0].members.map(() => null)));
     // One turn of damage + PP use.
     const t1 = trade(first.state);
     const carry = extractCarry(t1.state, 0);
     expect(carry[0]).toMatchObject({ hp: first.state.sides[0].team[0].hp });
     expect(carry[0] && carry[0].pp).toEqual(t1.state.sides[0].team[0].moves.map((m) => m.pp));
     // Inject into battle N+1.
-    const second = createBattle(dex, 'singles', players, ['A', 'B'], 8, [carry, undefined]);
+    const second = createBattle(dex, 'singles', players, ['A', 'B'], 8, mine(carry));
     const a = t1.state.sides[0].team[0];
     const b = second.state.sides[0].team[0];
     expect(b.hp).toBe(a.hp);
@@ -111,7 +112,7 @@ describe('end-state extraction', () => {
   });
 
   it('same gauntlet seed + same choices → same transcript', () => {
-    const players = [team(['swift', 'sloth']), team(['tidal', 'sloth'])];
+    const players: [TeamSet, TeamSet] = [team(['swift', 'sloth']), team(['tidal', 'sloth'])];
     const run = (seed: number) => {
       let s = createBattle(dex, 'singles', players, ['A', 'B'], seed).state;
       const log: string[] = [];
@@ -131,7 +132,7 @@ describe('end-state extraction', () => {
 });
 
 describe('restore rules', () => {
-  const players = [team([{ species: 'blazer', moves: ['ember', 'flare', 'tackle', 'rest'] }, 'sloth']), team(['tidal'])];
+  const players: [TeamSet, TeamSet] = [team([{ species: 'blazer', moves: ['ember', 'flare', 'tackle', 'rest'] }, 'sloth']), team(['tidal'])];
   const full = players[0].members.map(() => null) as CarrySquad;
   const max0 = createBattle(dex, 'singles', players, ['A', 'B'], 5).state.sides[0].team[0].maxHp;
   const damaged: CarrySquad = [
@@ -198,10 +199,11 @@ describe('gauntlet-style chain through the real dex', () => {
   it('hard chain: three battles in a row carry state; a fainted creature stays fainted', () => {
     const set = team([{ species: 'blazer', moves: ['ember', 'flare', 'tackle', 'rest'] }, 'sloth']);
     const foe = team(['tidal', 'swift']);
+    void foe;
     let carry: CarrySquad = set.members.map(() => null);
     let hp0 = -1;
     for (let i = 0; i < 3; i++) {
-      const b = createBattle(dex, 'singles', [set, foe], ['P', 'Bot'], 100 + i, [carry, undefined]);
+      const b = createBattle(dex, 'singles', [set, foe] as [TeamSet, TeamSet], ['P', 'Bot'], 100 + i, mine(carry));
       expect(b.state.sides[0].team[0].hp).toBe(i === 0 ? b.state.sides[0].team[0].maxHp : hp0);
       const t = trade(b.state);
       carry = extractCarry(t.state, 0);

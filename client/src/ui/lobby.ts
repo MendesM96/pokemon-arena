@@ -1,12 +1,13 @@
-import { DEX, GENERATIONS, ROMAN_GENERATIONS, describeRules, validateTeam, type Format, type SavedTeam, type TeamRules } from '@arena/shared';
+import { CHALLENGES, DEX, GAUNTLET_DIFFICULTIES, GAUNTLET_DIFFICULTY_LIST, GENERATIONS, ROMAN_GENERATIONS, describeRules, validateTeam, type Format, type GauntletDifficulty, type SavedTeam, type TeamRules } from '@arena/shared';
 import { api } from '../net/api';
-import { memberChip } from '../sprites';
+import { memberChip, spriteImg } from '../sprites';
 import type { App } from './app';
 import { h, mount, toast } from './h';
 
 export function renderLobby(app: App) {
   const battlePanel = h('div', { class: 'panel' });
   const challengePanel = h('div');
+  const gauntletPanel = h('div', { class: 'panel', id: 'gauntlet-cards' });
   const onlinePanel = h('div', { class: 'panel' });
   const matchesPanel = h('div', { class: 'panel' }, h('h3', null, 'Recent matches'), h('p', { class: 'muted small' }, 'Loading...'));
 
@@ -79,6 +80,36 @@ export function renderLobby(app: App) {
     app.socket.send(m);
   };
 
+  /** The offline challenge gauntlets: pick a challenge, pick a difficulty, run the ladder. */
+  const paintGauntlets = (problem: string | null) => {
+    const cards = CHALLENGES.map((ch) => {
+      let diff: GauntletDifficulty = localStorage.getItem('arena.gauntlet') as GauntletDifficulty || 'easy';
+      if (!GAUNTLET_DIFFICULTY_LIST.includes(diff)) diff = 'easy';
+      const card = h('div', { class: 'gcard' },
+        h('h3', null, ch.name),
+        h('p', { class: 'muted small' }, ch.blurb),
+        h('ol', { class: 'gladder' }, ch.opponents.map((o, i) => h('li', { class: o.champion ? 'champ' : '' },
+          h('span', { class: 'gstep' }, `${i + 1}`),
+          h('span', { class: 'grow' }, h('b', null, o.name), ' ', h('span', { class: 'muted small' }, o.title),
+            h('div', { class: 'gmon' }, o.team.members.map((m) => spriteImg(m.species, 'front', 'sprite gspr'))))))),
+        h('div', { class: 'muted small', style: 'margin-top:8px' }, 'Difficulty — the between-battle rule:'),
+        h('div', { class: 'seg gdiff' }, GAUNTLET_DIFFICULTY_LIST.map((d) => h('button', {
+          class: d === diff ? 'on' : '', id: `gdiff-${ch.id}-${d}`, title: GAUNTLET_DIFFICULTIES[d].rule,
+          onclick: () => { localStorage.setItem('arena.gauntlet', d); paintGauntlets(problem); },
+        }, GAUNTLET_DIFFICULTIES[d].name))),
+        h('p', { class: 'muted small', id: `grule-${ch.id}` }, GAUNTLET_DIFFICULTIES[diff].rule),
+        h('button', {
+          id: `gstart-${ch.id}`, disabled: !!problem || !app.selectedTeam,
+          onclick: () => send({ t: 'challengeStart', challengeId: ch.id, difficulty: diff, teamId: app.selectedTeam! }),
+        }, problem ? 'Fix your team first' : `Start ${ch.name}`));
+      return card;
+    });
+    mount(gauntletPanel,
+      h('h2', null, 'Challenges'),
+      h('p', { class: 'muted small' }, 'Offline gauntlet runs: fight the whole ladder with one team. Each battle has its own seed; a loss ends the run — retry from battle 1.'),
+      h('div', { class: 'gcards' }, cards));
+  };
+
   const refresh = () => {
     const problem = app.queued || app.outgoing ? null : teamProblem(app.rules);
     mount(battlePanel,
@@ -107,6 +138,8 @@ export function renderLobby(app: App) {
             h('button', { class: 'ghost small', onclick: () => send({ t: 'cancelChallenge' }) }, 'Cancel'))
         : null,
     );
+
+    paintGauntlets(problem);
 
     mount(challengePanel, app.incoming.length
       ? h('div', { class: 'panel', style: 'border-color: var(--accent)' },
@@ -147,6 +180,6 @@ export function renderLobby(app: App) {
   }).catch(() => mount(matchesPanel, h('h3', null, 'Recent matches'), h('p', { class: 'muted small' }, 'Unavailable.')));
 
   refresh();
-  const el = h('div', null, challengePanel, h('div', { class: 'grid2' }, battlePanel, onlinePanel), matchesPanel);
+  const el = h('div', null, challengePanel, h('div', { class: 'grid2' }, battlePanel, onlinePanel), gauntletPanel, matchesPanel);
   return { el, refresh };
 }
