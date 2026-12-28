@@ -7,6 +7,13 @@ const STATUS_LABEL: Record<string, string> = {
   burn: 'BRN', poison: 'PSN', paralysis: 'PAR', sleep: 'SLP', freeze: 'FRZ',
 };
 
+/** Roster sprite with a hover tooltip naming the species (the img already carries alt=name). */
+const rosterSprite = (species: string) => {
+  const img = spriteImg(species, 'front', 'sprite gspr');
+  img.title = DEX.species[species]?.name ?? species;
+  return img;
+};
+
 /** One member of the player's team with its live gauntlet state (HP pill, PP, status). */
 function memberView(m: GauntletView['team'][number]) {
   const pct = Math.max(0, Math.min(100, Math.round((100 * m.hp) / m.maxHp)));
@@ -24,7 +31,7 @@ function memberView(m: GauntletView['team'][number]) {
 export function renderGauntlet(app: App) {
   const g = app.gauntlet;
   if (!g) {
-    return h('div', null, backButton(app), h('div', { class: 'panel' }, h('h2', null, 'Challenges'),
+    return h('div', null, backButton(app), h('div', { class: 'panel' }, h('h2', null, 'Elite challenges'),
       h('p', { class: 'muted' }, 'No gauntlet is running right now. Pick one in the lobby.')));
   }
 
@@ -34,7 +41,7 @@ export function renderGauntlet(app: App) {
   },
     h('span', { class: 'gstep' }, i < g.index ? '✓' : i === g.index ? '▶' : `${i + 1}`),
     h('span', { class: 'grow' }, h('b', null, o.name), ' ', h('span', { class: 'muted small' }, o.title),
-      h('div', { class: 'muted tiny' }, o.species.map((s) => DEX.species[s]?.name ?? s).join(', '))))));
+      h('div', { class: 'gmon' }, o.species.map((s) => rosterSprite(s)))))));
 
   const head = h('div', { class: 'row' },
     backButton(app), h('h2', { class: 'grow' }, `${g.challengeName} · ${GAUNTLET_DIFFICULTIES[g.difficulty].name}`));
