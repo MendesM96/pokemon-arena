@@ -168,7 +168,11 @@ export function parseLlmIds(raw: string, legal: LegalTurn): string[] | null {
   let text = raw.trim();
   // Strip markdown code fences.
   text = text.replace(/```(?:json)?/gi, '').trim();
-  // Tolerate a bare id ("m1") or bare array.
+  // A bare id ("m1") quoted or not, possibly surrounded by chatter.
+  const allIds = legal.slots.flat().map((a) => a.id);
+  for (const id of allIds) {
+    if (text === id || text === `"${id}"` || text === `'${id}'`) return [id];
+  }
   const candidates: string[] = [];
   const objMatch = text.match(/\{[\s\S]*\}/);
   const arrMatch = text.match(/\[[\s\S]*\]/);
