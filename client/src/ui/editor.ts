@@ -1,4 +1,4 @@
-import { calcStats, DEX, GENERATIONS, MEGAS, MOVES_PER_CREATURE, NATURE_LIST, TEAM_SIZE, TYPES, natureLabel, speciesClass, validateTeam, type MoveCategory, type MoveData, type MoveTarget, type SavedTeam, type TeamMemberSet, type TypeName } from '@arena/shared';
+import { calcStats, DEX, GENERATIONS, MEGAS, MOVES_PER_CREATURE, NATURE_LIST, TEAM_SIZE, TYPES, natureLabel, natureShort, speciesClass, validateTeam, type MoveCategory, type MoveData, type MoveTarget, type SavedTeam, type TeamMemberSet, type TypeName } from '@arena/shared';
 import { ABILITIES } from '@arena/shared';
 
 import { api, ApiError } from '../net/api';
@@ -294,20 +294,28 @@ export function renderEditor(app: App, existing?: SavedTeam) {
     const stats = calcStats(sp.baseStats, 50, m.nature);
 
     /**
-     * One statbox row. `shown` is the Lv50 stat the battle actually uses
-     * (nature applied); `neutral` is the same forme's NEUTRAL Lv50 value, so the
-     * delta chip isolates exactly what the nature changed (+10% / −10% on the
-     * raised/lowered stat, nothing elsewhere, and nothing at all when the nature
-     * is neutral). The bar is fed the effective value with the same width scale.
+     * One statbox row. `shown` is the Lv50 stat the battle actually uses (nature
+     * applied to the displayed forme). `formeNeutral` is that forme's NEUTRAL
+     * Lv50 value (so the nature chip isolates exactly the nature's ±10%), and
+     * `baseNeutral` is the normal forme's neutral Lv50 value (so the Mega chip
+     * shows what the forme change itself did vs the normal forme). Each chip
+     * names its source; neutral nature + normal forme → plain values, no chips.
      */
-    const statRows = (shown: typeof sp.baseStats, neutral: typeof sp.baseStats) => (['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const).map((k) => {
-      const delta = shown[k] - neutral[k];
-      return h('div', { class: 'stat' },
-        h('span', null, { hp: 'HP', atk: 'Attack', def: 'Defense', spa: 'Sp. Atk', spd: 'Sp. Def', spe: 'Speed' }[k]),
-        h('b', null, shown[k], delta ? h('span', { class: `small ${delta > 0 ? 'ok' : 'err'}` }, ` ${delta > 0 ? '+' : ''}${delta}`) : null),
-        h('div', null, h('div', { class: 'bar', style: `width:${Math.min(100, shown[k] / 1.5)}%` })),
-      );
-    });
+    const statRows = (shown: typeof sp.baseStats, formeNeutral: typeof sp.baseStats, baseNeutral: typeof sp.baseStats) =>
+      (['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const).map((k) => {
+        const natD = shown[k] - formeNeutral[k];
+        const formeD = formeNeutral[k] - baseNeutral[k];
+        const sign = (d: number) => `${d > 0 ? '+' : ''}${d}`;
+        return h('div', { class: 'stat' },
+          h('span', null, { hp: 'HP', atk: 'Attack', def: 'Defense', spa: 'Sp. Atk', spd: 'Sp. Def', spe: 'Speed' }[k]),
+          h('b', null, shown[k]),
+          h('div', null, h('div', { class: 'bar', style: `width:${Math.min(100, shown[k] / 1.5)}%` })),
+          (natD || formeD) ? h('div', { class: 'deltas' },
+            natD ? h('span', { class: natD > 0 ? 'ok' : 'err', title: `${natureLabel(m.nature)} — the nature's ±10% at Lv50` }, `${natureShort(m.nature)} ${sign(natD)}`) : null,
+            formeD ? h('span', { class: 'mega', title: `${mega?.name ?? 'Mega forme'} — vs the normal forme's Lv50 stats` }, `Mega ${sign(formeD)}`) : null,
+          ) : null,
+        );
+      });
 
     // Nature picker: a plain select (phone-friendly, 25 options) inside the identity card.
     // Changing it repaints the panel, so the Lv50 stat line reflects the +10% / −10% immediately.
@@ -339,11 +347,12 @@ export function renderEditor(app: App, existing?: SavedTeam) {
           : `Lv50 stats: ${stats.hp} HP · ${stats.atk} Atk · ${stats.def} Def · ${stats.spa} SpA · ${stats.spd} SpD · ${stats.spe} Spe`),
         natureRow),
       // The statbox shows the forme's Lv50 effective stats (nature applied; megas keep
-      // the HP-from-species rule) with deltas vs the neutral Lv50 values, so picking a
-      // nature visibly moves the numbers and bars here — not just the text line above.
+      // the HP-from-species rule). Deltas are split by source: nature vs that forme's
+      // neutral Lv50, mega vs the normal forme's neutral Lv50 — both named on the chips
+      // line — so picking a nature or switching forme visibly moves the statbox.
       h('div', { class: 'statbox' }, (() => {
         const formeBase = mega ? { ...mega.baseStats, hp: sp.baseStats.hp } : sp.baseStats;
-        return statRows(calcStats(formeBase, 50, m.nature), calcStats(formeBase, 50));
+        return statRows(calcStats(formeBase, 50, m.nature), calcStats(formeBase, 50), calcStats(sp.baseStats, 50));
       })()));
 
     const changeHost = h('div', { id: 'change-host' });
