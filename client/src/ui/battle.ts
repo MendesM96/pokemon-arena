@@ -293,8 +293,9 @@ export class BattleController {
     if (takenByOther) return h('button', { class: 'ghost megabtn', id: 'btn-mega', disabled: true, title: 'Only one Mega Evolution per turn' }, 'Mega Evolve');
     return h('button', {
       class: `megabtn${this.megaArmed ? ' on' : ''}`, id: 'btn-mega', 'aria-pressed': String(this.megaArmed),
+      'data-sfx': 'off', // the arm toggle plays its own charging chirp — no layered tick
       title: 'Mega Evolve this creature before it moves (one per battle)',
-      onclick: () => { sfx.click(); this.megaArmed = !this.megaArmed; this.paintControls(); },
+      onclick: () => { sfx.megaArm(); this.megaArmed = !this.megaArmed; this.paintControls(); },
     }, this.megaArmed ? 'Mega Evolve: ON (pick a move)' : 'Mega Evolve');
   }
 

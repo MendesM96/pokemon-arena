@@ -1,6 +1,6 @@
 import { GameObjects, Scene, Textures, TintModes } from 'phaser';
 import { DEX, MEGAS, type BattleEvent, type BattlePayload, type BattleView, type Pos, type SideId, type StatusName, type TerrainName, type TypeName, type WeatherName } from '@arena/shared';
-import { sfx } from '../../sound';
+import { ambience, cutSfx, sfx, setBattleMusic, setLowHp, stopBattleLoops } from '../../sound';
 import { speciesColor, spriteUrl, TYPE_COLORS } from '../../sprites';
 import { describe, type NameCtx } from '../../text';
 import { BAND_Y, H, makeParticleTextures, W } from '../art';
@@ -58,6 +58,7 @@ export class BattleScene extends Scene {
   private teamDots: GameObjects.Container[] = [];
   /** Type of the move being resolved, so its hits are coloured to match. */
   private moveType: TypeName = 'Normal';
+  private moveCategory: 'physical' | 'special' | 'status' = 'physical';
   private failed = new Set<string>();
   private ready!: Promise<void>;
   private markReady!: () => void;
@@ -262,6 +263,7 @@ export class BattleScene extends Scene {
     this.platforms.setStyle('clear');
     this.hud = { weather: null, terrain: null, notes: [] };
     this.chips.set(this.hud);
+    stopBattleLoops(); // ambience, low-HP heartbeat and the music bed all stop with the battle
   }
 
   /**
@@ -271,6 +273,9 @@ export class BattleScene extends Scene {
   showStart(p: BattlePayload) {
     this.clearField();
     this.show(p);
+    // Arena sting + the quiet music bed; weather/terrain ambience came from show→sync.
+    sfx.battleStart();
+    setBattleMusic(true);
     const ctx = this.ctx();
     for (const e of p.events) for (const line of describe(e, ctx)) this.onLog(line);
     this.onLog(`Turn ${p.view.turn}`, true);
@@ -311,6 +316,20 @@ export class BattleScene extends Scene {
     // A server that predates `view.terrain` sends nothing: keep what the events said.
     if (view.terrain !== undefined) this.setTerrain(view.terrain?.type ?? null, view.terrain?.turns);
     this.drawTeamDots(view);
+    this.updateTension(view);
+  }
+
+  /** Low-HP heartbeat under 25%: lowest fraction among MY standing active creatures. */
+  private updateTension(view: BattleView) {
+    let worst = 1;
+    for (const side of view.sides) {
+      if (side.id !== this.you) continue;
+      for (const idx of side.active) {
+        const c = idx === null ? undefined : side.team.find((x) => x.teamIndex === idx);
+        if (c && !c.fainted) worst = Math.min(worst, c.hp / c.maxHp);
+      }
+    }
+    setLowHp(worst > 0 && worst < 0.25);
   }
 
   private setCreature(s: SlotDisplay, uid: string, species: string, name: string, hp: number, maxHp: number, status: StatusName | null, types: readonly TypeName[]) {
@@ -368,6 +387,11 @@ export class BattleScene extends Scene {
     this.platforms.setStyle(this.terrain.type ?? this.weather.type ?? 'clear');
   }
 
+  /** Keeps the ambience layers matched to the current weather/terrain state. */
+  private syncAmbience() {
+    ambience.set(this.weather.type, this.terrain.type);
+  }
+
   /** Applies a weather; a change is announced with a banner. */
   private setWeather(type: WeatherName | null, turns?: number) {
     const changed = type !== this.weather.type;
@@ -375,6 +399,7 @@ export class BattleScene extends Scene {
     this.restylePlatforms();
     this.hud.weather = type ? { type, turns } : null;
     this.chips.set(this.hud);
+    this.syncAmbience();
     if (!changed || this.instant) return;
     this.banners.speed = this.speed;
     this.banners.show(type ? { icon: type, ...WEATHER_INFO[type] } : { icon: null, title: 'The weather cleared', detail: '', color: CLEARED_COLOR });
@@ -386,6 +411,7 @@ export class BattleScene extends Scene {
     this.restylePlatforms();
     this.hud.terrain = type ? { type, turns } : null;
     this.chips.set(this.hud);
+    this.syncAmbience();
     if (!changed || this.instant) return;
     this.banners.speed = this.speed;
     this.banners.show(type ? { icon: type, ...TERRAIN_INFO[type] } : { icon: null, title: 'The terrain faded', detail: '', color: CLEARED_COLOR });
@@ -482,6 +508,7 @@ export class BattleScene extends Scene {
     const s = this.slot(e.pos);
     const md = DEX.moves[e.move];
     this.moveType = md?.type ?? 'Normal';
+    this.moveCategory = md?.category ?? 'physical';
     if (this.instant) return;
     const foes = e.targets.filter((t) => this.key(t) !== this.key(e.pos)).map((t) => this.slot(t)).filter((t) => t.sprite.visible);
     const dir = e.pos.side === this.you ? 1 : -1;
@@ -506,11 +533,12 @@ export class BattleScene extends Scene {
     const at = this.center(s);
     if (e.source !== 'move') {
       if (!this.instant) floatText(this, at, `-${e.amount}`, '#ffd0d0', this.speed, 30);
+      sfx.chip(); // passive damage (burn, poison, weather...) still gets a quiet tick of pain
       await this.flash(s, 0xff5a5a, 1);
       return;
     }
     const eff = e.effectiveness ?? 1;
-    (eff > 1 ? sfx.superHit : eff < 1 ? sfx.weakHit : sfx.hit)();
+    sfx.moveHit(this.moveType, this.moveCategory, eff, !!e.crit);
     if (this.instant) return;
     const strong = eff > 1 || !!e.crit;
     impact(this, at, this.moveType, strong, this.speed);
@@ -618,6 +646,7 @@ export class BattleScene extends Scene {
     switch (e.t) {
       case 'turn':
         this.onLog(`Turn ${e.turn}`, true);
+        sfx.turnTick(); // breath-quiet rhythm tick
         return;
       case 'switch': {
         const s = this.slot(e.pos);
@@ -625,7 +654,7 @@ export class BattleScene extends Scene {
           await this.tween({ targets: s.sprite, alpha: 0, scale: s.home.scale * 0.3, y: s.home.y + 30, ease: 'Back.easeIn' }, 260);
         }
         this.setCreature(s, e.uid, e.species, e.name, e.hp, e.maxHp, e.status, DEX.species[e.species]?.types ?? []);
-        sfx.click();
+        sfx.sendOut();
         if (!this.instant) {
           s.sprite.setAlpha(0).setY(s.home.y - 130);
           await this.tween({ targets: s.sprite, alpha: 1, y: s.home.y, ease: 'Quad.easeIn' }, 260);
@@ -644,7 +673,7 @@ export class BattleScene extends Scene {
         break;
       case 'mega': {
         const s = this.slot(e.pos);
-        sfx.boost();
+        sfx.mega(); // riser + impact: the one big moment of the battle
         if (!this.instant) {
           aura(this, this.center(s), 'Psychic', this.speed);
           s.sprite.setTint(0xffffff).setTintMode(TintModes.FILL);
@@ -723,9 +752,17 @@ export class BattleScene extends Scene {
         s.uid = null;
         return;
       }
-      case 'end':
-        (e.winner === this.you ? sfx.win : sfx.lose)();
+      case 'end': {
+        // The battle is over: cut everything ringing, let the freed nodes drain, then the jingle.
+        cutSfx();
+        const victory = e.winner === this.you;
+        if (this.instant) (victory ? sfx.win : sfx.lose)();
+        else setTimeout(() => (victory ? sfx.win : sfx.lose)(), 200);
+        // The field goes quiet (the music bed keeps playing until the player leaves).
+        ambience.stopAll();
+        setLowHp(false);
         break;
+      }
     }
     for (const l of lines) await this.say(l);
   }

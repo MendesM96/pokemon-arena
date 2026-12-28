@@ -2,6 +2,7 @@ import { calcStats, DEX, GENERATIONS, MEGAS, MOVES_PER_CREATURE, NATURE_LIST, TE
 import { ABILITIES } from '@arena/shared';
 
 import { api, ApiError } from '../net/api';
+import { sfx } from '../sound';
 import { spriteImg, itemIcon, typeBadge } from '../sprites';
 import type { App } from './app';
 import { confirmBox, h, mount, toast } from './h';
@@ -498,6 +499,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
         app.teams = [saved, ...app.teams.filter((t) => t.id !== saved.id)];
         app.setTeam(saved.id);
         dirty = false;
+        sfx.saved();
         toast('Team saved');
         app.show('teams');
       } catch (e) {
