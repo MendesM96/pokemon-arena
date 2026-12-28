@@ -733,7 +733,7 @@ describe('status abilities', () => {
       enduring: false, lastMoveId: null, consecutiveUses: 0, encoreMoveId: null, encoreTurns: 0,
       disableMoveId: null, disableTurns: 0, tormented: false, perishCount: 0, receivedPhysical: 0, receivedSpecial: 0,
       lastHitBy: null, destinyBondActive: false, grudgeActive: false, rampageMoveId: null, rampageTurns: 0,
-      turnsOnField: 0, weight: holder.weight ?? 50, baseTypes: ['Rock'], movedThisTurn: false, toxicTurns: 0,
+      turnsOnField: 0, weight: holder.weight ?? 50, baseTypes: ['Rock'], movedThisTurn: false, boostedThisTurn: false, toxicTurns: 0,
       trapChip: false, infatuatedBy: null, yawn: 0, nightmare: false, cursed: false, substitute: 0,
       ingrain: false, aquaRing: false, embargo: 0, healBlock: 0, focusEnergy: false, laserFocus: false,
       lockOnUid: null, identified: false, magnetRise: 0, telekinesis: 0, charged: false, stockpile: 0,

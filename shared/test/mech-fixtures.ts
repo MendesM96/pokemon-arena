@@ -1,17 +1,27 @@
 import { applyTurn, createBattle, type EngineOptions } from '../src/engine';
 import type { BattleEvent, BattleState, Dex, Format, MoveData, SideChoice, SlotChoice, TeamSet } from '../src/types';
+import { DEX } from '../src/data';
 import { dex as baseDex } from './fixtures';
 
 // ---- fixtures: a tiny dex plus the mechanic moves under test
 const base = (m: Partial<MoveData> & { id: string }): MoveData => ({
   name: m.id, type: 'Normal', category: 'physical', power: 40, accuracy: 100, pp: 20, priority: 0, target: 'opponent', ...m,
 });
+// The real rampage moves (Outrage, Thrash, Petal Dance, Raging Fury) so the mechanic tests can
+// exercise the actual dex data alongside the synthetic 'rampager'.
+const realRampage: MoveData[] = ['outrage', 'thrash', 'petal-dance', 'raging-fury'].map((id) => DEX.moves[id]!);
 const extra: MoveData[] = [
+  ...realRampage,
   base({ id: 'hit', flags: ['contact'] }),
   base({ id: 'idle', category: 'status', power: 0, target: 'self' }),
   base({ id: 'hit-fast', priority: 1 }),
   base({ id: 'flincher', flinchChance: 100 }),
   base({ id: 'confuser', confuseChance: 100 }),
+  base({ id: 'boostconfuse', confuseIfBoosted: true }),
+  base({ id: 'rampager', rampage: true, power: 120 }),
+  base({ id: 'swag', category: 'status', power: 0, special: 'swagger' }),
+  base({ id: 'bell', category: 'status', power: 0, target: 'userAndAllies', special: 'heal-bell' }),
+  base({ id: 'mediumacc', accuracy: 60 }),
   base({ id: 'confuse-status', category: 'status', power: 0, confuseChance: 100 }),
   base({ id: 'toxic', category: 'status', power: 0, status: 'poison', toxic: true }),
   base({ id: 'binder', trap: true, power: 20 }),
@@ -92,6 +102,7 @@ export const dex: Dex = {
   moves: { ...baseDex.moves, ...Object.fromEntries(extra.map((m) => [m.id, m])) },
   items: {
     ...baseDex.items,
+    'covert-cloak': DEX.items['covert-cloak'],
     'sticky-hold': { id: 'sticky-hold', name: 'x', description: '', effect: { kind: 'residualHeal', fraction: 0 } },
   },
 };

@@ -97,7 +97,7 @@ export function buildCreature(dex: Dex, set: TeamSet['members'][number], side: S
     rampageMoveId: null, rampageTurns: 0, turnsOnField: 0,
     weight: sp.weight ?? 50,
     baseTypes: [...sp.types],
-    movedThisTurn: false, toxicTurns: 0, trapChip: false, infatuatedBy: null, yawn: 0, nightmare: false, cursed: false,
+    movedThisTurn: false, boostedThisTurn: false, toxicTurns: 0, trapChip: false, infatuatedBy: null, yawn: 0, nightmare: false, cursed: false,
     substitute: 0, ingrain: false, aquaRing: false, embargo: 0, healBlock: 0, focusEnergy: false, laserFocus: false,
     lockOnUid: null, identified: false, magnetRise: 0, telekinesis: 0, charged: false, stockpile: 0, minimized: false,
     roosted: false, powdered: false, electrified: false, magicCoat: false, snatching: false, transformedFrom: null,
@@ -277,17 +277,26 @@ export function effectiveSpeed(c: BattleCreature, dex?: Dex, weather?: WeatherNa
 /** Which of a creature's moves can be selected right now. With a dex, Assault Vest also blocks status moves. */
 export function usableMoves(c: BattleCreature, dex?: Dex, state?: BattleState): boolean[] {
   const av = !!(c.item && dex && dex.items[c.item]?.effect.kind === 'assaultVest');
+  // A real rampage lock repeats the move without spending further PP, so a 0-PP rampage move stays
+  // usable while the creature is rampaging (Bide stores its charge in the same fields but is not a
+  // rampage move and keeps the normal PP rule).
   const encored = c.encoreTurns > 0 && c.encoreMoveId ? c.moves.find((m) => m.id === c.encoreMoveId && m.pp > 0) : undefined;
+  const rampageLocked = c.rampageMoveId !== null && c.rampageTurns > 0 && !!dex?.moves[c.rampageMoveId]?.rampage;
   return c.moves.map((m) => {
-    if (m.pp <= 0) return false;
+    if (m.pp <= 0 && !(rampageLocked && m.id === c.rampageMoveId)) return false;
     if (c.choiceLock !== null && c.choiceLock !== m.id) return false;
     const md = dex?.moves[m.id];
     if (av && md?.category === 'status') return false;
-    // Encore / Disable / Torment / Taunt / rampage and the other move locks.
+    // Encore / Disable / Torment / Taunt / rampage and the other move locks. A real rampage lock
+    // outranks Disable and Torment: the rampaging creature must attempt its move, and Disable then
+    // fails it at execution time, which officially disrupts the rampage. (Bide's charge lives in the
+    // same fields but keeps the normal lock ordering.)
     if (encored && m.id !== encored.id) return false;
+    if (rampageLocked && m.id === c.rampageMoveId) return true;
     if (c.disableTurns > 0 && c.disableMoveId === m.id) return false;
+    // Bide and any other user of the rampage fields is still locked into that one move.
+    if (c.rampageMoveId && c.rampageTurns > 0) return m.id === c.rampageMoveId;
     if (c.tormented && c.lastMoveId === m.id && !md?.protect) return false;
-    if (c.rampageMoveId && c.rampageTurns > 0 && m.id !== c.rampageMoveId) return false;
     if (c.tauntedTurns > 0 && md?.category === 'status') return false;
     if (state && md) {
       if (state.rooms.gravity > 0 && GRAVITY_BANNED.includes(m.id)) return false;
@@ -370,7 +379,11 @@ export function getRequest(state: BattleState, dex: Dex, side: SideId): SideRequ
     const usable = c ? usableMoves(c, dex, state) : [];
     let needed = false;
     let forceSwitch = false;
-    if (state.phase === 'choose') needed = !!c && !c.fainted;
+    if (state.phase === 'choose') {
+      // A rampaging creature is not asked for a choice: it repeats its rampage move automatically
+      // (officially the player is not given an option to select a move while rampaging).
+      needed = !!c && !c.fainted && !isRampaging(c, dex);
+    }
     if (state.phase === 'replace') {
       forceSwitch = state.needsReplace[side].includes(slot);
       needed = forceSwitch;
@@ -577,6 +590,7 @@ function resolveTurn(ctx: Ctx, choices: [SideChoice, SideChoice]) {
       c.protectedThisTurn = false;
       c.protectKind = null;
       c.movedThisTurn = false;
+      c.boostedThisTurn = false;
       c.flinched = false;
       c.receivedPhysical = 0;
       c.receivedSpecial = 0;
@@ -597,7 +611,18 @@ function resolveTurn(ctx: Ctx, choices: [SideChoice, SideChoice]) {
     choices[side].forEach((ch, slot) => {
       const pos = { side, slot };
       const c = ctx.creature(pos);
-      if (!c || ch.type === 'pass') return;
+      if (!c) return;
+      // A rampaging creature repeats its rampage move without being asked: its slot gets no choice
+      // request, so whatever choice still arrives (a pass, or a stale pick) is overridden. Bide is not
+      // affected — it is not a rampage move, and its player keeps choosing.
+      if (isRampaging(c, ctx.dex)) {
+        const idx = c.moves.findIndex((m) => m.id === c.rampageMoveId);
+        if (idx >= 0) {
+          actions.push({ kind: 'move', pos, uid: c.uid, choice: { type: 'move', move: idx }, priority: 0, speed: 0, tie: 0 });
+          return;
+        }
+      }
+      if (ch.type === 'pass') return;
       actions.push({ kind: ch.type === 'switch' ? 'switch' : 'move', pos, uid: c.uid, choice: ch, priority: 0, speed: 0, tie: 0 });
     });
   }
@@ -702,7 +727,8 @@ function resolveTurn(ctx: Ctx, choices: [SideChoice, SideChoice]) {
 function moveBlockedReason(ctx: Ctx, c: BattleCreature, move: MoveData): string | null {
   if (c.tauntedTurns > 0 && move.category === 'status') return 'Taunt';
   if (c.disableTurns > 0 && c.disableMoveId === move.id) return 'Disable';
-  if (c.tormented && c.lastMoveId === move.id && !move.protect) return 'Torment';
+  // Torment cannot break a rampage: the lock outranks it (the rampage move is repeated regardless).
+  if (c.tormented && c.lastMoveId === move.id && !move.protect && !isRampaging(c, ctx.dex)) return 'Torment';
   if (c.healBlock > 0 && (move.heal || move.drain || move.special === 'wish' || move.special === 'rest' || move.special === 'roost')) return 'Heal Block';
   if (ctx.s.rooms.gravity > 0 && GRAVITY_BANNED.includes(move.id)) return 'Gravity';
   return null;
@@ -710,6 +736,28 @@ function moveBlockedReason(ctx: Ctx, c: BattleCreature, move: MoveData): string 
 const GRAVITY_BANNED = ['fly', 'bounce', 'high-jump-kick', 'jump-kick', 'flying-press', 'magnet-rise', 'telekinesis', 'splash', 'sky-drop', 'floaty-fall'];
 /** Explosion-style moves that Damp blocks. */
 const SELF_KO_MOVES = ['self-destruct', 'explosion', 'misty-explosion'];
+
+/** True while the creature is locked into a Rampage move (Outrage, Thrash, Petal Dance, Raging Fury).
+ * Bide stores its charge in the same rampageMoveId/rampageTurns fields, but is not a rampage move. */
+function isRampaging(c: BattleCreature, dex: Dex): boolean {
+  return c.rampageMoveId !== null && c.rampageTurns > 0 && !!dex.moves[c.rampageMoveId]?.rampage;
+}
+
+/** A locked rampage is disrupted when its user is prevented from moving: flinch, sleep, freeze, full
+ * paralysis, immobilization by love, hurting itself in confusion, or Disable failing the move. The
+ * rampage then ends without confusion — except when the disruption lands on what would have been the
+ * final, confusion-inducing turn, which officially still causes the fatigue confusion (Gen V–VIII).
+ * Switching out, being forced out, fainting and battle end simply end it, never with confusion. */
+function disruptRampage(ctx: Ctx, user: BattleCreature, pos: Pos): void {
+  if (!isRampaging(user, ctx.dex)) return;
+  const wasFinal = user.rampageTurns === 1;
+  user.rampageMoveId = null;
+  user.rampageTurns = 0;
+  if (wasFinal && !user.fainted && !ctx.ended) {
+    info(ctx, pos, '{p} became confused due to fatigue!');
+    tryConfuse(ctx, user, pos, false, true);
+  }
+}
 
 function selectedMove(ctx: Ctx, c: BattleCreature, choice: SlotChoice): MoveData {
   if (choice.type !== 'move' || mustStruggle(c, ctx.dex, ctx.s)) return STRUGGLE;
@@ -1144,6 +1192,8 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
       ctx.ev.push({ t: 'ability', pos, ability: 'steadfast', name: 'Steadfast' });
       applyBoosts(ctx, user, pos, { spe: 1 }, true);
     }
+    // Flinching officially disrupts a rampage (it pauses it in Gen II, but from Gen V on it ends it).
+    disruptRampage(ctx, user, pos);
     return;
   }
   // Confusion: the counter ticks down each time the creature tries to move; at 0 it snaps out,
@@ -1161,8 +1211,8 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
         const selfMove: MoveData = { ...STRUGGLE, power: 40, typeless: true };
         const me = { ...user, item: null, hp: user.hp, maxHp: user.maxHp };
         const result = calcDamage({ attacker: me, defender: me, move: selfMove, crit: false, roll: 100, spread: false, weather: null });
-        user.rampageMoveId = null;
-        user.rampageTurns = 0;
+        // Hurting itself in confusion officially disrupts a rampage.
+        disruptRampage(ctx, user, pos);
         hurt(ctx, user, pos, Math.max(1, Math.min(user.hp, result.damage)), 'confusion');
         return;
       }
@@ -1179,6 +1229,8 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
         user.charging = null;
         user.recharge = false;
         ctx.ev.push({ t: 'info', pos, msg: '{p} is immobilized by love!' });
+        // Infatuation officially disrupts a rampage (Gen II and later).
+        disruptRampage(ctx, user, pos);
         return;
       }
     }
@@ -1195,6 +1247,8 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
         user.recharge = false;
         ctx.ev.push({ t: 'cant', pos, reason: 'sleep' });
         user.protectCount = 0;
+        // Being unable to move because of sleep officially disrupts a rampage.
+        disruptRampage(ctx, user, pos);
         return;
       }
       stayAsleep = true;
@@ -1211,6 +1265,8 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
       user.recharge = false;
       ctx.ev.push({ t: 'cant', pos, reason: 'freeze' });
       user.protectCount = 0;
+      // Being unable to move because of being frozen officially disrupts a rampage.
+      disruptRampage(ctx, user, pos);
       return;
     }
     user.status = null;
@@ -1222,6 +1278,8 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
       user.recharge = false;
       ctx.ev.push({ t: 'cant', pos, reason: 'paralysis' });
       user.protectCount = 0;
+      // Full paralysis officially disrupts a rampage.
+      disruptRampage(ctx, user, pos);
       return;
     }
   }
@@ -1279,6 +1337,8 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
     const why = moveBlockedReason(ctx, user, move);
     if (why) {
       ctx.ev.push({ t: 'info', pos, msg: `{p} can't use ${move.name} because of ${why}!` });
+      // Disable failing the locked rampage move officially disrupts the rampage.
+      disruptRampage(ctx, user, pos);
       return;
     }
   }
@@ -1290,7 +1350,10 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
     if (lockable && user.choiceLock === null) user.choiceLock = bm.id;
   };
 
-  if (!struggling && !release) {
+  // A locked rampage repeats its move without spending further PP (official rule): only the first use
+  // of a rampage move consumes PP.
+  const rampageContinue = isRampaging(user, ctx.dex) && user.rampageMoveId === move.id;
+  if (!struggling && !release && !rampageContinue) {
     const bm = user.moves[choice.move];
     // Charge moves: the first turn only charges (skipped in sunny weather for Solar Beam,
     // or once per battle by a Power Herb).
@@ -1312,7 +1375,35 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
   user.consecutiveUses = streak;
   user.lastMoveId = move.id;
 
+  // Rampage moves (Outrage, Thrash, Petal Dance, Raging Fury): the first successful use locks the user
+  // in for 2-3 turns total (official duration for all four moves). Each locked turn repeats the move
+  // automatically; when the FINAL turn completes, the user becomes confused due to fatigue. A turn on
+  // which the move is not successful (miss, Protect, type immunity) officially disrupts the rampage.
+  const evLen = ctx.ev.length;
   executeMove(ctx, pos, user, move, choice, foeChoice, streak, struggling);
+
+  if (move.rampage && !struggling && !release) {
+    const succeeded = ctx.ev.slice(evLen).some((e) => e.t === 'damage' && e.source === 'move');
+    if (rampageContinue) {
+      if (succeeded && --user.rampageTurns <= 0) {
+        // The rampage fully ran its course: confusion due to fatigue (self-inflicted, so it ignores
+        // the user's own Safeguard; a real confusion, so Lum Berry still cures it).
+        user.rampageMoveId = null;
+        user.rampageTurns = 0;
+        if (!user.fainted && !ctx.ended) {
+          info(ctx, pos, '{p} became confused due to fatigue!');
+          tryConfuse(ctx, user, pos, false, true);
+        }
+      } else if (!succeeded) {
+        disruptRampage(ctx, user, pos);
+      }
+    } else if (succeeded && !user.fainted && !ctx.ended) {
+      // First successful use: enter the rampage. This turn counts as the first of 2-3.
+      user.rampageMoveId = move.id;
+      user.rampageTurns = ctx.rng.range(2, 3) - 1; // turns remaining after this one
+      info(ctx, pos, '{p} went on a rampage!');
+    }
+  }
 }
 
 /** Everything that happens once a move is actually being used (targets, hits, secondary effects). */
@@ -1560,6 +1651,8 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
       // Sand Veil / Snow Cloak: a 20% miss chance while their weather is active.
       if (tAb === 'sand-veil' && ctx.s.weather?.type === 'duststorm') dEvade *= 0.8;
       if (tAb === 'snow-cloak' && ctx.s.weather?.type === 'frostfall') dEvade *= 0.8;
+      // Tangled Feet: moves aimed at a confused creature are half as accurate.
+      if (tAb === 'tangled-feet' && target.confusedTurns > 0) dEvade *= 0.5;
       // Hustle: physical moves have 0.8x accuracy.
       const uHustle = user.ability === 'hustle' && move.category === 'physical' ? 0.8 : 1;
       const gravity = ctx.s.rooms.gravity > 0 ? 5 / 3 : 1;
@@ -2341,6 +2434,7 @@ function applyBoosts(ctx: Ctx, c: BattleCreature, pos: Pos, boosts: Partial<Boos
     }
     const before = c.boosts[stat];
     c.boosts[stat] = clampStage(before + delta);
+    if (c.boosts[stat] > before) c.boostedThisTurn = true;
     ctx.ev.push({ t: 'boost', target: pos, stat, amount: c.boosts[stat] - before, stage: c.boosts[stat] });
   }
 }
@@ -2731,6 +2825,7 @@ function applyDamagingSecondaries(ctx: Ctx, user: BattleCreature, pos: Pos, targ
       } else if (chance(flinchPct)) target.flinched = true;
     }
     if (move.confuseChance && chance(move.confuseChance)) tryConfuse(ctx, target, tpos, false);
+    if (move.confuseIfBoosted && target.boostedThisTurn) tryConfuse(ctx, target, tpos, false);
     if (move.trap) applyVolatileStatus(ctx, user, pos, target, tpos, { ...move, taunt: false, leechSeed: false, encore: false, disable: false, torment: false });
     if (move.forceSwitch) forceOut(ctx, tpos, target);
   }
@@ -2953,6 +3048,8 @@ const SPECIALS: Record<string, SpecialHandler> = {
       user.status = 'sleep';
       user.sleepTurns = 2;
       user.toxicTurns = 0;
+      // Rest also cures confusion (it is a full refresh, not just a status cure).
+      if (user.confusedTurns > 0) { user.confusedTurns = 0; ctx.ev.push({ t: 'confused', pos, turns: 0 }); }
       ctx.ev.push({ t: 'status', target: pos, status: 'sleep' });
       healBy(ctx, user, pos, user.maxHp);
       return 'done';
@@ -3017,18 +3114,26 @@ const SPECIALS: Record<string, SpecialHandler> = {
     },
   },
   swagger: {
-    before: ({ ctx, targets }) => {
+    before: ({ ctx, user, targets }) => {
       const t = ctx.creature(targets[0]);
       if (!t) return 'fail';
+      if (t.substitute > 0 && user.ability !== 'infiltrator') {
+        info(ctx, targets[0], '{p} is protected by its substitute!');
+        return 'fail';
+      }
       applyBoosts(ctx, t, targets[0], { atk: 2 }, false);
       tryConfuse(ctx, t, targets[0], true);
       return 'done';
     },
   },
   flatter: {
-    before: ({ ctx, targets }) => {
+    before: ({ ctx, user, targets }) => {
       const t = ctx.creature(targets[0]);
       if (!t) return 'fail';
+      if (t.substitute > 0 && user.ability !== 'infiltrator') {
+        info(ctx, targets[0], '{p} is protected by its substitute!');
+        return 'fail';
+      }
       applyBoosts(ctx, t, targets[0], { spa: 1 }, false);
       tryConfuse(ctx, t, targets[0], true);
       return 'done';
@@ -3045,7 +3150,12 @@ const SPECIALS: Record<string, SpecialHandler> = {
   'topsy-turvy': { before: ({ ctx, targets }) => { const t = ctx.creature(targets[0]); if (!t) return 'fail'; for (const k of Object.keys(t.boosts) as BoostStat[]) t.boosts[k] = -t.boosts[k]; info(ctx, targets[0], "{p}'s stat changes were inverted!"); return 'done'; } },
   'heal-bell': {
     before: ({ ctx, pos }) => {
-      for (const c of ctx.s.sides[pos.side].team) if (!c.fainted && c.status) { const was = c.status; c.status = null; c.sleepTurns = 0; c.toxicTurns = 0; const cp = ctx.posOf(c); if (cp) ctx.ev.push({ t: 'cure', target: cp, status: was }); }
+      for (const c of ctx.s.sides[pos.side].team) {
+        if (c.fainted) continue;
+        if (c.status) { const was = c.status; c.status = null; c.sleepTurns = 0; c.toxicTurns = 0; const cp = ctx.posOf(c); if (cp) ctx.ev.push({ t: 'cure', target: cp, status: was }); }
+        // Heal Bell (and Aromatherapy, which shares this handler) cures confusion as well.
+        if (c.confusedTurns > 0) { c.confusedTurns = 0; const cp = ctx.posOf(c); if (cp) ctx.ev.push({ t: 'confused', pos: cp, turns: 0 }); }
+      }
       info(ctx, pos, 'A bell chimed — the team was cured of its status conditions!');
       return 'done';
     },

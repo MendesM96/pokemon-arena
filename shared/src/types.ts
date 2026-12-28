@@ -115,6 +115,8 @@ export interface MoveData {
   flinchChance?: number;
   /** % chance to confuse the target. */
   confuseChance?: number;
+  /** True to confuse the target when its stats were boosted during the turn (Alluring Voice). */
+  confuseIfBoosted?: boolean;
   /** Sets an entry hazard on the opposing side. */
   hazard?: 'stealthRock' | 'spikes' | 'toxicSpikes' | 'stickyWeb';
   /** Traps the target (chip damage + cannot switch). */
@@ -346,6 +348,8 @@ export interface BattleCreature {
   baseTypes: TypeName[];
   /** True once this creature has used (or tried to use) a move this turn; flinching only works before that. */
   movedThisTurn: boolean;
+  /** True when any stat stage of this creature rose during the current turn (Alluring Voice). */
+  boostedThisTurn: boolean;
   /** Turns of badly-poisoned damage so far (0 = regular poison / not poisoned). */
   toxicTurns: number;
   /** Whether the trap deals 1/8 chip damage (Fire Spin) or just blocks switching (Mean Look). */

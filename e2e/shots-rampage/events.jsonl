@@ -1,0 +1,24 @@
+{"t":"move","pos":{"side":1,"slot":0},"uid":"1-0","move":"outrage","name":"Outrage","targets":[{"side":0,"slot":0}]}
+{"t":"damage","target":{"side":0,"slot":0},"amount":49,"hp":146,"maxHp":195,"source":"move","crit":false,"effectiveness":1,"spread":false}
+{"t":"info","pos":{"side":1,"slot":0},"msg":"{p} went on a rampage!"}
+{"t":"move","pos":{"side":0,"slot":0},"uid":"0-0","move":"close-combat","name":"Close Combat","targets":[{"side":1,"slot":0}]}
+{"t":"damage","target":{"side":1,"slot":0},"amount":49,"hp":104,"maxHp":153,"source":"move","crit":false,"effectiveness":0.5,"spread":false}
+{"t":"boost","target":{"side":0,"slot":0},"stat":"def","amount":-1,"stage":-1}
+{"t":"boost","target":{"side":0,"slot":0},"stat":"spd","amount":-1,"stage":-1}
+{"t":"item","pos":{"side":0,"slot":0},"item":"leftovers","name":"Leftovers","effect":"heal"}
+{"t":"heal","target":{"side":0,"slot":0},"amount":12,"hp":158,"maxHp":195,"source":"item"}
+{"t":"turn","turn":2}
+{"t":"move","pos":{"side":1,"slot":0},"uid":"1-0","move":"outrage","name":"Outrage","targets":[{"side":0,"slot":0}]}
+{"t":"damage","target":{"side":0,"slot":0},"amount":110,"hp":48,"maxHp":195,"source":"move","crit":true,"effectiveness":1,"spread":false}
+{"t":"move","pos":{"side":0,"slot":0},"uid":"0-0","move":"taunt","name":"Taunt","targets":[{"side":1,"slot":0}]}
+{"t":"taunted","pos":{"side":1,"slot":0}}
+{"t":"item","pos":{"side":0,"slot":0},"item":"leftovers","name":"Leftovers","effect":"heal"}
+{"t":"heal","target":{"side":0,"slot":0},"amount":12,"hp":60,"maxHp":195,"source":"item"}
+{"t":"turn","turn":3}
+{"t":"move","pos":{"side":1,"slot":0},"uid":"1-0","move":"outrage","name":"Outrage","targets":[{"side":0,"slot":0}]}
+{"t":"damage","target":{"side":0,"slot":0},"amount":60,"hp":0,"maxHp":195,"source":"move","crit":false,"effectiveness":1,"spread":false}
+{"t":"faint","pos":{"side":0,"slot":0},"uid":"0-0"}
+{"t":"info","pos":{"side":1,"slot":0},"msg":"{p} became confused due to fatigue!"}
+{"t":"confused","pos":{"side":1,"slot":0},"turns":3}
+{"t":"switch","pos":{"side":0,"slot":0},"uid":"0-3","species":"iron-thorns","name":"Iron Thorns","hp":175,"maxHp":175,"status":null}
+{"t":"turn","turn":4}

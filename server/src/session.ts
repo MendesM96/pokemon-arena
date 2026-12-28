@@ -196,6 +196,9 @@ export class BattleSession {
       if (this.connected[side]) this.startTurnTimer(side, this.turnMs);
       else this.remaining[side] = this.turnMs;
     }
+    // If neither side has anything to choose (both creatures rampaging, for example), the turn
+    // resolves immediately instead of waiting for input that will never come.
+    if (!this.finished && this.pending[0] && this.pending[1]) this.maybeResolve();
   }
 
   private scheduleBot(side: SideId) {
