@@ -112,7 +112,43 @@ export function renderEditor(app: App, existing?: SavedTeam) {
   /** Slot + species the detail panel currently shows: list scroll positions only carry over within it. */
   let shown = '';
 
+  // ---- Collapsible sections ----
+  const SECTIONS = ['creature', 'ability', 'moves', 'item'] as const;
+  type SectionId = (typeof SECTIONS)[number];
+  const SECTION_NAME: Record<SectionId, string> = { creature: 'Creature', ability: 'Ability', moves: 'Moves', item: 'Held item' };
+  /**
+   * Which sections are expanded. This lives in closure variables (not in DOM classes)
+   * because paintAll replaces the detail DOM on every pick — collapsed/expanded state
+   * must be re-applied on render. Session-level: intentionally not persisted.
+   */
+  const wide = window.matchMedia('(min-width: 900px)').matches;
+  const initOpen = (): Record<SectionId, boolean> => {
+    if (wide) return { creature: true, ability: true, moves: true, item: true };
+    // Portrait phone default: accordion — exactly the section the player is working in.
+    const m = draft.members[active];
+    const focus: SectionId = !m.species ? 'creature' : m.moves.length < MOVES_PER_CREATURE ? 'moves' : !m.item ? 'item' : 'creature';
+    const all: Record<SectionId, boolean> = { creature: false, ability: false, moves: false, item: false };
+    all[focus] = true;
+    return all;
+  };
+  let open: Record<SectionId, boolean> = initOpen();
+  /** Expands a section (jump chips, validation jump), repaints, lands it under the sticky strip. */
+  const jumpTo = (id: SectionId) => {
+    open[id] = true;
+    paintAll();
+    landOn(`sec-${id}`);
+  };
+
   const slotsEl = h('div', { class: 'slots' });
+  /** Quick section jumps: with sections collapsed this is how "change held item" is ONE tap away. */
+  const SECTION_SHORT: Record<SectionId, string> = { creature: 'Creature', ability: 'Ability', moves: 'Moves', item: 'Item' };
+  const secNav = h('nav', { class: 'sec-nav', 'aria-label': 'Jump to editor section' },
+    SECTIONS.map((id, i) => h('button', {
+      class: 'sec-chip', id: `sec-chip-${id}`, title: `Jump to ${SECTION_NAME[id]}`,
+      onclick: () => jumpTo(id),
+    }, h('span', { class: 'n' }, String(i + 1)), h('span', { class: 't' }, SECTION_SHORT[id]))));
+  /** Sticky wrap: creature slots on top, section jump chips under them. */
+  const slotsWrap = h('div', { class: 'slots-wrap' }, slotsEl, secNav);
   const detailEl = h('div', { class: 'editor-detail' });
   const issuesEl = h('div', { class: 'small' });
   const nameInput = h('input', { id: 'team-name', maxLength: 30, value: draft.name, oninput: () => ((draft.name = nameInput.value), (dirty = true), paintIssues()) });
@@ -125,7 +161,14 @@ export function renderEditor(app: App, existing?: SavedTeam) {
       const sp = DEX.species[m.species];
       const forme = Object.values(MEGAS).find((mg) => mg.base === m.species && mg.stone && mg.stone === m.item);
       const title = sp ? `${sp.name} · ${m.item ? (DEX.items[m.item]?.name ?? m.item) : 'no item'} · ${m.moves.length}/4 moves` : `Empty slot ${i + 1}`;
-      return h('div', { class: `slot${i === active ? ' active' : ''}${sp ? '' : ' empty'}`, id: `slot-${i}`, title, onclick:() => ((active = i), (megaView = ''), (changing = false), paintAll(), landOn('sec-creature')) },
+      return h('div', { class: `slot${i === active ? ' active' : ''}${sp ? '' : ' empty'}`, id: `slot-${i}`, title, onclick: () => {
+        active = i;
+        megaView = '';
+        changing = false;
+        if (!draft.members[i].species) open.creature = true; // empty slot: the picker is the focus
+        paintAll();
+        landOn('sec-creature');
+      } },
         h('span', { class: 'idx' }, String(i + 1)),
         sp
           ? [spriteImg(sp.id), h('div', { class: 'slot-info' },
@@ -140,7 +183,21 @@ export function renderEditor(app: App, existing?: SavedTeam) {
     const v = validateTeam(DEX, { name: draft.name, members: draft.members });
     mount(issuesEl, v.ok
       ? h('p', { class: 'ok' }, 'Team is ready to battle.')
-      : h('ul', { class: 'err', style: 'margin:4px 0;padding-left:18px' }, v.errors.slice(0, 6).map((e) => h('li', null, e))));
+      : h('ul', { class: 'err', style: 'margin:4px 0;padding-left:18px' }, v.errors.slice(0, 6).map((e) => {
+        // Messages name their slot ("Slot 2: … needs exactly 4 moves"): make the message
+        // a jump that activates that slot and expands the section the fix lives in.
+        const hit = /slot (\d+).*?(moves?|held item|item|ability|creature)/i.exec(e);
+        if (!hit) return h('li', null, e);
+        const word = hit[2].toLowerCase();
+        const sec: SectionId = word.startsWith('move') ? 'moves' : word.includes('item') ? 'item' : word.includes('ability') ? 'ability' : 'creature';
+        return h('li', { style: 'cursor:pointer', title: 'Fix this now', onclick: () => {
+          active = Math.min(Number(hit[1]) - 1, draft.members.length - 1);
+          megaView = '';
+          changing = false;
+          if (!draft.members[active].species) open.creature = true;
+          jumpTo(sec);
+        } }, e);
+      })));
     saveBtn.disabled = !v.ok;
   };
 
@@ -184,14 +241,38 @@ export function renderEditor(app: App, existing?: SavedTeam) {
       h('div', { class: 'row', style: 'margin-bottom:8px' }, h('div', { class: 'grow' }, searchInput), h('div', null, typeSel)), grid);
   };
 
-  /** One labeled, visually separated step of the editor. */
-  const section = (id: string, step: number, title: string, status: string | null, locked: boolean, body: Body) =>
-    h('section', { class: `ed-sec${locked ? ' locked' : ''}`, id: `sec-${id}` },
-      h('div', { class: 'sec-head' },
+  /**
+   * One labeled, visually separated step of the editor. The header is the collapse
+   * toggle: collapsed = header only (step badge + title + current summary). The
+   * body is simply not rendered while collapsed; `open` re-applies it on repaints.
+   */
+  const section = (id: string, step: number, title: string, status: string | null, locked: boolean, body: Body) => {
+    const sid = id as SectionId;
+    const isOpen = open[sid];
+    const toggle = () => {
+      open[sid] = !open[sid];
+      paintAll();
+      if (open[sid]) landOn(`sec-${id}`);
+      document.getElementById(`sec-${id}-body`)?.classList.add('just-opened');
+    };
+    return h('section', { class: `ed-sec${locked ? ' locked' : ''}${isOpen ? '' : ' collapsed'}`, id: `sec-${id}` },
+      h('div', {
+        class: 'sec-head', role: 'button', tabindex: 0,
+        'aria-expanded': String(isOpen), 'aria-controls': `sec-${id}-body`,
+        title: isOpen ? 'Collapse this section' : 'Expand this section',
+        onclick: toggle,
+        onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } },
+      },
         h('span', { class: 'step' }, String(step)),
         h('h3', { class: 'grow' }, title),
-        status ? h('span', { class: 'status' }, status) : null),
-      locked ? h('div', { class: 'ed-sec-body muted' }, 'Choose a creature first.') : h('div', { class: 'ed-sec-body' }, body));
+        status ? h('span', { class: 'status' }, status) : null,
+        h('span', { class: 'chev', 'aria-hidden': 'true' })),
+      isOpen
+        ? locked
+          ? h('div', { class: 'ed-sec-body muted', id: `sec-${id}-body` }, 'Choose a creature first.')
+          : h('div', { class: 'ed-sec-body', id: `sec-${id}-body` }, body)
+        : null);
+  };
 
   const paintDetail = () => {
     const m = draft.members[active];
@@ -276,6 +357,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
           draft.members[active] = empty();
           changing = false;
           megaView = '';
+          open.creature = true; // back to the picker: it is the only thing left to do here
           dirty = true;
           paintAll(e.currentTarget as HTMLElement);
           landOn('sec-creature');
@@ -416,7 +498,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
       h('h2', { class: 'grow' }, existing ? 'Edit team' : 'New team')),
     h('div', { class: 'panel ed-name' },
       h('label', { for: 'team-name' }, 'Team name'), nameInput),
-    slotsEl,
+    slotsWrap,
     detailEl,
     h('div', { class: 'panel' }, issuesEl, h('div', { class: 'row', style: 'margin-top:8px' }, saveBtn,
       h('button', { class: 'ghost', onclick: back }, 'Cancel'))),
