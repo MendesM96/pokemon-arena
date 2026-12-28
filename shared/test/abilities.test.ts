@@ -320,3 +320,39 @@ describe('ability mechanics', () => {
     expect(s.mega[0]).toBe(false);
   });
 });
+
+describe('upper hand', () => {
+  const uh = ['upper-hand', 'strength', 'strength', 'strength'];
+  it('flinches a target readying a priority move (priority +1..+3)', () => {
+    // Upper Hand (+3) beats Quick Attack (+1), hits, and its 100% flinch cancels the foe's move.
+    const s = battle('singles', fill(set('hariyama', 'thick-fat', uh)), fill(set('vaporeon', 'water-absorb', ['quick-attack', 'quick-attack', 'quick-attack', 'quick-attack'])));
+    const r = turn(s, [M(0)], [M(0)]);
+    expect(of(r.events, 'fail')).toHaveLength(0);
+    expect(of(r.events, 'move').filter((e) => e.pos.side === 1)).toHaveLength(0); // Quick Attack never happened
+    expect(of(r.events, 'flinch')).toHaveLength(1);
+    expect(of(r.events, 'damage').some((e) => e.target.side === 1 && e.source === 'move')).toBe(true);
+  });
+  it('fails when the target is not readying a priority move', () => {
+    const s = battle('singles', fill(set('hariyama', 'thick-fat', uh)), fill(set('snorlax', 'immunity', ['bite', 'bite', 'bite', 'bite'])));
+    const r = turn(s, [M(0)], [M(0)]);
+    expect(of(r.events, 'fail').some((e) => e.pos.side === 0)).toBe(true);
+    expect(of(r.events, 'flinch')).toHaveLength(0);
+    expect(of(r.events, 'damage').some((e) => e.target.side === 1 && e.source === 'move')).toBe(false); // no Upper Hand damage
+    expect(of(r.events, 'damage').some((e) => e.target.side === 0 && e.source === 'move')).toBe(true); // Bite went through
+  });
+  it('fails when the target already acted (priority +3 on both sides, foe faster)', () => {
+    const s = battle('singles', fill(set('hariyama', 'thick-fat', uh)), fill(set('aipom', 'run-away', ['fake-out', 'scratch', 'scratch', 'scratch'])));
+    const me = active(s, 0);
+    me.ability = 'inner-focus'; // stay in the fight so Upper Hand is resolved and must fail on its own gate
+    const r = turn(s, [M(0)], [M(0)]);
+    expect(of(r.events, 'fail').some((e) => e.pos.side === 0)).toBe(true);
+    expect(of(r.events, 'flinch')).toHaveLength(0); // no flinch went out from Upper Hand
+    expect(of(r.events, 'damage').some((e) => e.target.side === 1 && e.source === 'move')).toBe(false);
+  });
+  it('fails when the readying move is a priority status move (Wide Guard)', () => {
+    const s = battle('singles', fill(set('hariyama', 'thick-fat', uh)), fill(set('machamp', 'guts', ['wide-guard', 'strength', 'strength', 'strength'])));
+    const r = turn(s, [M(0)], [M(0)]);
+    expect(of(r.events, 'fail').some((e) => e.pos.side === 0)).toBe(true);
+    expect(of(r.events, 'flinch')).toHaveLength(0);
+  });
+});
