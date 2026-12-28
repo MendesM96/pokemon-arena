@@ -1,7 +1,7 @@
 import { NO_RULES, parseRules, type Format, type OnlineUser, type SavedTeam, type ServerMessage, type TeamRules } from '@arena/shared';
 import { api, ApiError, session } from '../net/api';
 import { Socket } from '../net/socket';
-import { isMuted, setMuted, sfx } from '../sound';
+import { installUiSounds, isMuted, setMuted, sfx } from '../sound';
 import { BattleController } from './battle';
 import { renderEditor } from './editor';
 import { h, mount, toast } from './h';
@@ -32,6 +32,7 @@ export class App {
   constructor(public root: HTMLElement) {}
 
   start() {
+    installUiSounds(); // menu clicks/ticks for every screen (lobby, teams, editor...)
     const mute = document.getElementById('mute')!;
     const paintMute = () => (mute.textContent = isMuted() ? '🔇' : '🔊');
     paintMute();
@@ -114,6 +115,7 @@ export class App {
   show(screen: Screen, arg?: unknown) {
     this.screen = screen;
     this.refreshLobby = null;
+    sfx.nav(); // tiny screen-change glide (silent before the first user gesture)
     window.scrollTo(0, 0);
     switch (screen) {
       case 'login':

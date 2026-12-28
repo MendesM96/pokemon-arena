@@ -1,5 +1,6 @@
 import { DEX, randomSeed, randomTeam } from '@arena/shared';
 import { api } from '../net/api';
+import { sfx } from '../sound';
 import { memberChip } from '../sprites';
 import { backButton, type App } from './app';
 import { confirmBox, h, toast } from './h';
@@ -21,6 +22,7 @@ export function renderTeams(app: App) {
             app.teams = app.teams.filter((x) => x.id !== t.id);
             if (app.selectedTeam === t.id) app.setTeam(app.teams[0]?.id ?? null);
             paint();
+            sfx.drop(); // descending: something was removed
             toast('Team deleted');
           } catch (e) {
             toast(e instanceof Error ? e.message : 'Delete failed', true);
@@ -40,6 +42,7 @@ export function renderTeams(app: App) {
             app.teams.unshift(t);
             app.setTeam(t.id);
             paint();
+            sfx.saved();
             toast('Random team saved');
           } catch (e) {
             toast(e instanceof Error ? e.message : 'Could not save', true);

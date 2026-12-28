@@ -16,6 +16,9 @@ export const sfx = {
   sendOut: synth.sendOut,
   megaArm: synth.megaArm,
   mega: synth.mega,
+  // menu sounds
+  nav: synth.nav,
+  saved: synth.saved,
   // move hits (type-flavored)
   moveHit: synth.moveHit,
   chip: synth.chip,
@@ -64,4 +67,28 @@ export function stopBattleLoops() {
   ambience.stopAll();
   setLowHp(false);
   setBattleMusic(false);
+}
+
+let uiSoundsInstalled = false;
+
+/**
+ * Menu feedback for the whole app (lobby, teams, editor, login): one delegated listener plays
+ * the soft click tick for any button, editor slot or section header — including ones rendered
+ * later — without touching every call site. Checkbox toggles tick too. Elements that play
+ * their own sound opt out with `data-sfx="off"`. Registered once, capture-phase so re-renders
+ * never lose it.
+ */
+export function installUiSounds() {
+  if (uiSoundsInstalled) return;
+  uiSoundsInstalled = true;
+  document.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement | null;
+    const el = t?.closest?.('button, .slot, .sec-head');
+    if (!el || el.closest('[data-sfx="off"]')) return;
+    sfx.click();
+  }, true);
+  document.addEventListener('change', (e) => {
+    const t = e.target as HTMLElement | null;
+    if (t?.matches?.('input[type="checkbox"]')) sfx.click();
+  }, true);
 }

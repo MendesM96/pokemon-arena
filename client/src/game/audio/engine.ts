@@ -103,6 +103,12 @@ export function onUnlocked(cb: UnlockCb) {
   unlockCbs.push(cb);
 }
 
+/** True once the user has interacted (passive UI sounds stay silent before that). */
+let gestured = false;
+export function hasGesture() {
+  return gestured;
+}
+
 function ensureCtx(): AudioContext | null {
   if (muted) return null;
   if (!ctx) {
@@ -128,19 +134,23 @@ function ensureCtx(): AudioContext | null {
       g.connect(master);
       buses[b] = g;
     }
-    // Mobile autoplay policy: the first user gesture anywhere unlocks audio.
-    const unlock = () => {
-      if (!ctx || ctx.state !== 'suspended') return;
-      void ctx.resume().then(() => { for (const cb of unlockCbs) cb(); });
-    };
-    document.addEventListener('pointerdown', unlock, true);
-    document.addEventListener('keydown', unlock, true);
   }
   if (ctx.state === 'suspended') {
     void ctx.resume().then(() => { for (const cb of unlockCbs) cb(); });
   }
   return ctx;
 }
+
+// Mobile autoplay policy: the first user gesture anywhere unlocks audio (and marks the
+// session as interacted so passive menu sounds may play). Registered at module load so
+// the very first pointerdown counts — before any sound has ever been requested.
+const unlock = () => {
+  gestured = true;
+  if (!ctx || ctx.state !== 'suspended') return;
+  void ctx.resume().then(() => { for (const cb of unlockCbs) cb(); });
+};
+document.addEventListener('pointerdown', unlock, true);
+document.addEventListener('keydown', unlock, true);
 
 // ---------------------------------------------------------------- shared noise buffers
 

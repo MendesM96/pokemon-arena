@@ -58,6 +58,19 @@ const made = await p.evaluate(async (team) => {
 if (made.status !== 201) throw new Error(`team save failed: ${made.status} ${made.body}`);
 await p.reload();
 await p.waitForSelector('#btn-bot');
+// Walk through the teams screen so menu sounds (nav glide, button ticks) are exercised too.
+await p.click('text=My teams');
+await p.waitForSelector('#btn-new-team');
+// Dip into the editor: pick a creature for slot 1, then discard — pick ticks + confirm dialog.
+await p.click('#btn-new-team');
+await p.waitForSelector('#species-grid .pick:not([disabled])');
+await p.click('#species-grid .pick:not([disabled])');
+await p.waitForSelector('.idcard');
+await p.click('text=← Teams');
+await p.click('.modal .danger'); // "Discard" in the confirm box (text= matches the message first)
+await p.waitForSelector('#btn-new-team');
+await p.click('text=← Lobby');
+await p.waitForSelector('#btn-bot');
 
 // Start a singles bot battle.
 await p.click('#fmt-singles');
@@ -148,6 +161,8 @@ const checks = [
   ['win or lose jingle', has('win') || has('lose')],
   ['music bed on + off', has('music:on') && has('music:off')],
   ['mute toggle mutes everything', mutedOn && mutedOff && has('mute:on') && has('mute:off')],
+  ['menu sounds (nav glides between screens)', count('nav') >= 3],
+  ['menu clicks in lobby/teams UI', count('click') >= 8],
   ['no clipping (peak RMS < 1)', audio.rmsPeak < 1],
   ['node budget (< 30 alive at peak)', audio.maxNodes >= 0 && audio.maxNodes < 30],
   ['no page errors', errors.length === 0],

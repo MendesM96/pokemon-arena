@@ -3,7 +3,7 @@
 // and a touch of random detune/offset per play so repeated hits never sound identical.
 
 import type { MoveCategory, TypeName } from '@arena/shared';
-import { audioDebug, envGain, expSweep, oneShot, throttled, tooBusy, type Voice } from './engine';
+import { audioDebug, envGain, expSweep, hasGesture, oneShot, throttled, tooBusy, type Voice } from './engine';
 
 /** Standard one-shot wrapper: throttle by name, log for the e2e proof driver, build. */
 const MOMENTAL = new Set(['battleStart', 'mega', 'faint', 'win', 'lose', 'sendOut']);
@@ -136,6 +136,32 @@ export function sendOut() {
   shot('sendOut', 0.45, 120, (t0, v) => {
     thump(v, t0, 320, 90, 0.1, 0.09);
     nz(v, t0 + 0.03, 0.25, 0.05, { type: 'bandpass', from: 500, to: 2400, q: 1.2 }, 0.03);
+  });
+}
+
+/** Screen change (lobby ↔ teams ↔ editor ↔ battle): a tiny up-glide, only after a gesture. */
+export function nav() {
+  if (!hasGesture()) return; // never synthesize on initial page load
+  shot('nav', 0.15, 120, (t0, v) => {
+    const g = v.gain();
+    envGain(g, t0, 0.03, 0.008, 0.1);
+    const o = v.osc('sine', 340, t0);
+    expSweep(o.frequency, 340, 560, t0, 0.12);
+    o.connect(g).connect(v.out);
+  });
+}
+
+/** A small success confirmation: ascending two-note, for saves and creations. */
+export function saved() {
+  shot('saved', 0.4, 200, (t0, v) => {
+    const note = (t: number, f: number, peak: number) => {
+      const g = v.gain();
+      envGain(g, t, peak, 0.01, 0.22);
+      v.osc('sine', f, t).connect(g);
+      g.connect(v.out);
+    };
+    note(t0, 659.3, 0.05);
+    note(t0 + 0.09, 987.8, 0.055);
   });
 }
 
