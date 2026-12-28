@@ -73,8 +73,16 @@ export class TestClient {
     const i = this.inbox.findIndex(p);
     if (i >= 0) return Promise.resolve(this.inbox.splice(i, 1)[0] as Extract<ServerMessage, { t: T }>);
     return new Promise<Extract<ServerMessage, { t: T }>>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error(`timeout waiting for ${t}`)), ms);
-      this.waiters.push({ pred: p, resolve: (m) => { clearTimeout(timer); resolve(m as Extract<ServerMessage, { t: T }>); } });
+      const w: { pred: (m: ServerMessage) => boolean; resolve: (m: ServerMessage) => void } = {
+        pred: p,
+        resolve: (m: ServerMessage) => { clearTimeout(timer); resolve(m as Extract<ServerMessage, { t: T }>); },
+      };
+      const timer = setTimeout(() => {
+        const i = this.waiters.indexOf(w);
+        if (i >= 0) this.waiters.splice(i, 1);
+        reject(new Error(`timeout waiting for ${t}`));
+      }, ms);
+      this.waiters.push(w);
     });
   }
   async login(token: string) {

@@ -1,7 +1,8 @@
 // WebSocket messages between client and server (JSON).
 import type { SideRequest } from './engine';
-import type { TeamRules } from './data/rarity';
-import type { BattleEvent, Format, SideChoice, SideId, TeamMemberSet } from './types';
+import { type TeamRules } from './data/rarity';
+import { type GauntletDifficulty } from './carry';
+import type { BattleEvent, Format, SideChoice, SideId, StatusName, TeamMemberSet } from './types';
 import type { BattleView } from './view';
 
 export const TURN_SECONDS = 60;
@@ -23,6 +24,8 @@ export type ClientMessage =
   | { t: 'choose'; battleId: string; turn: number; choice: SideChoice }
   | { t: 'forfeit'; battleId: string }
   | { t: 'botMatch'; format: Format; teamId: string; level: 'normal' | 'hard'; rules?: TeamRules }
+  | { t: 'challengeStart'; challengeId: string; difficulty: GauntletDifficulty; teamId: string }
+  | { t: 'challengeNext' }
   | { t: 'ping' };
 
 export interface BattlePayload {
@@ -57,8 +60,49 @@ export type ServerMessage =
   | ({ t: 'battleUpdate' } & BattlePayload)
   | { t: 'opponentStatus'; battleId: string; connected: boolean; reconnectDeadline: number | null }
   | { t: 'battleEnd'; battleId: string; winner: SideId | null; reason: string; you: SideId }
+  | { t: 'challengeState'; gauntlet: GauntletView }
+  | { t: 'challengeOver'; gauntlet: GauntletView; won: boolean; reason: 'victory' | 'defeat' | 'forfeit' | 'replaced' }
   | { t: 'error'; message: string }
   | { t: 'pong' };
+
+// ---------- Gauntlet (offline challenge run) ----------
+
+/** One member of the PLAYER's gauntlet team: own side only, never leaks opponent data. */
+export interface GauntletMemberView {
+  species: string;
+  name: string;
+  hp: number;
+  maxHp: number;
+  /** Current PP per move slot. */
+  pp: number[];
+  fainted: boolean;
+  status: StatusName | null;
+}
+
+/** Ladder entry preview: public challenge data only (no hidden sets). */
+export interface GauntletOpponentView {
+  name: string;
+  title: string;
+  /** Species ids of the opponent's team (a preview, exactly what the challenge card advertises). */
+  species: string[];
+  champion: boolean;
+}
+
+/** The full gauntlet state the client needs to draw the run screen. */
+export interface GauntletView {
+  challengeId: string;
+  challengeName: string;
+  difficulty: GauntletDifficulty;
+  /** 0-based index of the opponent currently faced (== opponents.length once finished). */
+  index: number;
+  opponents: GauntletOpponentView[];
+  /** Restore summary from the battle just finished (null at the start of a run). */
+  restore: string | null;
+  team: GauntletMemberView[];
+  /** The battle session the player is in right now, if any. */
+  battleId: string | null;
+  battlesWon: number;
+}
 
 // REST payloads
 export interface SavedTeam {

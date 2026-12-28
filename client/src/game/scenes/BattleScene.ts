@@ -257,6 +257,7 @@ export class BattleScene extends Scene {
 
   /** Drops weather, terrain and banners (leaving a battle, or before a new one). */
   clearField() {
+    this.tweens.killAll(); // cosmetic tweens must not touch slots that a reset is about to destroy
     this.banners.clear();
     this.weather.set(null, true);
     this.terrain.set(null, true);
@@ -365,6 +366,9 @@ export class BattleScene extends Scene {
   }
 
   private setHp(s: SlotDisplay, hp: number, maxHp: number) {
+    // A stale animation (its slot was destroyed by a reset, e.g. the next gauntlet battle starting)
+    // must not touch destroyed game objects or textures that are already gone.
+    if (!s.hpText?.active || !s.hpText.frame?.source?.image) return;
     s.hp = hp;
     s.maxHp = maxHp;
     const f = Math.max(0, Math.min(1, hp / maxHp));

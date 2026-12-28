@@ -40,6 +40,8 @@ export class BattleController {
   private result: { winner: SideId | null; reason: string } | null = null;
   private oppDeadline: number | null = null;
   private sentTurn: string | null = null;
+  /** True once the controller left the screen: queued animations must not touch the scene anymore. */
+  private destroyed = false;
 
   constructor(private app: App, public id: string) {
     this.el = h('div', { class: 'battle' }, this.header, this.banner, canvasHost, this.controls, h('details', null, h('summary', { class: 'muted small' }, 'Battle log'), this.log));
@@ -47,6 +49,7 @@ export class BattleController {
   }
 
   destroy() {
+    this.destroyed = true;
     window.clearInterval(this.tick);
     this.scene?.clearField(); // no particles left simulating behind the lobby
   }
@@ -119,7 +122,7 @@ export class BattleController {
   private enqueue(fn: () => Promise<void>) {
     this.animating++;
     this.paintControls();
-    this.queue = this.queue.then(fn).catch((e) => console.error(e)).finally(() => {
+    this.queue = this.queue.then(() => (this.destroyed ? undefined : fn())).catch((e) => console.error(e)).finally(() => {
       this.animating--;
       if (!this.animating) this.paintControls();
     });

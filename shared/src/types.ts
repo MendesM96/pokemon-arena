@@ -265,6 +265,21 @@ export interface TeamSet {
   members: TeamMemberSet[];
 }
 
+// ---------- Gauntlet carry-over (state carried between consecutive battles) ----------
+/** A creature's state as it enters a gauntlet battle, extracted at the end of the previous one. */
+export interface CreatureCarryOver {
+  /** Current HP (0..maxHp); missing = full. */
+  hp?: number;
+  /** Current PP per move slot; missing slots = full. */
+  pp?: number[];
+  /** Carried status condition; null/missing = healthy. */
+  status?: StatusName | null;
+  /** True when the creature fainted in an earlier battle of the gauntlet. */
+  fainted?: boolean;
+}
+/** One side's carry-over, aligned with `TeamSet.members`; null/undefined = that member starts fresh. */
+export type CarrySquad = (CreatureCarryOver | null | undefined)[];
+
 // ---------- Battle state ----------
 export type SideId = 0 | 1;
 export interface Pos {

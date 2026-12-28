@@ -1,0 +1,118 @@
+// Gauntlet runs (Elite-Four style ladders) for the hub. One run per user, kept in server memory:
+// a server restart abandons an in-progress run (documented caveat; the player's team survives in
+// their saved teams, so they can just start again).
+import {
+  applyRestoreRule, deriveSeed, getChallenge, memberMaxHp,
+  CHALLENGES, DEX, NO_RULES,
+  type CarrySquad, type CreatureCarryOver, type GauntletDifficulty, type GauntletMemberView,
+  type GauntletOpponentView, type GauntletView, type StatusName, type TeamRules, type TeamSet,
+} from '@arena/shared';
+
+export interface GauntletRun {
+  id: string;
+  userId: string;
+  challengeId: string;
+  difficulty: GauntletDifficulty;
+  format: 'singles';
+  rules: TeamRules;
+  /** The player's team, locked at gauntlet start. */
+  team: TeamSet;
+  /** One seed for the whole run; every battle derives its own seed from it. */
+  seed: number;
+  /** 0-based index of the opponent currently faced. */
+  index: number;
+  /** The player team's carried state (HP/PP/status/fainted per member). */
+  carry: CarrySquad;
+  /** Restore summary of the battle just finished, for the UI. */
+  restore: string | null;
+  /** The running battle session's id, if any. */
+  battleId: string | null;
+  battlesWon: number;
+  startedAt: number;
+}
+
+export const isChallengeId = (v: unknown): v is string =>
+  typeof v === 'string' && CHALLENGES.some((c) => c.id === v);
+
+/** Starts a fresh run. Any previous run of the same user must have been cleared by the caller. */
+export function newRun(userId: string, challengeId: string, difficulty: GauntletDifficulty, team: TeamSet, seed: number): GauntletRun {
+  return {
+    id: `${userId}:${challengeId}:${seed.toString(36)}`,
+    userId, challengeId, difficulty,
+    format: 'singles',
+    rules: NO_RULES,
+    team, seed,
+    index: 0, carry: freshCarry(team), restore: null, battleId: null, battlesWon: 0,
+    startedAt: Date.now(),
+  };
+}
+
+/** The opponent the run currently faces. */
+export function opponentOf(run: GauntletRun) {
+  const ch = getChallenge(run.challengeId)!;
+  return ch.opponents[Math.min(run.index, ch.opponents.length - 1)];
+}
+
+/** Builds a fresh carry from nothing (all members start full). */
+export const freshCarry = (team: TeamSet): CarrySquad => team.members.map(() => null);
+
+/** Applies the difficulty's restore rule to the run's carried state; mutates the run. */
+export function restoreRun(run: GauntletRun) {
+  const { carry, summary } = applyRestoreRule(DEX, run.team, run.carry, run.difficulty);
+  run.carry = carry;
+  run.restore = summary;
+}
+
+/** The player's own team snapshot for the client: HP, PP, status, fainted. Never leaks opponents. */
+export function teamView(run: GauntletRun): GauntletMemberView[] {
+  return run.team.members.map((m, i) => {
+    const carried: CreatureCarryOver = run.carry[i] ?? {};
+    const maxHp = memberMaxHp(DEX, m);
+    const fainted = carried.fainted === true;
+    const hp = fainted ? 0 : Math.max(0, Math.min(maxHp, carried.hp ?? maxHp));
+    return {
+      species: m.species,
+      name: DEX.species[m.species].name,
+      hp,
+      maxHp,
+      pp: m.moves.map((mv, j) => {
+        const max = DEX.moves[mv].pp;
+        const pp = carried.pp?.[j];
+        return Math.max(0, Math.min(max, pp ?? max));
+      }),
+      fainted,
+      status: (fainted ? null : carried.status ?? null) as StatusName | null,
+    };
+  });
+}
+
+/** The ladder preview: public challenge data only. */
+export function opponentsView(run: GauntletRun): GauntletOpponentView[] {
+  const ch = getChallenge(run.challengeId)!;
+  return ch.opponents.map((o) => ({
+    name: o.name,
+    title: o.title,
+    species: o.team.members.map((m) => m.species),
+    champion: !!o.champion,
+  }));
+}
+
+export function viewOf(run: GauntletRun): GauntletView {
+  const ch = getChallenge(run.challengeId)!;
+  return {
+    challengeId: run.challengeId,
+    challengeName: ch.name,
+    difficulty: run.difficulty,
+    index: run.index,
+    opponents: opponentsView(run),
+    restore: run.restore,
+    team: teamView(run),
+    battleId: run.battleId,
+    battlesWon: run.battlesWon,
+  };
+}
+
+/** The seed of the battle against the current opponent (stable: same run seed → same battle seed). */
+export function battleSeed(run: GauntletRun): number {
+  return deriveSeed(run.seed, run.index);
+}

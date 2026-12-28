@@ -1,11 +1,16 @@
 import crypto from 'node:crypto';
 import type { WebSocket } from 'ws';
 import {
-  Bot, buildBotTeam, DEX, NO_RULES, parseRules, randomSeed, validateTeam, type BotLevel, type ClientMessage, type Format, type OnlineUser, type ServerMessage, type TeamRules, type TeamSet,
+  Bot, buildBotTeam, DEX, NO_RULES, extractCarry, getChallenge, isGauntletDifficulty, parseRules, randomSeed, validateTeam,
+  type BotLevel, type ClientMessage, type Format, type OnlineUser, type ServerMessage, type TeamRules, type TeamSet,
 } from '@arena/shared';
 import { verifyToken } from './auth';
 import { Matchmaker } from './matchmaking';
 import { BattleSession, type SessionOptions, type SessionResult } from './session';
+import {
+  battleSeed, isChallengeId, newRun, opponentOf, restoreRun, viewOf,
+  type GauntletRun,
+} from './gauntlet';
 import type { Store } from './store/types';
 
 interface Conn {
@@ -37,6 +42,7 @@ export class Hub {
   private battles = new Map<string, BattleSession>();
   private userBattle = new Map<string, string>();
   private readyTeams = new Map<string, TeamSet>(); // validated team for queue / outgoing challenge
+  private gauntlets = new Map<string, GauntletRun>(); // userId -> in-progress gauntlet run
   private heartbeat: NodeJS.Timeout;
   private pendingWrites = new Set<Promise<unknown>>();
 
@@ -131,6 +137,9 @@ export class Hub {
     const userId = conn.userId;
     this.conns.delete(userId);
     this.readyTeams.delete(userId);
+    // Leaving between battles abandons the gauntlet (documented caveat). During a battle the
+    // session's own disconnect-forfeit flow finishes the run instead.
+    if (!this.gauntlets.get(userId)?.battleId) this.endGauntlet(userId, 'forfeit');
     for (const c of this.mm.removeUser(userId)) {
       const other = c.from === userId ? c.to : c.from;
       this.sendUser(other, { t: 'challengeClosed', with: conn.username!, reason: 'offline' });
@@ -151,6 +160,8 @@ export class Hub {
       case 'queue': {
         if (!isFormat(msg.format)) return this.err(conn, 'Unknown format');
         if (this.userBattle.has(userId)) return this.err(conn, 'You are already in a battle');
+        // Starting any other battle forfeits an in-progress gauntlet (documented rule).
+        this.endGauntlet(userId, 'forfeit');
         const rules = parseRules(msg.rules, this.opts.rules ?? NO_RULES);
         const team = await this.loadTeam(userId, msg.teamId, rules);
         if (typeof team === 'string') return this.err(conn, team);
@@ -169,6 +180,8 @@ export class Hub {
       case 'botMatch': {
         if (!isFormat(msg.format)) return this.err(conn, 'Unknown format');
         if (this.userBattle.has(userId)) return this.err(conn, 'You are already in a battle');
+        // Starting any other battle forfeits an in-progress gauntlet (documented rule).
+        this.endGauntlet(userId, 'forfeit');
         const rules = parseRules(msg.rules, this.opts.rules ?? NO_RULES);
         const team = await this.loadTeam(userId, msg.teamId, rules);
         if (typeof team === 'string') return this.err(conn, team);
@@ -187,6 +200,8 @@ export class Hub {
       case 'challenge': {
         if (!isFormat(msg.format)) return this.err(conn, 'Unknown format');
         if (this.userBattle.has(userId)) return this.err(conn, 'You are already in a battle');
+        // Starting any other battle forfeits an in-progress gauntlet (documented rule).
+        this.endGauntlet(userId, 'forfeit');
         const target = this.findOnline(msg.to);
         if (!target) return this.err(conn, `${String(msg.to)} is not online`);
         if (target.userId === userId) return this.err(conn, 'You cannot challenge yourself');
@@ -220,6 +235,8 @@ export class Hub {
           return;
         }
         if (this.userBattle.has(userId) || this.userBattle.has(from.userId!)) return this.err(conn, 'Already in a battle');
+        // Accepting any other battle forfeits an in-progress gauntlet (documented rule).
+        this.endGauntlet(userId, 'forfeit');
         const team = await this.loadTeam(userId, msg.teamId, pending.rules);
         if (typeof team === 'string') return this.err(conn, team);
         const c = this.mm.take(from.userId!, userId);
@@ -239,6 +256,27 @@ export class Hub {
       case 'forfeit': {
         const b = this.battleOf(userId);
         if (b && b.id === msg.battleId) b.forfeit(userId);
+        return;
+      }
+      case 'challengeStart': {
+        if (!isChallengeId(msg.challengeId)) return this.err(conn, 'Unknown challenge');
+        if (!isGauntletDifficulty(msg.difficulty)) return this.err(conn, 'Unknown difficulty');
+        if (this.userBattle.has(userId)) return this.err(conn, 'You are already in a battle');
+        const team = await this.loadTeam(userId, msg.teamId, NO_RULES);
+        if (typeof team === 'string') return this.err(conn, team);
+        // One active gauntlet per user: starting a new one cancels the old one.
+        this.endGauntlet(userId, 'replaced');
+        const run = newRun(userId, msg.challengeId, msg.difficulty, team, randomSeed());
+        this.gauntlets.set(userId, run);
+        this.sendUser(userId, { t: 'challengeState', gauntlet: viewOf(run) });
+        return;
+      }
+      case 'challengeNext': {
+        const run = this.gauntlets.get(userId);
+        if (!run) return this.err(conn, 'You have no gauntlet running');
+        if (this.userBattle.has(userId)) return this.err(conn, 'You are already in a battle');
+        if (run.battleId) return this.err(conn, 'A gauntlet battle is already running');
+        this.startGauntletBattle(run);
         return;
       }
       default:
@@ -270,6 +308,9 @@ export class Hub {
     this.send(conn, { t: 'authed', username: user.username });
     // Resume a live battle, if any.
     this.battleOf(user.id)?.reconnect(user.id);
+    // A gauntlet run survives a reconnect between battles: re-push its state.
+    const run = this.gauntlets.get(user.id);
+    if (run) this.sendUser(user.id, { t: 'challengeState', gauntlet: viewOf(run) });
     for (const c of this.mm.incoming(user.id)) {
       this.send(conn, { t: 'challengeReceived', from: this.names.get(c.from) ?? '?', format: c.format, rules: c.rules });
     }
@@ -371,6 +412,61 @@ export class Hub {
     this.userBattle.set(userId, id);
     session.start();
     this.broadcastOnline();
+  }
+
+  /** Offline gauntlet battle: the player's locked team (with carry-over) against a fixed challenge roster. */
+  private startGauntletBattle(run: GauntletRun) {
+    const opp = opponentOf(run);
+    const seed = battleSeed(run);
+    const playerSide = (seed & 1) as 0 | 1;
+    const me = { userId: run.userId, username: this.names.get(run.userId)!, team: run.team };
+    const them = { userId: BOT_USER_ID, username: opp.name, team: opp.team };
+    const bot = new Bot(DEX, seed ^ 0x5bf03635, opp.botLevel);
+    const id = crypto.randomUUID();
+    run.battleId = id;
+    const session = new BattleSession({
+      id,
+      format: run.format,
+      rules: NO_RULES,
+      seed,
+      players: playerSide === 0 ? [me, them] : [them, me],
+      initial: playerSide === 0 ? [run.carry, undefined] : [undefined, run.carry],
+      bot: { side: playerSide === 0 ? 1 : 0, act: (state) => bot.choose(state, playerSide === 0 ? 1 : 0), thinkMs: 150 },
+      send: (uid, msg) => this.sendUser(uid, msg),
+      onLog: (rows) => this.write(this.opts.store.appendTurns(rows)),
+      onEnd: (r) => this.onGauntletBattleEnd(run, session, r),
+      ...this.opts.session,
+    });
+    this.battles.set(id, session);
+    this.userBattle.set(run.userId, id);
+    session.start();
+    if (!this.conns.has(run.userId)) session.disconnect(run.userId);
+    this.broadcastOnline();
+  }
+
+  /** A gauntlet battle finished: extract the player's end state, apply the difficulty rule and
+   * either advance the ladder or end the run. A loss always ends the gauntlet. */
+  private onGauntletBattleEnd(run: GauntletRun, session: BattleSession, r: SessionResult) {
+    run.battleId = null;
+    const side = r.players[0].userId === run.userId ? 0 : 1;
+    const won = r.winner !== null && r.winner === side;
+    this.onBattleEnd(r); // gauntlet battles log as normal matches too
+    if (!won) return this.endGauntlet(run.userId, 'defeat');
+    run.battlesWon++;
+    run.carry = extractCarry(session.state, side);
+    run.index++;
+    if (run.index >= getChallenge(run.challengeId)!.opponents.length) return this.endGauntlet(run.userId, 'victory');
+    restoreRun(run);
+    this.sendUser(run.userId, { t: 'challengeState', gauntlet: viewOf(run) });
+  }
+
+  /** Ends (and removes) the user's gauntlet, telling them how it ended. */
+  private endGauntlet(userId: string, reason: 'victory' | 'defeat' | 'forfeit' | 'replaced') {
+    const run = this.gauntlets.get(userId);
+    if (!run) return;
+    this.gauntlets.delete(userId);
+    // A replaced run does not announce itself: the new run's challengeState takes over.
+    if (reason !== 'replaced') this.sendUser(userId, { t: 'challengeOver', gauntlet: viewOf(run), won: reason === 'victory', reason });
   }
 
   private onBattleEnd(r: SessionResult) {

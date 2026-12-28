@@ -220,3 +220,41 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
 .check input { width: 22px; height: 22px; min-height: 0; flex: none; accent-color: var(--accent); }
 .tag { display: inline-block; font-size: 11px; font-weight: 800; background: var(--accent); color: #1b1b1b; border-radius: 4px; padding: 0 4px; margin-left: 4px; }
 .rulesbadge { font-size: 12px; color: var(--accent); }
+
+/* gauntlets: lobby cards + run screen */
+.gcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 10px; }
+.gcard { background: var(--panel2); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; }
+.gcard h3 { margin: 0 0 2px; }
+.gcard button { margin-top: 8px; }
+.gdiff { margin-top: 6px; }
+.gdiff button { min-height: 44px; }
+.gladder { list-style: none; padding: 0; margin: 8px 0 0; }
+.gladder li { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+.gladder li:last-child { border-bottom: 0; }
+.gladder li.champ b { color: var(--accent); }
+.gstep { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--panel2); border: 1px solid var(--line); color: var(--muted); font-weight: 800; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; }
+.gspr { width: 32px; height: 32px; }
+.gmon { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 2px; }
+/* run screen ladder states */
+.grun li.done { opacity: .55; }
+.grun li.done .gstep { background: var(--accent); color: #1d2033; border-color: var(--accent); }
+.grun li.current .gstep { border-color: var(--accent); color: var(--accent); }
+.grun li.next { opacity: .45; }
+.grun li.current { background: #3a4069; border-radius: var(--radius); }
+.restore { margin: 10px 0 0; padding: 8px 10px; border-radius: var(--radius); background: var(--panel2); border: 1px solid var(--line); font-weight: 600; }
+/* team state: HP pills per member */
+.gteam { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-top: 8px; }
+.gmember { background: var(--panel2); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px; display: flex; gap: 6px; align-items: center; min-width: 0; }
+.gmember .sprite { width: 44px; height: 44px; flex: none; }
+.gmember.fainted { opacity: .45; }
+.gmemberinfo { min-width: 0; flex: 1; }
+.gmemberinfo .tiny { font-size: 11px; }
+.gstatus { font-size: 10px; padding: 0 5px; background: var(--bad); }
+.hpbar { height: 8px; border-radius: 4px; background: #ffffff14; overflow: hidden; margin: 3px 0; }
+.hpbar i { display: block; height: 100%; border-radius: 4px; background: var(--good); transition: width .3s; }
+.hpbar i.mid { background: var(--accent); }
+.hpbar i.low { background: var(--bad); }
+.hpbar i.bad { background: var(--bad); opacity: .7; }
+.gover { border-width: 2px; }
+.gover.victory { border-color: var(--good); }
+.gover.defeat { border-color: var(--bad); }
