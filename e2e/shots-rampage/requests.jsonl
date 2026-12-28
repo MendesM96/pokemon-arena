@@ -1,0 +1,6 @@
+{"turn":1,"phase":"choose","wait":false,"needed":[true],"moves":[{"id":"outrage","disabled":false},{"id":"flamethrower","disabled":false},{"id":"earthquake","disabled":false},{"id":"swords-dance","disabled":false}]}
+{"turn":1,"phase":"choose","wait":false,"needed":[true],"moves":[{"id":"outrage","disabled":false},{"id":"flamethrower","disabled":false},{"id":"earthquake","disabled":false},{"id":"swords-dance","disabled":false}]}
+{"turn":2,"phase":"choose","wait":true,"needed":[false],"moves":[{"id":"outrage","disabled":false},{"id":"flamethrower","disabled":true},{"id":"earthquake","disabled":true},{"id":"swords-dance","disabled":true}]}
+{"turn":3,"phase":"choose","wait":true,"needed":[false],"moves":[{"id":"outrage","disabled":false},{"id":"flamethrower","disabled":true},{"id":"earthquake","disabled":true},{"id":"swords-dance","disabled":true}]}
+{"turn":3,"phase":"replace","wait":true,"needed":[false],"moves":[{"id":"outrage","disabled":false},{"id":"flamethrower","disabled":false},{"id":"earthquake","disabled":false},{"id":"swords-dance","disabled":true}]}
+{"turn":4,"phase":"choose","wait":false,"needed":[true],"moves":[{"id":"outrage","disabled":false},{"id":"flamethrower","disabled":false},{"id":"earthquake","disabled":false},{"id":"swords-dance","disabled":true}]}
