@@ -42,11 +42,14 @@ await p.screenshot({ path: `${out}/${brain}-lobby.png`, fullPage: true });
 // Play manually (mouse): click any enabled control each tick until the battle ends.
 const rnd = (n) => Math.floor(Math.random() * n);
 let sawThinking = false;
+const waitingSeen = new Set();
 const start = Date.now();
 let shots = 0;
 while (!(await p.$('#result'))) {
   if (Date.now() - start > 12 * 60_000) throw new Error('battle too slow');
-  const waitText = await p.textContent('#waiting').catch(() => null);
+  const w = await p.$('#waiting');
+  const waitText = w ? await w.textContent() : null;
+  if (waitText) waitingSeen.add(waitText.trim());
   if (waitText?.includes('thinking')) {
     if (!sawThinking) {
       sawThinking = true;
@@ -71,4 +74,4 @@ log('result:', (await p.textContent('#result')).trim());
 await p.screenshot({ path: `${out}/${brain}-result.png` });
 if (errors.length) { console.log('Browser errors:', errors); process.exitCode = 1; }
 await browser.close();
-log('done', { sawThinking, turns });
+log('done', { sawThinking, turns, waitingTexts: [...waitingSeen] });
