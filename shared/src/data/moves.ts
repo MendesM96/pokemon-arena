@@ -12,9 +12,11 @@
 //   Psyshock-style Defense targeting and Body Press-style Defense attacks.
 // - Power, accuracy, PP, category (modern physical/special split), target and effect chances are the
 //   dataset's canonical current-generation values.
-// - Simplifications (each affected move says so in its description): flinch and confusion are not
-//   modeled (flinch moves are plain hits; confusion approximated as an accuracy drop), variable-power
-//   moves use a fixed power, badly poisoned becomes regular poison, trapping moves are plain hits, and
+// - Flinch and confusion ARE modeled: flinch via `flinchChance` secondaries (checked at the target's
+//   next action, with the Fake Out / First Impression first-turn gate and Inner Focus handling), and
+//   confusion via `confuseChance` on both status and damaging moves (tryConfuse).
+// - Simplifications (each affected move says so in its description): variable-power moves use a fixed
+//   power, badly poisoned becomes regular poison, trapping moves are plain hits, and
 //   switch-out/pivot effects (U-turn, Volt Switch, Parting Shot) are not modeled.
 import type { MoveData, MoveFlag } from '../types';
 
@@ -318,7 +320,7 @@ const list: M[] = [
   { id: "coaching", name: "Coaching", type: "Fighting", category: "status", power: 0, accuracy: true, pp: 10, priority: 0, target: "userAndAllies", special: "coaching", flags: [F.authentic], description: "The user properly coaches its ally Pokémon, boosting their Attack and Defense stats." },
   { id: "axe-kick", name: "Axe Kick", type: "Fighting", category: "physical", power: 120, accuracy: 90, pp: 10, priority: 0, target: "opponent", description: "The user attacks by kicking up into the air and slamming its heel down upon the target. This may also confuse the target. If it misses, the user takes damage instead." },
   { id: "collision-course", name: "Collision Course", type: "Fighting", category: "physical", power: 100, accuracy: 100, pp: 5, priority: 0, target: "opponent", description: "The user transforms and crashes to the ground, causing a massive prehistoric explosion. This move’s power is boosted more than usual if it’s a supereffective hit." },
-  { id: "upper-hand", name: "Upper Hand", type: "Fighting", category: "physical", power: 65, accuracy: 100, pp: 15, priority: 3, target: "opponent", description: "The user reacts to the target’s movement and strikes with the heel of its palm, making the target flinch. This move fails if the target is not readying a priority move." },
+  { id: "upper-hand", name: "Upper Hand", type: "Fighting", category: "physical", power: 65, accuracy: 100, pp: 15, priority: 3, target: "opponent", flinchChance: 100, description: "The user reacts to the target’s movement and strikes with the heel of its palm, making the target flinch. This move fails if the target is not readying a priority move." },
 
   // Fire
   // 10% chance to burn

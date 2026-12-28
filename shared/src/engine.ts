@@ -1,5 +1,5 @@
 // Creature Arena battle engine. Pure, deterministic given the seed and the choices.
-import { calcDamage, critOdds, hasFlag, makesContact } from './damage';
+import { calcDamage, critOdds, hasExtraEffect, hasFlag, makesContact } from './damage';
 import { ABILITIES } from './data/abilities';
 import { MEGAS, type MegaForm } from './data/megas';
 import { Rng } from './rng';
@@ -1374,6 +1374,23 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
     ctx.ev.push({ t: 'fail', pos, reason: 'not first turn' });
     return;
   }
+  // Upper Hand: officially fails unless the target is readying a damaging move with priority +1..+3
+  // and has not yet acted; on a hit it flinches (flinchChance 100 in the move data). The target's
+  // chosen action this turn arrives as `foeChoice` (per-slot, the same context Counter/Snatch rely on).
+  if (move.id === 'upper-hand') {
+    const tpos0 = targets[0];
+    const target = tpos0 ? ctx.creature(tpos0) : null;
+    const foeSel = tpos0 && target ? foeChoice?.[tpos0.slot] : undefined;
+    const foeMove = target && foeSel && foeSel.type === 'move' ? selectedMove(ctx, target, foeSel) : null;
+    // Only damaging moves qualify. Prankster and Triage only boost status/healing moves, which never
+    // do; Gale Wings grants priority to Flying attacks at full HP and does.
+    let foePrio = foeMove && foeMove.category !== 'status' ? foeMove.priority : 0;
+    if (foePrio > 0 && target!.ability === 'gale-wings' && foeMove!.type === 'Flying' && target!.hp === target!.maxHp) foePrio += 1;
+    if (!foeMove || foePrio <= 0 || foePrio > 3 || target!.movedThisTurn) {
+      ctx.ev.push({ t: 'fail', pos, reason: 'no priority move' });
+      return;
+    }
+  }
   // Counter / Mirror Coat: reflect damage received this turn (cleared each turn in resolveTurn).
   if ((move.counter || move.damageRule === 'metalBurst') && !user.fainted) {
     const received = move.damageRule === 'metalBurst' ? user.receivedPhysical + user.receivedSpecial : move.counter === 'physical' ? user.receivedPhysical : user.receivedSpecial;
@@ -1999,8 +2016,8 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
       // Secondary effects. Covert Cloak shields the holder from a move's additional effects.
       const cloak = cloakNow;
       const grace = user.ability === 'serene-grace';
-      // Sheer Force removes the additional effects of boosted moves.
-      const sheer = user.ability === 'sheer-force' && !!(move.status || move.boosts || move.flinchChance || move.confuseChance);
+      // Sheer Force removes the additional effects of boosted moves (same criterion as the damage boost).
+      const sheer = user.ability === 'sheer-force' && hasExtraEffect(move);
       if (move.status && !cloak && !sheer) {
         let ch = move.statusChance ?? 100;
         if (grace) ch = Math.min(100, ch * 2);
