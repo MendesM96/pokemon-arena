@@ -25,6 +25,8 @@ export class App {
   incoming: { from: string; format: Format; rules: TeamRules }[] = [];
   format: Format = (localStorage.getItem('arena.format') as Format) || 'singles';
   botLevel: 'normal' | 'hard' = localStorage.getItem('arena.bot') === 'normal' ? 'normal' : 'hard';
+  /** Which LLM brain the "AI challenge" uses. */
+  brain: 'glm' | 'qwen' = localStorage.getItem('arena.brain') === 'qwen' ? 'qwen' : 'glm';
   selectedTeam: string | null = localStorage.getItem('arena.team');
   battle: BattleController | null = null;
   /** The active gauntlet run (own team only), or null. */
@@ -232,6 +234,9 @@ export class App {
         return;
       case 'opponentStatus':
         if (this.battle?.id === m.battleId) this.battle.onOpponentStatus(m.connected, m.reconnectDeadline);
+        return;
+      case 'opponentThinking':
+        if (this.battle?.id === m.battleId) this.battle.onOpponentThinking(m.thinking);
         return;
       case 'battleEnd':
         if (this.battle?.id === m.battleId) this.battle.onEnd(m.winner, m.reason);

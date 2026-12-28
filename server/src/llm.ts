@@ -1,0 +1,386 @@
+// LLM opponent ("AI challenge"): the opponent's brain is a real language model.
+//
+// Fair play: the model only ever sees what the client would legitimately see on its
+// own side — the per-side redacted view (`viewFor`) plus the legal choices offered by
+// `getRequest`. The player's hidden info (unrevealed moves/items/ability/nature, bench
+// creatures, exact stats) never enters the prompt, because `viewFor`'s opponent side
+// (`foe()`) already strips it. The engine is untouched: choices are re-validated with
+// `validateChoice`, and any unusable answer falls back to the heuristic `Bot`.
+//
+// Determinism: the seed still builds the battle state and the bot team, but LLM choices
+// are inherently non-reproducible. Stored transcripts remain a record of what happened.
+import {
+  autoChoice, getRequest, validateChoice, viewFor,
+  type BattleState, type BotLevel, type Dex, type SideChoice, type SideId, type SlotChoice,
+} from '@arena/shared';
+import type { Bot } from '@arena/shared';
+
+export type BrainId = 'glm' | 'qwen';
+
+/** Human-readable brain names, used in the opponent's display name. */
+export const BRAIN_LABELS: Record<BrainId, string> = {
+  glm: 'GLM 5.3 Flash',
+  qwen: 'Qwen 4 35B',
+};
+
+const MAX_ATTEMPTS = 2; // one call + one corrective retry per decision (no retry storms)
+
+/** Endpoint configuration, read live from the environment (no committed .env). */
+export function llmEndpoints() {
+  return {
+    glm: {
+      /** OpenAI-compatible chat completions. Default: the opencode gateway shim on this host
+       *  (probed: GET /v1/models answers, and POST /v1/chat/completions routes go/glm-5.3-flash). */
+      baseUrl: process.env.GLM_BASE_URL ?? 'http://127.0.0.1:8006/v1',
+      model: process.env.GLM_MODEL ?? 'go/glm-5.3-flash',
+      apiKey: process.env.GLM_API_KEY ?? '', // optional; the default gateway needs no key
+    },
+    qwen: {
+      /** Ollama native chat API. Default: local daemon; model must exist in /api/tags
+       *  (probed: qwen4-35b-ctx100k:latest, family qwen4exp, 56.4B Q4_K_M). */
+      url: process.env.OLLAMA_URL ?? 'http://127.0.0.1:11434',
+      model: process.env.OLLAMA_MODEL ?? 'qwen4-35b-ctx100k:latest',
+    },
+    timeoutMs: Number(process.env.LLM_TIMEOUT_MS ?? 20_000),
+  };
+}
+
+// ---------------------------------------------------------------- prompt builder
+
+/** One selectable action for one slot, with the exact JSON the model must echo. */
+export interface LegalAction {
+  id: string;
+  label: string;
+  choice: SlotChoice;
+}
+
+export interface LegalTurn {
+  /** Per active slot (same order as SideChoice). */
+  slots: LegalAction[][];
+  request: ReturnType<typeof getRequest>;
+  view: ReturnType<typeof viewFor>;
+}
+
+/**
+ * Enumerates every legal action for the side this turn. Move ids carry the move's index
+ * in the slot's move list (what `validateChoice` checks), switch ids carry the target
+ * team index from `request.switchTargets`.
+ */
+export function legalTurn(state: BattleState, dex: Dex, side: SideId): LegalTurn {
+  const req = getRequest(state, dex, side);
+  const slots = req.slots.map((slot): LegalAction[] => {
+    if (!slot.needed) return [{ id: 'pass', label: 'pass (nothing to decide here)', choice: { type: 'pass' } }];
+    const out: LegalAction[] = [];
+    if (slot.forceSwitch) {
+      for (const to of req.switchTargets) {
+        const c = state.sides[side].team[to];
+        out.push({ id: `s${to}`, label: `switch in ${c.name} (${c.species}, ${Math.round((c.hp / c.maxHp) * 100)}% HP)`, choice: { type: 'switch', to } });
+      }
+      return out;
+    }
+    if (slot.struggle) {
+      out.push({ id: 'm0', label: 'Struggle (no usable moves left)', choice: { type: 'move', move: 0 } });
+      return out;
+    }
+    for (const m of slot.moves) {
+      if (m.disabled) continue;
+      const bits = [`${m.name}`, `${m.type}`, m.category, m.power ? `${m.power} BP` : 'status', `${m.pp}/${m.maxPp} PP`];
+      if (m.target === 'opponent' && state.activeCount > 1) bits.push('targets an opponent');
+      out.push({ id: `m${m.index}`, label: bits.join(' · '), choice: { type: 'move', move: m.index } });
+      if (slot.mega === 'available') {
+        out.push({ id: `Mm${m.index}`, label: `Mega Evolve + ${bits.join(' · ')}`, choice: { type: 'move', move: m.index, mega: true } });
+      }
+    }
+    if (!slot.trapped) {
+      for (const to of req.switchTargets) {
+        const c = state.sides[side].team[to];
+        out.push({ id: `s${to}`, label: `switch to ${c.name} (${c.species}, ${Math.round((c.hp / c.maxHp) * 100)}% HP)`, choice: { type: 'switch', to } });
+      }
+    }
+    return out;
+  });
+  return { slots, request: req, view: viewFor(state, side) };
+}
+
+/** Compact creature descriptor from a CreatureView (own side: full; foe: redacted already). */
+function creature(v: LegalTurn['view']['sides'][0]['team'][0], mine: boolean) {
+  const out: Record<string, unknown> = {
+    species: v.species, name: v.name, types: v.types, level: v.level,
+    hp: v.hp, maxHp: v.maxHp, status: v.status, boosts: v.boosts, fainted: v.fainted,
+  };
+  if (mine) {
+    out.moves = v.moves; // full list with PP (own privilege)
+    out.item = v.item ?? null;
+    out.ability = v.ability ?? null;
+    out.stats = v.stats;
+  } else {
+    // The foe view only contains moves it has revealed (no PP) and a revealed item/ability.
+    out.moves = v.moves.map((m) => m.id);
+    if (v.item !== undefined) out.item = v.item;
+    if (v.ability !== undefined) out.ability = v.ability;
+  }
+  return out;
+}
+
+/** The user message: compact JSON built ONLY from the fair per-side view + legal choices. */
+export function buildLlmPrompt(turn: LegalTurn, side: SideId): { system: string; user: string } {
+  const [you, foe] = [turn.view.sides[side], turn.view.sides[1 - side]];
+  const single = turn.slots.length === 1;
+  const choices: Record<string, { id: string; label: string }[]> = {};
+  turn.slots.forEach((slot, i) => {
+    choices[`slot${i}`] = slot.map((a) => ({ id: a.id, label: a.label }));
+  });
+  const payload = {
+    turn: turn.view.turn,
+    phase: turn.view.phase,
+    weather: turn.view.weather,
+    terrain: turn.view.terrain,
+    field: { global: turn.view.field.global, yourSide: turn.view.field.sides[side], opponentSide: turn.view.field.sides[1 - side] },
+    you: {
+      name: you.name,
+      active: you.active.map((i) => (i === null ? null : creature(you.team[i], true))),
+      bench: you.team.filter((c) => !you.active.includes(c.teamIndex) && !c.fainted).map((c) => creature(c, true)),
+      remaining: you.remaining,
+      teamSize: you.teamSize,
+    },
+    opponent: {
+      name: foe.name,
+      active: foe.active.map((i) => (i === null ? null : creature(foe.team[i], false))),
+      seenBench: foe.team.filter((c) => !foe.active.includes(c.teamIndex) && !c.fainted).map((c) => creature(c, false)),
+      remaining: foe.remaining,
+      teamSize: foe.teamSize,
+    },
+    choices,
+    format: single ? 'Reply with JSON {"choice": "<id>"} where <id> is one id from choices.slot0.' :
+      `Reply with JSON {"choice": ["<id>", ...]} with exactly one id per slot, in slot order (slots: ${turn.slots.map((_, i) => `slot${i}`).join(', ')}).`,
+  };
+  const system =
+    'You are the opponent in a creature battle. Choose the best action id. ' +
+    (single ? 'Reply with JSON {"choice": "<id>"}.' : 'Reply with JSON {"choice": ["<id>", ...]} with one id per slot.') +
+    ' Use only ids from the choices list. Reply with the JSON object and nothing else.';
+  return { system, user: JSON.stringify(payload) };
+}
+
+// ---------------------------------------------------------------- response parser
+
+/** Extracts the choice ids from a raw LLM reply. Returns null when nothing usable is found. */
+export function parseLlmIds(raw: string, legal: LegalTurn): string[] | null {
+  let text = raw.trim();
+  // Strip markdown code fences.
+  text = text.replace(/```(?:json)?/gi, '').trim();
+  // Tolerate a bare id ("m1") or bare array.
+  const candidates: string[] = [];
+  const objMatch = text.match(/\{[\s\S]*\}/);
+  const arrMatch = text.match(/\[[\s\S]*\]/);
+  if (objMatch) candidates.push(objMatch[0]);
+  if (arrMatch) candidates.push(arrMatch[0]);
+  candidates.push(text);
+  for (const c of candidates) {
+    try {
+      const parsed = JSON.parse(c) as unknown;
+      const ids = normalizeIds(parsed);
+      if (ids && idsMatchShape(ids, legal)) return ids;
+    } catch { /* try the next candidate */ }
+  }
+  return null;
+}
+
+function normalizeIds(parsed: unknown): string[] | null {
+  if (typeof parsed === 'string') return [parsed];
+  if (Array.isArray(parsed) && parsed.every((x) => typeof x === 'string')) return parsed as string[];
+  if (parsed && typeof parsed === 'object') {
+    const choice = (parsed as { choice?: unknown }).choice;
+    if (typeof choice === 'string') return [choice];
+    if (Array.isArray(choice) && choice.every((x) => typeof x === 'string')) return choice as string[];
+  }
+  return null;
+}
+
+/** The ids must match the legal shape: one id per slot, and each id must exist for that slot. */
+function idsMatchShape(ids: string[], legal: LegalTurn): boolean {
+  if (ids.length !== legal.slots.length) return false;
+  return ids.every((id, i) => legal.slots[i].some((a) => a.id === id));
+}
+
+/** Turns validated ids into a SideChoice. */
+export function idsToChoice(ids: string[], legal: LegalTurn): SideChoice {
+  return legal.slots.map((slot, i) => slot.find((a) => a.id === ids[i])!.choice);
+}
+
+// ---------------------------------------------------------------- HTTP callers (fetch only)
+
+async function postJson(url: string, headers: Record<string, string>, body: unknown, timeoutMs: number): Promise<unknown> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      method: 'POST', headers: { 'content-type': 'application/json', ...headers },
+      body: JSON.stringify(body), signal: ctrl.signal,
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return (await res.json()) as unknown;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** OpenAI-compatible chat completions (GLM via the opencode gateway). */
+async function callGlm(system: string, user: string, timeoutMs: number): Promise<string> {
+  const cfg = llmEndpoints().glm;
+  const headers: Record<string, string> = {};
+  if (cfg.apiKey) headers.authorization = `Bearer ${cfg.apiKey}`;
+  // max_tokens 512: this model is a reasoner — reasoning tokens come out of the budget
+  // (probed: 16 tokens yielded only reasoning; 512 yields clean JSON in `content`).
+  const body = {
+    model: cfg.model, temperature: 0, max_tokens: 512,
+    messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+  };
+  const data = (await postJson(`${cfg.baseUrl}/chat/completions`, headers, body, timeoutMs)) as {
+    choices?: { message?: { content?: string | null; reasoning_content?: string | null } }[];
+  };
+  const content = data.choices?.[0]?.message?.content ?? data.choices?.[0]?.message?.reasoning_content ?? '';
+  if (!content) throw new Error('empty completion');
+  return content;
+}
+
+/** Ollama native chat API (Qwen, thinking disabled — probed `think:false` works). */
+async function callQwen(system: string, user: string, timeoutMs: number): Promise<string> {
+  const cfg = llmEndpoints().qwen;
+  const body = {
+    model: cfg.model, stream: false, think: false,
+    messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+    options: { temperature: 0, num_predict: 512 },
+  };
+  const data = (await postJson(`${cfg.url}/api/chat`, {}, body, timeoutMs)) as { message?: { content?: string } };
+  const content = data.message?.content ?? '';
+  if (!content) throw new Error('empty completion');
+  return content;
+}
+
+// ---------------------------------------------------------------- decision loop
+
+export interface LlmDecision {
+  /** null when every attempt failed or produced an illegal answer. */
+  choice: SideChoice | null;
+  /** Latency of the whole decision (all attempts, ms). */
+  ms: number;
+  /** The last raw reply (for logs). */
+  raw?: string;
+  error?: string;
+}
+
+/**
+ * Asks the selected brain for a move. At most `MAX_ATTEMPTS` calls: a corrective nudge is
+ * sent when the reply is unparseable or illegal. Returns `choice: null` on failure so the
+ * caller can fall back to the heuristic Bot.
+ */
+export async function llmChoose(brain: BrainId, state: BattleState, dex: Dex, side: SideId, timeoutMs: number): Promise<LlmDecision> {
+  const t0 = Date.now();
+  const legal = legalTurn(state, dex, side);
+  const prompt = buildLlmPrompt(legal, side);
+  const call = brain === 'glm' ? callGlm : callQwen;
+  let lastRaw = '';
+  let lastError = '';
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    const remaining = timeoutMs - (Date.now() - t0);
+    if (remaining <= 0) { lastError = 'timeout budget exhausted'; break; }
+    let raw: string;
+    try {
+      raw = attempt === 0
+        ? await call(prompt.system, prompt.user, Math.min(timeoutMs, remaining))
+        : await call(
+            prompt.system,
+            `${prompt.user}\n\nYour previous reply was not a valid answer (${lastError}). Reply with the JSON object {"choice": "<id>"} using only ids from the choices list.`,
+            Math.min(timeoutMs, remaining),
+          );
+    } catch (e) {
+      lastError = e instanceof Error ? e.message : String(e);
+      break; // transport failure: retrying immediately is unlikely to help
+    }
+    lastRaw = raw;
+    const ids = parseLlmIds(raw, legal);
+    if (!ids) { lastError = 'unparseable reply'; continue; }
+    const choice = idsToChoice(ids, legal);
+    const err = validateChoice(state, dex, side, choice);
+    if (err) { lastError = `illegal choice: ${err}`; continue; }
+    return { choice, ms: Date.now() - t0, raw };
+  }
+  return { choice: null, ms: Date.now() - t0, raw: lastRaw || undefined, error: lastError };
+}
+
+// ---------------------------------------------------------------- battle-start probe
+
+/** Cheap health probe used to label the opponent "(offline tactics)" when the brain is down. */
+export async function probeBrain(brain: BrainId, timeoutMs = 3000): Promise<boolean> {
+  const cfg = llmEndpoints();
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    if (brain === 'qwen') {
+      const res = await fetch(`${cfg.qwen.url}/api/tags`, { signal: ctrl.signal });
+      if (!res.ok) return false;
+      const tags = (await res.json()) as { models?: { name?: string }[] };
+      const wanted = cfg.qwen.model;
+      const names = (tags.models ?? []).map((m) => m.name ?? '');
+      return names.includes(wanted) || names.includes(wanted.split(':')[0]);
+    }
+    const headers: Record<string, string> = {};
+    if (cfg.glm.apiKey) headers.authorization = `Bearer ${cfg.glm.apiKey}`;
+    const res = await fetch(`${cfg.glm.baseUrl}/models`, { headers, signal: ctrl.signal });
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ---------------------------------------------------------------- session glue
+
+export interface LlmOpponent {
+  /** Display name, e.g. "Arena AI · GLM 5.3 Flash" (+" (offline tactics)" when degraded). */
+  name: string;
+  /** Async act for BattleSession. Always resolves with a legal SideChoice (heuristic fallback). */
+  actAsync: (state: BattleState) => Promise<SideChoice>;
+}
+
+export interface LlmOpponentOpts {
+  brain: BrainId;
+  dex: Dex;
+  side: SideId;
+  level: BotLevel;
+  /** Heuristic bot used as fallback when the LLM fails, times out, or answers illegally. */
+  fallback: Bot;
+  onThinking?: (thinking: boolean) => void;
+  /** Server-side debug log per decision. */
+  onDecision?: (info: { brain: BrainId; ms: number; choiceId: string; fallback: boolean; error?: string }) => void;
+}
+
+/** Wires the LLM brain into a BattleSession bot, with the heuristic Bot as safety net. */
+export function createLlmOpponent(opts: LlmOpponentOpts): LlmOpponent {
+  const { brain, dex, side, level, fallback } = opts;
+  return {
+    name: `Arena AI · ${BRAIN_LABELS[brain]}`,
+    async actAsync(state: BattleState) {
+      opts.onThinking?.(true);
+      try {
+        if (state.phase === 'ended') return autoChoice(state, dex, side);
+        const d = await llmChoose(brain, state, dex, side, llmEndpoints().timeoutMs);
+        if (d.choice) {
+          opts.onDecision?.({ brain, ms: d.ms, choiceId: describeChoice(d.choice), fallback: false });
+          return d.choice;
+        }
+        // LLM failed / timed out / answered illegally: fall back to the heuristic tactics.
+        opts.onDecision?.({ brain, ms: d.ms, choiceId: 'fallback', fallback: true, error: d.error });
+        return fallback.choose(state, side);
+      } finally {
+        opts.onThinking?.(false);
+      }
+    },
+  };
+}
+
+/** Short human-readable description of a full choice, for the debug log. */
+export function describeChoice(choice: SideChoice): string {
+  return choice.map((c) => (c.type === 'move' ? (c.mega ? `Mm${c.move}` : `m${c.move}`) : c.type === 'switch' ? `s${c.to}` : 'pass')).join(',');
+}
