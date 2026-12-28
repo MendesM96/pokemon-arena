@@ -57,8 +57,8 @@ export function itemIcon(id: string, cls = 'itemicon'): HTMLElement {
 /** Member tile for the expanded team grid and the lobby preview: sprite in a tile with
  *  the held item as a corner badge (tooltip = item name), the species name, and a nature
  *  pill whose dot is colored by the nature's raised stat, plus item/ability text rows.
- *  Narrow previews hide the text rows via CSS (.members.preview) — the chip title and
- *  the item badge tooltip carry the detail, so nothing ever truncates. */
+ *  The item's icon appears only in the badge; its text row is the name alone. The lobby
+ *  preview hides that row too whenever the badge is there (CSS, .members.preview). */
 export function memberChip(m: { species: string; item: string; ability?: string; nature?: string }) {
   const item = m.item ? DEX.items[m.item] : undefined;
   const ability = m.ability ? ABILITIES[m.ability] : undefined;
@@ -79,10 +79,9 @@ export function memberChip(m: { species: string; item: string; ability?: string;
     h('span', { class: 'npill', title: nature ? natureLabel(nature.id) : 'No nature: neutral stats' },
       h('i', { class: 'npdot', style: `background:${statColor}` }),
       h('span', null, natureShort(nature?.id))),
-    item ? h('span', { class: 'mline' }, itemIcon(m.item, 'itemicon'), h('span', null, item.name))
-      : h('span', { class: 'mline muted' }, 'no item'),
-    h('span', { class: 'mline muted', title: ability ? ability.name : 'No ability' },
-      ability ? ability.name : 'no ability'));
+    h('span', { class: item ? 'mline mitem' : 'mline mitem muted' }, h('span', null, item?.name ?? 'no item')),
+    h('span', { class: 'mline mability muted', title: ability ? ability.name : 'No ability' },
+      h('span', null, ability?.name ?? 'no ability')));
 }
 
 /** Dot color for a compact nature dot: the nature's raised stat (neutral natures get gray). */
