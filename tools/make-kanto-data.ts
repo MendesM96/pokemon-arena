@@ -1,8 +1,8 @@
 // Generates shared/src/data/creatures.ts and shared/src/data/moves.ts from the
 // public PokeAPI CSV dump (https://github.com/PokeAPI/pokeapi, data/v2/csv).
 //
-// Data source: PokeAPI (master) — pokemon.csv, pokemon_species_names.csv, pokemon_types.csv,
-// types.csv, pokemon_stats.csv, moves.csv, pokemon_moves.csv, move_flavor_text.csv.
+// Data source: PokeAPI (master) — pokemon.csv, pokemon_species.csv, pokemon_species_names.csv,
+// pokemon_types.csv, types.csv, pokemon_stats.csv, moves.csv, pokemon_moves.csv, move_flavor_text.csv.
 //
 // Rules:
 // - The species are pokemon ids 1..1025: all of Gen 1-9 (Kanto, Johto, Hoenn, Sinnoh, Unova,
@@ -12,14 +12,19 @@
 //   151 species, plus a small set of additions (weather moves, Protect/Detect, Fairy moves and
 //   priority moves) so the engine's existing mechanics stay fully usable.
 // - Movepools are the authentic Red/Blue learnsets, widened with any move from the final move list
-//   that the species learned in a later game. Species whose pool is still below 10 moves are padded
+//   that the species learned in a later game. Egg moves are widened family-wide: PokeAPI's
+//   pokemon_moves.csv records egg moves (move method 2) only on the base species/formes of a line,
+//   but in the real games every member of the evolutionary family can hold them (hatched with the
+//   egg move, or passed on as the mother — e.g. Rillaboom's Fake Out). Regional variant lines
+//   (Alola/Galar/Hisui formes) stay separate. Species whose pool is still below 10 moves are padded
 //   with hand-picked moves (see PAD) — noted in a comment in the generated file.
 // - Move power/accuracy/PP/category/target are the dataset's canonical (current-generation) values.
 //   Engine effects (status, boosts, drain, recoil, ...) are curated per move; where the real move has
 //   a mechanic the engine does not implement, the closest existing effect is used and the move
 //   description says so.
 //
-// Usage: npm run kanto-data   (expects the CSV files in $KANTO_CSV_DIR, default /tmp/opencode/kanto)
+// Usage: npm run kanto-data   (expects the CSV files in $KANTO_CSV_DIR, default /tmp/opencode/kanto;
+// includes pokemon_species.csv for the evolution chains used by the egg-move widening)
 import fs from 'node:fs';
 import path from 'node:path';
 import type { MoveData, Species, StatusName, TypeName, WeatherName } from '../shared/src/types';
@@ -1132,6 +1137,35 @@ for (const r of pokemonMoves) {
   allByPokemon.get(pid)!.add(idf);
 }
 
+// Evolution chains and egg moves (move method 2) for the family-wide egg-move widening below.
+const speciesCsv = table('pokemon_species.csv');
+const chainMembers = new Map<number, number[]>();
+for (const s of speciesCsv) {
+  const c = +s.evolution_chain_id;
+  if (!chainMembers.has(c)) chainMembers.set(c, []);
+  chainMembers.get(c)!.push(+s.id);
+}
+const chainBySpecies = new Map<number, number[]>();
+for (const [c, ids] of chainMembers) for (const id of ids) chainBySpecies.set(id, ids);
+const speciesIdOf = new Map(pokemon.map((p) => [+p.id, +p.species_id]));
+const formesOfSpecies = new Map<number, number[]>();
+const formeIdf = new Map<number, string>();
+for (const p of pokemon) {
+  const s = +p.species_id;
+  if (!formesOfSpecies.has(s)) formesOfSpecies.set(s, []);
+  formesOfSpecies.get(s)!.push(+p.id);
+  formeIdf.set(+p.id, p.identifier);
+}
+const eggMovesByForme = new Map<number, Set<string>>();
+for (const r of pokemonMoves) {
+  if (r.pokemon_move_method_id !== '2') continue;
+  const idf = byId.get(+r.move_id)?.identifier;
+  if (!idf) continue;
+  if (!eggMovesByForme.has(+r.pokemon_id)) eggMovesByForme.set(+r.pokemon_id, new Set());
+  eggMovesByForme.get(+r.pokemon_id)!.add(idf);
+}
+const regionOf = (idf: string) => (['-alola', '-galar', '-hisui'].find((sfx) => idf.includes(sfx)) ?? null);
+
 const creatures: Species[] = [];
 const padded: string[] = [];
 const missingPad: string[] = [];
@@ -1159,6 +1193,17 @@ for (const p of pokemon) {
       moves.add(m);
     }
     padded.push(p.identifier);
+  }
+  // Egg moves are family-wide: add the egg moves (move method 2) of every member of this species's
+  // evolutionary chain (all formes), keeping regional variant lines separate. PokeAPI records egg
+  // moves on the base species/formes only; this restores the real-game behaviour where an evolved
+  // female passes her egg moves on (Rillaboom's Fake Out, Infernape's Fake Out, ...).
+  const myRegion = regionOf(p.identifier);
+  for (const sid of chainBySpecies.get(+speciesIdOf.get(pid)!) ?? []) {
+    for (const f of formesOfSpecies.get(sid) ?? []) {
+      if (regionOf(formeIdf.get(f)!) !== myRegion) continue;
+      for (const idf of eggMovesByForme.get(f) ?? []) if (moveById.has(idf)) moves.add(idf);
+    }
   }
   const learnset = [...moves].sort((a, b) => {
     const ma = moveById.get(a)!, mb = moveById.get(b)!;
@@ -1391,12 +1436,15 @@ const boostNote = (self: boolean) => {
 void boostNote;
 let creaturesTs = `// The 151 real Kanto (Gen 1) Pokémon, generated by tools/make-kanto-data.ts from the public
 // PokeAPI CSV dump (https://github.com/PokeAPI/pokeapi, data/v2/csv — pokemon.csv,
-// pokemon_species_names.csv, pokemon_types.csv, pokemon_stats.csv, pokemon_moves.csv).
+// pokemon_species.csv, pokemon_species_names.csv, pokemon_types.csv, pokemon_stats.csv,
+// pokemon_moves.csv).
 //
 // - Types and base stats are the species' modern canonical values.
 // - Learnsets are widened to every move the species learns in ANY game (Gen 1 through the latest
-//   generation, level-up + TM/tutor, from pokemon_moves.csv), filtered to the game's move list;
-//   movepools are therefore large (Mew learns everything it can). A few species with tiny pools
+//   generation, level-up + TM/tutor + egg moves from pokemon_moves.csv), filtered to the game's
+//   move list; egg moves apply to the whole evolutionary family (PokeAPI records them on the base
+//   species only, but evolved formes can hold them too — e.g. Rillaboom's Fake Out).
+//   Movepools are therefore large (Mew learns everything it can). A few species with tiny pools
 //   (Caterpie line, Magikarp, Ditto) are padded with moves from their evolutionary family (or
 //   basic moves, for Ditto) to reach the 10-move minimum; Ditto's Transform is approximated as a
 //   full stat-up.
