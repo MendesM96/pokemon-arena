@@ -80,18 +80,28 @@ export function renderLobby(app: App) {
     app.socket.send(m);
   };
 
+  /** Roster sprite with a hover tooltip naming the species (the img already carries alt=name). */
+  const rosterSprite = (species: string) => {
+    const img = spriteImg(species, 'front', 'sprite gspr');
+    img.title = DEX.species[species]?.name ?? species;
+    return img;
+  };
+
   /** The offline challenge gauntlets: pick a challenge, pick a difficulty, run the ladder. */
   const paintGauntlets = (problem: string | null) => {
     const cards = CHALLENGES.map((ch) => {
       let diff: GauntletDifficulty = localStorage.getItem('arena.gauntlet') as GauntletDifficulty || 'easy';
       if (!GAUNTLET_DIFFICULTY_LIST.includes(diff)) diff = 'easy';
       const card = h('div', { class: 'gcard' },
-        h('h3', null, ch.name),
+        h('div', { class: 'ghead' },
+          h('h3', null, ch.name),
+          h('span', { class: 'gbadge' }, `${ch.opponents.length} battles`)),
         h('p', { class: 'muted small' }, ch.blurb),
         h('ol', { class: 'gladder' }, ch.opponents.map((o, i) => h('li', { class: o.champion ? 'champ' : '' },
           h('span', { class: 'gstep' }, `${i + 1}`),
-          h('span', { class: 'grow' }, h('b', null, o.name), ' ', h('span', { class: 'muted small' }, o.title),
-            h('div', { class: 'gmon' }, o.team.members.map((m) => spriteImg(m.species, 'front', 'sprite gspr'))))))),
+          h('div', { class: 'grow' },
+            h('div', { class: 'gwho' }, h('b', null, o.name), ' ', h('span', { class: 'muted small' }, o.title)),
+            h('div', { class: 'gmon' }, o.team.members.map((m) => rosterSprite(m.species))))))),
         h('div', { class: 'muted small', style: 'margin-top:8px' }, 'Difficulty — the between-battle rule:'),
         h('div', { class: 'seg gdiff' }, GAUNTLET_DIFFICULTY_LIST.map((d) => h('button', {
           class: d === diff ? 'on' : '', id: `gdiff-${ch.id}-${d}`, title: GAUNTLET_DIFFICULTIES[d].rule,
@@ -105,7 +115,7 @@ export function renderLobby(app: App) {
       return card;
     });
     mount(gauntletPanel,
-      h('h2', null, 'Challenges'),
+      h('div', { class: 'phead' }, h('span', { class: 'picon', 'aria-hidden': 'true' }, '🏆'), h('h2', null, 'Elite challenges')),
       h('p', { class: 'muted small' }, 'Offline gauntlet runs: fight the whole ladder with one team. Each battle has its own seed; a loss ends the run — retry from battle 1.'),
       h('div', { class: 'gcards' }, cards));
   };
@@ -142,8 +152,8 @@ export function renderLobby(app: App) {
     paintGauntlets(problem);
 
     mount(challengePanel, app.incoming.length
-      ? h('div', { class: 'panel', style: 'border-color: var(--accent)' },
-          h('h2', null, 'Challenges'),
+      ? h('div', { class: 'panel invites' },
+          h('div', { class: 'phead' }, h('span', { class: 'picon', 'aria-hidden': 'true' }, '📨'), h('h2', null, 'Battle invites')),
           h('ul', { class: 'list' }, app.incoming.map((c) => h('li', null,
             h('span', { class: 'grow' }, h('b', null, c.from), ` wants a ${c.format === 'doubles' ? 'Doubles' : 'Singles'} battle`, h('div', { class: 'muted small' }, `Rules: ${describeRules(c.rules)}`),
               teamProblem(c.rules) ? h('div', { class: 'err small' }, teamProblem(c.rules)) : null),
