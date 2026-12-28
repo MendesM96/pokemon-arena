@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { getRequest, validateChoice } from '../src/engine';
+import { DEX } from '../src/data';
+import { getRequest, usableMoves, validateChoice } from '../src/engine';
 import type { BattleState } from '../src/types';
 import { team } from './fixtures';
 import { M, P, S, act, dex, fixed, info, mk, of, setup, turn, FILL } from './mech-fixtures';
@@ -46,6 +47,228 @@ describe('confusion', () => {
   it('damaging moves can confuse', () => {
     const s = setup('singles', team([mk('swift', ['confuser', 'hit', 'hit', 'hit'])]), team([mk('boulder', FILL)]));
     expect(act(turn(s, [M(0)], [M(0)]).state, 1).confusedTurns).toBeGreaterThan(0);
+  });
+});
+
+describe('rampage (Outrage-style)', () => {
+  it('locks the user into the move and confuses it when the rampage ends', () => {
+    let st = setup('singles', team([mk('sloth', ['rampager', 'hit', 'hit', 'hit'])]), team([mk('boulder', FILL)]));
+    st = turn(st, [M(0)], [M(0)]).state;
+    expect(act(st, 0).rampageMoveId).toBe('rampager');
+    // Locked in: the rampage move is the only selectable one, and the slot is auto-resolved
+    // (officially the player is not asked to select a move while rampaging).
+    expect(usableMoves(act(st, 0), dex).filter(Boolean)).toHaveLength(1);
+    expect(validateChoice(st, dex, 0, [[M(1)]])).not.toBeNull();
+    expect(validateChoice(st, dex, 0, [[S(1)]])).not.toBeNull();
+    expect(getRequest(st, dex, 0).wait).toBe(true);
+    // 2-3 turns total, then confusion.
+    let confusedTurns = 0;
+    for (let i = 0; i < 3 && !confusedTurns; i++) {
+      const r = turn(st, [P], [M(0)]);
+      confusedTurns = act(r.state, 0).confusedTurns;
+      st = r.state;
+    }
+    expect(confusedTurns).toBeGreaterThanOrEqual(2);
+    expect(confusedTurns).toBeLessThanOrEqual(5);
+    expect(act(st, 0).rampageMoveId).toBeNull();
+    // The lock is released; the confusion remains and can hurt itself.
+    expect(usableMoves(act(st, 0), dex).filter(Boolean)).toHaveLength(4);
+    const r2 = turn(st, [M(1)], [M(0)], { ...fixed, forceConfuse: true });
+    expect(of(r2.events, 'damage').some((e) => e.source === 'confusion')).toBe(true);
+  });
+  it('rolls the rampage duration as 2-3 turns across seeds', () => {
+    const totals = new Set<number>();
+    for (let seed = 1; seed <= 60; seed++) {
+      const s = setup('singles', team([mk('sloth', ['rampager', 'hit', 'hit', 'hit'])]), team([mk('boulder', FILL)]), seed);
+      const st = turn(s, [M(0)], [M(0)], { ...fixed, forceConfuse: false }).state;
+      totals.add(act(st, 0).rampageTurns + 1); // turns remaining after this one, plus this turn
+    }
+    expect([...totals].sort()).toEqual([2, 3]);
+  });
+  it('forces the move to repeat without a choice request and without spending PP', () => {
+    let st = setup('singles', team([mk('sloth', ['rampager', 'hit', 'hit', 'hit'])]), team([mk('boulder', FILL)]));
+    st = turn(st, [M(0)], [M(0)]).state;
+    expect(act(st, 0).moves[0].pp).toBe(19); // the first use spent PP
+    act(st, 0).rampageTurns = 2; // a 3-turn rampage so the next turn is not the final one
+    const r = turn(st, [P], [M(0)]); // the rampaging side only needs to pass
+    expect(of(r.events, 'move').some((e) => e.move === 'rampager')).toBe(true); // repeated automatically
+    expect(act(r.state, 0).lastMoveId).toBe('rampager');
+    expect(act(r.state, 0).moves[0].pp).toBe(19); // official: PP is consumed only on the first use
+    expect(act(r.state, 0).rampageTurns).toBe(1);
+    expect(act(r.state, 0).confusedTurns).toBe(0);
+  });
+  it('cannot switch out mid-rampage and the rampage keeps going', () => {
+    let st = setup('singles', team([mk('sloth', ['rampager', 'hit', 'hit', 'hit']), mk('swift', FILL)]), team([mk('boulder', FILL)]));
+    st = turn(st, [M(0)], [M(0)]).state;
+    act(st, 0).rampageTurns = 2;
+    const r = turn(st, [P], [M(0)]);
+    expect(act(r.state, 0).species).toBe('sloth'); // still on the field
+    expect(act(r.state, 0).rampageMoveId).toBe('rampager');
+    expect(of(r.events, 'move').some((e) => e.move === 'rampager')).toBe(true);
+  });
+  it('being forced out mid-rampage ends it without confusion', () => {
+    let st = setup('singles', team([mk('sloth', ['rampager', 'hit', 'hit', 'hit']), mk('swift', FILL)]), team([mk('swift', ['roar', 'hit', 'hit', 'hit'])]));
+    st = turn(st, [M(0)], [M(1)]).state; // lock-in turn; the foe just hits
+    expect(act(st, 0).rampageMoveId).toBe('rampager');
+    act(st, 0).rampageTurns = 2; // the next turn would not have been the final one
+    const r = turn(st, [P], [M(0)]); // the foe drags the rampager out
+    const rampager = r.state.sides[0].team.find((c) => c.species === 'sloth')!;
+    expect(rampager.rampageMoveId).toBeNull();
+    expect(rampager.confusedTurns).toBe(0);
+    expect(act(r.state, 0).species).not.toBe('sloth'); // a reserve came in
+  });
+  it('falling asleep mid-rampage ends it without confusion', () => {
+    let st = setup('singles', team([mk('swift', ['rampager', 'hit', 'hit', 'hit'])]), team([mk('boulder', ['sleeper', 'hit', 'hit', 'hit'])]));
+    st = turn(st, [M(0)], [M(0)]).state; // the fast rampager locks in, then the slower foe puts it to sleep
+    expect(act(st, 0).rampageMoveId).toBe('rampager');
+    expect(act(st, 0).status).toBe('sleep');
+    act(st, 0).rampageTurns = 2; // a 3-turn rampage: the next turn is not the final one
+    const r = turn(st, [P], [M(1)]); // the sleeping rampager cannot repeat its move
+    expect(act(r.state, 0).rampageMoveId).toBeNull();
+    expect(act(r.state, 0).confusedTurns).toBe(0); // no fatigue confusion on a mid-rampage disruption
+    expect(of(r.events, 'cant').some((e) => e.reason === 'sleep')).toBe(true);
+  });
+  it('a disruption on what would have been the final turn still causes the fatigue confusion', () => {
+    let st = setup('singles', team([mk('sloth', ['rampager', 'hit', 'hit', 'hit'])]), team([mk('swift', ['flincher', 'hit', 'hit', 'hit'])]));
+    st = turn(st, [M(0)], [M(1)]).state; // lock-in turn; the foe just hits
+    expect(act(st, 0).rampageMoveId).toBe('rampager');
+    act(st, 0).rampageTurns = 1; // the next turn is the final, confusion-inducing one
+    const r = turn(st, [P], [M(0)]); // the faster foe flinches the rampager
+    expect(act(r.state, 0).rampageMoveId).toBeNull();
+    expect(act(r.state, 0).confusedTurns).toBeGreaterThan(0);
+    expect(info(r.events)).toContain('{p} became confused due to fatigue!');
+  });
+  it('Disable failing the rampage move disrupts the rampage without confusion', () => {
+    let st = setup('singles', team([mk('swift', ['rampager', 'hit', 'hit', 'hit'])]), team([mk('boulder', ['disable', 'hit', 'hit', 'hit'])]));
+    st = turn(st, [M(0)], [M(0)]).state; // the fast rampager locks in, then the slower foe disables the move
+    expect(act(st, 0).disableMoveId).toBe('rampager');
+    act(st, 0).rampageTurns = 2;
+    const r = turn(st, [P], [M(1)]); // the rampager attempts the disabled move and fails
+    expect(info(r.events).some((m) => m.includes('because of Disable!'))).toBe(true);
+    expect(act(r.state, 0).rampageMoveId).toBeNull();
+    expect(act(r.state, 0).confusedTurns).toBe(0);
+  });
+  it('hurting itself in confusion mid-rampage ends it without confusion', () => {
+    let st = setup('singles', team([mk('swift', ['rampager', 'hit', 'hit', 'hit'])]), team([mk('boulder', ['confuser', 'hit', 'hit', 'hit'])]));
+    st = turn(st, [M(0)], [M(0)]).state; // lock-in, then the slower foe confuses the rampager
+    expect(act(st, 0).rampageMoveId).toBe('rampager');
+    act(st, 0).rampageTurns = 2;
+    const before = act(st, 0).confusedTurns;
+    expect(before).toBeGreaterThan(0);
+    const r = turn(st, [P], [M(1)], { ...fixed, forceConfuse: true });
+    expect(of(r.events, 'damage').some((e) => e.source === 'confusion')).toBe(true);
+    expect(act(r.state, 0).rampageMoveId).toBeNull();
+    expect(act(r.state, 0).confusedTurns).toBe(before - 1); // ticked down, no new fatigue confusion
+  });
+  it('Thrash and Petal Dance complete into confusion exactly like Outrage', () => {
+    for (const move of ['thrash', 'petal-dance', 'outrage'] as const) {
+      let st = setup('singles', team([mk('sloth', [move, 'hit', 'hit', 'hit'])]), team([mk('boulder', FILL)]));
+      act(st, 1).maxHp = 9999; // the target must survive the whole rampage
+      act(st, 1).hp = 9999;
+      st = turn(st, [M(0)], [M(0)], { ...fixed, forceHit: true }).state;
+      expect(act(st, 0).rampageMoveId).toBe(move);
+      let confusedTurns = 0;
+      for (let i = 0; i < 3 && !confusedTurns; i++) {
+        const r = turn(st, [P], [M(0)], { ...fixed, forceHit: true, forceConfuse: false });
+        confusedTurns = act(r.state, 0).confusedTurns;
+        st = r.state;
+      }
+      expect(confusedTurns).toBeGreaterThanOrEqual(2);
+      expect(confusedTurns).toBeLessThanOrEqual(5);
+      expect(act(st, 0).rampageMoveId).toBeNull();
+    }
+  });
+  it('Raging Fury ramps for 2-3 turns (official SV duration, like the other rampage moves)', () => {
+    let st = setup('singles', team([mk('sloth', ['raging-fury', 'hit', 'hit', 'hit'])]), team([mk('boulder', FILL)]));
+    st = turn(st, [M(0)], [M(0)], { ...fixed, forceHit: true }).state;
+    expect(act(st, 0).rampageMoveId).toBe('raging-fury');
+    const total = act(st, 0).rampageTurns + 1;
+    expect(total).toBeGreaterThanOrEqual(2);
+    expect(total).toBeLessThanOrEqual(3);
+  });
+  it('the real dex marks exactly the four official rampage moves', () => {
+    const flagged = Object.values(DEX.moves).filter((m) => m.rampage).map((m) => m.id).sort();
+    expect(flagged).toEqual(['outrage', 'petal-dance', 'raging-fury', 'thrash']);
+  });
+  it('Covert Cloak does not prevent the fatigue confusion (it is self-inflicted, not a secondary)', () => {
+    let st = setup('singles', team([mk('sloth', ['rampager', 'hit', 'hit', 'hit'], 'covert-cloak')]), team([mk('boulder', FILL)]));
+    st = turn(st, [M(0)], [M(0)]).state;
+    expect(act(st, 0).rampageMoveId).toBe('rampager');
+    let confusedTurns = 0;
+    for (let i = 0; i < 3 && !confusedTurns; i++) {
+      const r = turn(st, [P], [M(0)]);
+      confusedTurns = act(r.state, 0).confusedTurns;
+      st = r.state;
+    }
+    expect(confusedTurns).toBeGreaterThanOrEqual(2);
+  });
+  it('self-inflicted rampage confusion ignores Safeguard', () => {
+    let st = setup('singles', team([mk('sloth', ['safeguard', 'rampager', 'hit', 'hit'])]), team([mk('boulder', FILL)]));
+    st = turn(st, [M(0)], [M(0)]).state; // Safeguard up on the rampager's side
+    st = turn(st, [M(1)], [M(0)]).state; // the first use of the rampage move
+    let confusedTurns = 0;
+    for (let i = 0; i < 3 && !confusedTurns; i++) {
+      const r = turn(st, [P], [M(0)]);
+      confusedTurns = act(r.state, 0).confusedTurns;
+      st = r.state;
+    }
+    expect(confusedTurns).toBeGreaterThan(0);
+  });
+});
+
+describe('confusion interactions', () => {
+  it('Swagger fails entirely against a Substitute', () => {
+    const s = setup('singles', team([mk('swift', ['swag', 'hit', 'hit', 'hit'])]), team([mk('sloth', ['sub', 'hit', 'hit', 'hit'])]));
+    let st = turn(s, [M(1)], [M(0)]).state; // side0 hits, side1 sets up Substitute
+    const r = turn(st, [M(0)], [M(0)]); // Swagger aimed at the Substitute
+    expect(act(r.state, 1).boosts.atk).toBe(0);
+    expect(act(r.state, 1).confusedTurns).toBe(0);
+    expect(info(r.events)).toContain('{p} is protected by its substitute!');
+  });
+  it('Rest cures confusion', () => {
+    const s = setup('singles', team([mk('swift', ['confuse-status', 'hit', 'hit', 'hit'])]), team([mk('sloth', ['rest2', 'hit', 'hit', 'hit'])]));
+    let st = turn(s, [M(0)], [M(1)]).state;
+    expect(act(st, 1).confusedTurns).toBeGreaterThan(0);
+    act(st, 1).hp = 10; // Rest fails at full HP; make sure it fires
+    const r = turn(st, [M(0)], [M(0)], { ...fixed, forceConfuse: false });
+    expect(act(r.state, 1).status).toBe('sleep');
+    expect(act(r.state, 1).confusedTurns).toBe(0);
+  });
+  it('Heal Bell cures confusion', () => {
+    const s = setup('singles', team([mk('swift', ['confuse-status', 'hit', 'hit', 'hit'])]), team([mk('sloth', ['bell', 'hit', 'hit', 'hit'])]));
+    let st = turn(s, [M(0)], [M(1)]).state;
+    expect(act(st, 1).confusedTurns).toBeGreaterThan(0);
+    const r = turn(st, [M(0)], [M(0)], { ...fixed, forceConfuse: false });
+    expect(act(r.state, 1).confusedTurns).toBe(0);
+  });
+  it('Alluring Voice confuses a target boosted during the same turn', () => {
+    // swift (130 Spe) sharpens first, then the slower boulder's hit lands on a freshly boosted target.
+    const s = setup('singles', team([mk('boulder', ['boostconfuse', 'hit', 'hit', 'hit'])]), team([mk('swift', ['sharpen', 'hit', 'hit', 'hit'])]));
+    const r = turn(s, [M(0)], [M(0)], { ...fixed, forceConfuse: false });
+    expect(act(r.state, 1).boosts.atk).toBe(2);
+    expect(act(r.state, 1).confusedTurns).toBeGreaterThan(0);
+  });
+  it('Alluring Voice does not confuse without a same-turn boost', () => {
+    const s = setup('singles', team([mk('boulder', ['boostconfuse', 'hit', 'hit', 'hit'])]), team([mk('sloth', FILL)]));
+    let st = turn(s, [M(0)], [M(0)]).state;
+    const r = turn(st, [M(0)], [M(0)]);
+    expect(of(r.events, 'confused')).toHaveLength(0);
+    expect(act(r.state, 1).confusedTurns).toBe(0);
+  });
+  it('Tangled Feet halves incoming accuracy while confused', () => {
+    const hitRate = (confused: boolean) => {
+      let hits = 0;
+      for (let seed = 1; seed <= 150; seed++) {
+        const s = setup('singles', team([mk('swift', ['mediumacc', 'hit', 'hit', 'hit'])]), team([mk('sloth', FILL)]), seed);
+        act(s, 1).ability = 'tangled-feet';
+        if (confused) act(s, 1).confusedTurns = 5;
+        const r = turn(s, [M(0)], [M(0)], { forceCrit: false, forceRoll: 100, forceSecondary: true });
+        if (of(r.events, 'damage').some((e) => e.source === 'move' && e.target.side === 1)) hits++;
+      }
+      return hits;
+    };
+    expect(hitRate(true)).toBeLessThan(75); // ~30% of 150 expected while confused
+    expect(hitRate(false)).toBeGreaterThan(70); // ~60% of 150 expected normally
   });
 });
 
