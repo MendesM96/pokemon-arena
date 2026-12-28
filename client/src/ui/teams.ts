@@ -56,7 +56,7 @@ export function renderTeams(app: App) {
       // always shown on wide screens (CSS decides).
       return h('li', { class: `team-card${open ? ' open' : ''}` },
         head,
-        h('div', { class: 'team-detail' },
+        h('div', { class: 'team-detail members-wrap' },
           h('div', { class: 'members' }, t.members.map((m) => memberChip(m)))));
     }) : [h('li', { class: 'muted' }, 'No teams yet. Create one!')]));
   };

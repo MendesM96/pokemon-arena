@@ -113,8 +113,20 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
 .itemicon { width: 24px; height: 24px; image-rendering: pixelated; vertical-align: -7px; }
 /* Member tiles (My Teams expanded grid + lobby preview): panel2 tile, sprite with the
    held item as a corner badge, species name, nature pill (dot = raised stat), then the
-   item/ability text rows in the full view. One shared discipline for both surfaces. */
-.members { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+   item/ability text rows. One shared discipline for both surfaces: the team of six is
+   2 x 3 in a narrow container and 6 across once the container has room (a container
+   query, because the lobby panel is only half the window on mid-size screens). */
+.members-wrap { container-type: inline-size; }
+.members { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 8px; }
+@container (min-width: 480px) {
+  .members { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  /* six across in the half-width lobby panel: long names wrap rather than truncate */
+  .members.preview { gap: 4px; }
+  .members.preview .member { padding-left: 2px; padding-right: 2px; }
+  .members.preview .mname, .members.preview .mline span { white-space: normal; overflow-wrap: anywhere; }
+  .members.preview .mname { font-size: 10.5px; letter-spacing: -.3px; }
+  .members.preview .npill { gap: 3px; font-size: 10px; padding: 1px 4px; }
+}
 .member { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; background: var(--panel2); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 6px 8px; text-align: center; }
 .msprite { position: relative; display: inline-flex; flex: none; }
 .msprite .sprite { width: 56px; height: 56px; }
@@ -126,7 +138,9 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
 .npill .npdot { flex: none; width: 7px; height: 7px; border-radius: 50%; }
 .mline { display: flex; align-items: center; gap: 4px; max-width: 100%; font-size: 11px; line-height: 1.3; }
 .mline span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mline .itemicon { width: 14px; height: 14px; vertical-align: 0; flex: none; }
+/* lobby preview is the compact view: the badge already shows the item. A chip without a
+   badge (no item, or a stone with no icon asset) keeps the text row. */
+.members.preview .member:has(.mheld) .mitem { display: none; }
 
 /* My Teams: compact team cards. The head (team name + quiet icon actions + six mini
    sprite tiles) is always visible; the memberChip tile grid below is the expand-on-demand
@@ -255,9 +269,6 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
 @media (max-width: 560px), (pointer: coarse) {
   .ed button.small, .ed-sec .region { min-height: 44px; }
   .ed-sec .region { min-width: 44px; }
-  /* lobby preview stays compact on phones: sprite + name + badges only (the chip
-     title and item badge tooltip carry the text detail) */
-  .members.preview .mline { display: none; }
   /* collapsed header + jump chips stay one-finger friendly */
   .sec-head { min-height: 44px; }
   .sec-chip { min-height: 44px; }

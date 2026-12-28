@@ -69,8 +69,8 @@ export function renderLobby(app: App) {
     const chosen = app.teams.find((t) => t.id === app.selectedTeam);
     return h('div', null,
       h('label', { for: 'team-select' }, 'Team'), sel,
-      chosen ? h('div', { class: 'members preview', style: 'margin-top:8px' },
-        chosen.members.map((m) => memberChip(m))) : null);
+      chosen ? h('div', { class: 'members-wrap', style: 'margin-top:8px' },
+        h('div', { class: 'members preview' }, chosen.members.map((m) => memberChip(m)))) : null);
   };
 
   const formatSeg = (f: Format, set: (f: Format) => void) => h('div', { class: 'seg' },
