@@ -2,7 +2,7 @@
 // existing call sites (`sfx.x()`, `isMuted/setMuted`) keep compiling unchanged.
 
 import { Ambience } from './ambience';
-import { audioDebug, isMuted, setMuted as engineSetMuted } from './engine';
+import { audioDebug, cutSfx, isMuted, setMuted as engineSetMuted } from './engine';
 import { MusicBed } from './music';
 import * as synth from './synth';
 import { setLowHp } from './tension';
@@ -38,6 +38,7 @@ export const ambience = new Ambience();
 export const music = new MusicBed();
 export { setLowHp, isMuted };
 export { audioDebug };
+export { cutSfx };
 
 let battleMusicWanted = false;
 
@@ -59,6 +60,7 @@ export function setMuted(m: boolean) {
 
 /** Everything battle-scoped stops: called when a battle is left or fully ends. */
 export function stopBattleLoops() {
+  cutSfx();
   ambience.stopAll();
   setLowHp(false);
   setBattleMusic(false);

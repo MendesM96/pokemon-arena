@@ -30,20 +30,31 @@ export const audioDebug = {
 // Live WebAudio source nodes (oscillators + buffer sources) and the running max.
 let liveNodes = 0;
 let maxLiveNodes = 0;
+let maxAt = 0; // event-log index at the peak, so tests can see what stacked
 const bump = () => {
   liveNodes++;
-  if (liveNodes > maxLiveNodes) maxLiveNodes = liveNodes;
+  if (liveNodes > maxLiveNodes) {
+    maxLiveNodes = liveNodes;
+    maxAt = audioDebug.events.length;
+  }
 };
 
 if (audioDebug.enabled) {
   const w = window as unknown as {
-    __arenaAudio?: { events: string[]; live: () => number; max: () => number; rmsPeak: () => number };
+    __arenaAudio?: {
+      events: string[];
+      live: () => number;
+      max: () => number;
+      rmsPeak: () => number;
+      maxContext: () => string[];
+    };
   };
   w.__arenaAudio = {
     events: audioDebug.events,
     live: () => liveNodes,
     max: () => maxLiveNodes,
     rmsPeak: () => audioDebug.rmsPeak,
+    maxContext: () => audioDebug.events.slice(Math.max(0, maxAt - 12), maxAt + 1),
   };
   // RMS sampling for the clipping sanity check (debug builds only).
   setInterval(() => {
@@ -169,6 +180,15 @@ function noiseBuffer(a: AudioContext, pink: boolean): AudioBuffer {
 /** Throttle map so duplicate triggers within a few ms collapse into one sound. */
 const lastPlay = new Map<string, number>();
 
+/**
+ * Under heavy load (a jingle ringing while hits and hearts stack up), skip low-priority
+ * one-shots so the node budget stays sane. Momentary sounds (stings, hits, faints, endings)
+ * are always admitted.
+ */
+export function tooBusy(): boolean {
+  return liveNodes >= 26;
+}
+
 export function throttled(key: string, ms = 30): boolean {
   const now = performance.now();
   const last = lastPlay.get(key);
@@ -184,7 +204,10 @@ export function throttled(key: string, ms = 30): boolean {
 export class Voice {
   private nodes: AudioNode[] = [];
   private sources: (OscillatorNode | AudioBufferSourceNode)[] = [];
+  private pending = 0;
   private stopped = false;
+  /** Called when the whole voice has cleaned up (lets registries drop it). */
+  onEnd?: () => void;
 
   constructor(public a: AudioContext, public out: GainNode) {}
 
@@ -255,13 +278,18 @@ export class Voice {
 
   private track(s: OscillatorNode | AudioBufferSourceNode) {
     this.sources.push(s);
+    this.pending++;
     bump();
     s.addEventListener('ended', () => {
       liveNodes--;
-      if (this.stopped) return;
-      this.stopped = true;
-      for (const n of this.nodes) n.disconnect();
-      this.out.disconnect();
+      this.pending--;
+      // Cleanup runs when the LAST source ends: staged sounds stop pieces at their own times.
+      if (this.pending === 0 && !this.stopped) {
+        this.stopped = true;
+        for (const n of this.nodes) n.disconnect();
+        this.out.disconnect();
+        this.onEnd?.();
+      }
     });
   }
 
@@ -276,7 +304,21 @@ export class Voice {
       }
     }
   }
+
+  /** Stops just these sources at `at` — for staged sounds whose parts end at different times. */
+  stopPiece(list: (OscillatorNode | AudioBufferSourceNode)[], at: number) {
+    for (const s of list) {
+      try {
+        s.stop(at);
+      } catch {
+        /* already stopped */
+      }
+    }
+  }
 }
+
+// Active one-shot voices, so an abrupt moment (battle end) can cut everything ringing.
+const activeOneShots = new Set<Voice>();
 
 /** Runs a one-shot builder; returns null when audio is muted or unavailable. */
 export function oneShot(bus: BusName, dur: number, build: (t0: number, v: Voice) => void): Voice | null {
@@ -285,14 +327,23 @@ export function oneShot(bus: BusName, dur: number, build: (t0: number, v: Voice)
   const out = a.createGain();
   out.connect(buses[bus]!);
   const v = new Voice(a, out);
+  v.onEnd = () => activeOneShots.delete(v);
+  activeOneShots.add(v);
   build(a.currentTime, v);
   if (!v.empty) {
     // Hard stop a hair after the sound's nominal length; cleanup runs on first `ended`.
     v.stopAt(a.currentTime + dur + 0.08);
     return v;
   }
+  activeOneShots.delete(v);
   out.disconnect();
   return null;
+}
+
+/** Hard-stops every ringing one-shot right now (battle over → the jingle plays clean). */
+export function cutSfx() {
+  for (const v of [...activeOneShots]) v.stopAt();
+  activeOneShots.clear();
 }
 
 /** The raw context for loop managers (ambience, music); null while muted. */

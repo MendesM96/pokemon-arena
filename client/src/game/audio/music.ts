@@ -50,7 +50,7 @@ export class MusicBed {
     }
   }
 
-  /** One pad chord: detuned triangle pairs per note through a soft lowpass, slow release. */
+  /** One pad chord: a soft triangle per note through a shared lowpass, slow release. */
   private chord(freqs: number[], t0: number, dur: number) {
     const at = voiceAt('music');
     if (!at) return;
@@ -58,16 +58,17 @@ export class MusicBed {
     const lp = v.filter('lowpass', 720, 0.6);
     const g = v.gain();
     g.gain.setValueAtTime(0.0001, t0);
-    g.gain.linearRampToValueAtTime(0.016, t0 + 0.9);
-    g.gain.setValueAtTime(0.016, t0 + dur - 0.5);
+    g.gain.linearRampToValueAtTime(0.02, t0 + 0.9);
+    g.gain.setValueAtTime(0.02, t0 + dur - 0.5);
     g.gain.linearRampToValueAtTime(0.0001, t0 + dur + 0.1);
     lp.connect(g).connect(v.out);
+    const oscs: OscillatorNode[] = [];
     for (const f of freqs) {
-      for (const det of [-5, 5]) {
-        const og = v.gain(1 / (freqs.length * 2));
-        v.osc('triangle', f * Math.pow(2, det / 1200), t0).connect(og).connect(lp);
-      }
+      // One triangle per note, a couple of cents off pitch for warmth (keeps nodes lean).
+      const o = v.osc('triangle', f * Math.pow(2, (Math.random() * 6 - 3) / 1200), t0);
+      o.connect(lp);
+      oscs.push(o);
     }
-    v.stopAt(t0 + dur + 0.2);
+    v.stopPiece(oscs, t0 + dur - 0.02); // release tail is near-silence by then; keeps chords from stacking
   }
 }

@@ -1,6 +1,6 @@
 import { GameObjects, Scene, Textures, TintModes } from 'phaser';
 import { DEX, MEGAS, type BattleEvent, type BattlePayload, type BattleView, type Pos, type SideId, type StatusName, type TerrainName, type TypeName, type WeatherName } from '@arena/shared';
-import { ambience, sfx, setBattleMusic, setLowHp, stopBattleLoops } from '../../sound';
+import { ambience, cutSfx, sfx, setBattleMusic, setLowHp, stopBattleLoops } from '../../sound';
 import { speciesColor, spriteUrl, TYPE_COLORS } from '../../sprites';
 import { describe, type NameCtx } from '../../text';
 import { BAND_Y, H, makeParticleTextures, W } from '../art';
@@ -752,12 +752,17 @@ export class BattleScene extends Scene {
         s.uid = null;
         return;
       }
-      case 'end':
-        (e.winner === this.you ? sfx.win : sfx.lose)();
-        // The field goes quiet when the battle ends (the music bed keeps playing until the player leaves).
+      case 'end': {
+        // The battle is over: cut everything ringing, let the freed nodes drain, then the jingle.
+        cutSfx();
+        const victory = e.winner === this.you;
+        if (this.instant) (victory ? sfx.win : sfx.lose)();
+        else setTimeout(() => (victory ? sfx.win : sfx.lose)(), 200);
+        // The field goes quiet (the music bed keeps playing until the player leaves).
         ambience.stopAll();
         setLowHp(false);
         break;
+      }
     }
     for (const l of lines) await this.say(l);
   }

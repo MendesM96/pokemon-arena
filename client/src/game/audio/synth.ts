@@ -3,11 +3,13 @@
 // and a touch of random detune/offset per play so repeated hits never sound identical.
 
 import type { MoveCategory, TypeName } from '@arena/shared';
-import { audioDebug, envGain, expSweep, oneShot, throttled, type Voice } from './engine';
+import { audioDebug, envGain, expSweep, oneShot, throttled, tooBusy, type Voice } from './engine';
 
 /** Standard one-shot wrapper: throttle by name, log for the e2e proof driver, build. */
+const MOMENTAL = new Set(['battleStart', 'mega', 'faint', 'win', 'lose', 'sendOut']);
 function shot(name: string, dur: number, throttleMs: number, build: (t0: number, v: Voice) => void) {
   if (throttled(name, throttleMs)) return;
+  if (!MOMENTAL.has(name) && tooBusy()) return; // load valve: minor sounds yield their nodes
   audioDebug.log(name);
   oneShot('sfx', dur, build);
 }
@@ -38,16 +40,23 @@ function nz(
   s.connect(f).connect(g).connect(v.out);
 }
 
-/** A tuned "bell": sine with fast decay + faint octave partial. */
-function bell(v: Voice, t0: number, freq: number, dur: number, peak: number) {
+/** A tuned "bell": sine with fast decay + optional faint octave partial. */
+function bell(v: Voice, t0: number, freq: number, dur: number, peak: number, octave = true) {
   const g = v.gain();
   envGain(g, t0, peak, 0.005, dur);
-  v.osc('sine', freq, t0).connect(g);
-  const g2 = v.gain(1);
-  envGain(g2, t0, peak * 0.25, 0.005, dur * 0.6);
-  v.osc('sine', freq * 2.01, t0).connect(g2);
+  const o = v.osc('sine', freq, t0);
+  o.connect(g);
+  const pieces: OscillatorNode[] = [o];
+  if (octave) {
+    const g2 = v.gain(1);
+    envGain(g2, t0, peak * 0.25, 0.005, dur * 0.6);
+    const o2 = v.osc('sine', freq * 2.01, t0);
+    o2.connect(g2);
+    g2.connect(v.out);
+    pieces.push(o2);
+  }
   g.connect(v.out);
-  g2.connect(v.out);
+  v.stopPiece(pieces, t0 + dur + 0.05);
 }
 
 /** Tremolo stage: a gain node whose level wobbles at `rate`. Insert into a chain. */
@@ -76,19 +85,15 @@ export function click() {
 
 export function notify() {
   shot('notify', 0.5, 200, (t0, v) => {
-    // Two-note ding-dong with a faint octave harmonic.
-    const ding = (t: number, f: number, peak: number) => {
+    // Two-note ding-dong.
+    const horn = (t: number, f: number, peak: number) => {
       const g = v.gain();
       envGain(g, t, peak, 0.01, 0.3);
       v.osc('sine', f, t).connect(g);
-      const h = v.gain();
-      envGain(h, t, peak * 0.2, 0.01, 0.2);
-      v.osc('sine', f * 2, t).connect(h);
       g.connect(v.out);
-      h.connect(v.out);
     };
-    ding(t0, 880, 0.055);
-    ding(t0 + 0.1, 1174.7, 0.06);
+    horn(t0, 880, 0.055);
+    horn(t0 + 0.1, 1174.7, 0.06);
   });
 }
 
@@ -102,12 +107,15 @@ export function battleStart() {
       const g = v.gain();
       envGain(g, t, peak, 0.03, decay);
       f.connect(g).connect(v.out);
+      const oscs: OscillatorNode[] = [];
       for (const fq of freqs) {
-        for (const det of [-4, 4]) {
-          const og = v.gain(peak / (freqs.length * 2));
-          v.osc('sawtooth', fq * Math.pow(2, det / 1200), t).connect(og).connect(f);
-        }
+        // One saw per note, a few cents off pitch (keeps the transient lean).
+        const og = v.gain(peak / freqs.length);
+        oscs.push(v.osc('sawtooth', fq * Math.pow(2, (Math.random() * 8 - 4) / 1200), t));
+        oscs[oscs.length - 1].connect(og).connect(f);
       }
+      // The stab ends with its envelope: don't hold the oscillators for the whole sting.
+      v.stopPiece(oscs, t + decay + 0.12);
     };
     stab(t0 + 0.05, [220, 277.2, 329.6], 0.3, 0.07);
     stab(t0 + 0.45, [293.7, 370, 440], 0.6, 0.075);
@@ -156,8 +164,8 @@ export function mega() {
     const t1 = t0 + 0.78;
     thump(v, t1, 200, 48, 0.35, 0.16);
     nz(v, t1, 0.3, 0.09, { type: 'bandpass', from: 2500, q: 0.8 });
-    // Sparkle: a quick bell run.
-    [1046, 1318, 1568, 2093].forEach((f, i) => bell(v, t1 + 0.04 + i * 0.06, f, 0.5, 0.04));
+    // Sparkle: a quick bell run (plain sines — keep the node count low).
+    [1046, 1318, 1568].forEach((f, i) => bell(v, t1 + 0.04 + i * 0.06, f, 0.5, 0.04, false));
   });
 }
 
@@ -200,10 +208,10 @@ function flavor(v: Voice, t0: number, type: TypeName, damp: number) {
     }
     case 'Water': {
       // Bubbly: rising blips + a splashy lowpass sweep.
-      [420, 540, 660].forEach((f, i) => {
-        const t = t0 + i * 0.035;
+      [460, 620].forEach((f, i) => {
+        const t = t0 + i * 0.04;
         const g = v.gain();
-        envGain(g, t, 0.05 * damp, 0.004, 0.09);
+        envGain(g, t, 0.055 * damp, 0.004, 0.09);
         const o = v.osc('sine', f, t);
         expSweep(o.frequency, f, f * 2, t, 0.09);
         o.connect(g).connect(v.out);
@@ -260,10 +268,10 @@ function flavor(v: Voice, t0: number, type: TypeName, damp: number) {
       break;
     }
     case 'Psychic': {
-      // Shimmer: detuned gliss up.
-      [660, 664, 990].forEach((f, i) => {
+      // Shimmer: two detuned glisses up.
+      [660, 664].forEach((f, i) => {
         const g = v.gain();
-        envGain(g, t0 + i * 0.02, 0.032 * damp, 0.03, 0.32);
+        envGain(g, t0 + i * 0.02, 0.042 * damp, 0.03, 0.32);
         const o = v.osc('sine', f, t0);
         expSweep(o.frequency, f, f * 1.8, t0, 0.35);
         o.connect(g).connect(v.out);
@@ -316,9 +324,9 @@ function flavor(v: Voice, t0: number, type: TypeName, damp: number) {
     }
     case 'Steel': {
       // Metallic clank: inharmonic partials.
-      [830, 1245, 1980].forEach((f, i) => {
+      [830, 1245].forEach((f, i) => {
         const g = v.gain();
-        envGain(g, t0 + i * 0.008, 0.04 * damp, 0.002, 0.16);
+        envGain(g, t0 + i * 0.008, 0.05 * damp, 0.002, 0.16);
         v.osc('square', f, t0).connect(v.filter('bandpass', f, 6)).connect(g);
         g.connect(v.out);
       });
@@ -350,15 +358,15 @@ export function moveHit(type: TypeName, category: MoveCategory, eff: number, cri
     impact(v, t0, category, damp);
     flavor(v, t0, type, damp);
     if (eff > 1) {
-      bell(v, t0 + 0.03, 1046 + Math.random() * 40, 0.35, 0.05);
-      nz(v, t0 + 0.02, 0.1, 0.05, { type: 'highpass', from: 2600 });
+      // Bright "super effective" sparkle on top, unmistakable but short.
+      bell(v, t0 + 0.03, 1046 + Math.random() * 40, 0.35, 0.05, false);
     } else if (eff < 1) {
       // A dull "pff" so a resisted hit clearly reads as weaker.
       nz(v, t0 + 0.02, 0.1, 0.035, { type: 'lowpass', from: 400, to: 180 });
     }
     if (crit) {
-      nz(v, t0 + 0.015, 0.045, 0.06, { type: 'highpass', from: 3800 });
-      thump(v, t0 + 0.015, 260, 90, 0.08, 0.06);
+      // Sharp snap.
+      nz(v, t0 + 0.015, 0.045, 0.07, { type: 'highpass', from: 3800 });
     }
   });
 }
@@ -374,17 +382,13 @@ export function chip() {
 
 export function heal() {
   shot('heal', 0.7, 150, (t0, v) => {
-    // Rising major triad + a soft shimmer.
+    // Rising major triad + a soft shimmer (one oscillator per note: lean on nodes).
     [523.3, 659.3, 784].forEach((f, i) => {
       const t = t0 + i * 0.09;
       const g = v.gain();
-      envGain(g, t, 0.05, 0.02, 0.32);
+      envGain(g, t, 0.055, 0.02, 0.32);
       v.osc('sine', f, t).connect(g);
-      const h = v.gain();
-      envGain(h, t, 0.012, 0.02, 0.22);
-      v.osc('sine', f * 2, t).connect(h);
       g.connect(v.out);
-      h.connect(v.out);
     });
     nz(v, t0 + 0.05, 0.4, 0.012, { type: 'highpass', from: 5000 }, 0.15);
   });
@@ -448,19 +452,21 @@ export function win() {
       const g = v.gain();
       envGain(g, t, peak, 0.012, decay);
       f.connect(g).connect(v.out);
+      const oscs: OscillatorNode[] = [];
       for (const fq of freqs) {
-        const og = v.gain(peak * 0.35);
-        v.osc('square', fq, t).connect(og).connect(f);
-        const og2 = v.gain(peak * 0.12);
-        v.osc('triangle', fq * 2, t).connect(og2).connect(f);
+        const og = v.gain(peak * 0.4);
+        oscs.push(v.osc('square', fq, t));
+        oscs[oscs.length - 1].connect(og).connect(f);
       }
+      // Stabs are short: release their oscillators on time, not at the end of the jingle.
+      v.stopPiece(oscs, t + decay + 0.12);
     };
     // C – F – G – C (high, held)
     stab(t0, [523.3, 659.3, 784], 0.16, 0.05);
     stab(t0 + 0.22, [523.3, 698.5, 880], 0.16, 0.05);
     stab(t0 + 0.44, [587.3, 784, 987.8], 0.16, 0.055);
     stab(t0 + 0.66, [1046.5, 784, 659.3], 1.1, 0.06);
-    [1318.5, 1568, 2093].forEach((f, i) => bell(v, t0 + 0.72 + i * 0.09, f, 0.8, 0.03));
+    [1318.5, 1568, 2093].forEach((f, i) => bell(v, t0 + 0.72 + i * 0.09, f, 0.8, 0.03, false));
   });
 }
 
