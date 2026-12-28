@@ -20,6 +20,9 @@ export interface ChallengeOpponent {
   name: string;
   /** Flavor title shown under the name. */
   title: string;
+  /** Local trainer portrait shown next to the name before the fight (teams stay hidden — surprise).
+   *  A URL like '/assets/trainers/<id>.png' (see tools/fetch-trainers.ts); display-only. */
+  image?: string;
   /** The final, strongest member of the ladder. */
   champion?: boolean;
   /** Which Bot drives this opponent (today: members and champions all play 'hard' bots). */
@@ -53,6 +56,7 @@ const member = (
 const lorelei: ChallengeOpponent = {
   name: 'Lorelei',
   title: 'Ice-virtuoso of the Elite Four',
+  image: '/assets/trainers/lorelei.png',
   botLevel: 'hard',
   canon: [0, 1, 2, 3, 4],
   note: 'FRLG roster (Dewgong, Cloyster, Slowbro, Jynx, Lapras) padded with Articuno — the Kanto dex\'s remaining Ice type — to fill the arena\'s 6-slot teams.',
@@ -72,6 +76,7 @@ const lorelei: ChallengeOpponent = {
 const bruno: ChallengeOpponent = {
   name: 'Bruno',
   title: 'Rock-solid master of Fighting',
+  image: '/assets/trainers/bruno.png',
   botLevel: 'hard',
   canon: [0, 1, 2, 5],
   note: 'FRLG roster (Onix, Hitmonchan, Hitmonlee, second Onix, Machamp): the repeated Onix became a Golem and a Poliwrath rounds the team out (both Fighting/Rock flavor).',
@@ -91,6 +96,7 @@ const bruno: ChallengeOpponent = {
 const agatha: ChallengeOpponent = {
   name: 'Agatha',
   title: 'Elder of ghosts and poison',
+  image: '/assets/trainers/agatha.png',
   botLevel: 'hard',
   canon: [0, 1, 2, 3],
   note: 'FRLG roster (Gengar, Golbat, Haunter, Arbok, second Gengar): the repeated Gengar was replaced with Weezing and Muk, Agatha\'s poison theme.',
@@ -110,6 +116,7 @@ const agatha: ChallengeOpponent = {
 const lance: ChallengeOpponent = {
   name: 'Lance',
   title: 'The Dragon Tamer',
+  image: '/assets/trainers/lance.png',
   botLevel: 'hard',
   canon: [0, 1, 3, 5],
   note: 'FRLG roster (Gyarados, two Dragonair, Aerodactyl, Dragonite): the repeated Dragonair was replaced with a Charizard (Lance\'s own Gen-2 team) and a Fearow.',
@@ -129,6 +136,7 @@ const lance: ChallengeOpponent = {
 const championBlue: ChallengeOpponent = {
   name: 'Champion Blue',
   title: 'The reigning Champion of the Kanto League',
+  image: '/assets/trainers/blue.png',
   champion: true,
   botLevel: 'hard',
   canon: [0, 1, 2, 3, 4, 5],
@@ -152,6 +160,7 @@ const championBlue: ChallengeOpponent = {
 const brock: ChallengeOpponent = {
   name: 'Brock',
   title: 'Pewter City Gym Leader · Rock',
+  image: '/assets/trainers/brock.png',
   botLevel: 'hard',
   canon: [0, 1],
   note: 'FRLG roster (Geodude, Onix) padded with its own evolution line and Rhyhorn/Rhydon, Rock/Ground flavor.',
@@ -171,6 +180,7 @@ const brock: ChallengeOpponent = {
 const misty: ChallengeOpponent = {
   name: 'Misty',
   title: 'Cerulean City Gym Leader · Water',
+  image: '/assets/trainers/misty.png',
   botLevel: 'hard',
   canon: [0, 1],
   note: 'FRLG roster (Staryu, Starmie) padded with Misty\'s own Goldeen/Seaking (Gen 2) and Psyduck/Golduck (anime), Water flavor.',
@@ -190,6 +200,7 @@ const misty: ChallengeOpponent = {
 const surge: ChallengeOpponent = {
   name: 'Lt. Surge',
   title: 'Vermilion City Gym Leader · Electric',
+  image: '/assets/trainers/surge.png',
   botLevel: 'hard',
   canon: [0, 1, 2],
   note: 'FRLG roster (Voltorb, Pikachu, Raichu) padded with Electrode, Electabuzz and Magneton, Electric flavor.',
@@ -209,6 +220,7 @@ const surge: ChallengeOpponent = {
 const erika: ChallengeOpponent = {
   name: 'Erika',
   title: 'Celadon City Gym Leader · Grass',
+  image: '/assets/trainers/erika.png',
   botLevel: 'hard',
   canon: [0, 1, 2],
   note: 'FRLG roster (Victreebel, Tangela, Vileplume) padded with Weepinbell, Gloom and Exeggutor, Grass flavor.',
@@ -228,6 +240,7 @@ const erika: ChallengeOpponent = {
 const giovanni: ChallengeOpponent = {
   name: 'Giovanni',
   title: 'Viridian City Gym Leader · Ground',
+  image: '/assets/trainers/giovanni.png',
   champion: true,
   botLevel: 'hard',
   canon: [0, 1, 2, 3, 5],
@@ -251,6 +264,7 @@ const giovanni: ChallengeOpponent = {
 const pyra: ChallengeOpponent = {
   name: 'Pyra',
   title: 'Master of the Flame',
+  image: '/assets/trainers/pyra.png',
   botLevel: 'hard',
   canon: [],
   note: 'Original themed roster (all Kanto Fire types).',
@@ -270,6 +284,7 @@ const pyra: ChallengeOpponent = {
 const fern: ChallengeOpponent = {
   name: 'Fern',
   title: 'Master of the Verdant Way',
+  image: '/assets/trainers/fern.png',
   botLevel: 'hard',
   canon: [],
   note: 'Original themed roster (all Kanto Grass types).',
@@ -289,6 +304,7 @@ const fern: ChallengeOpponent = {
 const mira: ChallengeOpponent = {
   name: 'Mira',
   title: 'Master of the Mind',
+  image: '/assets/trainers/mira.png',
   botLevel: 'hard',
   canon: [],
   note: 'Original themed roster (all Kanto Psychic types).',
@@ -308,6 +324,7 @@ const mira: ChallengeOpponent = {
 const rex: ChallengeOpponent = {
   name: 'Rex',
   title: 'Master of the Iron Fist',
+  image: '/assets/trainers/rex.png',
   botLevel: 'hard',
   canon: [],
   note: 'Original themed roster (all Kanto Fighting types).',
@@ -327,6 +344,7 @@ const rex: ChallengeOpponent = {
 const apexNova: ChallengeOpponent = {
   name: 'Apex Master Nova',
   title: 'Keeper of the hall of fame',
+  image: '/assets/trainers/nova.png',
   champion: true,
   botLevel: 'hard',
   canon: [],

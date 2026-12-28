@@ -1,5 +1,5 @@
-import { DEX, GAUNTLET_DIFFICULTIES, type GauntletView } from '@arena/shared';
-import { spriteImg } from '../sprites';
+import { CHALLENGES, DEX, GAUNTLET_DIFFICULTIES, type GauntletView } from '@arena/shared';
+import { spriteImg, trainerImg } from '../sprites';
 import { backButton, type App } from './app';
 import { h } from './h';
 
@@ -35,13 +35,28 @@ export function renderGauntlet(app: App) {
       h('p', { class: 'muted' }, 'No gauntlet is running right now. Pick one in the lobby.')));
   }
 
-  // Ladder: done ✓ / current ▶ / upcoming dimmed.
-  const ladder = h('ol', { class: 'gladder grun' }, g.opponents.map((o, i) => h('li', {
-    class: `${o.champion ? 'champ' : ''} ${i < g.index ? 'done' : i === g.index ? 'current' : 'next'}`,
-  },
-    h('span', { class: 'gstep' }, i < g.index ? '✓' : i === g.index ? '▶' : `${i + 1}`),
-    h('span', { class: 'grow' }, h('b', null, o.name), ' ', h('span', { class: 'muted small' }, o.title),
-      h('div', { class: 'gmon' }, o.species.map((s) => rosterSprite(s)))))));
+  // Ladder: done ✓ (their team is revealed) / current ▶ / upcoming dimmed (teams stay hidden).
+  // The trainer portrait comes from the challenge data (display-only; the protocol view is untouched).
+  const chData = CHALLENGES.find((c) => c.id === g.challengeId);
+  const imageFor = (name: string, i: number) =>
+    (chData?.opponents.find((o) => o.name === name) ?? chData?.opponents[i])?.image;
+  const ladder = h('ol', { class: 'gladder grun' }, g.opponents.map((o, i) => {
+    const beaten = i < g.index;
+    return h('li', {
+      class: `${o.champion ? 'champ' : ''} ${beaten ? 'done' : i === g.index ? 'current' : 'next'}`,
+    },
+    h('span', { class: 'gstep' }, beaten ? '✓' : i === g.index ? '▶' : `${i + 1}`),
+    h('div', { class: 'grow' },
+      h('div', { class: 'gwho' },
+        trainerImg(imageFor(o.name, i), o.name),
+        h('span', { class: 'gwhonames' },
+          h('b', null, o.name),
+          h('span', { class: 'muted small' }, o.title))),
+      // Surprise rule: a beaten trainer's team is revealed here; upcoming teams stay hidden.
+      beaten ? h('div', { class: 'gmon greveal' },
+        h('span', { class: 'muted tiny greveal-label' }, 'revealed team'),
+        o.species.map((s) => rosterSprite(s))) : null));
+  }));
 
   const head = h('div', { class: 'row' },
     backButton(app), h('h2', { class: 'grow' }, `${g.challengeName} · ${GAUNTLET_DIFFICULTIES[g.difficulty].name}`));
