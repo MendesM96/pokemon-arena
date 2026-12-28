@@ -1,6 +1,6 @@
 import {
   applyTurn, autoChoice, NO_RULES, createBattle, DEX, forfeit as engineForfeit, getRequest, RECONNECT_SECONDS, TURN_SECONDS,
-  validateChoice, viewFor, type BattleEvent, type BattlePayload, type BattleState, type Dex, type Format,
+  validateChoice, viewFor, type BattleEvent, type BattlePayload, type BattleState, type CarrySquad, type Dex, type Format,
   type ServerMessage, type SideChoice, type SideId, type TeamRules, type TeamSet,
 } from '@arena/shared';
 import type { TurnLogRecord } from './store/types';
@@ -34,6 +34,8 @@ export interface SessionOptions {
   rules?: TeamRules;
   /** A computer-controlled side: it never times out or disconnects. */
   bot?: SessionBot;
+  /** Gauntlet carry-over: per-side pre-battle HP/PP/status, aligned with each team's members. */
+  initial?: [CarrySquad | undefined, CarrySquad | undefined];
   id: string;
   format: Format;
   players: [SessionPlayer, SessionPlayer];
@@ -96,7 +98,7 @@ export class BattleSession {
     this.startedAt = Date.now();
     const { state, events } = createBattle(
       this.dex, this.format, [this.players[0].team, this.players[1].team],
-      [this.players[0].username, this.players[1].username], this.seed,
+      [this.players[0].username, this.players[1].username], this.seed, this.opts.initial,
     );
     this.state = state;
     this.log('start', [null, null], events);

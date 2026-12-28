@@ -6,7 +6,7 @@ import { Rng } from './rng';
 import { accuracyStageMultiplier, calcStats, clampStage, LEVEL, stageMultiplier } from './stats';
 import { typeEffectiveness } from './typechart';
 import type {
-  BattleCreature, BattleEvent, BattleState, BoostStat, Boosts, DamageSource, Dex, Format, ItemData, MoveData,
+  BattleCreature, BattleEvent, BattleState, BoostStat, Boosts, CarrySquad, CreatureCarryOver, DamageSource, Dex, Format, ItemData, MoveData,
   Pos, SideChoice, SideCondition, SideId, SlotChoice, StatusName, TeamSet, TerrainName, TypeName, WeatherName,
 } from './types';
 import { BOOST_STATS, TYPES } from './types';
@@ -54,11 +54,11 @@ function emptyBoosts(): Boosts {
   return { atk: 0, def: 0, spa: 0, spd: 0, spe: 0, accuracy: 0, evasion: 0 };
 }
 
-export function buildCreature(dex: Dex, set: TeamSet['members'][number], side: SideId, index: number): BattleCreature {
+export function buildCreature(dex: Dex, set: TeamSet['members'][number], side: SideId, index: number, carry?: CreatureCarryOver | null): BattleCreature {
   const sp = dex.species[set.species];
   if (!sp) throw new Error(`Unknown species ${set.species}`);
   const stats = calcStats(sp.baseStats, LEVEL, set.nature);
-  return {
+  const c: BattleCreature = {
     uid: `${side}-${index}`,
     teamIndex: index,
     species: sp.id,
@@ -104,6 +104,52 @@ export function buildCreature(dex: Dex, set: TeamSet['members'][number], side: S
     bideTurns: 0, bideDamage: 0, protectKind: null, tarShot: false, abilityCounter: 0,
     lastItem: null, helpingHand: false, redirect: false, transformBackup: null,
   };
+  if (carry) applyCarry(c, carry);
+  return c;
+}
+
+/** Applies a gauntlet carry-over to a freshly built creature (clamped, fainted-aware).
+ * Sleep turn counters are NOT carried: a carried sleeper wakes normally in the next battle. */
+function applyCarry(c: BattleCreature, carry: CreatureCarryOver) {
+  if (carry.pp) {
+    c.moves = c.moves.map((m, i) => {
+      const pp = carry.pp![i];
+      return pp === undefined || pp === null ? m : { ...m, pp: Math.max(0, Math.min(m.maxPp, Math.floor(pp))) };
+    });
+  }
+  if (carry.fainted) {
+    c.hp = 0;
+    c.fainted = true;
+    c.status = null; // status never survives a faint
+    return;
+  }
+  if (carry.hp !== undefined && carry.hp !== null) {
+    c.hp = Math.max(0, Math.min(c.maxHp, Math.floor(carry.hp)));
+    if (c.hp === 0) {
+      c.fainted = true;
+      c.status = null;
+      return;
+    }
+  }
+  if (carry.status) c.status = carry.status;
+}
+
+/** Which team indices open the battle. With a carry-over, the first healthy members lead; when nothing
+ * is healthy, the fresh-battle order is used (a battle is never created with an all-fainted lead). */
+function leadSlots(count: number, carry: CarrySquad | undefined, activeCount: number): number[] {
+  const out: number[] = [];
+  if (carry) {
+    for (let i = 0; i < count && out.length < activeCount; i++) {
+      const c = carry[i];
+      if (c && (c.fainted || c.hp === 0)) continue;
+      out.push(i);
+    }
+  }
+  if (out.length < activeCount) {
+    out.length = 0;
+    for (let i = 0; i < activeCount; i++) out.push(i);
+  }
+  return out;
 }
 
 export function createBattle(
@@ -112,13 +158,14 @@ export function createBattle(
   teams: [TeamSet, TeamSet],
   names: [string, string],
   seed: number,
+  initial?: [CarrySquad | undefined, CarrySquad | undefined],
 ): TurnResult {
   const activeCount = format === 'doubles' ? 2 : 1;
   const sides = ([0, 1] as SideId[]).map((id) => ({
     id,
     name: names[id],
-    team: teams[id].members.map((m, i) => buildCreature(dex, m, id, i)),
-    active: Array.from({ length: activeCount }, (_, k) => k) as (number | null)[],
+    team: teams[id].members.map((m, i) => buildCreature(dex, m, id, i, initial?.[id]?.[i])),
+    active: leadSlots(teams[id].members.length, initial?.[id], activeCount),
   })) as BattleState['sides'];
   const state: BattleState = {
     format,
@@ -188,6 +235,21 @@ export function activeCreature(state: BattleState, pos: Pos): BattleCreature | n
   if (idx === null || idx === undefined) return null;
   const c = state.sides[pos.side].team[idx];
   return c && !c.fainted ? c : null;
+}
+
+// ---------------------------------------------------------------------------
+// Carry-over (gauntlet support): read accessors over the final battle state.
+
+/** One creature's portable end-of-battle state. */
+export function carryOfCreature(c: BattleCreature): CreatureCarryOver {
+  return c.fainted
+    ? { fainted: true, hp: 0, pp: c.moves.map((m) => m.pp), status: null }
+    : { hp: c.hp, pp: c.moves.map((m) => m.pp), status: c.status };
+}
+
+/** Extracts a whole side's end-of-battle state, aligned with `TeamSet.members`. */
+export function extractCarry(state: BattleState, side: SideId): CarrySquad {
+  return state.sides[side].team.map(carryOfCreature);
 }
 
 export function foeOf(side: SideId): SideId {
