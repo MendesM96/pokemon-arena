@@ -12,9 +12,11 @@
 //   Psyshock-style Defense targeting and Body Press-style Defense attacks.
 // - Power, accuracy, PP, category (modern physical/special split), target and effect chances are the
 //   dataset's canonical current-generation values.
-// - Simplifications (each affected move says so in its description): flinch and confusion are not
-//   modeled (flinch moves are plain hits; confusion approximated as an accuracy drop), variable-power
-//   moves use a fixed power, badly poisoned becomes regular poison, trapping moves are plain hits, and
+// - Flinch and confusion ARE modeled: flinch via `flinchChance` secondaries (checked at the target's
+//   next action, with the Fake Out / First Impression first-turn gate and Inner Focus handling), and
+//   confusion via `confuseChance` on both status and damaging moves (tryConfuse).
+// - Simplifications (each affected move says so in its description): variable-power moves use a fixed
+//   power, badly poisoned becomes regular poison, trapping moves are plain hits, and
 //   switch-out/pivot effects (U-turn, Volt Switch, Parting Shot) are not modeled.
 import type { MoveData, MoveFlag } from '../types';
 
