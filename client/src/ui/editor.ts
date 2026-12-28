@@ -103,6 +103,8 @@ export function renderEditor(app: App, existing?: SavedTeam) {
   let region = '';
   /** '' = all item tabs; otherwise an item category. */
   let itemTab: '' | 'berries' | 'choice' | 'offense' | 'defense' | 'recovery' | 'utility' | 'mega' = '';
+  /** Filter for the held-item list of the active creature. */
+  let itemSearch = '';
   /** Editor preview: '' = auto (the held stone's forme), 'normal' = base forme, otherwise a MEGAS id. */
   let megaView: '' | 'normal' | string = '';
   /** Filter for the move list of the active creature. */
@@ -442,13 +444,14 @@ export function renderEditor(app: App, existing?: SavedTeam) {
     const moveSearchInput = h('input', { id: 'move-search', placeholder: `Filter ${sp.learnset.length} moves…`, value: moveSearch, oninput: () => ((moveSearch = moveSearchInput.value), paintMoveList()) });
     paintMoveList();
 
-    // ---- 4 · Held item: category tabs + card list (repaints only the list) ----
+    // ---- 4 · Held item: search + category tabs + card list (repaints only the list) ----
     const tabsEl = h('div', { class: 'regions', style: 'margin-bottom:8px' });
     const itemListEl = h('div', { class: 'cards ed-list', id: 'item-list' });
     const paintItemTabs = () => mount(tabsEl, ITEM_TABS.map((t) =>
       h('button', { class: `region${itemTab === t.id ? ' on' : ''}`, id: t.id ? `itemtab-${t.id}` : 'itemtab-all', onclick: () => { itemTab = t.id; paintItemTabs(); paintItemList(); itemListEl.scrollTop = 0; } }, t.name)));
     const paintItemList = () => {
-      const list = Object.values(DEX.items).filter((it) => !itemTab || it.category === itemTab);
+      const q = itemSearch.toLowerCase();
+      const list = Object.values(DEX.items).filter((it) => (!itemTab || it.category === itemTab) && (!q || it.name.toLowerCase().includes(q) || it.description.toLowerCase().includes(q)));
       mount(itemListEl, list.length ? list.map((it) => h('button', {
         class: `move it${m.item === it.id ? ' on' : ''}`, id: `item-${it.id}`,
         disabled: usedI.has(it.id), title: usedI.has(it.id) ? 'Another creature holds this item' : it.description,
@@ -457,8 +460,10 @@ export function renderEditor(app: App, existing?: SavedTeam) {
           dirty = true;
           paintAll(e.currentTarget as HTMLElement);
         },
-      }, itemIcon(it.id), h('span', { class: 'card-title' }, it.name, tick(m.item === it.id)), h('span', { class: 'meta card-desc', title: it.description }, it.description))) :h('p', { class: 'muted' }, 'No items in this category.'));
+      }, itemIcon(it.id), h('span', { class: 'card-title' }, it.name, tick(m.item === it.id)), h('span', { class: 'meta card-desc', title: it.description }, it.description)))
+        : h('p', { class: 'muted' }, q ? 'No item matches.' : 'No items in this category.'));
     };
+    const itemSearchInput = h('input', { id: 'item-search', placeholder: `Filter ${Object.keys(DEX.items).length} items…`, value: itemSearch, oninput: () => ((itemSearch = itemSearchInput.value), paintItemList()) });
     paintItemTabs();
     paintItemList();
 
@@ -469,7 +474,9 @@ export function renderEditor(app: App, existing?: SavedTeam) {
         h('div', { class: 'row', style: 'margin-bottom:8px' }, h('div', { class: 'grow' }, moveSearchInput)),
         moveListEl,
       ]),
-      section('item', 4, 'Held item', m.item ? (DEX.items[m.item]?.name ?? m.item) : 'none', false, [tabsEl, itemListEl]));
+      section('item', 4, 'Held item', m.item ? (DEX.items[m.item]?.name ?? m.item) : 'none', false, [
+        h('div', { class: 'row', style: 'margin-bottom:8px' }, h('div', { class: 'grow' }, itemSearchInput)),
+        tabsEl, itemListEl]));
   };
 
   /** Scrolls the just-opened inline creature picker to the top of the viewport. */
