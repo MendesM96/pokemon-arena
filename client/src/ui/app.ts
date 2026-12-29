@@ -1,17 +1,17 @@
-import { NO_RULES, isAiLevel, parseRules, type AiLevel, type Format, type GauntletView, type OnlineUser, type SavedTeam, type ServerMessage, type TeamRules } from '@arena/shared';
+import { NO_RULES, isAiLevel, parseRules, type AiLevel, type Format, type GauntletDifficulty, type GauntletView, type OnlineUser, type SavedTeam, type ServerMessage, type TeamRules } from '@arena/shared';
 import { api, ApiError, session } from '../net/api';
 import { Socket } from '../net/socket';
 import { installUiSounds, isMuted, setMuted, sfx } from '../sound';
 import { BattleController } from './battle';
 import { renderEditor } from './editor';
-import { renderGauntlet } from './gauntlet';
+import { renderGauntlet, renderGauntletPrep } from './gauntlet';
 import { h, mount, toast } from './h';
 import { renderLobby } from './lobby';
 import { renderLogin } from './login';
 import { openSettings } from './settings';
 import { renderTeams } from './teams';
 
-export type Screen = 'login' | 'lobby' | 'teams' | 'editor' | 'battle' | 'gauntlet';
+export type Screen = 'login' | 'lobby' | 'teams' | 'editor' | 'battle' | 'gauntlet' | 'prep';
 
 /** Top-level client state and navigation. */
 export class App {
@@ -39,13 +39,13 @@ export class App {
   /** Difficulty of the "AI challenge". */
   aiLevel: AiLevel = ((v) => (isAiLevel(v) ? v : 'rookie'))(localStorage.getItem('arena.ailevel'));
   selectedTeam: string | null = localStorage.getItem('arena.team');
-  /** Coin balance, refreshed from the server (topbar + gauntlet shop). */
-  wallet: number | null = null;
   battle: BattleController | null = null;
   /** The active gauntlet run (own team only), or null. */
   gauntlet: GauntletView | null = null;
   /** Which member the between-battles shop targets (index into the run's team). */
   gauntletPick: number | null = null;
+  /** The pre-run shop space's pending challenge (Medium/Hard only; see the lobby start buttons). */
+  prep: { challengeId: string; difficulty: GauntletDifficulty } | null = null;
   /** The finished run's outcome, kept until the player leaves the result screen. */
   gauntletOver: { won: boolean; reason: string } | null = null;
   screen: Screen = 'login';
@@ -103,7 +103,6 @@ export class App {
     const saved = localStorage.getItem('arena.rules');
     this.rules = saved ? parseRules(JSON.parse(saved), defaults) : defaults;
     await this.loadTeams();
-    this.refreshWallet();
     this.connect();
     if (this.screen === 'login') this.show('lobby');
   }
@@ -138,12 +137,10 @@ export class App {
     this.battle = null;
     this.gauntlet = null;
     this.gauntletOver = null;
+    this.prep = null;
     session.clear();
     this.username = null;
     this.teams = [];
-    this.wallet = null;
-    const money = document.getElementById('money');
-    if (money) { money.hidden = true; money.textContent = ''; }
     document.getElementById('user')!.textContent = '';
     document.getElementById('logout')!.hidden = true;
     document.getElementById('conn')!.className = '';
@@ -170,6 +167,8 @@ export class App {
         return mount(this.root, renderEditor(this, arg as SavedTeam | undefined));
       case 'gauntlet':
         return mount(this.root, renderGauntlet(this));
+      case 'prep':
+        return mount(this.root, renderGauntletPrep(this));
       case 'battle':
         if (this.battle) mount(this.root, this.battle.el);
         return;
@@ -194,21 +193,6 @@ export class App {
   setTeam(id: string | null) {
     this.selectedTeam = id;
     if (id) localStorage.setItem('arena.team', id);
-  }
-
-  /** Shows the balance in the topbar and keeps it for the gauntlet shop. */
-  setWallet(balance: number) {
-    this.wallet = balance;
-    const el = document.getElementById('money');
-    if (el) {
-      el.textContent = `$${balance.toLocaleString('en-US')}`;
-      el.hidden = false;
-    }
-  }
-
-  /** Fire-and-forget refresh (used where the server just paid out). */
-  refreshWallet() {
-    api.wallet().then((r) => this.setWallet(r.balance)).catch(() => { /* keep the last value */ });
   }
 
   private lobbyChanged() {
@@ -265,8 +249,6 @@ export class App {
         this.gauntletOver = null;
         // A brand-new run resets the shop's member selection.
         if (m.gauntlet.index === 0 && m.gauntlet.battlesWon === 0) this.gauntletPick = null;
-        // The shop carries the live wallet balance; keep the topbar in sync.
-        if (m.gauntlet.shop) this.setWallet(m.gauntlet.shop.wallet);
         // Between battles (or at the start of a run) the run screen takes over.
         if (!m.gauntlet.battleId) {
           this.battle?.destroy();
@@ -278,7 +260,6 @@ export class App {
       case 'challengeOver': {
         this.gauntlet = m.gauntlet;
         this.gauntletOver = { won: m.won, reason: m.reason };
-        this.refreshWallet(); // the run's payouts (battle wins + completion bonus) just landed
         this.battle?.destroy();
         this.battle = null;
         this.show('gauntlet');

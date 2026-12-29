@@ -1,4 +1,5 @@
-import { CHALLENGES, DEX, GAUNTLET_DIFFICULTIES, SHOP_CATALOG_LIST, type GauntletMemberView, type GauntletView, type ShopItem } from '@arena/shared';
+import { api } from '../net/api';
+import { CHALLENGES, DEX, GAUNTLET_DIFFICULTIES, RUN_BUDGET, SHOP_CATALOG_LIST, type GauntletMemberView, type GauntletView, type ShopItem } from '@arena/shared';
 import { spriteImg, trainerImg } from '../sprites';
 import { backButton, type App } from './app';
 import { h } from './h';
@@ -118,6 +119,42 @@ function shopPanel(app: App, g: GauntletView) {
     h('div', { class: 'shopitems' }, SHOP_CATALOG_LIST.map(card)));
 }
 
+/** The pre-run shop space (Medium/Hard only, entered from the lobby before the run starts):
+ *  total money, the run's spend budget and the catalog with prices. Buying itself opens
+ *  between battles — a fresh team has nothing to fix yet. */
+export function renderGauntletPrep(app: App) {
+  const p = app.prep;
+  if (!p) {
+    return h('div', null, backButton(app), h('div', { class: 'panel' }, h('h2', null, 'Elite challenges'),
+      h('p', { class: 'muted' }, 'No challenge is being prepared. Pick one in the lobby.')));
+  }
+  const ch = CHALLENGES.find((c) => c.id === p.challengeId);
+  const info = GAUNTLET_DIFFICULTIES[p.difficulty];
+  const wallet = h('span', { class: 'shopwallet', id: 'prep-wallet' },
+    h('span', { class: 'muted small' }, 'Wallet '),
+    '…');
+  api.wallet().then((r) => { wallet.lastChild!.textContent = money(r.balance); }).catch(() => { wallet.lastChild!.textContent = 'unavailable'; });
+  const cards = SHOP_CATALOG_LIST.map((item) => h('div', { class: 'shopitem', 'data-item': item.id },
+    h('div', { class: 'sihead' }, h('b', null, item.name), h('span', { class: 'price' }, money(item.price))),
+    h('p', { class: 'muted tiny' }, item.effect)));
+  return h('div', null,
+    h('div', { class: 'row' },
+      backButton(app), h('h2', { class: 'grow' }, `${ch?.name ?? p.challengeId} · ${info.name}`)),
+    h('div', { class: 'panel gshop', id: 'gauntlet-prep' },
+      h('div', { class: 'row' },
+        h('h3', { class: 'grow' }, 'Field shop'),
+        wallet),
+      h('div', { class: 'muted small', id: 'prep-budget' }, `${money(RUN_BUDGET[p.difficulty])} to spend on this run · ${info.name}`),
+      h('div', { class: 'shopmeter' }, h('i', { style: 'width:0%' })),
+      h('p', { class: 'muted tiny' }, `${ch?.opponents.length ?? '?'} battles with one team. Your team starts fresh, so buying opens between battles — after each won battle. A loss ends the run.`),
+      h('p', { class: 'muted small' }, info.rule),
+      h('div', { class: 'shopitems' }, cards),
+      h('button', {
+        id: 'btn-prep-begin', style: 'margin-top:10px', disabled: !app.selectedTeam,
+        onclick: () => app.socket?.send({ t: 'challengeStart', challengeId: p.challengeId, difficulty: p.difficulty, teamId: app.selectedTeam! }),
+      }, 'Begin the challenge')));
+}
+
 /** The gauntlet run screen: ladder (✓ / ▶ / dimmed), own team state, shop between battles, results. */
 export function renderGauntlet(app: App) {
   const g = app.gauntlet;
@@ -193,8 +230,10 @@ export function renderGauntlet(app: App) {
     return h('div', null, head, ladderPanel, teamPanel,
       h('div', { class: 'panel' }, h('p', { class: 'muted' }, 'Battle in progress — switch to the battle view.')));
   }
-  const shopBit = g.shop ? shopPanel(app, g) : h('p', { class: 'muted small', id: 'shop-easy' },
-    'Easy: your team is restored for free between battles — there is no shop. Medium and Hard open the field shop after each won battle.');
+  const shopBit = g.shop ? shopPanel(app, g)
+    : g.difficulty === 'easy'
+      ? h('p', { class: 'muted small', id: 'shop-easy' }, 'Easy: your team is restored for free between battles — there is no shop.')
+      : h('p', { class: 'muted small', id: 'shop-later' }, 'The field shop opens after each won battle, once your team has something to fix.');
   return h('div', null, head, ladderPanel, teamPanel, shopBit,
     h('p', { class: 'muted small' }, 'Leaving this screen keeps the run: come back any time between battles.'));
 }
