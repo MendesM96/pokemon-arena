@@ -122,8 +122,14 @@ export function renderLobby(app: App) {
         h('p', { class: 'muted small', id: `grule-${ch.id}` }, GAUNTLET_DIFFICULTIES[diff].rule),
         h('button', {
           id: `gstart-${ch.id}`, disabled: !!problem || !app.selectedTeam,
-          onclick: () => send({ t: 'challengeStart', challengeId: ch.id, difficulty: diff, teamId: app.selectedTeam! }),
-        }, problem ? 'Fix your team first' : `Start ${ch.name}`));
+          // Medium/Hard enter the pre-run shop space first (total money + run budget + catalog);
+          // Easy starts the run directly (the team restores for free, there is no shop).
+          onclick: () => {
+            if (diff === 'easy') return send({ t: 'challengeStart', challengeId: ch.id, difficulty: diff, teamId: app.selectedTeam! });
+            app.prep = { challengeId: ch.id, difficulty: diff };
+            app.show('prep');
+          },
+        }, problem ? 'Fix your team first' : diff === 'easy' ? `Start ${ch.name}` : `Prepare ${ch.name} · shop`));
       return card;
     });
     mount(gauntletPanel,
