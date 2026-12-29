@@ -60,9 +60,13 @@ export function validateTeam(dex: Dex, input: unknown, rules?: TeamRules): TeamV
     }
 
     const itemId = typeof mm.item === 'string' ? mm.item : '';
-    if (!itemId || !Object.prototype.hasOwnProperty.call(dex.items, itemId)) errors.push(`${label}: unknown held item`);
-    else if (seenItems.has(itemId)) errors.push(`${label}: ${dex.items[itemId].name} is already held by another creature`);
-    seenItems.add(itemId);
+    // hasOwnProperty, not a bare lookup: garbage like 'constructor' must read as an unknown item.
+    const itemData = itemId && Object.prototype.hasOwnProperty.call(dex.items, itemId) ? dex.items[itemId] : undefined;
+    if (!itemId || !itemData) errors.push(`${label}: unknown held item`);
+    // Custom-mechanics items are exempt from the one-holder rule: several creatures on the
+    // same team may hold the same underdog item (each holder is still eligibility-checked).
+    else if (!itemData.custom && seenItems.has(itemId)) errors.push(`${label}: ${itemData.name} is already held by another creature`);
+    if (itemData && !itemData.custom) seenItems.add(itemId);
 
     // Custom-mechanics eligibility is rule-gated: with the flag off the item is inert and any
     // team stays valid; with it on, an ineligible holder is rejected with a clear error — the

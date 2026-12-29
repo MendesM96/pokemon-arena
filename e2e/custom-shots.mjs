@@ -83,7 +83,7 @@ await page.waitForTimeout(200);
 await page.click('#itemtab-custom');
 await page.waitForTimeout(200);
 const customTabCount = await page.locator('#item-list .it').count();
-check('Custom tab lists all seven underdog items', customTabCount === 7, `items=${customTabCount}`);
+check('Custom tab lists all twelve underdog items', customTabCount === 12, `items=${customTabCount}`);
 await page.locator('#item-list').screenshot({ path: `${out}/2-custom-tab-badges.png` });
 await page.click('#itemtab-all');
 await page.waitForTimeout(200);
@@ -136,6 +136,10 @@ for (let i = 1; i <= 5; i++) {
 await page.click('#slot-0');
 await page.fill('#team-name', 'Underdogs');
 await page.waitForTimeout(200);
+// A custom item stays pickable while another creature holds the same one (no one-holder rule).
+await page.click('#slot-1');
+await page.waitForTimeout(200);
+check('a custom item is not disabled while another creature holds it', await page.locator('#item-underdog-charm').isEnabled(), '');
 const issues = await page.evaluate(() => document.querySelector('.err')?.textContent ?? '');
 check('team with an eligible underdog holder validates', !issues.includes('too strong'), issues);
 if (issues) console.log('issues:', issues);

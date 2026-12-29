@@ -72,6 +72,39 @@ describe('underdog eligibility (base stat total, evolution stage)', () => {
     expect(validateTeam(DEX, t).ok).toBe(true);
   });
 
+  it('custom items may be held by several creatures on the same team; real items cannot', () => {
+    const t = (itemA: string, itemB: string, extra = 'oran-berry'): TeamSet => ({
+      name: 't',
+      members: [
+        member('rattata', itemA), member('spearow', itemB), member('caterpie', extra),
+        member('weedle', 'sitrus-berry'), member('magikarp', 'cheri-berry'), member('pidgey', 'rawst-berry'),
+      ],
+    });
+    // Two holders of the same underdog item: legal (each is eligibility-checked on its own).
+    expect(validateTeam(DEX, t('underdog-charm', 'underdog-charm'), rulesOn).ok).toBe(true);
+    expect(validateTeam(DEX, t('underdog-charm', 'underdog-charm')).ok).toBe(true);
+    // Two holders of the same REAL item: still rejected.
+    const dup = validateTeam(DEX, t('oran-berry', 'oran-berry', 'aspear-berry'));
+    expect(dup.ok).toBe(false);
+    if (!dup.ok) expect(dup.errors.join(' ')).toMatch(/Oran Berry is already held/);
+  });
+
+  it('eligibility stays per holder when a custom item is shared (strong holder still rejected)', () => {
+    const t: TeamSet = {
+      name: 't',
+      members: [
+        member('rattata', 'underdog-charm'), member('machamp', 'underdog-charm'), member('caterpie', 'oran-berry'),
+        member('weedle', 'sitrus-berry'), member('magikarp', 'cheri-berry'), member('pidgey', 'rawst-berry'),
+      ],
+    };
+    const v = validateTeam(DEX, t, rulesOn);
+    expect(v.ok).toBe(false);
+    if (!v.ok) {
+      expect(v.errors.join(' ')).toMatch(/Machamp is too strong/);
+      expect(v.errors.join(' ')).not.toMatch(/Rattata is too strong/);
+    }
+  });
+
   it('mega-holder rule: eligibility is computed on the BASE species, and the boost never reaches a transformed forme', () => {
     // Beedrill has a Mega forme, but the BASE species (BST 395) is what decides: it may hold
     // the item. One item per creature means an underdog holder can never also hold its Mega
@@ -236,6 +269,24 @@ describe('edge items: flat addition plus the shared ×1.5/×1.3 multiplier (+10/
     expect(s.spe).toBe(92); // untouched
   });
 
+  it('the edge matrix is complete: every remaining addition × stat combination exists', () => {
+    const expected = [
+      ['underdog-surge', 'spe', 'spa'], ['underdog-rush', 'spe', 'atk'],
+      ['underdog-shell', 'spe', 'def'], ['underdog-veil', 'spe', 'spd'],
+      ['underdog-anchor', 'hp', 'def'], ['underdog-brute', 'hp', 'atk'],
+      ['underdog-sage', 'hp', 'spa'], ['underdog-aegis', 'hp', 'spd'],
+    ] as const;
+    for (const [item, add, mult] of expected) {
+      const boost = underdogBoost(DEX, 'rattata', item)!;
+      expect(boost, item).toMatchObject({ stats: [mult], add: { stat: add, amount: 10 } });
+    }
+    // Spot-check two of the new ones' math (Rattata, top tier: +10 base / ×1.5).
+    expect(underdogStats(DEX.species.rattata.baseStats, 50, undefined, calcStats,
+      underdogBoost(DEX, 'rattata', 'underdog-shell')!)).toMatchObject({ spe: 102, def: 72, spd: 55 });
+    expect(underdogStats(DEX.species.rattata.baseStats, 50, undefined, calcStats,
+      underdogBoost(DEX, 'rattata', 'underdog-sage')!)).toMatchObject({ hp: 115, spa: 57, spe: 92 });
+  });
+
   it('the edge multiplier follows the pair curve: final-stage Haunter gets ×1.3 (both stats at the cap)', () => {
     const boost = underdogBoost(DEX, 'haunter', 'underdog-surge')!; // BST 405, final stage
     expect(boost).toMatchObject({ multiplier: 1.3, add: { amount: 5 } });
@@ -253,7 +304,9 @@ describe('edge items: flat addition plus the shared ×1.5/×1.3 multiplier (+10/
   });
 
   it('every underdog item shares the 450 eligibility limit', () => {
-    for (const item of ['underdog-charm', 'underdog-ward', 'underdog-spell', 'underdog-bulwark', 'underdog-surge', 'underdog-rush', 'underdog-anchor']) {
+    for (const item of ['underdog-charm', 'underdog-ward', 'underdog-spell', 'underdog-bulwark',
+      'underdog-surge', 'underdog-rush', 'underdog-shell', 'underdog-veil',
+      'underdog-anchor', 'underdog-brute', 'underdog-sage', 'underdog-aegis']) {
       expect(underdogRejection(DEX, 'sandslash', item)).toMatch(/base stat total 450/);
       expect(underdogBoost(DEX, 'sandslash', item)).toBeNull();
     }
@@ -279,6 +332,11 @@ describe('edge items: flat addition plus the shared ×1.5/×1.3 multiplier (+10/
     expect(underdogChangeSummary('underdog-anchor')).toBe('HP +10/+5 · Defense ×1.5/×1.3');
     expect(underdogChangeSummary('underdog-charm')).toBe('Attack / Sp. Atk / Speed — best two ×1.5/×1.3');
     expect(underdogChangeSummary('underdog-spell')).toBe('Sp. Atk / Sp. Def ×1.5/×1.3');
+    expect(underdogChangeSummary('underdog-shell')).toBe('Speed +10/+5 · Defense ×1.5/×1.3');
+    expect(underdogChangeSummary('underdog-veil')).toBe('Speed +10/+5 · Sp. Def ×1.5/×1.3');
+    expect(underdogChangeSummary('underdog-brute')).toBe('HP +10/+5 · Attack ×1.5/×1.3');
+    expect(underdogChangeSummary('underdog-sage')).toBe('HP +10/+5 · Sp. Atk ×1.5/×1.3');
+    expect(underdogChangeSummary('underdog-aegis')).toBe('HP +10/+5 · Sp. Def ×1.5/×1.3');
   });
 });
 

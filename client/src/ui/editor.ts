@@ -172,7 +172,9 @@ export function renderEditor(app: App, existing?: SavedTeam) {
   const nameInput = h('input', { id: 'team-name', maxLength: 30, value: draft.name, oninput: () => ((draft.name = nameInput.value), (dirty = true), paintIssues()) });
 
   const usedSpecies = (except: number) => new Set(draft.members.filter((_, i) => i !== except).map((m) => m.species).filter(Boolean));
-  const usedItems = (except: number) => new Set(draft.members.filter((_, i) => i !== except).map((m) => m.item).filter(Boolean));
+  // Custom-mechanics items are exempt from the one-holder rule (several creatures may hold
+  // the same underdog item), so they never count as "taken" for the picker's disable logic.
+  const usedItems = (except: number) => new Set(draft.members.filter((_, i) => i !== except).map((m) => m.item).filter((id) => id && !DEX.items[id]?.custom));
 
   // ---- Slot drag & drop ----
   /**
