@@ -80,6 +80,10 @@ export function createApi(deps: ApiDeps) {
     res.json({ username: user.username });
   }));
 
+  router.get('/wallet', requireAuth, wrap(async (req, res) => {
+    res.json({ balance: await store.getWallet(req.userId!) });
+  }));
+
   router.get('/teams', requireAuth, wrap(async (req, res) => {
     res.json((await store.listTeams(req.userId!)).map(toSaved));
   }));

@@ -37,6 +37,8 @@ export class App {
   /** Difficulty of the "AI challenge". */
   aiLevel: AiLevel = ((v) => (isAiLevel(v) ? v : 'rookie'))(localStorage.getItem('arena.ailevel'));
   selectedTeam: string | null = localStorage.getItem('arena.team');
+  /** Coin balance, refreshed from the server (topbar + gauntlet shop). */
+  wallet: number | null = null;
   battle: BattleController | null = null;
   /** The active gauntlet run (own team only), or null. */
   gauntlet: GauntletView | null = null;
@@ -108,6 +110,7 @@ export class App {
     const saved = localStorage.getItem('arena.rules');
     this.rules = saved ? parseRules(JSON.parse(saved), defaults) : defaults;
     await this.loadTeams();
+    this.refreshWallet();
     this.connect();
     if (this.screen === 'login') this.show('lobby');
   }
@@ -145,6 +148,9 @@ export class App {
     session.clear();
     this.username = null;
     this.teams = [];
+    this.wallet = null;
+    const money = document.getElementById('money');
+    if (money) { money.hidden = true; money.textContent = ''; }
     document.getElementById('user')!.textContent = '';
     document.getElementById('logout')!.hidden = true;
     document.getElementById('conn')!.className = '';
@@ -195,6 +201,21 @@ export class App {
   setTeam(id: string | null) {
     this.selectedTeam = id;
     if (id) localStorage.setItem('arena.team', id);
+  }
+
+  /** Shows the balance in the topbar and keeps it for the gauntlet shop. */
+  setWallet(balance: number) {
+    this.wallet = balance;
+    const el = document.getElementById('money');
+    if (el) {
+      el.textContent = `$${balance.toLocaleString('en-US')}`;
+      el.hidden = false;
+    }
+  }
+
+  /** Fire-and-forget refresh (used where the server just paid out). */
+  refreshWallet() {
+    api.wallet().then((r) => this.setWallet(r.balance)).catch(() => { /* keep the last value */ });
   }
 
   private lobbyChanged() {
@@ -260,6 +281,7 @@ export class App {
       case 'challengeOver': {
         this.gauntlet = m.gauntlet;
         this.gauntletOver = { won: m.won, reason: m.reason };
+        this.refreshWallet(); // the run's payouts (battle wins + completion bonus) just landed
         this.battle?.destroy();
         this.battle = null;
         this.show('gauntlet');

@@ -46,6 +46,7 @@ export const api = {
   login: (username: string, password: string) => call<{ token: string; username: string }>('POST', '/login', { username, password }),
   config: () => call<PublicConfig>('GET', '/config'),
   me: () => call<{ username: string }>('GET', '/me'),
+  wallet: () => call<{ balance: number }>('GET', '/wallet'),
   teams: () => call<SavedTeam[]>('GET', '/teams'),
   createTeam: (t: TeamSet) => call<SavedTeam>('POST', '/teams', t),
   updateTeam: (id: string, t: TeamSet) => call<SavedTeam>('PUT', `/teams/${id}`, t),

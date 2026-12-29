@@ -1,4 +1,5 @@
 import { createClient, type ClickHouseClient } from '@clickhouse/client';
+import { STARTING_BALANCE } from '@arena/shared';
 import type { MatchRecord, Store, TeamRecord, TurnLogRecord, UserRecord } from './types';
 
 export interface ClickHouseConfig {
@@ -17,13 +18,13 @@ const ts = (ms: number) => new Date(ms).toISOString().replace('T', ' ').replace(
 
 /**
  * Persistent store on ClickHouse.
- * - users, teams: ReplacingMergeTree, always read with FINAL (latest version wins, tombstones hide deletes).
+ * - users, teams, wallet: ReplacingMergeTree, always read with FINAL (latest version wins, tombstones hide deletes).
  * - matches, match_turns: append-only MergeTree.
  * ClickHouse has no unique constraints; UserService serializes sign-ups to keep usernames unique.
  */
 export class ClickHouseStore implements Store {
   private ch: ClickHouseClient;
-  private t: { users: string; teams: string; matches: string; turns: string };
+  private t: { users: string; teams: string; matches: string; turns: string; wallet: string };
   private lastVersion = 0;
 
   constructor(cfg: ClickHouseConfig) {
@@ -37,7 +38,7 @@ export class ClickHouseStore implements Store {
       clickhouse_settings: { wait_end_of_query: 1, prefer_column_name_to_alias: 1 },
     });
     const p = cfg.prefix ?? '';
-    this.t = { users: `${p}users`, teams: `${p}teams`, matches: `${p}matches`, turns: `${p}match_turns` };
+    this.t = { users: `${p}users`, teams: `${p}teams`, matches: `${p}matches`, turns: `${p}match_turns`, wallet: `${p}wallet` };
   }
 
   /** Monotonic version numbers for ReplacingMergeTree. */
@@ -59,6 +60,8 @@ export class ClickHouseStore implements Store {
         turns UInt32, started_at DateTime64(3, 'UTC'), ended_at DateTime64(3, 'UTC')) ENGINE = MergeTree ORDER BY (ended_at, id)`,
       `CREATE TABLE IF NOT EXISTS ${this.t.turns} (match_id UUID, seq UInt32, turn UInt32, phase LowCardinality(String),
         choices String, events String, at DateTime64(3, 'UTC')) ENGINE = MergeTree ORDER BY (match_id, seq)`,
+      `CREATE TABLE IF NOT EXISTS ${this.t.wallet} (user_id UUID, balance UInt64, updated DateTime64(3, 'UTC'), version UInt64)
+        ENGINE = ReplacingMergeTree(version) ORDER BY user_id`,
     ];
     for (const q of ddl) await this.ch.command({ query: q });
   }
@@ -206,5 +209,43 @@ export class ClickHouseStore implements Store {
       matchId: String(x.matchId), seq: Number(x.seq), turn: Number(x.turn), phase: x.phase as TurnLogRecord['phase'],
       choices: JSON.parse(String(x.choices)), events: JSON.parse(String(x.events)), at: Number(x.at),
     }));
+  }
+
+  // ---------------------------------------------------------------- wallet
+
+  /** One row per user (latest version wins, read with FINAL): the balance now, not a ledger.
+   *  Earning/spending inserts a new version; reads backfill the starting balance (write-on-read). */
+  private async readWallet(userId: string): Promise<number | null> {
+    if (!UUID_RE.test(userId)) return null;
+    const r = await this.rows<{ balance: string | number }>(
+      `SELECT balance FROM ${this.t.wallet} FINAL WHERE user_id = {u:UUID} LIMIT 1`, { u: userId });
+    return r[0] ? Number(r[0].balance) : null;
+  }
+
+  private async writeWallet(userId: string, balance: number) {
+    await this.insert(this.t.wallet, [{ user_id: userId, balance, updated: ts(Date.now()), version: this.version() }]);
+  }
+
+  async getWallet(userId: string) {
+    const balance = await this.readWallet(userId);
+    if (balance !== null) return balance;
+    const backfill = STARTING_BALANCE; // write-on-read: existing users start with the default balance
+    if (UUID_RE.test(userId)) await this.writeWallet(userId, backfill);
+    return backfill;
+  }
+
+  async addWallet(userId: string, delta: number) {
+    if (!UUID_RE.test(userId)) return STARTING_BALANCE;
+    const balance = (await this.getWallet(userId)) + delta;
+    await this.writeWallet(userId, balance);
+    return balance;
+  }
+
+  async spendWallet(userId: string, amount: number) {
+    const balance = await this.readWallet(userId);
+    if (balance === null || balance < amount) return null;
+    const next = balance - amount;
+    await this.writeWallet(userId, next);
+    return next;
   }
 }

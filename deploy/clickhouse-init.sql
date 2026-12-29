@@ -69,6 +69,18 @@ CREATE TABLE IF NOT EXISTS arena.match_turns
 ENGINE = MergeTree
 ORDER BY (match_id, seq);
 
+-- Wallet: one row per user, every earn/spend inserts a new version (read with FINAL).
+-- Holds the current balance, not a ledger; reads backfill existing users with the starting balance.
+CREATE TABLE IF NOT EXISTS arena.wallet
+(
+    user_id  UUID,
+    balance  UInt64,
+    updated  DateTime64(3, 'UTC'),
+    version  UInt64
+)
+ENGINE = ReplacingMergeTree(version)
+ORDER BY user_id;
+
 -- Application user, limited to the arena database.
 CREATE USER IF NOT EXISTS arena IDENTIFIED WITH sha256_password BY '{{ARENA_PASSWORD}}' DEFAULT DATABASE arena;
 GRANT SELECT, INSERT, CREATE TABLE, DROP TABLE, SHOW TABLES ON arena.* TO arena;

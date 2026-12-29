@@ -11,4 +11,5 @@ export * from './data/challenges';
 export * from './teams';
 export * from './view';
 export * from './protocol';
+export * from './shop';
 export * from './bot';
