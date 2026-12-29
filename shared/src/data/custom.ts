@@ -73,7 +73,8 @@ export function itemEnabledInBattle(itemId: string, rules: TeamRules | undefined
 //
 //   PAIR items (charm, ward, spell, bulwark) — multiply two stats.
 //     · Eligibility — the holder's species base stat total (BST) must be under
-//       UNDERDOG_ELIGIBLE_MAX. Stronger creatures cannot hold the items at all. Eligibility
+//       UNDERDOG_ELIGIBLE_MAX (inclusive). Stronger creatures cannot hold the items at all.
+//       Eligibility
 //       is computed on the BASE species saved on the team (Mega formes cannot be reached
 //       anyway: one item per creature means an underdog holder never holds a Mega Stone).
 //     · Multiplier — not-fully-evolved (still has an evolution ahead in its chain) and weak
@@ -103,7 +104,7 @@ export function itemEnabledInBattle(itemId: string, rules: TeamRules | undefined
 //   belongs to the base forme: any forme change recomputes stats from that forme's (raw,
 //   unboosted) base stats and therefore drops it (the boost does not apply while transformed).
 
-/** BST under which a species counts as an underdog eligible to hold the items. */
+/** BST at or under which a species counts as an underdog eligible to hold the items (inclusive limit). */
 export const UNDERDOG_ELIGIBLE_MAX = 450;
 /** BST under which a not-fully-evolved holder gets the top ×1.5 tier (all items). */
 export const UNDERDOG_TOP_TIER_MAX = 350;
@@ -193,7 +194,7 @@ export function underdogBoost(
   const holder = dex.species[speciesId];
   if (!holder) return null;
   const bst = bstOf(holder);
-  if (bst >= UNDERDOG_ELIGIBLE_MAX) return null;
+  if (bst > UNDERDOG_ELIGIBLE_MAX) return null;
   if (spec.kind === 'edge') {
     // The multiplier curve is the pair items' curve (×1.5 for a not-fully-evolved holder
     // under 350 BST, otherwise ×1.3); only the flat addition is tiered by BST alone.
@@ -234,7 +235,7 @@ export function underdogRejection(
   const holder = dex.species[speciesId];
   if (!holder) return null;
   const bst = bstOf(holder);
-  if (bst >= UNDERDOG_ELIGIBLE_MAX) {
+  if (bst > UNDERDOG_ELIGIBLE_MAX) {
     return `${holder.name} is too strong for underdog items (base stat total ${bst}, limit ${UNDERDOG_ELIGIBLE_MAX})`;
   }
   return null;
@@ -245,9 +246,11 @@ export function underdogRejection(
  * preview both call this, so they can never drift. Order matters: the multiplier and the
  * flat addition hit the BASE stats first (base × mult, base + add), then the ordinary Lv50
  * math (IVs, level, nature ±10%) runs on the adjusted base via `calc`, and only then the
- * final Lv50 stat is capped at UNDERDOG_STAT_CAP. Every underdog-increased non-HP stat is
- * capped (multiplied or added); the flat HP addition is bounded by its own +10/+5 and is
- * never capped. Shedinja's 1-HP special case stays inside calcStats.
+ * final Lv50 stat is capped at UNDERDOG_STAT_CAP. The cap can only ever limit an INCREASE,
+ * never lower a stat: a stat whose natural Lv50 value is already above the cap (base ≥ ~100)
+ * keeps its natural value instead of being dragged down — an underdog item makes its holder
+ * strictly no worse on the stats it touches. The flat HP addition is bounded by its own
+ * +10/+5 and is never capped. Shedinja's 1-HP special case stays inside calcStats.
  */
 export function underdogStats(
   base: Record<StatName, number>,
@@ -267,8 +270,12 @@ export function underdogStats(
     if (stat !== 'hp') increased.add(stat);
   }
   const stats = calc(boostedBase, level, nature);
+  const natural = calc(base, level, nature);
   for (const stat of increased) {
-    if (stat !== 'hp') stats[stat] = Math.min(stats[stat], UNDERDOG_STAT_CAP);
+    if (stat === 'hp') continue;
+    // min(boosted, cap) then max(natural): the cap limits the increase, it never nerfs a
+    // stat the holder already had above the cap (Dugtrio Speed, Gastly Sp. Atk, ...).
+    stats[stat] = Math.max(Math.min(stats[stat], UNDERDOG_STAT_CAP), natural[stat]);
   }
   return stats;
 }

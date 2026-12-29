@@ -48,10 +48,10 @@ describe('underdog eligibility (base stat total, evolution stage)', () => {
     if (!v.ok) expect(v.errors.join(' ')).toMatch(/Slot 1: Machamp is too strong/);
   });
 
-  it('rejects at the exact 450 boundary and accepts just below it', () => {
-    // Sandslash sits exactly on the limit: rejected. Fearow (442, final stage) is eligible.
-    expect(underdogRejection(DEX, 'sandslash', 'underdog-charm')).toMatch(/base stat total 450/);
-    expect(underdogRejection(DEX, 'fearow', 'underdog-charm')).toBeNull();
+  it('the 450 limit is inclusive: Sandslash (exactly 450) is eligible, Primeape (455) is not', () => {
+    expect(underdogRejection(DEX, 'sandslash', 'underdog-charm')).toBeNull();
+    expect(underdogBoost(DEX, 'sandslash', 'underdog-charm')).not.toBeNull();
+    expect(underdogRejection(DEX, 'primeape', 'underdog-charm')).toMatch(/base stat total 455/);
   });
 
   it('multiplier curve: ×1.5 for a not-fully-evolved holder under BST 350, ×1.3 otherwise', () => {
@@ -136,15 +136,16 @@ describe('underdog stat math (multiplier on the BASE stats, nature on top, Lv50 
     expect(c.stats.hp).toBe(c.maxHp);
   });
 
-  it('the boosted Lv50 stat is capped at 120 (Haunter ×1.3: raw 169/143 → both clamp to 120)', () => {
+  it('the cap limits the increase but never nerfs a natural stat (Haunter ×1.3: raw 169 → 120, natural 135 kept)', () => {
     const { state } = createBattle(DEX, 'singles',
       [teamAround(member('haunter', 'underdog-charm')), teamAround(member('weedle', ''))],
       ['A', 'B'], 7, undefined, true);
     const neutral = neutralStats('haunter');
     const c = state.sides[0].team[0];
-    // Without the cap the boosted values would be spa 169 (base 115×1.3=149) and spe 143
-    // (base 95×1.3=123); both clamp to the 120 cap.
-    expect(c.stats.spa).toBe(120);
+    // Sp. Atk natural Lv50 is 135 (base 115) — already above the 120 cap, so it keeps its
+    // natural value instead of being dragged down. Speed raw 143 → clamps to 120 (> natural 115).
+    expect(neutral.spa).toBe(135);
+    expect(c.stats.spa).toBe(135);
     expect(c.stats.spe).toBe(120);
     expect(c.stats.atk).toBe(neutral.atk); // untargeted stat: exactly the stock value
   });
@@ -235,10 +236,10 @@ describe('the four pair items multiply their named stats (same ×1.5/×1.3 rule)
     expect(s.hp).toBe(120);
   });
 
-  it('a final-stage holder gets ×1.3 on the pair items (Haunter + Spell: spa capped at 120, spd 91)', () => {
+  it('a final-stage holder gets ×1.3 on the pair items (Haunter + Spell: spa keeps its natural 135, spd 91)', () => {
     const s = underdogStats(DEX.species.haunter.baseStats, 50, undefined, calcStats,
       underdogBoost(DEX, 'haunter', 'underdog-spell')!);
-    expect(s.spa).toBe(120); // base 115×1.3=149 → Lv50 169 → capped
+    expect(s.spa).toBe(135); // base 115×1.3=149 → raw 169 → cap 120, but natural 135 wins
     expect(s.spd).toBe(91); // base 55×1.3=71 → Lv50 91
   });
 
@@ -297,12 +298,12 @@ describe('edge items: flat addition plus the shared ×1.5/×1.3 multiplier (+10/
       underdogBoost(DEX, 'rattata', 'underdog-sage')!)).toMatchObject({ hp: 115, spa: 57, spe: 92 });
   });
 
-  it('the edge multiplier follows the pair curve: final-stage Haunter gets ×1.3 (both stats at the cap)', () => {
+  it('the edge multiplier follows the pair curve: final-stage Haunter gets ×1.3 (cap vs natural, per stat)', () => {
     const boost = underdogBoost(DEX, 'haunter', 'underdog-surge')!; // BST 405, final stage
     expect(boost).toMatchObject({ multiplier: 1.3, add: { amount: 5 } });
     const s = underdogStats(DEX.species.haunter.baseStats, 50, undefined, calcStats, boost);
-    expect(s.spa).toBe(120); // base 115×1.3=149 → Lv50 169 → capped
-    expect(s.spe).toBe(120); // base 95+5=100 → Lv50 120 (exactly at the cap)
+    expect(s.spa).toBe(135); // raw 169 → cap 120, but the natural 135 is kept (no nerf)
+    expect(s.spe).toBe(120); // base 95+5=100 → Lv50 120 (exactly at the cap, above natural 115)
   });
 
   it('the addition tier is BST-only: Pidgeotto (349) adds +10, Growlithe (350) adds +5', () => {
@@ -313,12 +314,13 @@ describe('edge items: flat addition plus the shared ×1.5/×1.3 multiplier (+10/
     expect(underdogBoost(DEX, 'growlithe', 'underdog-surge')!.multiplier).toBe(1.3);
   });
 
-  it('every underdog item shares the 450 eligibility limit', () => {
+  it('every underdog item shares the 450 eligibility limit (inclusive; Primeape 455 rejected)', () => {
     for (const item of ['underdog-charm', 'underdog-ward', 'underdog-spell', 'underdog-bulwark', 'underdog-might',
       'underdog-surge', 'underdog-rush', 'underdog-shell', 'underdog-veil',
       'underdog-anchor', 'underdog-brute', 'underdog-sage', 'underdog-aegis']) {
-      expect(underdogRejection(DEX, 'sandslash', item)).toMatch(/base stat total 450/);
-      expect(underdogBoost(DEX, 'sandslash', item)).toBeNull();
+      expect(underdogRejection(DEX, 'primeape', item)).toMatch(/base stat total 455/);
+      expect(underdogBoost(DEX, 'primeape', item)).toBeNull();
+      expect(underdogBoost(DEX, 'sandslash', item)).not.toBeNull();
     }
   });
 
