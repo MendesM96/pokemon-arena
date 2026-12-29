@@ -84,12 +84,14 @@ export function itemEnabledInBattle(itemId: string, rules: TeamRules | undefined
 //       without a unique final (Eevee) fall back to the holder's own stats. HP is never
 //       multiplied (Light Ball mirrors this).
 //
-//   EDGE items (surge, rush, anchor) — one flat addition plus a tiered multiplier.
+//   EDGE items (surge, rush, anchor) — one flat addition plus a multiplier on ONE stat.
 //     · Eligibility is the same BST < 450 limit.
-//     · Tiers are BST-only (the spec does not gate them on evolution stage): BST < 350 →
-//       +10 of the add stat and ×1.35; otherwise (BST < 450) → +5 and ×1.25.
-//     · surge: +Speed & ×Sp. Atk. rush: +Speed & ×Atk. anchor: +HP & ×Defense & ×Sp. Def
-//       (the addition moves from Speed to HP; the multiplied stats are the defensive pair).
+//     · An edge item may touch exactly two stats: the added one and one multiplied one
+//       (the spec forbids improving three stats with a single item).
+//     · surge: +Speed & ×Sp. Atk. rush: +Speed & ×Atk. anchor: +HP & ×Defense.
+//     · Multipliers use the SAME rule as the pair items: ×1.5 for a not-fully-evolved
+//       holder under 350 BST, otherwise ×1.3.
+//     · The flat addition is tiered by BST only: +10 under 350 BST, +5 up to the 450 limit.
 //
 //   Application (underdogStats, shared by the engine and the editor preview): the multiplier
 //   and the flat addition hit the BASE stats FIRST (base × mult, base + add), then the
@@ -102,15 +104,13 @@ export function itemEnabledInBattle(itemId: string, rules: TeamRules | undefined
 
 /** BST under which a species counts as an underdog eligible to hold the items. */
 export const UNDERDOG_ELIGIBLE_MAX = 450;
-/** BST under which a not-fully-evolved holder gets the top ×1.5 tier (pair items). */
+/** BST under which a not-fully-evolved holder gets the top ×1.5 tier (all items). */
 export const UNDERDOG_TOP_TIER_MAX = 350;
-/** BST under which an edge item gives its top tier (+10 & ×1.35). */
+/** BST under which an edge item's flat addition is +10 (else +5 up to the eligibility limit). */
 export const UNDERDOG_EDGE_TOP_MAX = 350;
 /** Hard cap for a boosted Lv50 stat: the underdog increase can never push a stat past this. */
 export const UNDERDOG_STAT_CAP = 120;
-/** Edge-item tiers: top (+10 & ×1.35) below 350 BST, low (+5 & ×1.25) up to 450. */
-export const UNDERDOG_EDGE_MULT_TOP = 1.35;
-export const UNDERDOG_EDGE_MULT_LOW = 1.25;
+/** Edge-item flat additions: +10 below 350 BST, +5 up to the eligibility limit. */
 export const UNDERDOG_EDGE_ADD_TOP = 10;
 export const UNDERDOG_EDGE_ADD_LOW = 5;
 
@@ -123,13 +123,13 @@ const FOCUS_STATS: Record<UnderdogFocus, StatName[]> = {
   bulwark: ['atk', 'def'],
 };
 
-/** Per-item underdog spec: 'pair' = multiply a ranked pool; 'edge' = flat add + tiered multiplier. */
+/** Per-item underdog spec: 'pair' = multiply the two ranked pool stats; 'edge' = flat add + ×1 stat. */
 interface UnderdogSpec {
   kind: 'pair' | 'edge';
-  /** Pair items: the stats ranked (strongest first) for the multiplier. */
+  /** Pair items: the stats ranked (strongest first) for the multiplier (top two boosted). */
   pool?: StatName[];
-  /** Edge items: the stats the tiered multiplier applies to. */
-  mult?: StatName[];
+  /** Edge items: the ONE stat the multiplier applies to (two touched stats total). */
+  mult?: StatName;
   /** Edge items: the stat that receives the flat base addition. */
   add?: StatName;
 }
@@ -139,9 +139,9 @@ const UNDERDOG_SPECS: Record<string, UnderdogSpec> = {
   'underdog-ward': { kind: 'pair', pool: FOCUS_STATS.defense },
   'underdog-spell': { kind: 'pair', pool: FOCUS_STATS.special },
   'underdog-bulwark': { kind: 'pair', pool: FOCUS_STATS.bulwark },
-  'underdog-surge': { kind: 'edge', mult: ['spa'], add: 'spe' },
-  'underdog-rush': { kind: 'edge', mult: ['atk'], add: 'spe' },
-  'underdog-anchor': { kind: 'edge', mult: ['def', 'spd'], add: 'hp' },
+  'underdog-surge': { kind: 'edge', mult: 'spa', add: 'spe' },
+  'underdog-rush': { kind: 'edge', mult: 'atk', add: 'spe' },
+  'underdog-anchor': { kind: 'edge', mult: 'def', add: 'hp' },
 };
 
 const STAT_LABEL: Record<StatName, string> = {
@@ -149,9 +149,9 @@ const STAT_LABEL: Record<StatName, string> = {
 };
 
 export interface UnderdogBoost {
-  /** The resolved multiplier (1.5/1.3 for pair items, 1.35/1.25 for edge items). */
+  /** The resolved multiplier (1.5/1.3, the same curve for pair and edge items). */
   multiplier: number;
-  /** The non-HP stats the multiplier applies to, ordered strongest first. */
+  /** The non-HP stats the multiplier applies to (exactly two for pair items, one for edge items). */
   stats: StatName[];
   /** Edge items only: the flat base-stat addition (its tier already resolved). */
   add?: { stat: StatName; amount: number };
@@ -187,14 +187,14 @@ export function underdogBoost(
   const bst = bstOf(holder);
   if (bst >= UNDERDOG_ELIGIBLE_MAX) return null;
   if (spec.kind === 'edge') {
-    const top = bst < UNDERDOG_EDGE_TOP_MAX;
-    const multiplier = top ? UNDERDOG_EDGE_MULT_TOP : UNDERDOG_EDGE_MULT_LOW;
-    const ranked = [...spec.mult!].sort((a, b) => holder.baseStats[b] - holder.baseStats[a]);
+    // The multiplier curve is the pair items' curve (×1.5 for a not-fully-evolved holder
+    // under 350 BST, otherwise ×1.3); only the flat addition is tiered by BST alone.
+    const multiplier = notFullyEvolved(speciesId) && bst < UNDERDOG_TOP_TIER_MAX ? 1.5 : 1.3;
     return {
       multiplier,
-      stats: ranked,
-      add: { stat: spec.add!, amount: top ? UNDERDOG_EDGE_ADD_TOP : UNDERDOG_EDGE_ADD_LOW },
-      statNames: ranked.map((s) => STAT_LABEL[s]).join(' and '),
+      stats: [spec.mult!],
+      add: { stat: spec.add!, amount: bst < UNDERDOG_EDGE_TOP_MAX ? UNDERDOG_EDGE_ADD_TOP : UNDERDOG_EDGE_ADD_LOW },
+      statNames: STAT_LABEL[spec.mult!],
     };
   }
   const multiplier = notFullyEvolved(speciesId) && bst < UNDERDOG_TOP_TIER_MAX ? 1.5 : 1.3;
@@ -272,7 +272,18 @@ const pairDescription = (poolLabel: string, stageNote: string): string =>
   `CUSTOM mechanic (not from the real games): only a weak underdog can hold it — the highest of the evolution line's final-forme ${poolLabel} base stats are multiplied ×1.5 for ${stageNote} under a 350 base stat total, otherwise ×1.3 (eligibility limit 450); the boost applies to the base stats, before nature, and the boosted Lv50 stat never exceeds 120. HP never changes. Does nothing unless the battle enables custom mechanics.`;
 
 const edgeDescription = (addLabel: string, multLabel: string): string =>
-  `CUSTOM mechanic (not from the real games): only a weak underdog can hold it — ${addLabel} and ${multLabel} are multiplied ×1.35 for a holder under a 350 base stat total, otherwise +5 and ×1.25 (eligibility limit 450); the boost applies to the base stats, before nature, and the boosted Lv50 stat never exceeds 120. Does nothing unless the battle enables custom mechanics.`;
+  `CUSTOM mechanic (not from the real games): only a weak underdog can hold it — its ${addLabel} base stat is raised by 10 (holder under a 350 base stat total) or 5 (up to the 450 limit), and its ${multLabel} base stat is multiplied ×1.5 for a not-fully-evolved holder under 350, otherwise ×1.3; the boost applies to the base stats, before nature, and the boosted Lv50 stat never exceeds 120. Does nothing unless the battle enables custom mechanics.`;
+
+/** One-line summary of what the item changes — shown at the top of the editor's item cards. */
+export function underdogChangeSummary(itemId: string): string {
+  const spec = UNDERDOG_SPECS[itemId];
+  if (!spec) return '';
+  if (spec.kind === 'edge') {
+    return `${STAT_LABEL[spec.add!]} +10/+5 · ${STAT_LABEL[spec.mult!]} ×1.5/×1.3`;
+  }
+  const targets = spec.pool!.map((s) => STAT_LABEL[s]).join(' / ');
+  return spec.pool!.length > 2 ? `${targets} — best two ×1.5/×1.3` : `${targets} ×1.5/×1.3`;
+}
 
 export const CUSTOM_ITEMS: Record<string, ItemData> = {
   'underdog-charm': {
@@ -326,7 +337,7 @@ export const CUSTOM_ITEMS: Record<string, ItemData> = {
   'underdog-anchor': {
     id: 'underdog-anchor',
     name: 'Underdog Anchor',
-    description: edgeDescription('HP', 'Defense / Sp. Def'),
+    description: edgeDescription('HP', 'Defense'),
     effect: { kind: 'custom', mechanic: 'underdog' },
     category: 'custom',
     custom: true,

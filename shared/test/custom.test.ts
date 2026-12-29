@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   NO_RULES, parseRules, underdogBoost, underdogRejection, underdogAnnouncement, validateTeam,
-  calcStats, createBattle, DEX, notFullyEvolved, underdogStats, type BattleEvent, type StatName, type TeamSet,
+  calcStats, createBattle, DEX, notFullyEvolved, underdogChangeSummary, underdogStats, type BattleEvent, type StatName, type TeamSet,
 } from '../src';
 
 const rulesOn = { ...NO_RULES, customMechanics: true };
@@ -207,48 +207,49 @@ describe('the four pair items multiply their named stats (same ×1.5/×1.3 rule)
   });
 });
 
-describe('edge items: flat addition plus a BST-tiered multiplier (+10/×1.35 under 350, +5/×1.25 up to 450)', () => {
-  it('Underdog Surge: +10 base Speed and ×1.35 Sp. Atk in the top tier (Rattata)', () => {
+describe('edge items: flat addition plus the shared ×1.5/×1.3 multiplier (+10/+5 addition by BST tier)', () => {
+  it('Underdog Surge: +10 base Speed and ×1.5 Sp. Atk in the top tier (Rattata) — exactly two stats', () => {
     const boost = underdogBoost(DEX, 'rattata', 'underdog-surge')!;
-    expect(boost).toMatchObject({ multiplier: 1.35, stats: ['spa'], add: { stat: 'spe', amount: 10 } });
+    expect(boost).toMatchObject({ multiplier: 1.5, stats: ['spa'], add: { stat: 'spe', amount: 10 } });
     const s = underdogStats(DEX.species.rattata.baseStats, 50, undefined, calcStats, boost);
     expect(s.spe).toBe(102); // base 72+10=82 → Lv50 102
-    expect(s.spa).toBe(53); // base 25×1.35=33 → Lv50 53
+    expect(s.spa).toBe(57); // base 25×1.5=37 → Lv50 57
     expect(s.atk).toBe(76); // untouched
     expect(s.hp).toBe(105);
   });
 
-  it('Underdog Rush: +10 base Speed and ×1.35 Attack in the top tier (Caterpie)', () => {
+  it('Underdog Rush: +10 base Speed and ×1.5 Attack in the top tier (Caterpie)', () => {
     const boost = underdogBoost(DEX, 'caterpie', 'underdog-rush')!;
-    expect(boost).toMatchObject({ multiplier: 1.35, stats: ['atk'], add: { stat: 'spe', amount: 10 } });
+    expect(boost).toMatchObject({ multiplier: 1.5, stats: ['atk'], add: { stat: 'spe', amount: 10 } });
     const s = underdogStats(DEX.species.caterpie.baseStats, 50, undefined, calcStats, boost);
-    expect(s.atk).toBe(60); // base 30×1.35=40 → Lv50 60
+    expect(s.atk).toBe(65); // base 30×1.5=45 → Lv50 65
     expect(s.spe).toBe(75); // base 45+10=55 → Lv50 75
   });
 
-  it('Underdog Anchor: +10 base HP and ×1.35 Defense & Sp. Def (Rattata), HP never capped', () => {
+  it('Underdog Anchor: +10 base HP and ×1.5 Defense — ONE multiplied stat (HP never capped)', () => {
     const boost = underdogBoost(DEX, 'rattata', 'underdog-anchor')!;
-    expect(boost).toMatchObject({ multiplier: 1.35, stats: ['def', 'spd'], add: { stat: 'hp', amount: 10 } });
+    expect(boost).toMatchObject({ multiplier: 1.5, stats: ['def'], add: { stat: 'hp', amount: 10 } });
     const s = underdogStats(DEX.species.rattata.baseStats, 50, undefined, calcStats, boost);
     expect(s.hp).toBe(115); // base 30+10=40 → Lv50 115 (no cap on HP)
-    expect(s.def).toBe(67); // base 35×1.35=47 → Lv50 67
-    expect(s.spd).toBe(67);
+    expect(s.def).toBe(72); // base 35×1.5=52 → Lv50 72
+    expect(s.spd).toBe(55); // untouched: an edge item improves exactly two stats, never three
     expect(s.spe).toBe(92); // untouched
   });
 
-  it('the edge tiers are BST-only (no evolution-stage gate): final-stage Haunter still gets ×1.25/+5', () => {
+  it('the edge multiplier follows the pair curve: final-stage Haunter gets ×1.3 (both stats at the cap)', () => {
     const boost = underdogBoost(DEX, 'haunter', 'underdog-surge')!; // BST 405, final stage
-    expect(boost).toMatchObject({ multiplier: 1.25, add: { amount: 5 } });
+    expect(boost).toMatchObject({ multiplier: 1.3, add: { amount: 5 } });
     const s = underdogStats(DEX.species.haunter.baseStats, 50, undefined, calcStats, boost);
-    expect(s.spa).toBe(120); // base 115×1.25=143 → Lv50 163 → capped
+    expect(s.spa).toBe(120); // base 115×1.3=149 → Lv50 169 → capped
     expect(s.spe).toBe(120); // base 95+5=100 → Lv50 120 (exactly at the cap)
   });
 
-  it('the edge tier boundary follows BST: Pidgeotto (349) top tier, Growlithe (350) low tier', () => {
-    expect(underdogBoost(DEX, 'pidgeotto', 'underdog-surge')!.multiplier).toBe(1.35);
-    expect(underdogBoost(DEX, 'growlithe', 'underdog-surge')!.multiplier).toBe(1.25);
+  it('the addition tier is BST-only: Pidgeotto (349) adds +10, Growlithe (350) adds +5', () => {
     expect(underdogBoost(DEX, 'pidgeotto', 'underdog-surge')!.add!.amount).toBe(10);
     expect(underdogBoost(DEX, 'growlithe', 'underdog-surge')!.add!.amount).toBe(5);
+    // The multiplier curve still gates the top tier on being not-fully-evolved.
+    expect(underdogBoost(DEX, 'pidgeotto', 'underdog-surge')!.multiplier).toBe(1.5);
+    expect(underdogBoost(DEX, 'growlithe', 'underdog-surge')!.multiplier).toBe(1.3);
   });
 
   it('every underdog item shares the 450 eligibility limit', () => {
@@ -260,16 +261,24 @@ describe('edge items: flat addition plus a BST-tiered multiplier (+10/×1.35 und
 
   it('the announcement names the addition for edge items', () => {
     const line = underdogAnnouncement('Rattata', 'underdog-surge', underdogBoost(DEX, 'rattata', 'underdog-surge')!);
-    expect(line).toBe('CUSTOM: Rattata\'s Underdog Surge raises its Sp. Atk (×1.35) and its Speed (base +10)');
+    expect(line).toBe('CUSTOM: Rattata\'s Underdog Surge raises its Sp. Atk (×1.5) and its Speed (base +10)');
     const anchor = underdogAnnouncement('Rattata', 'underdog-anchor', underdogBoost(DEX, 'rattata', 'underdog-anchor')!);
-    expect(anchor).toBe('CUSTOM: Rattata\'s Underdog Anchor raises its Defense and Sp. Def (×1.35) and its HP (base +10)');
+    expect(anchor).toBe('CUSTOM: Rattata\'s Underdog Anchor raises its Defense (×1.5) and its HP (base +10)');
   });
 
   it('edge items compose with a nature like the pair items (base first, then the ±10%)', () => {
     const boost = underdogBoost(DEX, 'rattata', 'underdog-surge')!;
     const s = underdogStats(DEX.species.rattata.baseStats, 50, 'modest', calcStats, boost);
-    expect(s.spa).toBe(58); // boosted base 33 → Lv50 53 → modest +10% → 58
-    expect(s.spe).toBe(102); // the addition is a flat base amount; nature never touches Speed here
+    expect(s.spa).toBe(62); // boosted base 37 → Lv50 57 → modest +10% → 62
+    expect(s.atk).toBe(68); // modest −10% on the untouched Attack: 76 → 68
+    expect(s.spe).toBe(102); // the addition is a flat base amount; Speed is untouched by the nature
+  });
+
+  it('the card summary line names each item\'s changes', () => {
+    expect(underdogChangeSummary('underdog-surge')).toBe('Speed +10/+5 · Sp. Atk ×1.5/×1.3');
+    expect(underdogChangeSummary('underdog-anchor')).toBe('HP +10/+5 · Defense ×1.5/×1.3');
+    expect(underdogChangeSummary('underdog-charm')).toBe('Attack / Sp. Atk / Speed — best two ×1.5/×1.3');
+    expect(underdogChangeSummary('underdog-spell')).toBe('Sp. Atk / Sp. Def ×1.5/×1.3');
   });
 });
 

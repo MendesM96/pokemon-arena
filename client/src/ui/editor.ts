@@ -1,4 +1,4 @@
-import { calcStats, DEX, GENERATIONS, MEGAS, MOVES_PER_CREATURE, NATURE_LIST, TEAM_SIZE, TYPES, natureLabel, natureShort, speciesClass, underdogBoost, underdogMultLabel, underdogRejection, underdogStats, validateTeam, type MoveCategory, type MoveData, type MoveTarget, type SavedTeam, type StatName, type TeamMemberSet, type TeamRules, type TypeName } from '@arena/shared';
+import { calcStats, DEX, GENERATIONS, MEGAS, MOVES_PER_CREATURE, NATURE_LIST, TEAM_SIZE, TYPES, natureLabel, natureShort, speciesClass, underdogBoost, underdogChangeSummary, underdogMultLabel, underdogRejection, underdogStats, validateTeam, type MoveCategory, type MoveData, type MoveTarget, type SavedTeam, type StatName, type TeamMemberSet, type TeamRules, type TypeName } from '@arena/shared';
 import { ABILITIES } from '@arena/shared';
 
 import { api, ApiError } from '../net/api';
@@ -687,7 +687,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
         const rejection = (app.custom ? underdogRejection(DEX, sp.id, it.id) : null) ?? megaStoneRejection(sp.id, it.id);
         const taken = usedI.has(it.id);
         return h('button', {
-          class: `move it${m.item === it.id ? ' on' : ''}`, id: `item-${it.id}`,
+          class: `move it${it.custom ? ' it-custom' : ''}${m.item === it.id ? ' on' : ''}`, id: `item-${it.id}`,
           disabled: taken || !!rejection,
           title: rejection ?? (taken ? 'Another creature holds this item' : it.description),
           onclick: (e: Event) => {
@@ -695,7 +695,13 @@ export function renderEditor(app: App, existing?: SavedTeam) {
             dirty = true;
             paintAll(e.currentTarget as HTMLElement);
           },
-        }, itemIcon(it.id), h('span', { class: 'card-title' }, it.name, it.custom ? h('span', { class: 'custombadge' }, 'CUSTOM') : null, tick(m.item === it.id)), h('span', { class: 'meta card-desc', title: it.description }, it.description));
+        },
+          // Custom items lead with the one-line stat summary so the changes are readable
+          // without opening anything; the whole description below is never clamped.
+          it.custom ? h('span', { class: 'custom-changes' }, underdogChangeSummary(it.id)) : null,
+          itemIcon(it.id),
+          h('span', { class: 'card-title' }, it.name, it.custom ? h('span', { class: 'custombadge' }, 'CUSTOM') : null, tick(m.item === it.id)),
+          h('span', { class: 'meta card-desc', title: it.description }, it.description));
       })
         : h('p', { class: 'muted' }, q ? 'No item matches.' : 'No items in this category.'));
     };
