@@ -10,10 +10,11 @@
 // Determinism: the seed still builds the battle state and the bot team, but LLM choices
 // are inherently non-reproducible. Stored transcripts remain a record of what happened.
 import {
-  autoChoice, getRequest, validateChoice, viewFor,
-  type BattleState, type BotLevel, type Dex, type SideChoice, type SideId, type SlotChoice,
+  AI_LEVEL_LABELS, autoChoice, getRequest, typeEffectiveness, validateChoice, viewFor,
+  type AiLevel, type BattleState, type BotLevel, type Dex, type TypeName, type SideChoice, type SideId, type SlotChoice,
 } from '@arena/shared';
 import type { Bot } from '@arena/shared';
+import { IMMUNITY } from './counterpick';
 
 export type BrainId = 'glm' | 'qwen';
 
@@ -122,8 +123,51 @@ function creature(v: LegalTurn['view']['sides'][0]['team'][0], mine: boolean) {
   return out;
 }
 
-/** The user message: compact JSON built ONLY from the fair per-side view + legal choices. */
-export function buildLlmPrompt(turn: LegalTurn, side: SideId): { system: string; user: string } {
+/** Levels whose prompt carries the matchup brief and asks for a short plan before the choice. */
+const reasons = (level?: AiLevel) => level === 'trainer' || level === 'rival';
+
+/**
+ * Pre-computed type facts about what is visible right now: the foe's active creatures against
+ * your creatures and moves. Built ONLY from the fair view, at every level (the Rival's
+ * peek at the player's team happens before the battle, never during it).
+ */
+export function matchupBrief(turn: LegalTurn, side: SideId, dex: Dex): string[] {
+  const [you, foe] = [turn.view.sides[side], turn.view.sides[1 - side]];
+  type Seen = LegalTurn['view']['sides'][0]['team'][0];
+  const mult = (type: TypeName, def: Seen) => (def.ability && IMMUNITY[def.ability] === type ? 0 : typeEffectiveness(type, def.types));
+  const moves = (c: Seen) => c.moves.map((m) => dex.moves[m.id]).filter((m) => m && m.category !== 'status' && m.power > 0);
+  const active = (v: typeof you) => v.active.map((i) => v.team.find((c) => c.teamIndex === i)).filter((c): c is Seen => !!c && !c.fainted);
+  /** Attacking types a foe is known or likely to use: its own types and its revealed attacks. */
+  const foeTypes = (f: Seen) => [...new Set([...f.types, ...moves(f).map((m) => m.type)])];
+  const foes = active(foe);
+  const lines: string[] = [];
+  const defence = (c: Seen, f: Seen) => {
+    const weak = foeTypes(f).filter((t) => mult(t, c) > 1);
+    const resist = foeTypes(f).filter((t) => mult(t, c) < 1);
+    return [
+      weak.length ? `is weak to their ${f.name}'s ${weak.join('/')}` : '',
+      resist.length ? `resists their ${f.name}'s ${resist.join('/')}` : '',
+    ].filter(Boolean).join(' and ') || `takes neutral damage from their ${f.name}`;
+  };
+  const offence = (c: Seen, f: Seen) => moves(c).map((m) => ({ m, x: mult(m.type, f) })).filter(({ x }) => x !== 1)
+    .map(({ m, x }) => `${m.name} ${x === 0 ? 'has no effect on' : x > 1 ? `is super effective (x${x}) on` : `is resisted (x${x}) by`} their ${f.name}`);
+  for (const c of active(you)) {
+    for (const f of foes) lines.push(`Your active ${c.name} ${defence(c, f)}.`, ...offence(c, f).map((l) => `Your ${c.name}'s ${l}.`));
+  }
+  for (const c of you.team.filter((x) => !x.fainted && !you.active.includes(x.teamIndex))) {
+    for (const f of foes) {
+      const hits = moves(c).filter((m) => mult(m.type, f) > 1).map((m) => m.name);
+      lines.push(`Bench ${c.name} ${defence(c, f)}${hits.length ? `; super effective on it with ${hits.join(', ')}` : ''}.`);
+    }
+  }
+  return lines;
+}
+
+/** The user message: compact JSON built ONLY from the fair per-side view + legal choices.
+ *  `smart` (trainer/rival) adds the matchup brief and asks for a short plan; without it the
+ *  prompt is the classic one. */
+export function buildLlmPrompt(turn: LegalTurn, side: SideId, smart?: { level: AiLevel; dex: Dex }): { system: string; user: string } {
+  const think = smart && reasons(smart.level) ? smart : null;
   const [you, foe] = [turn.view.sides[side], turn.view.sides[1 - side]];
   const byTeamIndex = (v: LegalTurn['view']['sides'][0], i: number | null) =>
     i === null ? null : v.team.find((c) => c.teamIndex === i) ?? null; // the foe view team is filtered to seen creatures, so indexes do not align
@@ -152,13 +196,18 @@ export function buildLlmPrompt(turn: LegalTurn, side: SideId): { system: string;
       remaining: foe.remaining,
       teamSize: foe.teamSize,
     },
+    ...(think ? { matchupBrief: matchupBrief(turn, side, think.dex) } : {}),
     choices,
-    format: single ? 'Reply with JSON {"choice": "<id>"} where <id> is one id from choices.slot0.' :
-      `Reply with JSON {"choice": ["<id>", ...]} with exactly one id per slot, in slot order (slots: ${turn.slots.map((_, i) => `slot${i}`).join(', ')}).`,
+    format: single ? `Reply with JSON {${think ? '"plan": "<short>", ' : ''}"choice": "<id>"} where <id> is one id from choices.slot0.` :
+      `Reply with JSON {${think ? '"plan": "<short>", ' : ''}"choice": ["<id>", ...]} with exactly one id per slot, in slot order (slots: ${turn.slots.map((_, i) => `slot${i}`).join(', ')}).`,
   };
+  const shape = `{${think ? '"plan": "<at most 30 words>", ' : ''}"choice": ${single ? '"<id>"' : '["<id>", ...]'}}`;
   const system =
     'You are the opponent in a creature battle. Choose the best action id. ' +
-    (single ? 'Reply with JSON {"choice": "<id>"}.' : 'Reply with JSON {"choice": ["<id>", ...]} with one id per slot.') +
+    (think ? 'You play to win. Before choosing, briefly weigh: the biggest threat in front of you, your win condition, ' +
+      'whether you can knock out now, and whether switching keeps a key creature healthy. Use matchupBrief. ' +
+      (think.level === 'rival' ? 'Your team was picked to counter this opponent: keep the good matchups coming. ' : '') : '') +
+    `Reply with JSON ${shape}${single ? '' : ' with one id per slot'}.` +
     ' Use only ids from the choices list. Reply with the JSON object and nothing else.';
   return { system, user: JSON.stringify(payload) };
 }
@@ -231,14 +280,14 @@ async function postJson(url: string, headers: Record<string, string>, body: unkn
 }
 
 /** OpenAI-compatible chat completions (GLM via the opencode gateway). */
-async function callGlm(system: string, user: string, timeoutMs: number): Promise<string> {
+async function callGlm(system: string, user: string, timeoutMs: number, maxTokens: number): Promise<string> {
   const cfg = llmEndpoints().glm;
   const headers: Record<string, string> = {};
   if (cfg.apiKey) headers.authorization = `Bearer ${cfg.apiKey}`;
   // max_tokens 512: this model is a reasoner — reasoning tokens come out of the budget
   // (probed: 16 tokens yielded only reasoning; 512 yields clean JSON in `content`).
   const body = {
-    model: cfg.model, temperature: 0, max_tokens: 512,
+    model: cfg.model, temperature: 0, max_tokens: maxTokens,
     messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
   };
   const data = (await postJson(`${cfg.baseUrl}/chat/completions`, headers, body, timeoutMs)) as {
@@ -250,12 +299,12 @@ async function callGlm(system: string, user: string, timeoutMs: number): Promise
 }
 
 /** Ollama native chat API (Qwen, thinking disabled — probed `think:false` works). */
-async function callQwen(system: string, user: string, timeoutMs: number): Promise<string> {
+async function callQwen(system: string, user: string, timeoutMs: number, maxTokens: number): Promise<string> {
   const cfg = llmEndpoints().qwen;
   const body = {
     model: cfg.model, stream: false, think: false,
     messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
-    options: { temperature: 0, num_predict: 512 },
+    options: { temperature: 0, num_predict: maxTokens },
   };
   const data = (await postJson(`${cfg.url}/api/chat`, {}, body, timeoutMs)) as { message?: { content?: string } };
   const content = data.message?.content ?? '';
@@ -280,10 +329,12 @@ export interface LlmDecision {
  * sent when the reply is unparseable or illegal. Returns `choice: null` on failure so the
  * caller can fall back to the heuristic Bot.
  */
-export async function llmChoose(brain: BrainId, state: BattleState, dex: Dex, side: SideId, timeoutMs: number): Promise<LlmDecision> {
+export async function llmChoose(brain: BrainId, state: BattleState, dex: Dex, side: SideId, timeoutMs: number, level?: AiLevel): Promise<LlmDecision> {
   const t0 = Date.now();
   const legal = legalTurn(state, dex, side);
-  const prompt = buildLlmPrompt(legal, side);
+  const prompt = buildLlmPrompt(legal, side, level && { level, dex });
+  // The reasoning levels get more room: the model's thinking comes out of the same budget.
+  const maxTokens = reasons(level) ? 1024 : 512;
   const call = brain === 'glm' ? callGlm : callQwen;
   let lastRaw = '';
   let lastError = '';
@@ -293,11 +344,12 @@ export async function llmChoose(brain: BrainId, state: BattleState, dex: Dex, si
     let raw: string;
     try {
       raw = attempt === 0
-        ? await call(prompt.system, prompt.user, Math.min(timeoutMs, remaining))
+        ? await call(prompt.system, prompt.user, Math.min(timeoutMs, remaining), maxTokens)
         : await call(
             prompt.system,
             `${prompt.user}\n\nYour previous reply was not a valid answer (${lastError}). Reply with the JSON object {"choice": "<id>"} using only ids from the choices list.`,
             Math.min(timeoutMs, remaining),
+            maxTokens,
           );
     } catch (e) {
       lastError = e instanceof Error ? e.message : String(e);
@@ -355,6 +407,8 @@ export interface LlmOpponentOpts {
   dex: Dex;
   side: SideId;
   level: BotLevel;
+  /** AI challenge level; omitted = the classic prompt and name. */
+  aiLevel?: AiLevel;
   /** Heuristic bot used as fallback when the LLM fails, times out, or answers illegally. */
   fallback: Bot;
   onThinking?: (thinking: boolean) => void;
@@ -362,16 +416,21 @@ export interface LlmOpponentOpts {
   onDecision?: (info: { brain: BrainId; ms: number; choiceId: string; fallback: boolean; error?: string }) => void;
 }
 
+/** "Arena AI · GLM 5.3 Flash", or "Arena AI · Rival · GLM 5.3 Flash" when a level was picked. */
+export function opponentName(brain: BrainId, aiLevel?: AiLevel): string {
+  return ['Arena AI', aiLevel && AI_LEVEL_LABELS[aiLevel], BRAIN_LABELS[brain]].filter(Boolean).join(' · ');
+}
+
 /** Wires the LLM brain into a BattleSession bot, with the heuristic Bot as safety net. */
 export function createLlmOpponent(opts: LlmOpponentOpts): LlmOpponent {
-  const { brain, dex, side, level, fallback } = opts;
+  const { brain, dex, side, aiLevel, fallback } = opts;
   return {
-    name: `Arena AI · ${BRAIN_LABELS[brain]}`,
+    name: opponentName(brain, aiLevel),
     async actAsync(state: BattleState) {
       opts.onThinking?.(true);
       try {
         if (state.phase === 'ended') return autoChoice(state, dex, side);
-        const d = await llmChoose(brain, state, dex, side, llmEndpoints().timeoutMs);
+        const d = await llmChoose(brain, state, dex, side, llmEndpoints().timeoutMs, aiLevel);
         if (d.choice) {
           opts.onDecision?.({ brain, ms: d.ms, choiceId: describeChoice(d.choice), fallback: false });
           return d.choice;
