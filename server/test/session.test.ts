@@ -115,6 +115,37 @@ describe('battle session', () => {
     expect(s.ended).toBe(true);
     expect(logs.at(-1)!.events.some((e) => e.t === 'end')).toBe(true);
   });
+
+  it('custom mechanics: the start announcement reaches only the holder\'s side (the item stays hidden)', () => {
+    const mk = (species: string, item: string) => ({
+      name: 't',
+      members: [species, 'caterpie', 'weedle', 'magikarp', 'pidgey', 'zubat'].map((s, i) => ({
+        species: s, moves: DEX.species[s].learnset.slice(0, 4), item: i === 0 ? item : 'oran-berry',
+      })),
+    });
+    const sent: { userId: string; msg: ServerMessage }[] = [];
+    const s = new BattleSession({
+      id: 'cx', format: 'singles', seed: 42,
+      rules: { blockLegendary: false, blockMythical: false, customMechanics: true },
+      players: [
+        { userId: 'u0', username: 'alice', team: mk('rattata', 'underdog-charm') },
+        { userId: 'u1', username: 'bob', team: mk('spearow', 'sitrus-berry') },
+      ],
+      send: (userId, msg) => sent.push({ userId, msg }),
+    });
+    s.start();
+    // Alice sees her Rattata's Underdog Charm announced and the boost in her own stats view.
+    const toAlice = sent.filter((x) => x.userId === 'u0').map((x) => JSON.stringify(x.msg)).join();
+    const toBob = sent.filter((x) => x.userId === 'u1').map((x) => JSON.stringify(x.msg)).join();
+    expect(toAlice).toContain('CUSTOM: Rattata');
+    expect(toAlice).toContain('Underdog Charm');
+    expect(toBob).not.toContain('Underdog Charm');
+    expect(toBob).not.toContain('underdog-charm');
+    // The boost itself is public only through stats: Bob's view of Alice's Rattata carries no stats.
+    const bobMsg = sent.find((x) => x.userId === 'u1' && x.msg.t === 'battle')!.msg;
+    expect(bobMsg.t === 'battle' && bobMsg.view.sides[0].team[0].stats).toBeUndefined();
+    expect(bobMsg.t === 'battle' && bobMsg.view.sides[0].team[0].item).toBeUndefined();
+  });
 });
 
 describe('mega evolution through the session (server authoritative)', () => {
