@@ -48,10 +48,10 @@ describe('underdog eligibility (base stat total, evolution stage)', () => {
     if (!v.ok) expect(v.errors.join(' ')).toMatch(/Slot 1: Machamp is too strong/);
   });
 
-  it('rejects at the exact 450 boundary and accepts just below it', () => {
-    // Sandslash sits exactly on the limit: rejected. Fearow (442, final stage) is eligible.
-    expect(underdogRejection(DEX, 'sandslash', 'underdog-charm')).toMatch(/base stat total 450/);
-    expect(underdogRejection(DEX, 'fearow', 'underdog-charm')).toBeNull();
+  it('the 450 limit is inclusive: Sandslash (exactly 450) is eligible, Primeape (455) is not', () => {
+    expect(underdogRejection(DEX, 'sandslash', 'underdog-charm')).toBeNull();
+    expect(underdogBoost(DEX, 'sandslash', 'underdog-charm')).not.toBeNull();
+    expect(underdogRejection(DEX, 'primeape', 'underdog-charm')).toMatch(/base stat total 455/);
   });
 
   it('multiplier curve: ×1.5 for a not-fully-evolved holder under BST 350, ×1.3 otherwise', () => {
@@ -314,12 +314,13 @@ describe('edge items: flat addition plus the shared ×1.5/×1.3 multiplier (+10/
     expect(underdogBoost(DEX, 'growlithe', 'underdog-surge')!.multiplier).toBe(1.3);
   });
 
-  it('every underdog item shares the 450 eligibility limit', () => {
+  it('every underdog item shares the 450 eligibility limit (inclusive; Primeape 455 rejected)', () => {
     for (const item of ['underdog-charm', 'underdog-ward', 'underdog-spell', 'underdog-bulwark', 'underdog-might',
       'underdog-surge', 'underdog-rush', 'underdog-shell', 'underdog-veil',
       'underdog-anchor', 'underdog-brute', 'underdog-sage', 'underdog-aegis']) {
-      expect(underdogRejection(DEX, 'sandslash', item)).toMatch(/base stat total 450/);
-      expect(underdogBoost(DEX, 'sandslash', item)).toBeNull();
+      expect(underdogRejection(DEX, 'primeape', item)).toMatch(/base stat total 455/);
+      expect(underdogBoost(DEX, 'primeape', item)).toBeNull();
+      expect(underdogBoost(DEX, 'sandslash', item)).not.toBeNull();
     }
   });
 

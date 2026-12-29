@@ -73,7 +73,8 @@ export function itemEnabledInBattle(itemId: string, rules: TeamRules | undefined
 //
 //   PAIR items (charm, ward, spell, bulwark) — multiply two stats.
 //     · Eligibility — the holder's species base stat total (BST) must be under
-//       UNDERDOG_ELIGIBLE_MAX. Stronger creatures cannot hold the items at all. Eligibility
+//       UNDERDOG_ELIGIBLE_MAX (inclusive). Stronger creatures cannot hold the items at all.
+//       Eligibility
 //       is computed on the BASE species saved on the team (Mega formes cannot be reached
 //       anyway: one item per creature means an underdog holder never holds a Mega Stone).
 //     · Multiplier — not-fully-evolved (still has an evolution ahead in its chain) and weak
@@ -103,7 +104,7 @@ export function itemEnabledInBattle(itemId: string, rules: TeamRules | undefined
 //   belongs to the base forme: any forme change recomputes stats from that forme's (raw,
 //   unboosted) base stats and therefore drops it (the boost does not apply while transformed).
 
-/** BST under which a species counts as an underdog eligible to hold the items. */
+/** BST at or under which a species counts as an underdog eligible to hold the items (inclusive limit). */
 export const UNDERDOG_ELIGIBLE_MAX = 450;
 /** BST under which a not-fully-evolved holder gets the top ×1.5 tier (all items). */
 export const UNDERDOG_TOP_TIER_MAX = 350;
@@ -193,7 +194,7 @@ export function underdogBoost(
   const holder = dex.species[speciesId];
   if (!holder) return null;
   const bst = bstOf(holder);
-  if (bst >= UNDERDOG_ELIGIBLE_MAX) return null;
+  if (bst > UNDERDOG_ELIGIBLE_MAX) return null;
   if (spec.kind === 'edge') {
     // The multiplier curve is the pair items' curve (×1.5 for a not-fully-evolved holder
     // under 350 BST, otherwise ×1.3); only the flat addition is tiered by BST alone.
@@ -234,7 +235,7 @@ export function underdogRejection(
   const holder = dex.species[speciesId];
   if (!holder) return null;
   const bst = bstOf(holder);
-  if (bst >= UNDERDOG_ELIGIBLE_MAX) {
+  if (bst > UNDERDOG_ELIGIBLE_MAX) {
     return `${holder.name} is too strong for underdog items (base stat total ${bst}, limit ${UNDERDOG_ELIGIBLE_MAX})`;
   }
   return null;
