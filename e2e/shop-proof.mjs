@@ -1,12 +1,12 @@
-// End-to-end proof for the gauntlet shop spaces (Medium/Hard) on a dev stack.
+// End-to-end proof for the Field Mart cart (Medium/Hard) on a dev stack.
 // Flow: register -> strong team with a sacrificial frail lead (snom faints in battle 1) ->
-// the lobby shows NO money; starting a Medium/Hard challenge enters the pre-run shop space
-// (total money + run budget + catalog) before the run begins -> bank Hard battle-1 wins until
-// the wallet clears the $4,000 run cap -> demo run: win battle 1 (snom faints, the team takes
-// damage) -> buy Revive + Potion + Ether (wallet deduction visible) -> carried state proof ->
-// spend up to the cap -> a forced blocked buy is rejected by the server ("Run budget: only $X
-// of $4,000 left this run" as an error toast) -> start battle 2 and show the purchased state ->
-// after the run, the prep space shows the final (persisted) wallet. Screenshots: e2e/shots-shop/.
+// the lobby shows NO money; starting a Hard challenge enters the pre-run shop space (fixed
+// per-run budget + price board) -> win battle 1 (snom faints, the team takes damage) ->
+// build a CART (Revive + Potion + Ether), REMOVE an entry and re-add it (cart animations) ->
+// apply the cart: the carried state mutates, the budget commits -> build an over-budget cart
+// (a forced add past the cap) -> the server rejects the checkout with the run-budget message
+// and nothing is applied (proven by a follow-up single-item checkout) -> start battle 2 and
+// show the purchased state. Screenshots land in e2e/shots-shop/.
 // Usage: node e2e/shop-proof.mjs [baseUrl] [outDir]
 import { chromium, devices } from 'playwright';
 import fs from 'node:fs';
@@ -96,23 +96,14 @@ log('team created', teamId);
 await page.reload();
 await page.waitForSelector('#team-select');
 
-// The lobby itself shows no money anywhere: the wallet lives in the shop spaces only.
+// The lobby itself shows no money anywhere: the budget lives in the shop spaces only.
 if (await page.$('#money')) throw new Error('the lobby still shows a topbar money element');
-log('lobby clean: no wallet/money display outside the shop spaces');
+log('lobby clean: no money display outside the shop spaces');
 
-const prepWallet = async () => (await page.$eval('#prep-wallet', (el) => el.textContent)).trim(); // "Wallet $2,000"
-const prepAmount = async () => Number((await prepWallet()).replace(/[^\d]/g, ''));
-/** Waits for the prep space's async wallet fetch to land. */
-async function prepAmountWait() {
-  await page.waitForFunction(() => {
-    const t = document.querySelector('#prep-wallet')?.textContent ?? '';
-    return /\$[\d,]+/.test(t);
-  }, {}, { timeout: 10_000 });
-  return prepAmount();
-}
-const shopWallet = async () => (await page.$eval('#gauntlet-shop .shopwallet', (el) => el.textContent)).trim(); // "Wallet $6,000"
-const shopAmount = async () => Number((await shopWallet()).replace(/[^\d]/g, ''));
 const budgetText = async () => (await page.$eval('#shop-budget', (el) => el.textContent)).trim();
+const committed = async () => Number((await budgetText()).split(' of ')[0].replace(/[$,]/g, ''));
+const cartSize = async () => (await page.$$('.cartitem')).length;
+const prepBudget = async () => (await page.$eval('#prep-budget', (el) => el.textContent)).trim();
 
 /** Opens the pre-run shop space for the Kanto Elite Four on Hard (from the lobby). */
 async function openPrep() {
@@ -139,27 +130,27 @@ const teamPills = () => page.$$eval('#gauntlet-team .gmember', (ms) => ms.map((m
   return { species: m.dataset.species, hp, maxHp, pp, fainted: m.className.includes('fainted'), selected: m.className.includes(' sel') };
 }));
 
-/** Waits for a challengeState-driven re-render of the budget line. */
-async function afterBuy(prev) {
+/** Waits for a checkout to land: the budget line changes and the cart empties. */
+async function afterCheckout(prevBudget) {
   await page.waitForFunction(
-    (old) => document.querySelector('#shop-budget')?.textContent !== old,
-    prev, { timeout: 10_000 },
+    (old) => document.querySelector('#shop-budget')?.textContent !== old
+      && !document.querySelector('.cartitem'),
+    prevBudget, { timeout: 10_000 },
   );
   return budgetText();
 }
 
-/** Clicks a member card by index (the shop's target selector). */
+/** Clicks a member card by index (the cart's target selector). */
 const pickMember = (i) => page.click(`#gauntlet-team .gmember:nth-child(${i + 1})`);
 
-// --- the lobby routes Medium/Hard through the prep space: enter it before any run exists.
+// --- the lobby routes Medium/Hard through the prep space: the fixed money shows there.
 await openPrep();
-const w0 = await prepAmountWait();
-log('prep space wallet before any run:', await prepWallet());
-if (w0 !== 2000) throw new Error(`expected the $2,000 starting balance in the prep space, saw ${await prepWallet()}`);
-const prepBudget = await page.$eval('#prep-budget', (el) => el.textContent.trim());
-log('prep budget line:', prepBudget);
-if (!/^\$4,000 to spend on this run · Hard$/.test(prepBudget)) throw new Error(`prep budget line wrong: ${prepBudget}`);
-await shot(page, '02-prep-space-2000');
+const prepLine = await page.$eval('#prep-budget-line', (el) => el.textContent.trim());
+log('prep budget line:', prepLine, '· header:', await prepBudget());
+if (prepLine !== 'You will have $4,000 to spend on this run · Hard') throw new Error(`prep budget line wrong: ${prepLine}`);
+if ((await prepBudget()) !== '$4,000 for this run') throw new Error(`prep header wrong: ${await prepBudget()}`);
+if (await page.$('#prep-wallet')) throw new Error('prep space still shows a wallet element');
+await shot(page, '02-prep-space');
 await beginRun();
 
 // desktop pass of the same two screens (mouse parity)
@@ -172,7 +163,6 @@ await dpage.waitForSelector('text=Players online');
 await dpage.locator('#gauntlet-cards').scrollIntoViewIfNeeded();
 await dpage.screenshot({ path: `${out}/01-lobby-desktop.png`, fullPage: true }).then(() => log('shot 01-lobby-desktop'));
 if (await dpage.$('#money')) throw new Error('desktop lobby shows money');
-// give the desktop user the same team so the start button enables, then enter the prep space
 await dpage.evaluate(async (team) => {
   const r = await fetch('/api/teams', {
     method: 'POST',
@@ -187,28 +177,12 @@ await dpage.locator('#gauntlet-cards').scrollIntoViewIfNeeded();
 await dpage.click('#gdiff-kanto-elite-four-hard');
 await dpage.click('#gstart-kanto-elite-four');
 await dpage.waitForSelector('#btn-prep-begin');
-await dpage.waitForFunction(() => /\$[\d,]+/.test(document.querySelector('#prep-wallet')?.textContent ?? ''), {}, { timeout: 10_000 });
 await dpage.screenshot({ path: `${out}/03-prep-desktop.png`, fullPage: true }).then(() => log('shot 03-prep-desktop'));
-if ((await dpage.$eval('#prep-wallet', (el) => el.textContent.trim())) !== 'Wallet $2,000') throw new Error('desktop prep wallet missing');
 await dpage.close();
 
-// --- Phase 1: bank battle-1 wins (no spending) until the wallet clears the $4,000 run cap.
-let wins = 0;
-while (wins < 7) {
-  await openPrep();
-  await beginRun();
-  const r = await playBattle();
-  if (r !== 'gauntlet') { log('banking run lost; retrying'); continue; }
-  wins++;
-  log(`banked battle-1 win #${wins}, wallet now ${await shopWallet()}`);
-}
-// wallet: $2,000 + 7 × $500 = $5,500
-
-// --- Phase 2: the demo run. Win battle 1 (snom faints, others take damage), then the shop.
+// --- the demo run. Win battle 1 (snom faints, others take damage), then the mart cart.
 for (let attempt = 1; attempt <= 8; attempt++) {
   await openPrep();
-  const runStartWallet = await prepAmountWait(); // includes every banked win so far
-  log(`demo attempt ${attempt}: prep wallet ${runStartWallet}`);
   await beginRun();
   const r = await playBattle();
   log(`demo attempt ${attempt} battle 1: ${r}`);
@@ -216,57 +190,47 @@ for (let attempt = 1; attempt <= 8; attempt++) {
   await page.waitForSelector('#gauntlet-shop');
   const pills = await teamPills();
   log('team after battle 1:', JSON.stringify(pills));
-  const faintedCount = pills.filter((m) => m.fainted).length;
-  const damaged = pills.filter((m) => !m.fainted && m.hp < m.maxHp).length;
-  if (faintedCount < 2 || damaged < 1) {
-    log(`need ≥2 fainted (Revives to fill the cap) and ≥1 damaged survivor, got ${faintedCount}/${damaged}; retrying`);
+  const faintedIdx = pills.findIndex((m) => m.fainted);
+  const hurtIdx = pills.findIndex((m) => !m.fainted && m.hp < m.maxHp);
+  if (faintedIdx < 0 || hurtIdx < 0) {
+    log(`need a faint and a damaged survivor, got ${faintedIdx}/${hurtIdx}; retrying`);
     continue;
   }
-  const afterWin = runStartWallet + 500; // the battle-win payout landed
 
-  // Shop phase open: budget meter at $0 of $4,000; the wallet shows the payout.
+  // Shop open: the fixed budget, nothing committed yet.
   const budget0 = await budgetText();
-  log('budget at shop open:', budget0, '· shop wallet:', await shopWallet());
-  if (!/^\$0 of \$4,000 spent this run/.test(budget0)) throw new Error(`unexpected budget line: ${budget0}`);
-  if ((await shopAmount()) !== afterWin) throw new Error(`expected $${afterWin.toLocaleString('en-US')} in the shop wallet, saw ${await shopWallet()}`);
-  await shot(page, '04-shop-panel-open');
-  await page.locator('#gauntlet-shop').screenshot({ path: `${out}/05-budget-meter-zero.png` }).then(() => log('shot 05-budget-meter-zero'));
+  log('budget at shop open:', budget0);
+  if (!/^\$0 of \$4,000 committed this run · \$4,000 left$/.test(budget0)) throw new Error(`unexpected budget line: ${budget0}`);
 
-  // --- buy the Revive for the fainted lead (snom)
-  const faintedIdx = pills.findIndex((m) => m.fainted);
+  // --- add a Revive for the fainted lead to the cart
   await pickMember(faintedIdx);
   await page.waitForSelector('#gauntlet-team .gmember.sel');
   await page.click('.shopitem[data-item="revive"] .sibuy button:not([disabled])');
-  const budget1 = await afterBuy(budget0);
+  if ((await cartSize()) !== 1) throw new Error('revive did not land in the cart');
+  if ((await committed()) !== 1500) throw new Error(`cart total wrong after revive: ${await budgetText()}`);
   const afterRevive = await teamPills();
-  log('after revive:', JSON.stringify(afterRevive[faintedIdx]));
-  if (afterRevive[faintedIdx].fainted) throw new Error('revive did not unfaint the member');
-  if (afterRevive[faintedIdx].hp !== Math.floor(afterRevive[faintedIdx].maxHp / 2)) {
-    throw new Error(`revive did not bring the member back at half max HP (${afterRevive[faintedIdx].hp}/${afterRevive[faintedIdx].maxHp})`);
-  }
-  log('budget after revive:', budget1);
-  if (!/^\$1,500 of \$4,000 spent this run/.test(budget1)) throw new Error(`revive not reflected in the budget meter: ${budget1}`);
-  if ((await shopAmount()) !== afterWin - 1500) throw new Error(`shop wallet after revive should be $${(afterWin - 1500).toLocaleString('en-US')}, saw ${await shopWallet()}`);
+  if (!afterRevive[faintedIdx].fainted) throw new Error('the cart applied the revive immediately (it must wait for checkout)');
 
-  // --- buy a Potion for the most damaged non-fainted member (heals exactly 50 HP)
-  const hurtIdx = afterRevive.findIndex((m) => !m.fainted && m.hp < m.maxHp);
+  // --- add a Potion for the most damaged non-fainted member
   await pickMember(hurtIdx);
   const hpBefore = afterRevive[hurtIdx].hp;
   await page.click('.shopitem[data-item="potion"] .sibuy button:not([disabled])');
-  const budget2 = await afterBuy(budget1);
-  const afterPotion = await teamPills();
-  const hpAfter = afterPotion[hurtIdx].hp;
-  log(`potion on #${hurtIdx}: ${hpBefore} -> ${hpAfter}`);
-  if (hpAfter !== Math.min(afterPotion[hurtIdx].maxHp, hpBefore + 50)) {
-    throw new Error(`potion did not heal exactly 50 HP (${hpBefore} -> ${hpAfter})`);
-  }
-  if (!/^\$1,900 of \$4,000 spent this run/.test(budget2)) throw new Error(`potion not reflected in the budget meter: ${budget2}`);
+  if ((await cartSize()) !== 2) throw new Error('potion did not land in the cart');
+  if ((await committed()) !== 1900) throw new Error(`cart total wrong after potion: ${await budgetText()}`);
+  await shot(page, '04-cart-with-items');
 
-  // --- buy an Ether for a depleted move slot (restores one move's PP fully): the card lists
-  //     the selected member's moves with their live PP, so scan members until one has a slot.
+  // --- REMOVE the potion from the cart (the ✕), watch the total drop, then re-add it
+  await page.click('.cartitem[data-item="potion"] .cartx');
+  await page.waitForFunction(() => document.querySelectorAll('.cartitem').length === 1, {}, { timeout: 5000 });
+  if ((await committed()) !== 1500) throw new Error(`cart total did not drop after removal: ${await budgetText()}`);
+  log('removed the potion from the cart; total back to $1,500');
+  await page.click('.shopitem[data-item="potion"] .sibuy button:not([disabled])');
+  if ((await cartSize()) !== 2) throw new Error('re-added potion did not land in the cart');
+
+  // --- add an Ether for a depleted move slot (the card lists the selected member's moves)
   let etherPick = null;
   let dryMember = -1;
-  for (const [i, m] of afterPotion.entries()) {
+  for (const [i, m] of pills.entries()) {
     if (m.fainted) continue;
     await pickMember(i);
     etherPick = await page.evaluate(() => {
@@ -282,88 +246,89 @@ for (let attempt = 1; attempt <= 8; attempt++) {
   if (!etherPick) throw new Error('no depleted move slot for the ether demo');
   log('ether target:', JSON.stringify({ member: dryMember, ...etherPick }));
   await page.click(`.shopitem[data-item="ether"] .sibuy button:nth-child(${etherPick.j + 1})`);
-  const budget3 = await afterBuy(budget2);
-  const afterEther = await teamPills();
-  if (afterEther[dryMember].pp[etherPick.j] !== etherPick.max) {
-    throw new Error(`ether did not fill the move slot (${afterEther[dryMember].pp[etherPick.j]} != ${etherPick.max})`);
+  if ((await cartSize()) !== 3) throw new Error('ether did not land in the cart');
+  if ((await committed()) !== 2200) throw new Error(`cart total wrong after ether: ${await budgetText()}`);
+  await page.locator('#gauntlet-cart').screenshot({ path: `${out}/05-cart-ready.png` }).then(() => log('shot 05-cart-ready'));
+
+  // --- apply the cart: all-or-nothing, the carried state mutates, the budget commits
+  const spentExpected = 2200;
+  await page.click('#btn-cart-apply');
+  const budget1 = await afterCheckout(budget0);
+  if (!/^\$2,200 of \$4,000 committed this run · \$1,800 left$/.test(budget1)) throw new Error(`checkout did not commit the cart: ${budget1}`);
+  const afterApply = await teamPills();
+  log('after apply:', JSON.stringify(afterApply[faintedIdx]));
+  if (afterApply[faintedIdx].fainted) throw new Error('checkout did not revive the member');
+  if (afterApply[faintedIdx].hp !== Math.floor(afterApply[faintedIdx].maxHp / 2)) {
+    throw new Error(`checkout did not bring the member back at half max HP (${afterApply[faintedIdx].hp}/${afterApply[faintedIdx].maxHp})`);
   }
-  log('after ether: PP now', JSON.stringify(afterEther[dryMember].pp));
-  if (!/^\$2,200 of \$4,000 spent this run/.test(budget3)) throw new Error(`ether not reflected in the budget meter: ${budget3}`);
-  if ((await shopAmount()) !== afterWin - 2200) throw new Error(`shop wallet after the three buys should be $${(afterWin - 2200).toLocaleString('en-US')}, saw ${await shopWallet()}`);
-  await shot(page, '06-after-revive-potion-ether');
-  await page.locator('#gauntlet-shop').screenshot({ path: `${out}/07-budget-meter-2200.png` }).then(() => log('shot 07-budget-meter-2200'));
-
-  // --- spend up to the $4,000 cap (adaptive: rotate the member selection, buy whatever is
-  //     valid and affordable — extra Revives on the other fainted members fill the cap fast)
-  let budget = budget3;
-  for (let round = 0; round < 12; round++) {
-    await pickMember(round % pills.length);
-    for (let k = 0; k < 8; k++) {
-      const plan = await page.evaluate(() => {
-        const card = [...document.querySelectorAll('.shopitem')].find((c) => c.querySelector('.sibuy button:not([disabled])'));
-        if (!card) return null;
-        const btns = [...card.querySelectorAll('.sibuy button')];
-        return { item: card.dataset.item, idx: btns.findIndex((b) => !b.disabled) };
-      });
-      if (!plan) break;
-      await page.click(`.shopitem[data-item="${plan.item}"] .sibuy button:nth-child(${plan.idx + 1})`);
-      budget = await afterBuy(budget);
-      log(`top-up buy ${plan.item} -> ${budget}`);
-    }
+  if (afterApply[hurtIdx].hp !== Math.min(afterApply[hurtIdx].maxHp, hpBefore + 50)) {
+    throw new Error(`checkout did not heal the potion target exactly 50 HP (${hpBefore} -> ${afterApply[hurtIdx].hp})`);
   }
-  log('budget after top-ups:', budget, '· shop wallet', await shopWallet());
-  const spent = Number(budget.split(' of ')[0].replace(/[$,]/g, ''));
-  if (spent < 2501) throw new Error(`expected the run to be spent deep enough that a Revive ($1,500) overshoots the cap, spent $${spent}`);
+  await shot(page, '06-after-apply');
 
-  // every buy button is now disabled with the over-budget reason…
-  await page.locator('#gauntlet-shop').screenshot({ path: `${out}/08-budget-cap-reached.png` }).then(() => log('shot 08-budget-cap-reached'));
-  const enabled = await page.$$eval('.shopitem .sibuy button:not([disabled])', (bs) => bs.length);
-  if (enabled !== 0) throw new Error(`expected every buy button disabled at the cap, ${enabled} still enabled`);
-
-  // …but the server has the final say: force a blocked buy through the app's own socket
-  // (re-enable the button in the DOM, click it) and the run-budget rejection comes back as a
-  // toast, with the carried state and budget left untouched.
-  const spendBefore = await budgetText();
-  await page.evaluate(() => {
-    const btn = document.querySelector('.shopitem[data-item="revive"] .sibuy button');
-    if (!btn) throw new Error('revive card missing');
-    btn.disabled = false; // undo the client-side cap guard; the server still validates
+  // --- build an over-budget cart: the second add is client-disabled; force it through and the
+  //     server rejects the checkout (all-or-nothing), leaving the budget untouched.
+  await pickMember(faintedIdx);
+  await page.click('.shopitem[data-item="full-restore"] .sibuy button:not([disabled])'); // $1,200 -> $3,400 committed
+  if ((await committed()) !== 3400) throw new Error(`cart total wrong after full restore: ${await budgetText()}`);
+  await page.evaluate(() => { // elixir $900 would push to $4,300: undo the client guard
+    const btn = document.querySelector('.shopitem[data-item="elixir"] .sibuy button');
+    if (!btn) throw new Error('elixir card missing');
+    btn.disabled = false;
   });
-  await page.click('.shopitem[data-item="revive"] .sibuy button');
+  await page.click('.shopitem[data-item="elixir"] .sibuy button');
+  if ((await cartSize()) !== 2) throw new Error('the forced elixir did not land in the cart');
+  if ((await committed()) !== 4300) throw new Error(`cart total wrong after forced elixir: ${await budgetText()}`);
+  await page.locator('#gauntlet-shop').screenshot({ path: `${out}/07-cart-over-budget.png` }).then(() => log('shot 07-cart-over-budget'));
+  const spendBefore = await budgetText();
+  await page.click('#btn-cart-apply');
   const toast = await page.waitForSelector('#toasts .toast.err', { timeout: 10_000 });
   const rejection = (await toast.textContent()) ?? '';
-  log('overspend rejection toast:', rejection);
-  const left = 4000 - spent;
-  if (!rejection.includes(`Run budget: only $${left.toLocaleString('en-US')} of $4,000 left this run`)) {
-    throw new Error(`unexpected overspend rejection: ${rejection}`);
+  log('over-budget checkout rejection:', rejection);
+  const leftAtReject = 4000 - 2200 - 1200; // the first entry validated fine; the second hit the cap
+  if (!rejection.includes(`Run budget: only $${leftAtReject.toLocaleString('en-US')} of $4,000 left this run`)) {
+    throw new Error(`unexpected rejection: ${rejection}`);
   }
-  await shot(page, '09-overspend-rejected-server');
-  if ((await budgetText()) !== spendBefore) throw new Error('the rejected buy changed the budget');
-  if ((await shopAmount()) !== afterWin - spent) throw new Error('the rejected buy changed the wallet');
+  await shot(page, '08-overspend-rejected-server');
+  if ((await budgetText()) !== spendBefore) throw new Error('the rejected checkout changed the budget');
+  if ((await cartSize()) !== 2) throw new Error('the rejected checkout cleared the cart');
+
+  // --- empty the over-budget cart, then one honest entry: the budget math proves the rejected
+  //     cart applied NOTHING (the potion succeeds, so the full restore never landed).
+  await page.click('.cartitem[data-item="full-restore"] .cartx');
+  await page.waitForFunction(() => document.querySelectorAll('.cartitem').length === 1, {}, { timeout: 5000 });
+  await page.click('.cartitem[data-item="elixir"] .cartx');
+  await page.waitForFunction(() => !document.querySelector('.cartitem'), {}, { timeout: 5000 });
+  await pickMember(faintedIdx);
+  await page.click('.shopitem[data-item="potion"] .sibuy button:not([disabled])');
+  await page.click('#btn-cart-apply');
+  const budget2 = await afterCheckout(spendBefore);
+  if (!/^\$2,600 of \$4,000 committed this run/.test(budget2)) throw new Error(`follow-up checkout wrong: ${budget2}`);
+  const afterHonest = await teamPills();
+  if (afterHonest[faintedIdx].hp !== Math.min(afterHonest[faintedIdx].maxHp, 52 + 50)) {
+    throw new Error(`the rejected cart leaked into the state (${afterHonest[faintedIdx].hp})`);
+  }
+  log('all-or-nothing proven: rejected cart applied nothing, honest cart applied');
 
   // --- start battle 2: the purchased state is what the battle receives.
-  await shot(page, '10-carried-state-before-battle-2');
+  await shot(page, '09-carried-state-before-battle-2');
   await page.click('#btn-gauntlet-next');
   await page.waitForSelector('#battle-canvas canvas', { timeout: 30_000 });
   await page.waitForTimeout(2500);
-  await shot(page, '11-battle-2-started');
+  await shot(page, '10-battle-2-started');
   // end the run (forfeit through the modal)
   await page.click('#btn-forfeit');
   await page.waitForSelector('.modal .danger', { timeout: 5000 });
   await page.click('.modal .danger');
   await page.waitForSelector('#gauntlet-over');
-  await shot(page, '12-run-over');
+  await shot(page, '11-run-over');
 
-  // --- the wallet kept every spend, and the money lives in the shop space: re-enter the prep
-  //     space from the lobby and it shows the persisted final balance.
-  const expectedWallet = afterWin - spent;
+  // --- back to the prep space: the money is fixed per challenge, nothing persisted.
   await page.click('#btn-gauntlet-lobby');
   await page.waitForSelector('#gauntlet-cards');
   await openPrep();
-  const finalPrep = await prepAmountWait();
-  log('prep space wallet after the run:', finalPrep, `(expected $${expectedWallet.toLocaleString('en-US')})`);
-  if (finalPrep !== expectedWallet) throw new Error(`wallet after the run does not match the spends (${finalPrep} != ${expectedWallet})`);
-  await shot(page, '13-prep-final-wallet');
+  if ((await prepBudget()) !== '$4,000 for this run') throw new Error('prep budget changed after a run (money should be fixed per challenge)');
+  await shot(page, '12-prep-after-run');
 
   log('ALL SHOP PROOF STEPS PASSED');
   if (errors.length) { console.log('Browser errors:\n' + errors.join('\n')); process.exitCode = 1; }
@@ -371,4 +336,4 @@ for (let attempt = 1; attempt <= 8; attempt++) {
   await browser.close();
   process.exit(process.exitCode ?? 0);
 }
-throw new Error('no demo run with a faint and enough damage within 8 attempts');
+throw new Error('no demo run with a faint and a damaged survivor within 8 attempts');

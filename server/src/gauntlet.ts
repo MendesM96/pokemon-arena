@@ -25,7 +25,7 @@ export interface GauntletRun {
   carry: CarrySquad;
   /** Restore summary of the battle just finished, for the UI. */
   restore: string | null;
-  /** Wallet money spent in this run's shop so far (capped by RUN_BUDGET). */
+  /** Run money applied in this run's shop so far (capped by RUN_BUDGET). */
   shopSpent: number;
   /** The running battle session's id, if any. */
   battleId: string | null;
@@ -102,12 +102,12 @@ export function opponentsView(run: GauntletRun): GauntletOpponentView[] {
 
 /** The between-battles shop state, or null when this run has none (Easy, before the first
  *  battle is won — nothing to fix on a fresh team — or the run is finished). */
-export function shopViewOf(run: GauntletRun, wallet: number): ShopView | null {
+export function shopViewOf(run: GauntletRun): ShopView | null {
   const cap = RUN_BUDGET[run.difficulty];
   if (!cap) return null;
   if (!run.restore) return null; // shop phase opens after the first won battle
   if (run.index >= getChallenge(run.challengeId)!.opponents.length) return null; // nothing left to prepare for
-  return { cap, spent: run.shopSpent, wallet };
+  return { cap, spent: run.shopSpent };
 }
 
 export function viewOf(run: GauntletRun, shop: ShopView | null = null): GauntletView {

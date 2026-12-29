@@ -57,10 +57,4 @@ export interface Store {
   appendTurns(rows: TurnLogRecord[]): Promise<void>;
   listMatches(userId: string, limit: number): Promise<MatchRecord[]>;
   getTurns(matchId: string): Promise<TurnLogRecord[]>;
-  /** The user's coin balance. The first read backfills the starting balance (write-on-read). */
-  getWallet(userId: string): Promise<number>;
-  /** Credits coins (delta > 0) and returns the new balance. */
-  addWallet(userId: string, delta: number): Promise<number>;
-  /** Debits coins; returns the new balance, or null when the balance is too low (nothing changes). */
-  spendWallet(userId: string, amount: number): Promise<number | null>;
 }

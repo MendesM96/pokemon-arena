@@ -1,4 +1,4 @@
-import { NO_RULES, isAiLevel, parseRules, type AiLevel, type Format, type GauntletDifficulty, type GauntletView, type OnlineUser, type SavedTeam, type ServerMessage, type TeamRules } from '@arena/shared';
+import { NO_RULES, isAiLevel, parseRules, type AiLevel, type Format, type GauntletDifficulty, type GauntletView, type OnlineUser, type SavedTeam, type ServerMessage, type ShopCartEntry, type TeamRules } from '@arena/shared';
 import { api, ApiError, session } from '../net/api';
 import { Socket } from '../net/socket';
 import { installUiSounds, isMuted, setMuted, sfx } from '../sound';
@@ -46,6 +46,13 @@ export class App {
   gauntletPick: number | null = null;
   /** The pre-run shop space's pending challenge (Medium/Hard only; see the lobby start buttons). */
   prep: { challengeId: string; difficulty: GauntletDifficulty } | null = null;
+  /** The shopping cart for the run's between-battles mart (client-side; the server only sees
+   *  it when the cart is applied). Entries carry their target member (and Ether move slot). */
+  cart: ShopCartEntry[] = [];
+  /** Index of the cart entry that was just added (drives its entry animation), or null. */
+  cartFlash: number | null = null;
+  /** Set while a checkout is in flight; the next challengeState confirms it and clears the cart. */
+  checkoutSent = false;
   /** The finished run's outcome, kept until the player leaves the result screen. */
   gauntletOver: { won: boolean; reason: string } | null = null;
   screen: Screen = 'login';
@@ -138,6 +145,8 @@ export class App {
     this.gauntlet = null;
     this.gauntletOver = null;
     this.prep = null;
+    this.cart = [];
+    this.checkoutSent = false;
     session.clear();
     this.username = null;
     this.teams = [];
@@ -247,8 +256,17 @@ export class App {
       case 'challengeState': {
         this.gauntlet = m.gauntlet;
         this.gauntletOver = null;
-        // A brand-new run resets the shop's member selection.
-        if (m.gauntlet.index === 0 && m.gauntlet.battlesWon === 0) this.gauntletPick = null;
+        // A brand-new run resets the shop's member selection and the cart.
+        if (m.gauntlet.index === 0 && m.gauntlet.battlesWon === 0) {
+          this.gauntletPick = null;
+          this.cart = [];
+          this.checkoutSent = false;
+        }
+        // A confirmed checkout applies the cart: clear it and show the mutated state.
+        if (this.checkoutSent) {
+          this.cart = [];
+          this.checkoutSent = false;
+        }
         // Between battles (or at the start of a run) the run screen takes over.
         if (!m.gauntlet.battleId) {
           this.battle?.destroy();

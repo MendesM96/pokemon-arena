@@ -206,9 +206,6 @@ describe('gauntlet runs', () => {
         expect(over.reason).toBe('victory');
         expect(over.gauntlet.battlesWon).toBe(5);
         expect(over.gauntlet.index).toBe(5);
-        // Every won battle pays $500 and completing the run adds $1000 on top of the $2000 start.
-        const w = await srv.api('GET', '/wallet', undefined, token);
-        expect(w.body.balance).toBe(2000 + battlesWon * 500 + 1000);
         return;
       }
     }

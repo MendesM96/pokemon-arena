@@ -2,7 +2,7 @@
 import type { SideRequest } from './engine';
 import { type TeamRules } from './data/rarity';
 import { type GauntletDifficulty } from './carry';
-import { type ShopItemId } from './shop';
+import { type ShopCartEntry } from './shop';
 import type { BattleEvent, Format, SideChoice, SideId, StatusName, TeamMemberSet } from './types';
 import type { BattleView } from './view';
 
@@ -40,9 +40,9 @@ export type ClientMessage =
   | { t: 'botMatch'; format: Format; teamId: string; level: 'normal' | 'hard'; rules?: TeamRules; brain?: 'glm' | 'qwen'; aiLevel?: AiLevel }
   | { t: 'challengeStart'; challengeId: string; difficulty: GauntletDifficulty; teamId: string }
   | { t: 'challengeNext' }
-  /** Gauntlet shop (between battles): buy a consumable for one of your creatures.
-   *  `item` is validated server-side; `move` (Ether only) picks the move slot to refill. */
-  | { t: 'challengeBuy'; item: ShopItemId; member: number; move?: number }
+  /** Gauntlet shop (between battles): apply the whole cart at once. The cart lives on the
+   *  client; the server validates and applies every entry in order (all-or-nothing). */
+  | { t: 'challengeCheckout'; items: ShopCartEntry[] }
   | { t: 'ping' };
 
 export interface BattlePayload {
@@ -110,14 +110,12 @@ export interface GauntletOpponentView {
 }
 
 /** The shop's state for the current between-battles phase (null when there is no shop:
- *  Easy runs, a finished run, or while a battle is live). */
+ *  Easy runs, a finished run, or while a battle is live). The cart itself lives on the client. */
 export interface ShopView {
-  /** Total wallet money purchasable in this run (Medium $2000, Hard $4000). */
+  /** Total money this run can spend (Medium $2000, Hard $4000), fixed per challenge. */
   cap: number;
-  /** Already spent in this run. */
+  /** Already applied to the team in this run. */
   spent: number;
-  /** Current wallet balance. */
-  wallet: number;
 }
 
 /** The full gauntlet state the client needs to draw the run screen. */

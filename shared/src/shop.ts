@@ -1,13 +1,11 @@
 // Gauntlet consumable shop: the catalog and the money rules, shared by server (authoritative)
-// and client (which renders the mart and budget meter). Pure data only.
+// and client (which renders the mart, the cart and the budget meter). Pure data only.
 // Item ids double as sprite ids in client/public/assets/shop/ (tools/fetch-shop-icons.ts).
 import type { GauntletDifficulty } from './carry';
 import type { StatusName } from './types';
 
-/** Coin balance every user starts with — enough to run the first Medium shop immediately. */
-export const STARTING_BALANCE = 2000;
-
-/** How much of the WALLET can be spent in ONE run, per difficulty. Easy has no shop at all. */
+/** How much money a run gets, per difficulty. Fixed per challenge — not a persistent wallet:
+ *  every run grants this budget fresh, and unspent money is simply left behind. Easy has none. */
 export const RUN_BUDGET: Record<GauntletDifficulty, number> = {
   easy: 0,
   medium: 2000,
@@ -69,3 +67,10 @@ export const SHOP_SECTIONS: { id: ShopKind; title: string }[] = [
 
 export const isShopItemId = (v: unknown): v is ShopItemId =>
   typeof v === 'string' && v in SHOP_CATALOG;
+
+/** One line of the shopping cart: an item chosen for a specific creature (and move, for Ether). */
+export interface ShopCartEntry {
+  item: ShopItemId;
+  member: number;
+  move?: number;
+}

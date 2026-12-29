@@ -1,5 +1,4 @@
 import type { MatchRecord, Store, TeamRecord, TurnLogRecord, UserRecord } from './types';
-import { STARTING_BALANCE } from '@arena/shared';
 
 /** In-memory store for development and tests. */
 export class MemoryStore implements Store {
@@ -7,8 +6,6 @@ export class MemoryStore implements Store {
   teams = new Map<string, TeamRecord>();
   matches: MatchRecord[] = [];
   turns: TurnLogRecord[] = [];
-  /** Coin balances, backfilled with the starting balance on first read. */
-  wallets = new Map<string, number>();
 
   async init() {}
   async close() {}
@@ -49,27 +46,5 @@ export class MemoryStore implements Store {
   }
   async getTurns(matchId: string) {
     return this.turns.filter((t) => t.matchId === matchId).sort((a, b) => a.seq - b.seq);
-  }
-
-  // ---------------------------------------------------------------- wallet
-
-  async getWallet(userId: string) {
-    let balance = this.wallets.get(userId);
-    if (balance === undefined) {
-      balance = STARTING_BALANCE; // backfill on first read
-      this.wallets.set(userId, balance);
-    }
-    return balance;
-  }
-  async addWallet(userId: string, delta: number) {
-    const balance = (await this.getWallet(userId)) + delta;
-    this.wallets.set(userId, balance);
-    return balance;
-  }
-  async spendWallet(userId: string, amount: number) {
-    const balance = await this.getWallet(userId);
-    if (balance < amount) return null;
-    this.wallets.set(userId, balance - amount);
-    return balance - amount;
   }
 }

@@ -381,6 +381,22 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
 .shopitem p { margin: 0; }
 .sibuy { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
 .sibuy button { min-height: 44px; } /* touch parity with the rest of the UI */
+
+/* The shopping cart (client-side): add and remove freely, then apply to the team in one go. */
+.cartbox { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); padding: 10px; margin: 8px 0; }
+.cartbox .row { align-items: baseline; margin-bottom: 2px; }
+.cartlist { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
+.cartitem { display: flex; align-items: center; gap: 8px; background: var(--panel2); border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 8px; }
+.cartitem .cicon { width: 26px; height: 26px; image-rendering: pixelated; flex: none; }
+.cartitem .cgrow { min-width: 0; flex: 1; }
+.cartitem .price { font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cartitem.just { animation: cartin .25s ease; }
+.cartitem.out { animation: cartout .18s ease forwards; }
+.cartx { min-width: 44px; min-height: 44px; font-size: 15px; padding: 0 10px; flex: none; }
+@keyframes cartin { from { opacity: 0; transform: translateX(16px); } }
+@keyframes cartout { to { opacity: 0; transform: translateX(16px); } }
+.fly { position: fixed; z-index: 80; width: 30px; height: 30px; pointer-events: none; image-rendering: pixelated;
+  transition: transform .55s cubic-bezier(.2, .75, .3, 1), opacity .55s; }
 .gover { border-width: 2px; }
 .gover.victory { border-color: var(--good); }
 .gover.defeat { border-color: var(--bad); }

@@ -1,11 +1,11 @@
 // Gauntlet shop: the pure purchase validator, then the hub wiring over a real run.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-  buildBotTeam, calcDamage, calcStats, DEX, memberMaxHp, type BattlePayload, type GauntletMemberView,
-  type ShopItemId, type SideChoice, type SlotChoice, type TeamMemberSet, type TeamSet,
+  buildBotTeam, calcDamage, calcStats, DEX, memberMaxHp, type BattlePayload, type CarrySquad, type GauntletMemberView,
+  type ShopCartEntry, type ShopItemId, type SideChoice, type SlotChoice, type TeamMemberSet, type TeamSet,
 } from '@arena/shared';
 import { startServer, TestClient, type TestServer } from './helpers';
-import { tryPurchase, type PurchaseContext } from '../src/shop';
+import { tryPurchase, type PurchaseContext, type PurchaseRequest } from '../src/shop';
 
 /** Rough damage estimate for the greedy choice, mirroring the gauntlet test's helper. */
 function damageEstimate(me: { species: string; item: string | null }, f: { species: string; hp: number; maxHp: number }, md: { id: string }) {
@@ -31,9 +31,43 @@ const maxHp = (i: number) => memberMaxHp(DEX, team.members[i]);
 const maxPp = (i: number, slot: number) => DEX.moves[team.members[i].moves[slot]].pp;
 
 const ctx = (over: Partial<PurchaseContext> = {}): PurchaseContext =>
-  ({ difficulty: 'hard', shopSpent: 0, wallet: 5000, ...over });
+  ({ difficulty: 'hard', shopSpent: 0, ...over });
+
+/** Applies a whole cart in order (the hub's checkout loop, in miniature). */
+function checkout(carry: CarrySquad, entries: PurchaseRequest[], startSpent = 0) {
+  let spent = startSpent;
+  let squad = carry;
+  for (const [idx, entry] of entries.entries()) {
+    const out = tryPurchase(DEX, team, squad, { difficulty: 'hard', shopSpent: spent }, entry);
+    if (out.error) return { error: `Cart item ${idx + 1}: ${out.error}`, spent: startSpent, squad: carry };
+    squad = out.carry!;
+    spent += out.price!;
+  }
+  return { error: undefined as string | undefined, spent, squad };
+}
 
 describe('shop purchase validation (pure)', () => {
+  it('a cart applies in order: each entry sees the ones before it, all-or-nothing on failure', () => {
+    // potion then potion stack their heals on the same creature
+    const cart = checkout([{ hp: 10 }] as CarrySquad, [{ item: 'potion', member: 0 }, { item: 'potion', member: 0 }]);
+    expect(cart.error).toBeUndefined();
+    expect(cart.spent).toBe(800);
+    expect(cart.squad[0]!.hp).toBe(Math.min(maxHp(0), 110));
+    // an entry that fails (potion on a full-HP creature) rejects the WHOLE cart, nothing applied
+    const failed = checkout([{ hp: 10 }, null, null] as CarrySquad, [
+      { item: 'potion', member: 0 }, // valid: that creature is hurt
+      { item: 'potion', member: 2 }, // charmander is untouched, i.e. at full HP
+    ]);
+    expect(failed.error).toMatch(/Cart item 2.*full HP/);
+    expect(failed.spent).toBe(0);
+    expect(failed.squad[0]!.hp).toBe(10);
+    // the budget cap is enforced across the cart: 2 revives (3000) + a third (1500) overshoots $4000
+    const over = checkout([{ fainted: true }, { fainted: true }, { fainted: true }] as CarrySquad, [
+      { item: 'revive', member: 0 }, { item: 'revive', member: 1 }, { item: 'revive', member: 2 },
+    ]);
+    expect(over.error).toMatch(/Cart item 3.*Run budget: only \$1,000 of \$4,000 left this run/);
+  });
+
   it('heals HP but never above max', () => {
     const out = tryPurchase(DEX, team, [{ hp: maxHp(0) - 200 }], ctx(), { item: 'potion', member: 0 });
     expect(out.carry![0]!.hp).toBe(maxHp(0) - 150); // potion heals exactly 50
@@ -126,9 +160,6 @@ describe('shop purchase validation (pure)', () => {
     expect(edge.error).toBeUndefined();
     // Medium cap $2000.
     expect(tryPurchase(DEX, team, [{ hp: 10 }], ctx({ difficulty: 'medium', shopSpent: 1800 }), { item: 'potion', member: 0 }).error).toMatch(/Run budget/);
-    // Wallet too thin.
-    const broke = tryPurchase(DEX, team, [{ hp: 10 }], ctx({ wallet: 399 }), { item: 'potion', member: 0 });
-    expect(broke.error).toMatch(/Not enough money.*\$399/);
     // The revive is the difference-maker on hard: exactly affordable at the $4000 cap from zero.
     expect(tryPurchase(DEX, team, [{ fainted: true }], ctx({ shopSpent: 2500 }), { item: 'revive', member: 0 }).error).toBeUndefined();
   });
@@ -227,7 +258,7 @@ function emptyPpSlot(m: GauntletMemberView) {
 }
 
 describe('shop over a real run (hub)', () => {
-  it('hard: the shop opens after a won battle; purchases mutate the carried state and the wallet', async () => {
+  it('hard: the shop opens after a won battle; a checkout cart mutates the carried state', async () => {
     const { c, token, teamId } = await strongPlayer('shopper');
     for (let attempt = 1; attempt <= 10; attempt++) {
       inboxClear(c);
@@ -242,98 +273,85 @@ describe('shop over a real run (hub)', () => {
       }
       const st = await c.next('challengeState');
       const shop = st.gauntlet.shop!;
-      expect(shop).toEqual({ cap: 4000, spent: 0, wallet: 2500 }); // $2000 start + $500 battle win
+      expect(shop).toEqual({ cap: 4000, spent: 0 }); // the fixed per-run budget, untouched
       const team = st.gauntlet.team;
       // A won hard battle always leaves the shop something to fix (same invariant as the carry test).
       expect(team.some((m, i) => m.hp < m.maxHp || m.fainted || emptyPpSlot(m) >= 0)).toBe(true);
 
-      let wallet = 2500;
-      let spent = 0;
+      // Build the cart: revive a fainted member, potion a damaged one, ether a dry move slot.
+      const cart: ShopCartEntry[] = [];
+      const faintedIdx = team.findIndex((m) => m.fainted);
+      if (faintedIdx >= 0) cart.push({ item: 'revive', member: faintedIdx });
+      const hurtIdx = team.findIndex((m) => !m.fainted && m.hp < m.maxHp);
+      if (hurtIdx >= 0) cart.push({ item: 'potion', member: hurtIdx });
+      const dryIdx = team.findIndex((m) => !m.fainted && emptyPpSlot(m) >= 0);
+      const drySlot = dryIdx >= 0 ? emptyPpSlot(team[dryIdx]) : -1;
+      if (dryIdx >= 0) cart.push({ item: 'ether', member: dryIdx, move: drySlot });
+      expect(cart.length).toBeGreaterThan(0);
+      const price = (e: ShopCartEntry) => (e.item === 'revive' ? 1500 : e.item === 'potion' ? 400 : 300);
+      const cartTotal = cart.reduce((sum, e) => sum + price(e), 0);
 
-      // Revive every fainted member: back at half max HP with full PP.
-      for (const [i, m] of team.entries()) {
-        if (!m.fainted || wallet < 1500 || spent + 1500 > 4000) continue;
-        c.send({ t: 'challengeBuy', item: 'revive', member: i });
-        const s = await c.next('challengeState');
-        wallet -= 1500; spent += 1500;
-        expect(s.gauntlet.shop!.wallet).toBe(wallet);
-        expect(s.gauntlet.shop!.spent).toBe(spent);
-        const bought = s.gauntlet.team[i];
+      c.send({ t: 'challengeCheckout', items: cart });
+      const s2 = await c.next('challengeState');
+      expect(s2.gauntlet.shop!.spent).toBe(cartTotal);
+      expect(s2.gauntlet.shop!.cap).toBe(4000);
+      // The carried state reflects the applied cart.
+      if (faintedIdx >= 0) {
+        const bought = s2.gauntlet.team[faintedIdx];
         expect(bought.fainted).toBe(false);
         expect(bought.hp).toBe(Math.floor(bought.maxHp / 2));
         expect(bought.pp.every((p, j) => p === DEX.moves[bought.moves[j]].pp)).toBe(true);
       }
+      if (hurtIdx >= 0) expect(s2.gauntlet.team[hurtIdx].hp).toBe(Math.min(team[hurtIdx].maxHp, team[hurtIdx].hp + 50));
+      if (dryIdx >= 0) expect(s2.gauntlet.team[dryIdx].pp[drySlot]).toBe(DEX.moves[team[dryIdx].moves[drySlot]].pp);
 
-      // Potion every damaged member back up (may need several to reach full HP).
-      for (const [i, m] of st.gauntlet.team.entries()) {
-        if (m.fainted || m.hp >= m.maxHp) continue;
-        const item: ShopItemId = m.maxHp - m.hp > 200 ? 'hyper-potion' : m.maxHp - m.hp > 50 ? 'super-potion' : 'potion';
-        const price = item === 'potion' ? 400 : item === 'super-potion' ? 700 : 1000;
-        const heal = item === 'potion' ? 50 : item === 'super-potion' ? 100 : 200;
-        if (wallet < price || spent + price > 4000) continue;
-        const before = m.hp;
-        c.send({ t: 'challengeBuy', item, member: i });
-        const s = await c.next('challengeState');
-        wallet -= price; spent += price;
-        expect(s.gauntlet.shop!.wallet).toBe(wallet);
-        const bought = s.gauntlet.team[i];
-        expect(bought.hp).toBe(Math.min(m.maxHp, before + heal));
-      }
-
-      // Ether for every depleted move slot the wallet can still cover.
-      for (const [i, m] of st.gauntlet.team.entries()) {
-        const slot = emptyPpSlot(m);
-        if (m.fainted || slot < 0 || wallet < 300 || spent + 300 > 4000) continue;
-        c.send({ t: 'challengeBuy', item: 'ether', member: i, move: slot });
-        const s = await c.next('challengeState');
-        wallet -= 300; spent += 300;
-        expect(s.gauntlet.shop!.wallet).toBe(wallet);
-        expect(s.gauntlet.team[i].pp[slot]).toBe(DEX.moves[m.moves[slot]].pp);
-      }
-
-      expect(spent).toBeGreaterThan(0);
-      // The wallet deduction is persistent, not just in the pushed view.
-      const w = await srv.api('GET', '/wallet', undefined, token);
-      expect(w.body.balance).toBe(wallet);
+      // All-or-nothing: one bad entry rejects the whole cart and applies nothing.
+      const hpBefore = s2.gauntlet.team.map((m) => m.hp);
+      c.send({ t: 'challengeCheckout', items: [{ item: 'potion', member: 0 }, { item: 'potion', member: 99 }] });
+      expect((await c.next('error')).message).toMatch(/Cart item 2.*No such creature/);
+      // A follow-up single-entry checkout proves the failed one spent/applied nothing.
+      const again: ShopCartEntry[] = [{ item: 'potion', member: hurtIdx }];
+      c.send({ t: 'challengeCheckout', items: again });
+      const s3 = await c.next('challengeState');
+      expect(s3.gauntlet.shop!.spent).toBe(cartTotal + 400);
+      expect(s3.gauntlet.team[hurtIdx].hp).toBe(Math.min(team[hurtIdx].maxHp, hpBefore[hurtIdx] + 50));
 
       // Garbage input is rejected without touching anything.
-      c.send({ t: 'challengeBuy', item: 'potion', member: 99 });
+      c.send({ t: 'challengeCheckout', items: [{ item: 'potion', member: 99 }] });
       expect((await c.next('error')).message).toMatch(/No such creature/);
-      expect((await srv.api('GET', '/wallet', undefined, token)).body.balance).toBe(wallet);
 
-      // Leaving between battles abandons the run but keeps the wallet spends (money is spent).
+      // Leaving between battles abandons the run: the applied state was part of the carry, and
+      // the unspent budget is simply left behind (money is fixed per challenge, not banked).
       c.close();
       await new Promise((r) => setTimeout(r, 300));
-      expect((await srv.api('GET', '/wallet', undefined, token)).body.balance).toBe(wallet);
-      // And the run is gone: a stray buy complains.
       const c2 = new TestClient(srv.port);
       clients.push(c2);
       await c2.login(token);
-      c2.send({ t: 'challengeBuy', item: 'potion', member: 0 });
+      c2.send({ t: 'challengeCheckout', items: [{ item: 'potion', member: 0 }] });
       expect((await c2.next('error')).message).toMatch(/no gauntlet/i);
       return;
     }
     throw new Error('no hard battle-1 win within 10 attempts');
   }, 300_000);
 
-  it('easy hides the shop and rejects buys; a runless buy is rejected', async () => {
+  it('easy hides the shop and rejects checkouts; a runless checkout is rejected', async () => {
     const { c, teamId } = await strongPlayer('easystroller');
-    c.send({ t: 'challengeBuy', item: 'potion', member: 0 });
+    c.send({ t: 'challengeCheckout', items: [{ item: 'potion', member: 0 }] });
     expect((await c.next('error')).message).toMatch(/no gauntlet/i);
     c.send({ t: 'challengeStart', challengeId: 'kanto-elite-four', difficulty: 'easy', teamId });
     const st = await c.next('challengeState');
     expect(st.gauntlet.shop).toBeNull();
-    c.send({ t: 'challengeBuy', item: 'potion', member: 0 });
+    c.send({ t: 'challengeCheckout', items: [{ item: 'potion', member: 0 }] });
     expect((await c.next('error')).message).toMatch(/Easy has no shop/);
   });
 
-  it('buys are locked while a gauntlet battle is running', async () => {
+  it('checkouts are locked while a gauntlet battle is running', async () => {
     const { c, teamId } = await strongPlayer('midfight');
     c.send({ t: 'challengeStart', challengeId: 'kanto-elite-four', difficulty: 'hard', teamId });
     await c.next('challengeState');
     c.send({ t: 'challengeNext' });
     const b = await c.next('battle');
-    c.send({ t: 'challengeBuy', item: 'potion', member: 0 });
+    c.send({ t: 'challengeCheckout', items: [{ item: 'potion', member: 0 }] });
     expect((await c.next('error')).message).toMatch(/already running/i);
     c.send({ t: 'forfeit', battleId: b.battleId });
     await c.next('battleEnd');

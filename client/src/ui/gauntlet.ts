@@ -1,5 +1,4 @@
-import { api } from '../net/api';
-import { CHALLENGES, DEX, GAUNTLET_DIFFICULTIES, RUN_BUDGET, SHOP_CATALOG_LIST, SHOP_SECTIONS, type GauntletMemberView, type GauntletView, type ShopItem } from '@arena/shared';
+import { CHALLENGES, DEX, GAUNTLET_DIFFICULTIES, RUN_BUDGET, SHOP_CATALOG, SHOP_CATALOG_LIST, SHOP_SECTIONS, type GauntletMemberView, type GauntletView, type ShopCartEntry, type ShopItem } from '@arena/shared';
 import { shopIcon, spriteImg, trainerImg } from '../sprites';
 import { backButton, type App } from './app';
 import { h } from './h';
@@ -66,29 +65,67 @@ function shelf(kind: ShopItem['kind'], card: (item: ShopItem) => HTMLElement) {
     h('div', { class: 'shopitems' }, items.map(card)));
 }
 
-/** The between-battles mart: budget meter, wallet, shelved catalog acting on the selected member. */
+/** Flies a clone of the item's sprite from its card into the cart (pure CSS transition). */
+function flyToCart(icon: HTMLElement) {
+  if (!(icon instanceof HTMLImageElement) || !icon.src) return;
+  const cart = document.getElementById('gauntlet-cart');
+  const from = icon.getBoundingClientRect();
+  const to = (cart ?? document.body).getBoundingClientRect();
+  const ghost = document.createElement('img');
+  ghost.src = icon.src;
+  ghost.alt = '';
+  ghost.className = 'fly';
+  ghost.style.left = `${from.left + from.width / 2 - 15}px`;
+  ghost.style.top = `${from.top + from.height / 2 - 15}px`;
+  document.body.appendChild(ghost);
+  requestAnimationFrame(() => {
+    const dx = to.left + to.width / 2 - from.left - from.width / 2;
+    const dy = to.top + to.height / 2 - from.top - from.height / 2;
+    ghost.style.transform = `translate(${dx}px, ${dy}px) scale(.35)`;
+    ghost.style.opacity = '0';
+  });
+  setTimeout(() => ghost.remove(), 650);
+}
+
+/** The between-battles mart: budget meter, cart, shelved catalog acting on the selected member.
+ *  The cart lives on the client — add and remove freely, then apply it to the team in one go. */
 function shopPanel(app: App, g: GauntletView) {
   const s = g.shop!;
-  const left = s.cap - s.spent;
+  const cartTotal = () => app.cart.reduce((sum, e) => sum + SHOP_CATALOG[e.item].price, 0);
+  const committed = () => s.spent + cartTotal();
+  const left = s.cap - committed();
   const pick = app.gauntletPick !== null && app.gauntletPick < g.team.length ? app.gauntletPick : firstNeedy(g.team);
   app.gauntletPick = pick;
   const target = g.team[pick];
-  const send = (m: { t: 'challengeBuy'; item: ShopItem['id']; member: number; move?: number }) => {
-    if (!app.socket) return;
-    app.socket.send(m);
+
+  const addToCart = (entry: ShopCartEntry, icon: HTMLElement) => {
+    app.cart.push(entry);
+    app.cartFlash = app.cart.length - 1;
+    flyToCart(icon);
+    app.show('gauntlet');
+  };
+  const removeFromCart = (entry: ShopCartEntry, row: HTMLElement) => {
+    row.classList.add('out');
+    setTimeout(() => {
+      const idx = app.cart.indexOf(entry);
+      if (idx >= 0) app.cart.splice(idx, 1);
+      app.cartFlash = null;
+      app.show('gauntlet');
+    }, 170);
+  };
+  const checkout = () => {
+    if (!app.socket || !app.cart.length) return;
+    app.checkoutSent = true; // the next challengeState confirms it and clears the cart
+    app.socket.send({ t: 'challengeCheckout', items: app.cart });
   };
 
-  const meter = h('div', { class: 'shopmeter', title: `${money(s.spent)} of ${money(s.cap)} spent this run` },
-    h('i', { style: `width:${Math.min(100, Math.round((100 * s.spent) / s.cap))}%` }));
-
-  const card = (item: ShopItem) => {
-    const overBudget = item.price > left;
-    const tooPoor = item.price > s.wallet;
+  const card = (item: ShopItem, icon: HTMLElement) => {
+    const overBudget = committed() + item.price > s.cap;
     const buy = (label: string, onclick: () => void, valid: boolean, title: string) => h('button', {
-      class: 'buy', disabled: overBudget || tooPoor || !valid, title,
+      class: 'buy', disabled: overBudget || !valid, title,
       onclick,
     }, label);
-    const reason = overBudget ? `Over the ${money(s.cap)} run budget` : tooPoor ? `The wallet holds ${money(s.wallet)}` : 'No effect on this creature';
+    const reason = overBudget ? `Over the ${money(s.cap)} run budget` : 'No effect on this creature';
     const actions: ReturnType<typeof h>[] = [];
     if (item.kind === 'pp' && item.scope === 'one') {
       // One Ether refills exactly one move: the card lists the selected member's moves with their PP.
@@ -96,44 +133,78 @@ function shopPanel(app: App, g: GauntletView) {
         const max = DEX.moves[mv].pp;
         const cur = target.fainted ? max : target.pp[j];
         const valid = !target.fainted && cur < max;
-        const blocked = overBudget || tooPoor || !valid;
+        const blocked = overBudget || !valid;
         actions.push(buy(
           `${DEX.moves[mv].name} · ${cur}/${max} PP`,
-          () => send({ t: 'challengeBuy', item: 'ether', member: pick, move: j }),
+          () => addToCart({ item: 'ether', member: pick, move: j }, icon),
           valid,
           blocked ? reason : `Fill ${DEX.moves[mv].name} — ${money(item.price)}`));
       });
     } else {
       const valid = itemValidFor(item, target);
       actions.push(buy(
-        `Buy for ${target.name}`,
-        () => send({ t: 'challengeBuy', item: item.id, member: pick }),
+        '+ Add to cart',
+        () => addToCart({ item: item.id, member: pick }, icon),
         valid,
-        overBudget || tooPoor || !valid ? reason : `${item.effect} (${money(item.price)})`));
+        overBudget || !valid ? reason : `${item.effect} → ${target.name}`));
     }
     return h('div', { class: 'shopitem', 'data-item': item.id },
       h('div', { class: 'sihead' },
-        shopIcon(item.id),
+        icon,
         h('b', null, item.name),
         h('span', { class: 'price' }, money(item.price))),
       h('p', { class: 'muted tiny' }, item.effect),
       h('div', { class: 'sibuy' }, actions));
   };
 
+  const meter = h('div', { class: 'shopmeter', title: `${money(committed())} of ${money(s.cap)} committed this run` },
+    h('i', { style: `width:${Math.min(100, Math.round((100 * committed()) / s.cap))}%` }));
+
+  const cartRows = app.cart.map((entry, i) => {
+    const item = SHOP_CATALOG[entry.item];
+    const member = g.team[entry.member];
+    const move = entry.move !== undefined && member ? DEX.moves[member.moves[entry.move]]?.name : null;
+    return h('div', { class: `cartitem${i === app.cartFlash ? ' just' : ''}`, 'data-item': entry.item, 'data-member': entry.member },
+      shopIcon(entry.item, 'micon cicon'),
+      h('span', { class: 'cgrow' },
+        h('b', null, item.name),
+        h('span', { class: 'muted small' }, ` → ${member?.name ?? '?'}`),
+        move ? h('div', { class: 'muted tiny' }, move) : null),
+      h('span', { class: 'price' }, money(item.price)),
+      h('button', {
+        class: 'ghost small cartx', title: 'Remove from cart', 'aria-label': `Remove ${item.name} from the cart`,
+        onclick: (ev: Event) => removeFromCart(entry, (ev.currentTarget as HTMLElement).closest('.cartitem') as HTMLElement),
+      }, '✕'));
+  });
+  if (app.cartFlash !== null) app.cartFlash = null; // the animation class is on the row now
+
+  const cartBox = h('div', { class: 'cartbox', id: 'gauntlet-cart' },
+    h('div', { class: 'row' },
+      h('b', { class: 'grow' }, `🛒 Cart (${app.cart.length})`),
+      h('span', { class: 'shopwallet' }, `${money(committed())} of ${money(s.cap)} committed`)),
+    app.cart.length ? h('div', { class: 'cartlist' }, cartRows)
+      : h('p', { class: 'muted tiny' }, 'The cart is empty — tap a creature above, then add items from the shelves.'),
+    h('button', {
+      id: 'btn-cart-apply', disabled: !app.cart.length,
+      title: 'Apply the whole cart to your team now (all-or-nothing)',
+      onclick: checkout,
+    }, app.cart.length ? `Apply to team — ${money(cartTotal())}` : 'Apply to team'));
+
   return h('div', { class: 'panel gshop', id: 'gauntlet-shop' },
     h('div', { class: 'phead' },
       h('span', { class: 'picon', 'aria-hidden': 'true' }, '🏪'),
       h('h3', { class: 'grow' }, 'Field Mart'),
-      h('span', { class: 'shopwallet' }, `Wallet ${money(s.wallet)}`)),
-    h('div', { class: 'muted small', id: 'shop-budget' }, `${money(s.spent)} of ${money(s.cap)} spent this run · ${money(left)} left`),
+      h('span', { class: 'shopwallet' }, `${money(committed())} of ${money(s.cap)}`)),
+    h('div', { class: 'muted small', id: 'shop-budget' }, `${money(committed())} of ${money(s.cap)} committed this run · ${money(Math.max(0, left))} left`),
     meter,
-    h('p', { class: 'muted tiny' }, 'Tap a creature above, then buy: the effect applies right away, before the next battle.'),
-    SHOP_SECTIONS.map((sec) => shelf(sec.id, card)));
+    cartBox,
+    h('p', { class: 'muted tiny' }, 'Tap a creature above, add items to the cart, remove any you change your mind about, then apply — the effects land before the next battle.'),
+    SHOP_SECTIONS.map((sec) => shelf(sec.id, (item) => card(item, shopIcon(item.id)))));
 }
 
 /** The pre-run shop space (Medium/Hard only, entered from the lobby before the run starts):
- *  total money, the run's spend budget and the mart's shelves with prices. Buying itself opens
- *  between battles — a fresh team has nothing to fix yet. */
+ *  the run's fixed money and the mart's shelves with prices. Buying itself opens between
+ *  battles — a fresh team has nothing to fix yet. */
 export function renderGauntletPrep(app: App) {
   const p = app.prep;
   if (!p) {
@@ -142,10 +213,6 @@ export function renderGauntletPrep(app: App) {
   }
   const ch = CHALLENGES.find((c) => c.id === p.challengeId);
   const info = GAUNTLET_DIFFICULTIES[p.difficulty];
-  const wallet = h('span', { class: 'shopwallet', id: 'prep-wallet' },
-    h('span', { class: 'muted small' }, 'Wallet '),
-    '…');
-  api.wallet().then((r) => { wallet.lastChild!.textContent = money(r.balance); }).catch(() => { wallet.lastChild!.textContent = 'unavailable'; });
   const priceCard = (item: ShopItem) => h('div', { class: 'shopitem', 'data-item': item.id },
     h('div', { class: 'sihead' },
       shopIcon(item.id),
@@ -159,10 +226,10 @@ export function renderGauntletPrep(app: App) {
       h('div', { class: 'phead' },
         h('span', { class: 'picon', 'aria-hidden': 'true' }, '🏪'),
         h('h3', { class: 'grow' }, 'Field Mart'),
-        wallet),
-      h('div', { class: 'muted small', id: 'prep-budget' }, `${money(RUN_BUDGET[p.difficulty])} to spend on this run · ${info.name}`),
+        h('span', { class: 'shopwallet', id: 'prep-budget' }, `${money(RUN_BUDGET[p.difficulty])} for this run`)),
+      h('div', { class: 'muted small', id: 'prep-budget-line' }, `You will have ${money(RUN_BUDGET[p.difficulty])} to spend on this run · ${info.name}`),
       h('div', { class: 'shopmeter' }, h('i', { style: 'width:0%' })),
-      h('p', { class: 'muted tiny' }, `${ch?.opponents.length ?? '?'} battles with one team. Your team starts fresh, so buying opens between battles — after each won battle. A loss ends the run.`),
+      h('p', { class: 'muted tiny' }, `${ch?.opponents.length ?? '?'} battles with one team. The money is fixed for the whole run: build your cart between battles, after each won battle. A loss ends the run, and unspent money is left behind.`),
       h('p', { class: 'muted small' }, info.rule),
       SHOP_SECTIONS.map((sec) => shelf(sec.id, priceCard)),
       h('button', {

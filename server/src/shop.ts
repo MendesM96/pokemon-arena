@@ -1,5 +1,5 @@
-// Between-battle gauntlet shop: server-authoritative purchase validation. Pure — mutates
-// nothing; the hub commits the returned carry and debits the wallet in the store.
+// Between-battle gauntlet shop: server-authoritative cart validation. Pure — mutates
+// nothing; the hub applies the validated cart to the run's carried state.
 import {
   memberMaxHp, RUN_BUDGET, SHOP_CATALOG, isShopItemId,
   type CarrySquad, type CreatureCarryOver, type Dex, type GauntletDifficulty, type ShopItemId, type TeamSet,
@@ -26,8 +26,6 @@ export interface PurchaseContext {
   difficulty: GauntletDifficulty;
   /** Already spent in this run (drives the per-run budget cap). */
   shopSpent: number;
-  /** Current wallet balance. */
-  wallet: number;
 }
 
 const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
@@ -38,10 +36,11 @@ const STATUS_WORD: Record<string, string> = {
 };
 
 /**
- * Validates one shop purchase against the wallet, the per-run budget cap and the member's
- * actual carried state, then applies it: heal caps at max HP, a Revive comes back at half max
- * HP (a Max Revive at full), an Ether fills exactly one move slot, and a status cure only
- * cures its own condition. Returns the new carry, or why not.
+ * Validates one cart entry against the per-run budget cap and the member's actual carried
+ * state, then applies it: heal caps at max HP, a Revive comes back at half max HP (a Max
+ * Revive at full), an Ether fills exactly one move slot, and a status cure only cures its own
+ * condition. Returns the new carry, or why not. The caller applies cart entries in order, so
+ * each entry sees the mutations of the ones before it.
  */
 export function tryPurchase(
   dex: Dex,
@@ -58,10 +57,7 @@ export function tryPurchase(
     return { error: 'No such creature in your team' };
   }
   if (ctx.shopSpent + item.price > cap) {
-    return { error: `Run budget: only $${cap - ctx.shopSpent} of $${cap.toLocaleString('en-US')} left this run` };
-  }
-  if (ctx.wallet < item.price) {
-    return { error: `Not enough money: the wallet holds $${ctx.wallet.toLocaleString('en-US')}, this costs $${item.price.toLocaleString('en-US')}` };
+    return { error: `Run budget: only $${(cap - ctx.shopSpent).toLocaleString('en-US')} of $${cap.toLocaleString('en-US')} left this run` };
   }
 
   const i = req.member;
