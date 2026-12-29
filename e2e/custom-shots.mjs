@@ -66,8 +66,8 @@ await page.waitForTimeout(300);
 await page.evaluate(() => document.querySelector('.modal button.ghost')?.click()); // Done
 await page.waitForTimeout(200);
 check('menu persists OFF in localStorage', (await page.evaluate(() => localStorage.getItem('arena.custom'))) === '0');
-const hiddenCount = await page.locator('#item-list .it').count();
-check('custom items hidden after switching OFF in the menu', hiddenCount === 0, `found ${hiddenCount}`);
+const badgesAfterOff = await page.locator('#item-list .custombadge').count();
+check('custom items gone from the picker after switching OFF in the menu', badgesAfterOff === 0, `badges=${badgesAfterOff}`);
 await page.fill('#item-search', 'underdog');
 await page.waitForTimeout(200);
 const hiddenSearch = await page.locator('#item-list .it').count();
