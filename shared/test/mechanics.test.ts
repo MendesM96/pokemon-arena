@@ -608,6 +608,38 @@ describe('pivot moves and Baton Pass', () => {
     st = turn(st, [S(0)], [M(0)]).state;
     expect(act(st, 0).boosts.atk).toBe(0);
   });
+  // Official: trapping effects (Shadow Tag, Arena Trap, Magnet Pull, Mean Look, Block, Ingrain) do
+  // not stop pivot moves — Bulbapedia "Shadow Tag (Ability)"/"Arena Trap (Ability)": using Baton
+  // Pass, U-turn, Volt Switch, Flip Turn or Parting Shot still switches the user out.
+  it('U-turn pivots out even while trapped, while voluntary switching stays blocked', () => {
+    let st = setup('singles', team([mk('swift', ['uturn', 'hit', 'hit', 'hit']), mk('sloth', FILL)]), team([mk('steelix', ['meanlook', 'hit', 'hit', 'hit'])]));
+    st = turn(st, [M(1)], [M(0)]).state; // the foe's Mean Look traps the U-turn user
+    expect(act(st, 0).trappedTurns).toBeGreaterThan(0);
+    expect(validateChoice(st, dex, 0, [S(1)])).toMatch(/trapped/); // a regular switch is still illegal
+    const r = turn(st, [M(0)], [M(0)]);
+    expect(r.state.phase).toBe('replace');
+    expect(r.state.needsReplace[0]).toEqual([0]);
+    const r2 = turn(r.state, [S(1)], [P]);
+    expect(act(r2.state, 0).species).toBe('sloth');
+  });
+  it('Baton Pass hands over effects even while trapped', () => {
+    let st = setup('singles', team([mk('swift', ['sharpen', 'batonpass', 'hit', 'hit']), mk('sloth', FILL)]), team([mk('steelix', ['meanlook', 'hit', 'hit', 'hit'])]));
+    st = turn(st, [M(0)], [M(0)]).state; // Swift sharpens, then the foe's Mean Look traps it
+    expect(act(st, 0).trappedTurns).toBeGreaterThan(0);
+    const r = turn(st, [M(1)], [M(0)]); // Baton Pass works through the trap
+    expect(of(r.events, 'fail').some((e) => e.pos.side === 0)).toBe(false); // Baton Pass itself does not fail
+    expect(info(r.events)).toContain('{p} is getting ready to pass its effects!');
+    expect(r.state.phase).toBe('replace');
+    const r2 = turn(r.state, [S(1)], [P]);
+    expect(act(r2.state, 0).species).toBe('sloth');
+    expect(act(r2.state, 0).boosts.atk).toBe(2);
+  });
+  it('Volt Switch pivots out while trapped too', () => {
+    let st = setup('singles', team([mk('swift', ['volts', 'hit', 'hit', 'hit']), mk('sloth', FILL)]), team([mk('sloth', ['meanlook', 'hit', 'hit', 'hit'])]));
+    st = turn(st, [M(1)], [M(0)]).state;
+    expect(act(st, 0).trappedTurns).toBeGreaterThan(0);
+    expect(turn(st, [M(0)], [M(0)]).state.phase).toBe('replace');
+  });
 });
 
 describe('Substitute', () => {

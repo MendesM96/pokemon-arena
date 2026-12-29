@@ -69,6 +69,7 @@ const extra: MoveData[] = [
   base({ id: 'zap', type: 'Electric', category: 'special', power: 80 }),
   base({ id: 'spec', category: 'special', power: 60 }),
   base({ id: 'uturn', pivot: 'uTurn', type: 'Bug' }),
+  base({ id: 'volts', pivot: 'uTurn', type: 'Electric', category: 'special', power: 60 }),
   base({ id: 'batonpass', category: 'status', power: 0, target: 'self', pivot: 'batonPass' }),
   base({ id: 'sharpen', category: 'status', power: 0, target: 'self', selfBoosts: { atk: 2 } }),
   base({ id: 'sub', category: 'status', power: 0, target: 'self', special: 'substitute' }),
