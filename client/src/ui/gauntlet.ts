@@ -192,8 +192,6 @@ export function renderGauntletPrep(app: App) {
       h('div', { class: 'muted small', id: 'prep-budget-line' }, `You will have ${money(RUN_BUDGET[p.difficulty])} to spend on this run · ${info.name}`),
       h('div', { class: 'shopmeter' }, h('i', { style: `width:${Math.min(100, Math.round((100 * cartTotal(app)) / RUN_BUDGET[p.difficulty]))}%` })),
       cartBox(app, { cap: RUN_BUDGET[p.difficulty] }),
-      h('p', { class: 'muted tiny' }, `${ch?.opponents.length ?? '?'} battles with one team. The money is fixed for the whole run: fill your cart now or between battles, and stock it after each won battle. Items are used during battle — a creature spends its turn using one. A loss ends the run, and unspent money is left behind.`),
-      h('p', { class: 'muted small' }, info.rule),
       SHOP_SECTIONS.map((sec) => shelf(sec.id, card)),
       h('button', {
         id: 'btn-prep-begin', style: 'margin-top:10px', disabled: !app.selectedTeam,
