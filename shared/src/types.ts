@@ -235,15 +235,23 @@ export type ItemEffect =
   | { kind: 'megaStone'; form: string }
   | { kind: 'typeBoost'; type: TypeName; multiplier: number }
   /** Boosts moves carrying a move flag (Punching Glove: punch). A future flag item plugs in here too. */
-  | { kind: 'flagBoost'; flag: MoveFlag; multiplier: number; /** Removes the contact flag from the boosted moves (Punching Glove). */ noContact?: boolean };
+  | { kind: 'flagBoost'; flag: MoveFlag; multiplier: number; /** Removes the contact flag from the boosted moves (Punching Glove). */ noContact?: boolean }
+  /**
+   * Custom-mechanics item: the engine keys the behavior by item id inside shared/src/data/custom.ts,
+   * which resolves the effect per holder (eligibility, multiplier, targeted stats) — these items are
+   * adaptive, not flat. Inert unless the battle's rules enable the owning custom mechanic.
+   */
+  | { kind: 'custom'; mechanic: string };
 
 export interface ItemData {
   id: string;
   name: string;
   description: string;
   effect: ItemEffect;
-  /** Editor grouping: berries, choice, offense, defense, recovery, utility. */
-  category?: 'berries' | 'choice' | 'offense' | 'defense' | 'recovery' | 'utility' | 'mega';
+  /** Editor grouping: berries, choice, offense, defense, recovery, utility, mega. */
+  category?: 'berries' | 'choice' | 'offense' | 'defense' | 'recovery' | 'utility' | 'mega' | 'custom';
+  /** True for custom-mechanics content: only shown in the UI while the client's custom-content toggle is on. */
+  custom?: boolean;
 }
 
 export interface Dex {
@@ -505,7 +513,13 @@ export type BattleEvent =
   | { t: 'tormented'; pos: Pos }
   | { t: 'perish'; pos: Pos; count: number }
   | { t: 'endured'; pos: Pos }
-  | { t: 'info'; pos?: Pos; msg: string }
+  | { t: 'info'; pos?: Pos; msg: string; /**
+   * Optional: only deliver this info to that one side (custom-mechanics start announcements).
+   * Both players' streams filter it in the session payload, so the opponent never learns the
+   * holder's unrevealed item — the boost itself only shows through normal stat behavior.
+   * Stored in the shared match log (replay reveals everything, as with item reveals).
+   */
+  side?: SideId }
   | { t: 'hits'; pos: Pos; count: number }
   | { t: 'field'; effect: string; side?: SideId; on: boolean }
   | { t: 'faint'; pos: Pos; uid: string }

@@ -1,5 +1,6 @@
 import { blockedClass, type TeamRules } from './data/rarity';
 import { blockedRegion } from './data/regions';
+import { underdogRejection } from './data/custom';
 import { NATURES } from './data/natures';
 import type { Dex, TeamMemberSet, TeamSet } from './types';
 
@@ -62,6 +63,14 @@ export function validateTeam(dex: Dex, input: unknown, rules?: TeamRules): TeamV
     if (!itemId || !Object.prototype.hasOwnProperty.call(dex.items, itemId)) errors.push(`${label}: unknown held item`);
     else if (seenItems.has(itemId)) errors.push(`${label}: ${dex.items[itemId].name} is already held by another creature`);
     seenItems.add(itemId);
+
+    // Custom-mechanics eligibility is rule-gated: with the flag off the item is inert and any
+    // team stays valid; with it on, an ineligible holder is rejected with a clear error — the
+    // client passes this as a hint (editor / lobby), the server re-checks with the parsed rules.
+    if (itemId && rules?.customMechanics && dex.items[itemId]) {
+      const rejection = underdogRejection(dex, species.id, itemId);
+      if (rejection) errors.push(`${label}: ${rejection}`);
+    }
 
     const abilityId = typeof mm.ability === 'string' ? mm.ability : '';
     if (abilityId && !(species.abilities ?? []).includes(abilityId)) errors.push(`${label}: ${species.name} cannot have that ability`);

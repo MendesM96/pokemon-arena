@@ -62,9 +62,17 @@ export interface TeamRules {
   blockMythical: boolean;
   /** Allowed region (generation) ids; missing or empty = every region. */
   regions?: string[];
+  /**
+   * Custom mechanics (see ./custom): when false/missing — the default — every custom-mechanic
+   * item is inert in battle (it occupies the slot and does nothing) and eligibility is not
+   * checked. The lobby checkbox is the only thing that turns a custom mechanic on; the server
+   * parses the flag out of the rules untrusted input carries (parseRules) and the engine reads
+   * it once at battle creation.
+   */
+  customMechanics?: boolean;
 }
 
-export const NO_RULES: TeamRules = { blockLegendary: false, blockMythical: false };
+export const NO_RULES: TeamRules = { blockLegendary: false, blockMythical: false, customMechanics: false };
 
 /** The class that blocks this species under the rules, or null when it is allowed. */
 export function blockedClass(id: string, rules: TeamRules | undefined): 'legendary' | 'mythical' | null {
@@ -78,7 +86,7 @@ export function blockedClass(id: string, rules: TeamRules | undefined): 'legenda
 export function parseRules(input: unknown, fallback: TeamRules = NO_RULES): TeamRules {
   if (!input || typeof input !== 'object') return { ...fallback, ...(fallback.regions ? { regions: [...fallback.regions] } : {}) };
   const r = input as Record<string, unknown>;
-  const out: TeamRules = { blockLegendary: r.blockLegendary === true, blockMythical: r.blockMythical === true };
+  const out: TeamRules = { blockLegendary: r.blockLegendary === true, blockMythical: r.blockMythical === true, customMechanics: r.customMechanics === true };
   const regions = sanitizeRegions(r.regions);
   if (regions) out.regions = regions;
   return out;
@@ -86,6 +94,7 @@ export function parseRules(input: unknown, fallback: TeamRules = NO_RULES): Team
 
 export const sameRules = (a: TeamRules, b: TeamRules) =>
   a.blockLegendary === b.blockLegendary && a.blockMythical === b.blockMythical
+  && a.customMechanics === b.customMechanics
   && (sanitizeRegions(a.regions)?.join(',') ?? '') === (sanitizeRegions(b.regions)?.join(',') ?? '');
 
 export function describeRules(r: TeamRules): string {
@@ -94,6 +103,8 @@ export function describeRules(r: TeamRules): string {
     : r.blockMythical ? 'No mythical'
     : null;
   const regions = describeRegions(r.regions);
-  if (classes && regions) return `${classes} · ${regions}`;
-  return classes ?? regions ?? 'All creatures allowed';
+  const custom = r.customMechanics ? 'Custom mechanics' : null;
+  const parts = [classes, regions, custom].filter(Boolean) as string[];
+  if (parts.length) return parts.join(' · ');
+  return 'All creatures allowed';
 }

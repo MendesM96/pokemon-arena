@@ -84,14 +84,14 @@ describe('region rules', () => {
 
   it('parses garbage region payloads by dropping what is not a region', () => {
     expect(parseRules({ blockLegendary: true, regions: ['kanto', 'atlantis', 123, 'kanto', null, ['johto']] }))
-      .toEqual({ blockLegendary: true, blockMythical: false, regions: ['kanto'] });
-    expect(parseRules({ regions: 'kanto' })).toEqual({ blockLegendary: false, blockMythical: false }); // not a list
-    expect(parseRules({ regions: [] })).toEqual({ blockLegendary: false, blockMythical: false }); // empty = unrestricted
+      .toEqual({ blockLegendary: true, blockMythical: false, customMechanics: false, regions: ['kanto'] });
+    expect(parseRules({ regions: 'kanto' })).toEqual({ blockLegendary: false, blockMythical: false, customMechanics: false }); // not a list
+    expect(parseRules({ regions: [] })).toEqual({ blockLegendary: false, blockMythical: false, customMechanics: false }); // empty = unrestricted
     expect(parseRules({ regions: ['paldea', 'johto'] }).regions).toEqual(['johto', 'paldea']); // canonical dex order
     expect(parseRules({ regions: ['Kanto'] }).regions).toBeUndefined(); // ids are case sensitive
     // Fallback (the server's own rules) is used verbatim when the payload is not an object.
-    expect(parseRules(undefined, kantoOnly)).toEqual({ blockLegendary: false, blockMythical: false, regions: ['kanto'] });
-    expect(parseRules('junk', kantoOnly)).toEqual({ blockLegendary: false, blockMythical: false, regions: ['kanto'] });
+    expect(parseRules(undefined, kantoOnly)).toEqual({ blockLegendary: false, blockMythical: false, customMechanics: false, regions: ['kanto'] });
+    expect(parseRules('junk', kantoOnly)).toEqual({ blockLegendary: false, blockMythical: false, customMechanics: false, regions: ['kanto'] });
   });
 
   it('sameRules treats region sets as part of the rules', () => {

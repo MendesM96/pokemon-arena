@@ -2,6 +2,7 @@
 import { calcDamage, critOdds, hasExtraEffect, hasFlag, makesContact } from './damage';
 import { ABILITIES } from './data/abilities';
 import { MEGAS, type MegaForm } from './data/megas';
+import { underdogAnnouncement, underdogBoost } from './data/custom';
 import { Rng } from './rng';
 import { accuracyStageMultiplier, calcStats, clampStage, LEVEL, stageMultiplier } from './stats';
 import { typeEffectiveness } from './typechart';
@@ -54,10 +55,23 @@ function emptyBoosts(): Boosts {
   return { atk: 0, def: 0, spa: 0, spd: 0, spe: 0, accuracy: 0, evasion: 0 };
 }
 
-export function buildCreature(dex: Dex, set: TeamSet['members'][number], side: SideId, index: number, carry?: CreatureCarryOver | null): BattleCreature {
+export function buildCreature(dex: Dex, set: TeamSet['members'][number], side: SideId, index: number, carry?: CreatureCarryOver | null, customMechanics = false): BattleCreature {
   const sp = dex.species[set.species];
   if (!sp) throw new Error(`Unknown species ${set.species}`);
   const stats = calcStats(sp.baseStats, LEVEL, set.nature);
+  // Custom-mechanics gate: read once, at battle creation (createBattle passes the rule flag).
+  // With the flag off — the default — nothing below runs and the creature is byte-identical
+  // to the pre-custom engine. The underdog boost is a base-forme init stat change: any forme
+  // change later recomputes stats from that forme's baseStats and therefore drops it.
+  if (customMechanics && set.item) {
+    const boost = underdogBoost(dex, sp.id, set.item);
+    if (boost) {
+      for (const stat of boost.stats) {
+        if (stat === 'hp') continue; // HP is never multiplied (Light-Ball rule)
+        stats[stat] = Math.floor(stats[stat] * boost.multiplier);
+      }
+    }
+  }
   const c: BattleCreature = {
     uid: `${side}-${index}`,
     teamIndex: index,
@@ -159,12 +173,13 @@ export function createBattle(
   names: [string, string],
   seed: number,
   initial?: [CarrySquad | undefined, CarrySquad | undefined],
+  customMechanics = false,
 ): TurnResult {
   const activeCount = format === 'doubles' ? 2 : 1;
   const sides = ([0, 1] as SideId[]).map((id) => ({
     id,
     name: names[id],
-    team: teams[id].members.map((m, i) => buildCreature(dex, m, id, i, initial?.[id]?.[i])),
+    team: teams[id].members.map((m, i) => buildCreature(dex, m, id, i, initial?.[id]?.[i], customMechanics)),
     active: leadSlots(teams[id].members.length, initial?.[id], activeCount),
   })) as BattleState['sides'];
   const state: BattleState = {
@@ -218,6 +233,24 @@ export function createBattle(
       // The full entry ability set runs for the leads too (auto formes, weather, terrains, Intimidate, ...).
       onEntry(entryCtx, { side: side.id, slot }, c);
     });
+  }
+  // Custom-mechanics transparency: one per-holder announcement at battle start, scoped to the
+  // holder's OWN side (the `side` field makes the session deliver it to that player only — the
+  // opponent must not learn the unrevealed item; they only see the boost through its stats).
+  if (customMechanics) {
+    for (const side of state.sides) {
+      for (const c of side.team) {
+        if (!c.item || c.fainted) continue;
+        const boost = underdogBoost(dex, c.species, c.item);
+        if (boost) {
+          events.push({
+            t: 'info',
+            side: side.id,
+            msg: underdogAnnouncement(c.name, c.item, boost),
+          });
+        }
+      }
+    }
   }
   events.push({ t: 'turn', turn: 1 });
   return { state, events };

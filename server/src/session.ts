@@ -105,6 +105,8 @@ export class BattleSession {
     const { state, events } = createBattle(
       this.dex, this.format, [this.players[0].team, this.players[1].team],
       [this.players[0].username, this.players[1].username], this.seed, this.opts.initial,
+      // The custom-mechanics gate: the battle's parsed rules, read once here at creation.
+      this.opts.rules?.customMechanics === true,
     );
     this.state = state;
     this.log('start', [null, null], events);
@@ -305,7 +307,9 @@ export class BattleSession {
       names: [this.players[0].username, this.players[1].username],
       view: viewFor(this.state, side),
       request: getRequest(this.state, this.dex, side),
-      events,
+      // Side-scoped info events (custom-mechanics start announcements) only reach their own
+      // side: the opponent must not learn the holder's unrevealed item through the log.
+      events: events.filter((e) => e.t !== 'info' || e.side === undefined || e.side === side),
       deadline: this.deadlines[side] ?? (this.remaining[side] !== null ? Date.now() + this.remaining[side]! : null),
       chosen: !!this.pending[side] && !getRequest(this.state, this.dex, side).wait,
       opponentConnected: this.connected[foe],

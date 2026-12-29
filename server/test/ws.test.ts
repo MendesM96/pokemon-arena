@@ -181,18 +181,18 @@ describe('online play', () => {
     const c = new TestClient(srv.port);
     clients.push(c);
     await c.login(token);
-    const mythBlocked = { blockLegendary: false, blockMythical: true };
+    const mythBlocked = { blockLegendary: false, blockMythical: true, customMechanics: false };
     c.send({ t: 'queue', format: 'singles', teamId, rules: mythBlocked });
     expect((await c.next('error')).message).toMatch(/not valid.*not allowed/);
     c.send({ t: 'botMatch', format: 'singles', teamId, level: 'hard', rules: mythBlocked });
     expect((await c.next('error')).message).toMatch(/not valid/);
     // The same team is fine when the player does not block mythical creatures.
     c.send({ t: 'queue', format: 'singles', teamId, rules: { blockLegendary: true, blockMythical: false } });
-    expect((await c.next('queued')).rules).toEqual({ blockLegendary: true, blockMythical: false });
+    expect((await c.next('queued')).rules).toEqual({ blockLegendary: true, blockMythical: false, customMechanics: false });
     c.send({ t: 'unqueue' });
     c.send({ t: 'botMatch', format: 'singles', teamId, level: 'normal' });
     const b = await c.next('battle');
-    expect(b.rules).toEqual({ blockLegendary: false, blockMythical: false });
+    expect(b.rules).toEqual({ blockLegendary: false, blockMythical: false, customMechanics: false });
     // The bot's visible lead respects rules when asked: covered by shared tests.
   });
 
@@ -206,7 +206,7 @@ describe('online play', () => {
     const c = new TestClient(srv.port);
     clients.push(c);
     await c.login(token);
-    const rules = { blockLegendary: false, blockMythical: false, regions: ['kanto'] };
+    const rules = { blockLegendary: false, blockMythical: false, regions: ['kanto'], customMechanics: false };
     c.send({ t: 'botMatch', format: 'singles', teamId, level: 'hard', rules });
     const b = await c.next('battle');
     expect(b.rules).toEqual(rules);
@@ -252,7 +252,7 @@ describe('online play', () => {
     const c = await mk('regc', 43, ['kanto']);
     c.c.send({ t: 'queue', format: 'singles', teamId: c.teamId, rules: { blockLegendary: false, blockMythical: false, regions: ['kanto'] } });
     const [sa] = await Promise.all([a.c.next('battle'), c.c.next('battle')]);
-    expect(sa.rules).toEqual({ blockLegendary: false, blockMythical: false, regions: ['kanto'] });
+    expect(sa.rules).toEqual({ blockLegendary: false, blockMythical: false, regions: ['kanto'], customMechanics: false });
     expect(b.c.inbox.some((m) => m.t === 'battle')).toBe(false);
   });
 
@@ -268,7 +268,7 @@ describe('online play', () => {
     expect(b.c.inbox.some((m) => m.t === 'battle')).toBe(false);
     c.c.send({ t: 'queue', format: 'singles', teamId: c.teamId, rules: { blockLegendary: true, blockMythical: false } });
     const [sa, sc] = await Promise.all([a.c.next('battle'), c.c.next('battle')]);
-    expect(sa.rules).toEqual({ blockLegendary: true, blockMythical: false });
+    expect(sa.rules).toEqual({ blockLegendary: true, blockMythical: false, customMechanics: false });
     expect(sa.battleId).toBe(sc.battleId);
     expect(b.c.inbox.some((m) => m.t === 'battle')).toBe(false);
   });
@@ -276,7 +276,7 @@ describe('online play', () => {
   it('a challenge carries its rules and the accepting team must satisfy them', async () => {
     const a = await player('chla', 34);
     const b = await player('chlb', 35);
-    const rules = { blockLegendary: true, blockMythical: true };
+    const rules = { blockLegendary: true, blockMythical: true, customMechanics: false };
     a.c.send({ t: 'challenge', to: 'chlb', format: 'singles', teamId: a.teamId, rules });
     expect((await a.c.next('challengeSent')).rules).toEqual(rules);
     expect((await b.c.next('challengeReceived')).rules).toEqual(rules);
