@@ -360,17 +360,24 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
 .hpbar i.low { background: var(--bad); }
 .hpbar i.bad { background: var(--bad); opacity: .7; }
 
-/* Between-battles gauntlet shop (Medium/Hard): member cards pick the target, catalog cards buy. */
+/* Between-battles gauntlet shop (Medium/Hard): a Field Mart — member cards pick the target,
+ * shelves hold the item cards with their official sprites. */
 .gmember.pickable { cursor: pointer; }
 .gmember.pickable:hover { border-color: var(--accent); }
 .gmember.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .gshop .shopwallet { font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+.gshop .phead { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.gshop .phead h3 { margin: 0; }
 .shopmeter { height: 10px; border-radius: 5px; background: #ffffff14; overflow: hidden; margin: 6px 0; }
 .shopmeter i { display: block; height: 100%; border-radius: 5px; background: var(--accent); transition: width .3s; }
+.martsection h4 { margin: 14px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+.martsection:first-of-type h4 { margin-top: 8px; }
 .shopitems { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 8px; margin-top: 8px; }
+.martsection .shopitems { margin-top: 0; }
 .shopitem { background: var(--panel2); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; display: flex; flex-direction: column; gap: 4px; }
-.sihead { display: flex; align-items: baseline; gap: 8px; }
-.sihead .price { margin-left: auto; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+.sihead { display: flex; align-items: center; gap: 8px; }
+.sihead .micon { width: 30px; height: 30px; flex: none; image-rendering: pixelated; }
+.sihead .price { margin-left: auto; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .shopitem p { margin: 0; }
 .sibuy { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
 .sibuy button { min-height: 44px; } /* touch parity with the rest of the UI */

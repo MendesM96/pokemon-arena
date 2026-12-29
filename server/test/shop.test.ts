@@ -37,8 +37,10 @@ describe('shop purchase validation (pure)', () => {
   it('heals HP but never above max', () => {
     const out = tryPurchase(DEX, team, [{ hp: maxHp(0) - 200 }], ctx(), { item: 'potion', member: 0 });
     expect(out.carry![0]!.hp).toBe(maxHp(0) - 150); // potion heals exactly 50
+    const super_ = tryPurchase(DEX, team, [{ hp: maxHp(0) - 200 }], ctx(), { item: 'super-potion', member: 0 });
+    expect(super_.carry![0]!.hp).toBe(maxHp(0) - 100); // super potion heals exactly 100
     const big = tryPurchase(DEX, team, [{ hp: maxHp(0) - 30 }], ctx(), { item: 'hyper-potion', member: 0 });
-    expect(big.carry![0]!.hp).toBe(maxHp(0)); // capped, no overheal
+    expect(big.carry![0]!.hp).toBe(maxHp(0)); // capped, no overheal (200 heal)
   });
 
   it('rejects HP items on full-HP or fainted members', () => {
@@ -71,6 +73,20 @@ describe('shop purchase validation (pure)', () => {
     expect(tryPurchase(DEX, team, [null], ctx(), { item: 'elixir', member: 0 }).error).toMatch(/full PP/);
   });
 
+  it('status cures cure their own condition only; Full Heal cures any', () => {
+    const out = tryPurchase(DEX, team, [{ hp: 100, status: 'poison' }], ctx(), { item: 'antidote', member: 0 });
+    expect(out.carry![0]!.status).toBeNull();
+    expect(out.price).toBe(250);
+    // a Burn Heal does nothing to poison: the server rejects it instead of taking the money
+    expect(tryPurchase(DEX, team, [{ hp: 100, status: 'poison' }], ctx(), { item: 'burn-heal', member: 0 }).error).toMatch(/not burned/);
+    const ice = tryPurchase(DEX, team, [{ hp: 100, status: 'freeze' }], ctx(), { item: 'ice-heal', member: 0 });
+    expect(ice.carry![0]!.status).toBeNull();
+    const any = tryPurchase(DEX, team, [{ hp: 100, status: 'sleep' }], ctx(), { item: 'full-heal', member: 0 });
+    expect(any.carry![0]!.status).toBeNull();
+    expect(any.price).toBe(500);
+    expect(tryPurchase(DEX, team, [null], ctx(), { item: 'antidote', member: 0 }).error).toMatch(/no status/);
+  });
+
   it('full heal cures status and refuses a healthy member', () => {
     const out = tryPurchase(DEX, team, [{ hp: 100, status: 'burn' }], ctx(), { item: 'full-heal', member: 0 });
     expect(out.carry![0]!.status).toBeNull();
@@ -78,15 +94,23 @@ describe('shop purchase validation (pure)', () => {
     expect(tryPurchase(DEX, team, [null], ctx(), { item: 'full-heal', member: 0 }).error).toMatch(/no status/);
   });
 
-  it('revive brings a fainted member back at half max HP with full PP and no status', () => {
+  it('revive brings a fainted member back at half max HP; Max Revive at full', () => {
     const out = tryPurchase(DEX, team, [{ fainted: true, status: 'burn' }], ctx(), { item: 'revive', member: 0 });
     expect(out.carry![0]).toEqual({ fainted: false, hp: Math.floor(maxHp(0) / 2), status: null, pp: undefined });
     expect(out.price).toBe(1500);
+    const max = tryPurchase(DEX, team, [{ fainted: true }], ctx(), { item: 'max-revive', member: 0 });
+    expect(max.carry![0]).toEqual({ fainted: false, hp: maxHp(0), status: null, pp: undefined });
+    expect(max.price).toBe(2000);
     expect(tryPurchase(DEX, team, [null], ctx(), { item: 'revive', member: 0 }).error).toMatch(/not fainted/);
+    expect(tryPurchase(DEX, team, [null], ctx(), { item: 'max-revive', member: 0 }).error).toMatch(/not fainted/);
   });
 
-  it('medium rejects a paid revive (the rule revives for free) but sells the rest', () => {
+  it('medium rejects a paid half-revive (the rule revives for free) but sells Max Revive and the rest', () => {
     expect(tryPurchase(DEX, team, [{ fainted: true }], ctx({ difficulty: 'medium' }), { item: 'revive', member: 0 }).error).toMatch(/free/);
+    // Max Revive is the paid improvement on the free rule: full HP instead of the free 50%.
+    const max = tryPurchase(DEX, team, [{ fainted: true }], ctx({ difficulty: 'medium' }), { item: 'max-revive', member: 0 });
+    expect(max.carry![0]!.hp).toBe(maxHp(0));
+    expect(max.price).toBe(2000); // exactly the Medium cap: the all-in improvement on the free rule
     const potion = tryPurchase(DEX, team, [{ hp: 10 }], ctx({ difficulty: 'medium' }), { item: 'potion', member: 0 });
     expect(potion.error).toBeUndefined();
     // medium cures status between battles, so a full heal has nothing to cure
@@ -243,8 +267,9 @@ describe('shop over a real run (hub)', () => {
       // Potion every damaged member back up (may need several to reach full HP).
       for (const [i, m] of st.gauntlet.team.entries()) {
         if (m.fainted || m.hp >= m.maxHp) continue;
-        const item: ShopItemId = m.maxHp - m.hp > 50 ? 'hyper-potion' : 'potion';
-        const price = item === 'potion' ? 400 : 700;
+        const item: ShopItemId = m.maxHp - m.hp > 200 ? 'hyper-potion' : m.maxHp - m.hp > 50 ? 'super-potion' : 'potion';
+        const price = item === 'potion' ? 400 : item === 'super-potion' ? 700 : 1000;
+        const heal = item === 'potion' ? 50 : item === 'super-potion' ? 100 : 200;
         if (wallet < price || spent + price > 4000) continue;
         const before = m.hp;
         c.send({ t: 'challengeBuy', item, member: i });
@@ -252,7 +277,7 @@ describe('shop over a real run (hub)', () => {
         wallet -= price; spent += price;
         expect(s.gauntlet.shop!.wallet).toBe(wallet);
         const bought = s.gauntlet.team[i];
-        expect(bought.hp).toBe(Math.min(m.maxHp, before + (item === 'potion' ? 50 : 100)));
+        expect(bought.hp).toBe(Math.min(m.maxHp, before + heal));
       }
 
       // Ether for every depleted move slot the wallet can still cover.

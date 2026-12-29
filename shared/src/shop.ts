@@ -1,6 +1,8 @@
 // Gauntlet consumable shop: the catalog and the money rules, shared by server (authoritative)
-// and client (which renders the catalog and budget meter). Pure data only.
+// and client (which renders the mart and budget meter). Pure data only.
+// Item ids double as sprite ids in client/public/assets/shop/ (tools/fetch-shop-icons.ts).
 import type { GauntletDifficulty } from './carry';
+import type { StatusName } from './types';
 
 /** Coin balance every user starts with — enough to run the first Medium shop immediately. */
 export const STARTING_BALANCE = 2000;
@@ -13,30 +15,57 @@ export const RUN_BUDGET: Record<GauntletDifficulty, number> = {
 };
 
 export type ShopItemId =
-  | 'potion' | 'hyper-potion' | 'full-restore'
+  | 'potion' | 'super-potion' | 'hyper-potion' | 'full-restore'
   | 'ether' | 'elixir'
-  | 'full-heal' | 'revive';
+  | 'antidote' | 'burn-heal' | 'ice-heal' | 'awakening' | 'paralyze-heal' | 'full-heal'
+  | 'revive' | 'max-revive';
+
+export type ShopKind = 'hp' | 'pp' | 'status' | 'revive';
 
 export interface ShopItem {
   id: ShopItemId;
   name: string;
-  /** What it does, written plainly for the shop card. */
+  /** What it does, written plainly for the mart card. */
   effect: string;
   price: number;
+  kind: ShopKind;
+  /** hp items: HP restored to one creature ('full' = up to max). */
+  heal?: number | 'full';
+  /** pp items: refills 'one' move slot or 'all' slots of one creature. */
+  scope?: 'one' | 'all';
+  /** status items: the one status this cures, or null = any status. */
+  cures?: StatusName | null;
+  /** revives: fraction of max HP the creature returns at (0.5 or 1). */
+  revive?: number;
 }
 
-/** The consumable catalog (standard item flavors, applied immediately to a chosen member). */
+/** The mart catalog (standard item flavors, applied immediately to a chosen creature). */
 export const SHOP_CATALOG: Record<ShopItemId, ShopItem> = {
-  potion: { id: 'potion', name: 'Potion', effect: 'Restores 50 HP to one creature.', price: 400 },
-  'hyper-potion': { id: 'hyper-potion', name: 'Hyper Potion', effect: 'Restores 100 HP to one creature.', price: 700 },
-  'full-restore': { id: 'full-restore', name: 'Full Restore', effect: "Fully restores one creature's HP and cures its status.", price: 1200 },
-  ether: { id: 'ether', name: 'Ether', effect: "Fully restores the PP of one move.", price: 300 },
-  elixir: { id: 'elixir', name: 'Elixir', effect: "Fully restores every move's PP of one creature.", price: 900 },
-  'full-heal': { id: 'full-heal', name: 'Full Heal', effect: "Cures one creature's status condition.", price: 500 },
-  revive: { id: 'revive', name: 'Revive', effect: 'Revives a fainted creature at half its max HP (PP comes back full).', price: 1500 },
+  potion: { id: 'potion', name: 'Potion', effect: 'Restores 50 HP to one creature.', price: 400, kind: 'hp', heal: 50 },
+  'super-potion': { id: 'super-potion', name: 'Super Potion', effect: 'Restores 100 HP to one creature.', price: 700, kind: 'hp', heal: 100 },
+  'hyper-potion': { id: 'hyper-potion', name: 'Hyper Potion', effect: 'Restores 200 HP to one creature.', price: 1000, kind: 'hp', heal: 200 },
+  'full-restore': { id: 'full-restore', name: 'Full Restore', effect: "Fully restores one creature's HP and cures any status.", price: 1200, kind: 'hp', heal: 'full', cures: null },
+  ether: { id: 'ether', name: 'Ether', effect: 'Fully restores the PP of one move.', price: 300, kind: 'pp', scope: 'one' },
+  elixir: { id: 'elixir', name: 'Elixir', effect: "Fully restores every move's PP of one creature.", price: 900, kind: 'pp', scope: 'all' },
+  antidote: { id: 'antidote', name: 'Antidote', effect: 'Cures a poisoned creature.', price: 250, kind: 'status', cures: 'poison' },
+  'burn-heal': { id: 'burn-heal', name: 'Burn Heal', effect: 'Cures a burned creature.', price: 250, kind: 'status', cures: 'burn' },
+  'ice-heal': { id: 'ice-heal', name: 'Ice Heal', effect: 'Thaws a frozen creature.', price: 250, kind: 'status', cures: 'freeze' },
+  awakening: { id: 'awakening', name: 'Awakening', effect: 'Wakes a sleeping creature.', price: 250, kind: 'status', cures: 'sleep' },
+  'paralyze-heal': { id: 'paralyze-heal', name: 'Paralyze Heal', effect: 'Cures a paralyzed creature.', price: 250, kind: 'status', cures: 'paralysis' },
+  'full-heal': { id: 'full-heal', name: 'Full Heal', effect: 'Cures any status condition.', price: 500, kind: 'status', cures: null },
+  revive: { id: 'revive', name: 'Revive', effect: 'Revives a fainted creature at half its max HP (PP comes back full).', price: 1500, kind: 'revive', revive: 0.5 },
+  'max-revive': { id: 'max-revive', name: 'Max Revive', effect: 'Revives a fainted creature at full max HP (PP comes back full).', price: 2000, kind: 'revive', revive: 1 },
 };
 
 export const SHOP_CATALOG_LIST: ShopItem[] = Object.values(SHOP_CATALOG);
+
+/** The mart's shelf sections, in display order. */
+export const SHOP_SECTIONS: { id: ShopKind; title: string }[] = [
+  { id: 'hp', title: 'HP recovery' },
+  { id: 'pp', title: 'PP recovery' },
+  { id: 'status', title: 'Status cures' },
+  { id: 'revive', title: 'Revives' },
+];
 
 export const isShopItemId = (v: unknown): v is ShopItemId =>
   typeof v === 'string' && v in SHOP_CATALOG;

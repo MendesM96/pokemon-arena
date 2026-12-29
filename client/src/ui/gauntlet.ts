@@ -1,6 +1,6 @@
 import { api } from '../net/api';
-import { CHALLENGES, DEX, GAUNTLET_DIFFICULTIES, RUN_BUDGET, SHOP_CATALOG_LIST, type GauntletMemberView, type GauntletView, type ShopItem } from '@arena/shared';
-import { spriteImg, trainerImg } from '../sprites';
+import { CHALLENGES, DEX, GAUNTLET_DIFFICULTIES, RUN_BUDGET, SHOP_CATALOG_LIST, SHOP_SECTIONS, type GauntletMemberView, type GauntletView, type ShopItem } from '@arena/shared';
+import { shopIcon, spriteImg, trainerImg } from '../sprites';
 import { backButton, type App } from './app';
 import { h } from './h';
 
@@ -48,17 +48,25 @@ function firstNeedy(team: GauntletView['team']) {
 
 /** Client-side mirror of the server's effect rules, so useless buys are disabled before they are sent. */
 function itemValidFor(item: ShopItem, m: GauntletMemberView): boolean {
-  const maxPp = (j: number) => DEX.moves[m.moves[j]].pp;
-  switch (item.id) {
-    case 'potion': case 'hyper-potion': return !m.fainted && m.hp < m.maxHp;
-    case 'full-restore': return !m.fainted && (m.hp < m.maxHp || m.status !== null);
-    case 'ether': case 'elixir': return !m.fainted && m.pp.some((p, j) => p < maxPp(j));
-    case 'full-heal': return !m.fainted && m.status !== null;
+  switch (item.kind) {
+    case 'hp': return !m.fainted && (m.hp < m.maxHp || (item.cures !== undefined && m.status !== null));
+    case 'pp': return !m.fainted && m.pp.some((p, j) => p < DEX.moves[m.moves[j]].pp);
+    case 'status': return !m.fainted && m.status !== null && (!item.cures || item.cures === m.status);
     case 'revive': return m.fainted;
   }
 }
 
-/** The between-battles shop: budget meter, wallet, catalog cards acting on the selected member. */
+/** One mart shelf: a section header and its item cards. */
+function shelf(kind: ShopItem['kind'], card: (item: ShopItem) => HTMLElement) {
+  const section = SHOP_SECTIONS.find((s) => s.id === kind)!;
+  const items = SHOP_CATALOG_LIST.filter((i) => i.kind === kind);
+  if (!items.length) return null;
+  return h('div', { class: 'martsection' },
+    h('h4', null, section.title),
+    h('div', { class: 'shopitems' }, items.map(card)));
+}
+
+/** The between-battles mart: budget meter, wallet, shelved catalog acting on the selected member. */
 function shopPanel(app: App, g: GauntletView) {
   const s = g.shop!;
   const left = s.cap - s.spent;
@@ -82,7 +90,7 @@ function shopPanel(app: App, g: GauntletView) {
     }, label);
     const reason = overBudget ? `Over the ${money(s.cap)} run budget` : tooPoor ? `The wallet holds ${money(s.wallet)}` : 'No effect on this creature';
     const actions: ReturnType<typeof h>[] = [];
-    if (item.id === 'ether') {
+    if (item.kind === 'pp' && item.scope === 'one') {
       // One Ether refills exactly one move: the card lists the selected member's moves with their PP.
       target.moves.forEach((mv, j) => {
         const max = DEX.moves[mv].pp;
@@ -98,29 +106,33 @@ function shopPanel(app: App, g: GauntletView) {
     } else {
       const valid = itemValidFor(item, target);
       actions.push(buy(
-        `${money(item.price)} — Buy for ${target.name}`,
+        `Buy for ${target.name}`,
         () => send({ t: 'challengeBuy', item: item.id, member: pick }),
         valid,
         overBudget || tooPoor || !valid ? reason : `${item.effect} (${money(item.price)})`));
     }
     return h('div', { class: 'shopitem', 'data-item': item.id },
-      h('div', { class: 'sihead' }, h('b', null, item.name), h('span', { class: 'price' }, money(item.price))),
+      h('div', { class: 'sihead' },
+        shopIcon(item.id),
+        h('b', null, item.name),
+        h('span', { class: 'price' }, money(item.price))),
       h('p', { class: 'muted tiny' }, item.effect),
       h('div', { class: 'sibuy' }, actions));
   };
 
   return h('div', { class: 'panel gshop', id: 'gauntlet-shop' },
-    h('div', { class: 'row' },
-      h('h3', { class: 'grow' }, 'Field shop'),
+    h('div', { class: 'phead' },
+      h('span', { class: 'picon', 'aria-hidden': 'true' }, '🏪'),
+      h('h3', { class: 'grow' }, 'Field Mart'),
       h('span', { class: 'shopwallet' }, `Wallet ${money(s.wallet)}`)),
     h('div', { class: 'muted small', id: 'shop-budget' }, `${money(s.spent)} of ${money(s.cap)} spent this run · ${money(left)} left`),
     meter,
     h('p', { class: 'muted tiny' }, 'Tap a creature above, then buy: the effect applies right away, before the next battle.'),
-    h('div', { class: 'shopitems' }, SHOP_CATALOG_LIST.map(card)));
+    SHOP_SECTIONS.map((sec) => shelf(sec.id, card)));
 }
 
 /** The pre-run shop space (Medium/Hard only, entered from the lobby before the run starts):
- *  total money, the run's spend budget and the catalog with prices. Buying itself opens
+ *  total money, the run's spend budget and the mart's shelves with prices. Buying itself opens
  *  between battles — a fresh team has nothing to fix yet. */
 export function renderGauntletPrep(app: App) {
   const p = app.prep;
@@ -134,21 +146,25 @@ export function renderGauntletPrep(app: App) {
     h('span', { class: 'muted small' }, 'Wallet '),
     '…');
   api.wallet().then((r) => { wallet.lastChild!.textContent = money(r.balance); }).catch(() => { wallet.lastChild!.textContent = 'unavailable'; });
-  const cards = SHOP_CATALOG_LIST.map((item) => h('div', { class: 'shopitem', 'data-item': item.id },
-    h('div', { class: 'sihead' }, h('b', null, item.name), h('span', { class: 'price' }, money(item.price))),
-    h('p', { class: 'muted tiny' }, item.effect)));
+  const priceCard = (item: ShopItem) => h('div', { class: 'shopitem', 'data-item': item.id },
+    h('div', { class: 'sihead' },
+      shopIcon(item.id),
+      h('b', null, item.name),
+      h('span', { class: 'price' }, money(item.price))),
+    h('p', { class: 'muted tiny' }, item.effect));
   return h('div', null,
     h('div', { class: 'row' },
       backButton(app), h('h2', { class: 'grow' }, `${ch?.name ?? p.challengeId} · ${info.name}`)),
     h('div', { class: 'panel gshop', id: 'gauntlet-prep' },
-      h('div', { class: 'row' },
-        h('h3', { class: 'grow' }, 'Field shop'),
+      h('div', { class: 'phead' },
+        h('span', { class: 'picon', 'aria-hidden': 'true' }, '🏪'),
+        h('h3', { class: 'grow' }, 'Field Mart'),
         wallet),
       h('div', { class: 'muted small', id: 'prep-budget' }, `${money(RUN_BUDGET[p.difficulty])} to spend on this run · ${info.name}`),
       h('div', { class: 'shopmeter' }, h('i', { style: 'width:0%' })),
       h('p', { class: 'muted tiny' }, `${ch?.opponents.length ?? '?'} battles with one team. Your team starts fresh, so buying opens between battles — after each won battle. A loss ends the run.`),
       h('p', { class: 'muted small' }, info.rule),
-      h('div', { class: 'shopitems' }, cards),
+      SHOP_SECTIONS.map((sec) => shelf(sec.id, priceCard)),
       h('button', {
         id: 'btn-prep-begin', style: 'margin-top:10px', disabled: !app.selectedTeam,
         onclick: () => app.socket?.send({ t: 'challengeStart', challengeId: p.challengeId, difficulty: p.difficulty, teamId: app.selectedTeam! }),

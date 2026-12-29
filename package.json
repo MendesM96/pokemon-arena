@@ -25,6 +25,7 @@
     "evolution-data": "tsx tools/make-evolution.ts",
     "flags-data": "tsx tools/make-move-flags.ts",
     "e2e": "node e2e/play.mjs",
+    "fetch-shop-icons": "tsx tools/fetch-shop-icons.ts",
     "prod:start": "PM2_HOME=.pm2 pm2 start ecosystem.config.cjs",
     "prod:restart": "PM2_HOME=.pm2 pm2 restart creature-arena --update-env",
     "prod:stop": "PM2_HOME=.pm2 pm2 delete creature-arena",

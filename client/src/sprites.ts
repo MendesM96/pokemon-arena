@@ -1,7 +1,8 @@
-import { DEX, ABILITIES, NATURES, natureShort, natureLabel, type TypeName } from '@arena/shared';
+import { DEX, ABILITIES, NATURES, SHOP_CATALOG, isShopItemId, natureShort, natureLabel, type TypeName } from '@arena/shared';
 import { SPRITE_HASHES } from './sprite-hashes';
 import { TRAINER_HASHES } from './trainer-hashes';
 import { ITEM_ICON_HASHES } from './item-icon-hashes';
+import { SHOP_ICON_HASHES } from './shop-icon-hashes';
 import { h } from './ui/h';
 
 export const TYPE_COLORS: Record<TypeName, string> = {
@@ -50,6 +51,15 @@ export function trainerImg(image: string | undefined, name: string, cls = 'tface
 export function itemIcon(id: string, cls = 'itemicon'): HTMLElement {
   // Cache-busting: the hash is regenerated together with the icons (tools/write-sprite-hashes.ts).
   const img = h('img', { class: cls, src: `/assets/items/${id}.png?v=${ITEM_ICON_HASHES[id] ?? '0'}`, alt: DEX.items[id]?.name ?? id, draggable: false });
+  img.addEventListener('error', () => img.remove(), { once: true });
+  return img;
+}
+
+/** <img> for a Field Mart item (see /assets/shop, fetched by tools/fetch-shop-icons.ts);
+ *  the id matches the shared shop catalog. Degrades to nothing if missing. */
+export function shopIcon(id: string, cls = 'micon'): HTMLElement {
+  const name = isShopItemId(id) ? SHOP_CATALOG[id].name : id;
+  const img = h('img', { class: cls, src: `/assets/shop/${id}.png?v=${SHOP_ICON_HASHES[id] ?? '0'}`, alt: name, draggable: false, loading: 'lazy' });
   img.addEventListener('error', () => img.remove(), { once: true });
   return img;
 }
