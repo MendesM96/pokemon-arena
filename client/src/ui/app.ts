@@ -8,6 +8,7 @@ import { renderGauntlet } from './gauntlet';
 import { h, mount, toast } from './h';
 import { renderLobby } from './lobby';
 import { renderLogin } from './login';
+import { openSettings } from './settings';
 import { renderTeams } from './teams';
 
 export type Screen = 'login' | 'lobby' | 'teams' | 'editor' | 'battle' | 'gauntlet';
@@ -25,12 +26,13 @@ export class App {
   incoming: { from: string; format: Format; rules: TeamRules }[] = [];
   format: Format = (localStorage.getItem('arena.format') as Format) || 'singles';
   /**
-   * Custom-mechanics CONTENT visibility (client-side only, like the mute toggle): when on,
-   * custom items appear in the editor's item picker (with a CUSTOM badge) and custom content
-   * is labelled as not belonging to the real games. It never affects battles — a battle's
+   * Custom-mechanics CONTENT visibility (client-side only): when on — the DEFAULT — custom
+   * items appear in the editor's item picker (with a CUSTOM badge) and custom content is
+   * labelled as not belonging to the real games. It never affects battles — a battle's
    * custom mechanics come from the lobby checkbox in the rules, not from this setting.
+   * Switched from the topbar ⚙ settings menu; persisted in localStorage ('0' = off).
    */
-  custom: boolean = localStorage.getItem('arena.custom') === '1';
+  custom: boolean = localStorage.getItem('arena.custom') !== '0';
   botLevel: 'normal' | 'hard' = localStorage.getItem('arena.bot') === 'normal' ? 'normal' : 'hard';
   /** Which LLM brain the "AI challenge" uses. */
   brain: 'glm' | 'qwen' = localStorage.getItem('arena.brain') === 'qwen' ? 'qwen' : 'glm';
@@ -63,24 +65,13 @@ export class App {
       paintMute();
       sfx.click();
     });
-    // Custom-mechanics content toggle (persisted like the mute toggle): shows/hides custom
-    // items in the editor and their preview. Server battles are never affected by it.
-    // The visible screens re-render through refreshCustom (set by renderEditor when mounted);
-    // a mid-edit toggle repaints the editor's detail panel without ever touching the draft.
-    const customBtn = document.getElementById('custom-toggle')!;
-    const paintCustom = () => {
-      customBtn.textContent = '🧩';
-      customBtn.classList.toggle('on', this.custom);
-      customBtn.title = this.custom
-        ? 'Custom-mechanics content: ON — custom items are visible in the editor (they do not belong to the real Pokémon games). Battles change only via the lobby checkbox.'
-        : 'Custom-mechanics content: OFF — custom items are hidden everywhere. Battles change only via the lobby checkbox.';
-    };
-    paintCustom();
-    customBtn.addEventListener('click', () => {
-      this.setCustom(!this.custom);
-      paintCustom();
+    // Settings menu (topbar ⚙): opens the settings modal, where custom-mechanics content
+    // (and future configuration) is switched on/off. The visible screens re-render through
+    // refreshCustom (set by renderEditor when mounted); a mid-edit flip repaints the editor's
+    // detail panel without ever touching the draft.
+    document.getElementById('settings')!.addEventListener('click', () => {
       sfx.click();
-      this.refreshCustom?.();
+      openSettings(this);
     });
     document.getElementById('logout')!.addEventListener('click', () => this.logout());
     if (session.token) void this.enter();
