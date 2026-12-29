@@ -1,4 +1,4 @@
-import { calcStats, DEX, GENERATIONS, MEGAS, MOVES_PER_CREATURE, NATURE_LIST, TEAM_SIZE, TYPES, natureLabel, natureShort, speciesClass, underdogBoost, validateTeam, type MoveCategory, type MoveData, type MoveTarget, type SavedTeam, type StatName, type TeamMemberSet, type TeamRules, type TypeName } from '@arena/shared';
+import { calcStats, DEX, GENERATIONS, MEGAS, MOVES_PER_CREATURE, NATURE_LIST, TEAM_SIZE, TYPES, natureLabel, natureShort, speciesClass, underdogBoost, underdogRejection, validateTeam, type MoveCategory, type MoveData, type MoveTarget, type SavedTeam, type StatName, type TeamMemberSet, type TeamRules, type TypeName } from '@arena/shared';
 import { ABILITIES } from '@arena/shared';
 
 import { api, ApiError } from '../net/api';
@@ -415,6 +415,21 @@ export function renderEditor(app: App, existing?: SavedTeam) {
       return;
     }
     const megas = Object.values(MEGAS).filter((mg) => mg.base === sp.id);
+    // Already-held but species-ineligible custom item (the species changed, or the custom
+    // toggle just turned on over a team edited while it was off): auto-clear it on this
+    // paint so the draft stays valid without a chosen-then-warned state. Idempotent — the
+    // item is gone, so the next paint is a no-op. With the toggle OFF the item is inert and
+    // legal, so it stays held (it is not even shown in the picker while OFF).
+    if (app.custom && m.item) {
+      const rejection = underdogRejection(DEX, sp.id, m.item);
+      if (rejection) {
+        const name = DEX.items[m.item]?.name ?? 'Held item';
+        m.item = '';
+        dirty = true;
+        toast(`${name} removed: ${rejection}`);
+        paintSlots(); // the slot chips were painted earlier in this pass — repaint them without the item
+      }
+    }
     const heldMega = megas.find((mg) => mg.stone && mg.stone === m.item);
     if (megaView && megaView !== 'normal' && !megas.some((mg) => mg.id === megaView)) megaView = '';
     const view = megaView === 'normal' ? '' : (megaView || heldMega?.id || '');
@@ -607,15 +622,25 @@ export function renderEditor(app: App, existing?: SavedTeam) {
       const list = Object.values(DEX.items).filter((it) => (app.custom || !it.custom)
         && (!itemTab || it.category === itemTab)
         && (!q || it.name.toLowerCase().includes(q) || it.description.toLowerCase().includes(q)));
-      mount(itemListEl, list.length ? list.map((it) => h('button', {
-        class: `move it${m.item === it.id ? ' on' : ''}`, id: `item-${it.id}`,
-        disabled: usedI.has(it.id), title: usedI.has(it.id) ? 'Another creature holds this item' : it.description,
-        onclick: (e: Event) => {
-          m.item = m.item === it.id ? '' : it.id;
-          dirty = true;
-          paintAll(e.currentTarget as HTMLElement);
-        },
-      }, itemIcon(it.id), h('span', { class: 'card-title' }, it.name, it.custom ? h('span', { class: 'custombadge' }, 'CUSTOM') : null, tick(m.item === it.id)), h('span', { class: 'meta card-desc', title: it.description }, it.description)))
+      mount(itemListEl, list.length ? list.map((it) => {
+        // Species eligibility (custom mechanics): an underdog item this creature is too strong
+        // to hold is disabled in place — blocked at the picker instead of chosen-then-warned.
+        // Applies whenever the item is displayed: custom items only show while app.custom is
+        // on (they are filtered out below), so gating the rejection on the same flag keeps
+        // toggle-OFF drafts untouched (there the item is inert and legal anyway).
+        const rejection = app.custom ? underdogRejection(DEX, sp.id, it.id) : null;
+        const taken = usedI.has(it.id);
+        return h('button', {
+          class: `move it${m.item === it.id ? ' on' : ''}`, id: `item-${it.id}`,
+          disabled: taken || !!rejection,
+          title: rejection ?? (taken ? 'Another creature holds this item' : it.description),
+          onclick: (e: Event) => {
+            m.item = m.item === it.id ? '' : it.id;
+            dirty = true;
+            paintAll(e.currentTarget as HTMLElement);
+          },
+        }, itemIcon(it.id), h('span', { class: 'card-title' }, it.name, it.custom ? h('span', { class: 'custombadge' }, 'CUSTOM') : null, tick(m.item === it.id)), h('span', { class: 'meta card-desc', title: it.description }, it.description));
+      })
         : h('p', { class: 'muted' }, q ? 'No item matches.' : 'No items in this category.'));
     };
     const itemSearchInput = h('input', { id: 'item-search', placeholder: `Filter ${Object.keys(DEX.items).length} items…`, value: itemSearch, oninput: () => ((itemSearch = itemSearchInput.value), paintItemList()) });
