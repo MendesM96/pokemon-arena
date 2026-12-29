@@ -1,4 +1,4 @@
-import { calcStats, DEX, GENERATIONS, MEGAS, MOVES_PER_CREATURE, NATURE_LIST, TEAM_SIZE, TYPES, natureLabel, natureShort, speciesClass, validateTeam, type MoveCategory, type MoveData, type MoveTarget, type SavedTeam, type TeamMemberSet, type TypeName } from '@arena/shared';
+import { calcStats, DEX, GENERATIONS, MEGAS, MOVES_PER_CREATURE, NATURE_LIST, TEAM_SIZE, TYPES, natureLabel, natureShort, speciesClass, underdogBoost, validateTeam, type MoveCategory, type MoveData, type MoveTarget, type SavedTeam, type StatName, type TeamMemberSet, type TeamRules, type TypeName } from '@arena/shared';
 import { ABILITIES } from '@arena/shared';
 
 import { api, ApiError } from '../net/api';
@@ -49,11 +49,11 @@ const SCROLL_LISTS = ['species-grid', 'move-list', 'item-list'];
 type Draft = { name: string; members: TeamMemberSet[] };
 type Body = (HTMLElement | string | number | null | undefined | Body[])[];
 const empty = (): TeamMemberSet => ({ species: '', moves: [], item: '' });
-/** Item picker tabs: '' = all. */
-const ITEM_TABS: { id: '' | 'berries' | 'choice' | 'offense' | 'defense' | 'recovery' | 'utility' | 'mega'; name: string }[] = [
+/** Item picker tabs: '' = all. 'custom' lists the custom-mechanics items (visible while the client's custom toggle is on). */
+const ITEM_TABS: { id: '' | 'berries' | 'choice' | 'offense' | 'defense' | 'recovery' | 'utility' | 'mega' | 'custom'; name: string }[] = [
   { id: '', name: 'All' }, { id: 'berries', name: 'Berries' }, { id: 'choice', name: 'Choice' },
   { id: 'offense', name: 'Offense' }, { id: 'defense', name: 'Defense' }, { id: 'recovery', name: 'Recovery' },
-  { id: 'utility', name: 'Utility' }, { id: 'mega', name: 'Mega' },
+  { id: 'utility', name: 'Utility' }, { id: 'mega', name: 'Mega' }, { id: 'custom', name: 'Custom' },
 ];
 
 /**
@@ -102,7 +102,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
   /** '' = all regions; otherwise a GENERATIONS id. */
   let region = '';
   /** '' = all item tabs; otherwise an item category. */
-  let itemTab: '' | 'berries' | 'choice' | 'offense' | 'defense' | 'recovery' | 'utility' | 'mega' = '';
+  let itemTab: '' | 'berries' | 'choice' | 'offense' | 'defense' | 'recovery' | 'utility' | 'mega' | 'custom' = '';
   /** Filter for the held-item list of the active creature. */
   let itemSearch = '';
   /** Editor preview: '' = auto (the held stone's forme), 'normal' = base forme, otherwise a MEGAS id. */
@@ -285,7 +285,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
     mount(slotsEl, draft.members.map((m, i) => {
       const sp = DEX.species[m.species];
       const forme = Object.values(MEGAS).find((mg) => mg.base === m.species && mg.stone && mg.stone === m.item);
-      const title = sp ? `${sp.name} · ${m.item ? (DEX.items[m.item]?.name ?? m.item) : 'no item'} · ${m.moves.length}/4 moves` : `Empty slot ${i + 1}`;
+      const title = sp ? `${sp.name} · ${m.item ? (DEX.items[m.item]?.custom && !app.custom ? 'custom item' : DEX.items[m.item]?.name ?? m.item) : 'no item'} · ${m.moves.length}/4 moves` : `Empty slot ${i + 1}`;
       return h('div', { class: `slot${i === active ? ' active' : ''}${sp ? '' : ' empty'}`, id: `slot-${i}`, title, onclick: () => {
         if (dragConsumed) { dragConsumed = false; return; } // click trailing a completed drag, not a tap
         active = i;
@@ -299,14 +299,17 @@ export function renderEditor(app: App, existing?: SavedTeam) {
         sp
           ? [spriteImg(sp.id), h('div', { class: 'slot-info' },
               h('div', { class: 'name' }, sp.name, forme ? h('span', { class: 'tag' }, 'FORME') : null),
-              h('div', { class: 'mini held' }, m.item ? [itemIcon(m.item), h('span', null, DEX.items[m.item]?.name ?? '')] : h('span', { class: 'muted' }, 'no item')),
+              h('div', { class: 'mini held' }, m.item ? [itemIcon(m.item), h('span', null, DEX.items[m.item]?.custom && !app.custom ? 'custom item' : DEX.items[m.item]?.name ?? '')] : h('span', { class: 'muted' }, 'no item')),
               h('div', { class: 'mini muted' }, `${m.moves.length}/4`, h('span', { class: 'word' }, ' moves')))]
           : h('span', { class: 'mini muted' }, '+ Slot ', String(i + 1)));
     }));
   };
 
   const paintIssues = () => {
-    const v = validateTeam(DEX, { name: draft.name, members: draft.members });
+    // Client hint: while custom content is visible, underdog eligibility is checked too — the
+    // same check the lobby runs against the battle rules and the server re-runs as the authority.
+    const rules: TeamRules = { blockLegendary: false, blockMythical: false, customMechanics: app.custom };
+    const v = validateTeam(DEX, { name: draft.name, members: draft.members }, rules);
     mount(issuesEl, v.ok
       ? h('p', { class: 'ok' }, 'Team is ready to battle.')
       : h('ul', { class: 'err', style: 'margin:4px 0;padding-left:18px' }, v.errors.slice(0, 6).map((e) => {
@@ -417,28 +420,46 @@ export function renderEditor(app: App, existing?: SavedTeam) {
     const view = megaView === 'normal' ? '' : (megaView || heldMega?.id || '');
     const mega = megas.find((mg) => mg.id === view);
     const usedI = usedItems(active);
-    const stats = calcStats(sp.baseStats, 50, m.nature);
+
+    /**
+     * Custom-mechanics preview (only while the client's custom-content toggle is on): an
+     * underdog item's adaptive boost for THIS holder — multiplier and targeted stats — as it
+     * would apply in a battle whose rules enable custom mechanics. Never shown for a Mega
+     * forme view: the boost belongs to the base forme and does not apply while transformed.
+     */
+    const boost = !mega && app.custom && m.item ? underdogBoost(DEX, sp.id, m.item) : null;
+    /** calcStats plus the underdog multiplier (floored like the nature math, HP never). */
+    const withBoost = (base: typeof sp.baseStats) => {
+      const s = calcStats(base, 50, m.nature);
+      if (boost) for (const st of boost.stats) s[st] = Math.floor(s[st] * boost.multiplier);
+      return s;
+    };
+    /** The base forme's Lv50 stats as a custom-enabled battle would build them (nature + boost). */
+    const shownStats = withBoost(sp.baseStats);
 
     /**
      * One statbox row. `shown` is the Lv50 stat the battle actually uses (nature
      * applied to the displayed forme). `formeNeutral` is that forme's NEUTRAL
      * Lv50 value (so the nature chip isolates exactly the nature's ±10%), and
      * `baseNeutral` is the normal forme's neutral Lv50 value (so the Mega chip
-     * shows what the forme change itself did vs the normal forme). Each chip
+     * shows what the forme change itself did vs the normal forme). `customD`
+     * carries the custom-mechanics preview delta when one applies. Each chip
      * names its source; neutral nature + normal forme → plain values, no chips.
      */
-    const statRows = (shown: typeof sp.baseStats, formeNeutral: typeof sp.baseStats, baseNeutral: typeof sp.baseStats) =>
+    const statRows = (shown: typeof sp.baseStats, formeNeutral: typeof sp.baseStats, baseNeutral: typeof sp.baseStats, customD: Record<StatName, number> | null = null) =>
       (['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const).map((k) => {
         const natD = shown[k] - formeNeutral[k];
         const formeD = formeNeutral[k] - baseNeutral[k];
+        const custD = customD?.[k] ?? 0;
         const sign = (d: number) => `${d > 0 ? '+' : ''}${d}`;
         return h('div', { class: 'stat' },
           h('span', null, { hp: 'HP', atk: 'Attack', def: 'Defense', spa: 'Sp. Atk', spd: 'Sp. Def', spe: 'Speed' }[k]),
           h('b', null, shown[k]),
           h('div', null, h('div', { class: 'bar', style: `width:${Math.min(100, shown[k] / 1.5)}%` })),
-          (natD || formeD) ? h('div', { class: 'deltas' },
+          (natD || formeD || custD) ? h('div', { class: 'deltas' },
             natD ? h('span', { class: natD > 0 ? 'ok' : 'err', title: `${natureLabel(m.nature)} — the nature's ±10% at Lv50` }, `${natureShort(m.nature)} ${sign(natD)}`) : null,
             formeD ? h('span', { class: 'mega', title: `${mega?.name ?? 'Mega forme'} — vs the normal forme's Lv50 stats` }, `Mega ${sign(formeD)}`) : null,
+            custD ? h('span', { class: 'customnote', title: 'CUSTOM mechanic preview — applies only in a battle whose lobby checkbox enables custom mechanics' }, `CUSTOM ${sign(custD)} (×${boost!.multiplier.toFixed(1)})`) : null,
           ) : null,
         );
       });
@@ -470,15 +491,21 @@ export function renderEditor(app: App, existing?: SavedTeam) {
           : null,
         h('div', { class: 'muted small' }, mega
           ? `Lv50 stats: ${calcStats({ ...mega.baseStats, hp: sp.baseStats.hp }, 50, m.nature).hp} HP · ${calcStats(mega.baseStats, 50, m.nature).atk} Atk · ${calcStats(mega.baseStats, 50, m.nature).def} Def · ${calcStats(mega.baseStats, 50, m.nature).spa} SpA · ${calcStats(mega.baseStats, 50, m.nature).spd} SpD · ${calcStats(mega.baseStats, 50, m.nature).spe} Spe`
-          : `Lv50 stats: ${stats.hp} HP · ${stats.atk} Atk · ${stats.def} Def · ${stats.spa} SpA · ${stats.spd} SpD · ${stats.spe} Spe`),
+          : `Lv50 stats: ${shownStats.hp} HP · ${shownStats.atk} Atk · ${shownStats.def} Def · ${shownStats.spa} SpA · ${shownStats.spd} SpD · ${shownStats.spe} Spe${boost ? ` · CUSTOM ${boost.statNames.toLowerCase()} ×${boost.multiplier.toFixed(1)}` : ''}`),
+        boost ? h('p', { class: 'customnote small' }, `CUSTOM mechanic preview: holding ${DEX.items[m.item]?.name} raises its ${boost.statNames} ×${boost.multiplier.toFixed(1)} — only in a battle whose lobby checkbox enables custom mechanics; elsewhere the item is inert.`) : null,
         natureRow),
       // The statbox shows the forme's Lv50 effective stats (nature applied; megas keep
       // the HP-from-species rule). Deltas are split by source: nature vs that forme's
-      // neutral Lv50, mega vs the normal forme's neutral Lv50 — both named on the chips
-      // line — so picking a nature or switching forme visibly moves the statbox.
+      // neutral Lv50, mega vs the normal forme's neutral Lv50, custom vs the same forme
+      // without the item's boost — all named on the chips line — so picking a nature,
+      // switching forme or holding a custom item visibly moves the statbox.
       h('div', { class: 'statbox' }, (() => {
         const formeBase = mega ? { ...mega.baseStats, hp: sp.baseStats.hp } : sp.baseStats;
-        return statRows(calcStats(formeBase, 50, m.nature), calcStats(formeBase, 50), calcStats(sp.baseStats, 50));
+        const neutral = calcStats(formeBase, 50, m.nature);
+        const boosted = withBoost(formeBase);
+        const customD: Record<StatName, number> = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
+        if (boost) for (const st of boost.stats) customD[st] = boosted[st] - neutral[st];
+        return statRows(boosted, neutral, calcStats(sp.baseStats, 50), boost ? customD : null);
       })()));
 
     const changeHost = h('div', { id: 'change-host' });
@@ -570,11 +597,16 @@ export function renderEditor(app: App, existing?: SavedTeam) {
     // ---- 4 · Held item: search + category tabs + card list (repaints only the list) ----
     const tabsEl = h('div', { class: 'regions', style: 'margin-bottom:8px' });
     const itemListEl = h('div', { class: 'cards ed-list', id: 'item-list' });
-    const paintItemTabs = () => mount(tabsEl, ITEM_TABS.map((t) =>
+    const paintItemTabs = () => mount(tabsEl, ITEM_TABS.filter((t) => app.custom || t.id !== 'custom').map((t) =>
       h('button', { class: `region${itemTab === t.id ? ' on' : ''}`, id: t.id ? `itemtab-${t.id}` : 'itemtab-all', onclick: () => { itemTab = t.id; paintItemTabs(); paintItemList(); itemListEl.scrollTop = 0; } }, t.name)));
     const paintItemList = () => {
+      if (itemTab === 'custom' && !app.custom) itemTab = ''; // toggle went off mid-browse
       const q = itemSearch.toLowerCase();
-      const list = Object.values(DEX.items).filter((it) => (!itemTab || it.category === itemTab) && (!q || it.name.toLowerCase().includes(q) || it.description.toLowerCase().includes(q)));
+      // Custom-mechanics items are hidden everywhere while the client's custom toggle is off
+      // (and the Custom tab with them); the toggle never affects battles.
+      const list = Object.values(DEX.items).filter((it) => (app.custom || !it.custom)
+        && (!itemTab || it.category === itemTab)
+        && (!q || it.name.toLowerCase().includes(q) || it.description.toLowerCase().includes(q)));
       mount(itemListEl, list.length ? list.map((it) => h('button', {
         class: `move it${m.item === it.id ? ' on' : ''}`, id: `item-${it.id}`,
         disabled: usedI.has(it.id), title: usedI.has(it.id) ? 'Another creature holds this item' : it.description,
@@ -583,7 +615,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
           dirty = true;
           paintAll(e.currentTarget as HTMLElement);
         },
-      }, itemIcon(it.id), h('span', { class: 'card-title' }, it.name, tick(m.item === it.id)), h('span', { class: 'meta card-desc', title: it.description }, it.description)))
+      }, itemIcon(it.id), h('span', { class: 'card-title' }, it.name, it.custom ? h('span', { class: 'custombadge' }, 'CUSTOM') : null, tick(m.item === it.id)), h('span', { class: 'meta card-desc', title: it.description }, it.description)))
         : h('p', { class: 'muted' }, q ? 'No item matches.' : 'No items in this category.'));
     };
     const itemSearchInput = h('input', { id: 'item-search', placeholder: `Filter ${Object.keys(DEX.items).length} items…`, value: itemSearch, oninput: () => ((itemSearch = itemSearchInput.value), paintItemList()) });
@@ -646,6 +678,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
   };
 
   paintAll();
+  app.refreshCustom = () => paintAll(); // the custom-content toggle repaints the live editor draft
   return h('div', { class: 'ed' },
     h('div', { class: 'row ed-top' },
       h('button', { class: 'ghost small', onclick: back }, '← Teams'),
