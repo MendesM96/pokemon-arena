@@ -146,6 +146,51 @@ check('toggle ON mid-edit: auto-clear toast fires with the reason',
 check('toggle ON mid-edit: the held charm is cleared',
   (await page.evaluate(() => document.querySelector('#sec-item .status')?.textContent ?? '')) === 'none');
 
+// ---- 6 · Mega stones: a species can hold only the stones that transform IT. Mewtwo has
+// two Mega stones (both enabled); a foreign stone is disabled in place and a click cannot
+// equip it; changing species over a held own-stone clears it with a toast.
+await page.click('button:has-text("Change creature")');
+await page.waitForSelector('#species-grid');
+await page.fill('#species-search', 'mewtwo');
+await page.click('#pick-mewtwo');
+await page.waitForTimeout(300);
+await page.click('#itemtab-mega');
+await page.waitForTimeout(200);
+const megaTab = await page.locator('#item-list button[id^="item-"]').count();
+const enabledStones = await page.locator('#item-list button[id^="item-"]:not([disabled])').count();
+check('Mega tab lists every stone, only Mewtwo\'s two are enabled', megaTab >= 90 && enabledStones === 2, `stones=${megaTab} enabled=${enabledStones}`);
+const own = page.locator('#item-mewtwonite-y');
+check('own stone (Mewtwonite Y) enabled for Mewtwo', (await own.getAttribute('disabled')) === null);
+const foreign = page.locator('#item-blastoisinite');
+const foreignReason = (await foreign.getAttribute('title')) ?? '';
+check('foreign stone disabled with the transform reason',
+  (await foreign.getAttribute('disabled')) !== null
+  && foreignReason.includes('Only Blastoise can transform with Blastoisinite') && foreignReason.includes('Mewtwo'), foreignReason);
+await foreign.dispatchEvent('click');
+await page.waitForTimeout(300);
+check('dispatched click on the foreign stone does not equip it',
+  (await page.evaluate(() => document.querySelector('#sec-item .status')?.textContent ?? '')) === 'none');
+await page.locator('#item-list').screenshot({ path: `${out}/block-items-mega-foreign.png` });
+await own.click();
+await page.waitForTimeout(300);
+check('own stone equips and the forme hint appears',
+  (await page.evaluate(() => document.querySelector('#sec-item .status')?.textContent ?? '')) !== 'none'
+  && (await page.evaluate(() => document.querySelector('.idcard')?.textContent ?? '')).includes('Mega Evolve'),
+  'status/idcard');
+// Species change over the held own-stone: it no longer transforms the new species → auto-clear.
+await page.click('button:has-text("Change creature")');
+await page.waitForSelector('#species-grid');
+await page.fill('#species-search', 'rattata');
+await page.click('#pick-rattata');
+await page.waitForTimeout(400);
+const toast3 = await page.evaluate(() => document.querySelector('#toasts .toast:last-child')?.textContent ?? '');
+check('species change over a held stone auto-clears it with the reason',
+  /mewtwonite-y removed/i.test(toast3) && toast3.includes('Only Mewtwo can transform'), toast3);
+check('held stone cleared after the species change',
+  (await page.evaluate(() => document.querySelector('#sec-item .status')?.textContent ?? '')) === 'none');
+check('the foreign stone is disabled for the new species too',
+  (await page.locator('#item-mewtwonite-y').getAttribute('disabled')) !== null);
+
 console.log(`\nScreenshots in ${out}/`);
 await browser.close();
 if (errors.length) { console.log('page errors:', errors); process.exitCode = 1; }

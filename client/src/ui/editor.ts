@@ -49,6 +49,19 @@ const SCROLL_LISTS = ['species-grid', 'move-list', 'item-list'];
 type Draft = { name: string; members: TeamMemberSet[] };
 type Body = (HTMLElement | string | number | null | undefined | Body[])[];
 const empty = (): TeamMemberSet => ({ species: '', moves: [], item: '' });
+/**
+ * Why this species cannot hold this Mega / Primal / Crowned stone, or null when it can. A
+ * stone only transforms the species whose forme it triggers — held by anyone else it does
+ * nothing, so the picker blocks it in place and the editor auto-clears it, like the underdog
+ * rule. (Unlike the underdog check this is not gated on the custom toggle: Mega stones are
+ * base-game content, displayed in every picker.)
+ */
+function megaStoneRejection(speciesId: string, itemId: string): string | null {
+  const form = Object.values(MEGAS).find((mg) => mg.stone === itemId);
+  if (!form || form.base === speciesId) return null;
+  const holder = DEX.species[speciesId];
+  return `Only ${DEX.species[form.base]?.name ?? form.base} can transform with ${DEX.items[itemId]?.name ?? itemId} — ${holder?.name ?? speciesId} gains nothing from it`;
+}
 /** Item picker tabs: '' = all. 'custom' lists the custom-mechanics items (visible while the client's custom toggle is on). */
 const ITEM_TABS: { id: '' | 'berries' | 'choice' | 'offense' | 'defense' | 'recovery' | 'utility' | 'mega' | 'custom'; name: string }[] = [
   { id: '', name: 'All' }, { id: 'berries', name: 'Berries' }, { id: 'choice', name: 'Choice' },
@@ -415,13 +428,14 @@ export function renderEditor(app: App, existing?: SavedTeam) {
       return;
     }
     const megas = Object.values(MEGAS).filter((mg) => mg.base === sp.id);
-    // Already-held but species-ineligible custom item (the species changed, or the custom
-    // toggle just turned on over a team edited while it was off): auto-clear it on this
-    // paint so the draft stays valid without a chosen-then-warned state. Idempotent — the
-    // item is gone, so the next paint is a no-op. With the toggle OFF the item is inert and
-    // legal, so it stays held (it is not even shown in the picker while OFF).
-    if (app.custom && m.item) {
-      const rejection = underdogRejection(DEX, sp.id, m.item);
+    // Already-held but species-ineligible item (the species changed, or a rule/toggle turned
+    // on over a team edited while it was off): auto-clear it on this paint so the draft stays
+    // valid without a chosen-then-warned state. Idempotent — the item is gone, so the next
+    // paint is a no-op. Underdog items are checked only while the custom toggle is on (with
+    // it off the item is inert and legal, and it is not even shown in the picker); Mega
+    // stones are checked always (base-game content shown in every picker).
+    if (m.item) {
+      const rejection = (app.custom ? underdogRejection(DEX, sp.id, m.item) : null) ?? megaStoneRejection(sp.id, m.item);
       if (rejection) {
         const name = DEX.items[m.item]?.name ?? 'Held item';
         m.item = '';
@@ -623,12 +637,11 @@ export function renderEditor(app: App, existing?: SavedTeam) {
         && (!itemTab || it.category === itemTab)
         && (!q || it.name.toLowerCase().includes(q) || it.description.toLowerCase().includes(q)));
       mount(itemListEl, list.length ? list.map((it) => {
-        // Species eligibility (custom mechanics): an underdog item this creature is too strong
-        // to hold is disabled in place — blocked at the picker instead of chosen-then-warned.
-        // Applies whenever the item is displayed: custom items only show while app.custom is
-        // on (they are filtered out below), so gating the rejection on the same flag keeps
-        // toggle-OFF drafts untouched (there the item is inert and legal anyway).
-        const rejection = app.custom ? underdogRejection(DEX, sp.id, it.id) : null;
+        // Species eligibility: an item this creature cannot use is disabled in place —
+        // blocked at the picker instead of chosen-then-warned. Underdog items apply only
+        // while app.custom is on (they are filtered out below); Mega stones apply always,
+        // since a stone transforms only the species whose forme it triggers.
+        const rejection = (app.custom ? underdogRejection(DEX, sp.id, it.id) : null) ?? megaStoneRejection(sp.id, it.id);
         const taken = usedI.has(it.id);
         return h('button', {
           class: `move it${m.item === it.id ? ' on' : ''}`, id: `item-${it.id}`,
