@@ -1,6 +1,7 @@
-// Live proof for the custom-mechanics infra + underdog items (dev stack: server 2567 + Vite 5174):
-// 1. the topbar custom-content toggle (persisted like mute) shows custom items in the editor
-//    picker with CUSTOM badges — and hides them when toggled off;
+// Live proof for the settings menu + custom-mechanics content (dev stack: server 2567 + Vite 5174):
+// 1. the topbar ⚙ button opens a SETTINGS MENU where custom-mechanics content is switched
+//    on/off (ON is the default) — custom items show in the editor picker with CUSTOM badges;
+//    switching OFF in the menu hides them;
 // 2. an underdog item previews the adaptive stat boost in the editor statbox / Lv50 line;
 // 3. lobby checkbox ON  → a vs-Bot battle opens with the CUSTOM start announcement in the log;
 // 4. lobby checkbox OFF → the same team battles with NO announcement (neutral stats).
@@ -28,9 +29,9 @@ await page.fill('#login-pass', 'password123');
 await page.click('#btn-register');
 await page.waitForSelector('text=Players online');
 
-// ---- 1 · The settings toggle (OFF by default): custom items are hidden
-const toggleOff = await page.evaluate(() => localStorage.getItem('arena.custom'));
-check('custom-content toggle defaults to OFF', toggleOff !== '1', `localStorage arena.custom=${toggleOff}`);
+// ---- 1 · The settings menu: custom-mechanics content defaults to ON, switchable On/Off
+const customDefault = await page.evaluate(() => localStorage.getItem('arena.custom'));
+check('custom-mechanics content defaults to ON (no stored value)', customDefault !== '0', `localStorage arena.custom=${customDefault}`);
 await page.click('text=My teams');
 await page.click('#btn-new-team');
 await page.waitForSelector('#species-search');
@@ -45,27 +46,47 @@ for (let j = 0; j < 4; j++) {
 }
 await page.click('#sec-chip-item');
 await page.waitForSelector('#item-list');
+// Default ON: the Custom tab and the two items are right there.
+const badgeVisible0 = await page.locator('#item-list .custombadge', { hasText: 'CUSTOM' }).count();
+check('custom items visible with CUSTOM badges by default (ON)', badgeVisible0 >= 2, `badges=${badgeVisible0}`);
+// Open the settings menu from the topbar ⚙ and flip the switch OFF inside it.
+await page.click('#settings');
+await page.waitForSelector('.set-row');
+const menuText = await page.evaluate(() => document.querySelector('.modal')?.textContent ?? '');
+check('settings menu shows the custom-mechanics switch', menuText.includes('Custom-mechanics content'), menuText.slice(0, 200));
+const rowOff = await page.evaluate(() => {
+  const row = document.querySelector('.set-row');
+  const on = row?.querySelector('.seg button')?.classList.contains('on');
+  return { on, buttons: row?.querySelectorAll('.seg button').length };
+});
+check('the switch reads On in the menu (default)', rowOff.on === true, JSON.stringify(rowOff));
+await page.screenshot({ path: `${out}/1-settings-menu.png` });
+await page.locator('.set-row .seg button').nth(1).click(); // Off
+await page.waitForTimeout(300);
+await page.evaluate(() => document.querySelector('.modal button.ghost')?.click()); // Done
+await page.waitForTimeout(200);
+check('menu persists OFF in localStorage', (await page.evaluate(() => localStorage.getItem('arena.custom'))) === '0');
+const hiddenCount = await page.locator('#item-list .it').count();
+check('custom items hidden after switching OFF in the menu', hiddenCount === 0, `found ${hiddenCount}`);
 await page.fill('#item-search', 'underdog');
 await page.waitForTimeout(200);
-const hiddenCount = await page.locator('#item-list .it').count();
-check('custom items hidden while the toggle is off', hiddenCount === 0, `found ${hiddenCount}`);
+const hiddenSearch = await page.locator('#item-list .it').count();
+check('custom items stay hidden in search results while OFF', hiddenSearch === 0, `found ${hiddenSearch}`);
 await page.fill('#item-search', '');
-// Turn the toggle on (topbar) — the live editor draft repaints through refreshCustom.
-await page.click('#custom-toggle');
+// Back ON through the menu — the live editor draft repaints without losing the Rattata.
+await page.click('#settings');
+await page.waitForSelector('.set-row');
+await page.locator('.set-row .seg button').nth(0).click(); // On
 await page.waitForTimeout(300);
-const toggleOn = await page.evaluate(() => localStorage.getItem('arena.custom'));
-check('toggle persists ON in localStorage (like mute)', toggleOn === '1');
+await page.evaluate(() => document.querySelector('.modal button.ghost')?.click()); // Done
 await page.waitForTimeout(200);
-const badgeVisible = await page.locator('#item-list .custombadge', { hasText: 'CUSTOM' }).count();
-check('custom items appear with CUSTOM badges once the toggle is on', badgeVisible >= 2, `badges=${badgeVisible}`);
-await page.screenshot({ path: `${out}/1-toggle-picker-badges.png`, fullPage: true });
-// The Custom tab exists and filters to exactly the two items.
 await page.click('#itemtab-custom');
 await page.waitForTimeout(200);
 const customTabItems = await page.locator('#item-list .it').count();
 check('Custom tab lists exactly the two underdog items', customTabItems === 2, `items=${customTabItems}`);
-await page.locator('#item-list').screenshot({ path: `${out}/1b-custom-tab-badges.png` });
+await page.locator('#item-list').screenshot({ path: `${out}/2-custom-tab-badges.png` });
 await page.click('#itemtab-all');
+await page.waitForTimeout(200);
 
 // ---- 2 · Give the Rattata the Underdog Charm (BST 253, NFE → ×2) and check the preview
 await page.click('#itemtab-custom');
@@ -140,16 +161,20 @@ await page.evaluate(() => document.querySelector('details summary')?.click()); /
 await page.waitForTimeout(300);
 await page.screenshot({ path: `${out}/5-battle-no-boost-off.png`, fullPage: true });
 
-// Bonus: the topbar toggle OFF again hides the items in a fresh editor render.
+// Bonus: the menu OFF again hides the items in a fresh editor render.
 await page.click('#btn-forfeit');
 await page.locator('.modal button', { hasText: 'Forfeit' }).first().click();
 await page.waitForSelector('#btn-back-lobby');
 await page.click('#btn-back-lobby');
-await page.click('#custom-toggle');
+await page.click('#settings');
+await page.waitForSelector('.set-row');
+await page.locator('.set-row .seg button').nth(1).click(); // Off
+await page.waitForTimeout(200);
+await page.evaluate(() => document.querySelector('.modal button.ghost')?.click());
 await page.waitForTimeout(200);
 await page.click('text=My teams');
 await page.waitForTimeout(200);
-check('toggle off again restores hiding (persisted)', (await page.evaluate(() => localStorage.getItem('arena.custom'))) === '0');
+check('menu OFF again restores hiding (persisted)', (await page.evaluate(() => localStorage.getItem('arena.custom'))) === '0');
 
 console.log(`\nScreenshots in ${out}/`);
 await browser.close();

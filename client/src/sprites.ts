@@ -60,7 +60,12 @@ export function itemIcon(id: string, cls = 'itemicon'): HTMLElement {
  *  The item's icon appears only in the badge; its text row is the name alone. The lobby
  *  preview hides that row too whenever the badge is there (CSS, .members.preview). */
 export function memberChip(m: { species: string; item: string; ability?: string; nature?: string }) {
-  const item = m.item ? DEX.items[m.item] : undefined;
+  // Custom-mechanics items stay hidden while the client's settings switch is off
+  // (content visibility only; battles are never affected) — the slot shows a neutral label.
+  const raw = m.item ? DEX.items[m.item] : undefined;
+  const hideCustom = !!raw?.custom && localStorage.getItem('arena.custom') === '0';
+  const item = hideCustom ? undefined : raw;
+  const itemText = hideCustom ? 'custom item' : item?.name ?? 'no item';
   const ability = m.ability ? ABILITIES[m.ability] : undefined;
   const nature = m.nature && NATURES[m.nature] ? NATURES[m.nature] : undefined;
   const name = DEX.species[m.species]?.name ?? m.species;
@@ -70,7 +75,7 @@ export function memberChip(m: { species: string; item: string; ability?: string;
   held?.querySelector('img')?.addEventListener('error', () => held.remove(), { once: true });
   return h('div', {
     class: 'member',
-    title: `${name} · ${item?.name ?? 'no item'} · ${ability?.name ?? 'no ability'} · ${natureLabel(nature?.id)}`,
+    title: `${name} · ${itemText} · ${ability?.name ?? 'no ability'} · ${natureLabel(nature?.id)}`,
   },
     h('span', { class: 'msprite' },
       spriteImg(m.species),
@@ -79,7 +84,7 @@ export function memberChip(m: { species: string; item: string; ability?: string;
     h('span', { class: 'npill', title: nature ? natureLabel(nature.id) : 'No nature: neutral stats' },
       h('i', { class: 'npdot', style: `background:${statColor}` }),
       h('span', null, natureShort(nature?.id))),
-    h('span', { class: item ? 'mline mitem' : 'mline mitem muted' }, h('span', null, item?.name ?? 'no item')),
+    h('span', { class: item ? 'mline mitem' : 'mline mitem muted' }, h('span', null, itemText)),
     h('span', { class: 'mline mability muted', title: ability ? ability.name : 'No ability' },
       h('span', null, ability?.name ?? 'no ability')));
 }
