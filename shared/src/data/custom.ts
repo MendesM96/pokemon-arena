@@ -245,9 +245,11 @@ export function underdogRejection(
  * preview both call this, so they can never drift. Order matters: the multiplier and the
  * flat addition hit the BASE stats first (base × mult, base + add), then the ordinary Lv50
  * math (IVs, level, nature ±10%) runs on the adjusted base via `calc`, and only then the
- * final Lv50 stat is capped at UNDERDOG_STAT_CAP. Every underdog-increased non-HP stat is
- * capped (multiplied or added); the flat HP addition is bounded by its own +10/+5 and is
- * never capped. Shedinja's 1-HP special case stays inside calcStats.
+ * final Lv50 stat is capped at UNDERDOG_STAT_CAP. The cap can only ever limit an INCREASE,
+ * never lower a stat: a stat whose natural Lv50 value is already above the cap (base ≥ ~100)
+ * keeps its natural value instead of being dragged down — an underdog item makes its holder
+ * strictly no worse on the stats it touches. The flat HP addition is bounded by its own
+ * +10/+5 and is never capped. Shedinja's 1-HP special case stays inside calcStats.
  */
 export function underdogStats(
   base: Record<StatName, number>,
@@ -267,8 +269,12 @@ export function underdogStats(
     if (stat !== 'hp') increased.add(stat);
   }
   const stats = calc(boostedBase, level, nature);
+  const natural = calc(base, level, nature);
   for (const stat of increased) {
-    if (stat !== 'hp') stats[stat] = Math.min(stats[stat], UNDERDOG_STAT_CAP);
+    if (stat === 'hp') continue;
+    // min(boosted, cap) then max(natural): the cap limits the increase, it never nerfs a
+    // stat the holder already had above the cap (Dugtrio Speed, Gastly Sp. Atk, ...).
+    stats[stat] = Math.max(Math.min(stats[stat], UNDERDOG_STAT_CAP), natural[stat]);
   }
   return stats;
 }
