@@ -15,9 +15,12 @@
 // - Flinch and confusion ARE modeled: flinch via `flinchChance` secondaries (checked at the target's
 //   next action, with the Fake Out / First Impression first-turn gate and Inner Focus handling), and
 //   confusion via `confuseChance` on both status and damaging moves (tryConfuse).
+// - Pivot moves ARE modeled (U-turn, Volt Switch, Flip Turn, Parting Shot, Baton Pass): the user
+//   queues a pivot on a successful hit (queuePivot in engine.ts, not blocked by trapping effects),
+//   the replacement is resolved in the end-of-turn replace phase, and Baton Pass snapshots and hands
+//   over its stat stages / Substitute / other passed effects (snapshotBaton / applyBaton in engine.ts).
 // - Simplifications (each affected move says so in its description): variable-power moves use a fixed
-//   power, badly poisoned becomes regular poison, trapping moves are plain hits, and
-//   switch-out/pivot effects (U-turn, Volt Switch, Parting Shot) are not modeled.
+//   power, badly poisoned becomes regular poison, and trapping moves are plain hits.
 import type { MoveData, MoveFlag } from '../types';
 
 /** Move flag names as typed constants so the generated flag lists typecheck. */

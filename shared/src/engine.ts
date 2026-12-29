@@ -561,6 +561,13 @@ export function forfeit(state: BattleState, side: SideId): TurnResult {
   return { state: s, events };
 }
 
+// Intentional simplification (pivot audit D3): officially the pivot user is replaced IMMEDIATELY —
+// the incoming creature is on the field for the rest of the turn, so a slower foe acting after the
+// U-turn hits the INCOMING creature (an Electric attack would miss a Ground-type reserve that came
+// in). Here the replacement is deferred to the end-of-turn replace phase, so later-acting foes hit
+// the OUTGOING creature this turn and the reserve takes no action until next turn. The timing is
+// left as-is on purpose: changing it would interleave pivots with the whole move/end-of-turn
+// pipeline instead of resolving them in one clean phase.
 function resolveReplace(ctx: Ctx, choices: [SideChoice, SideChoice]) {
   const s = ctx.s;
   for (const side of [0, 1] as SideId[]) {
