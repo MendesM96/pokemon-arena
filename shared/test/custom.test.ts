@@ -225,6 +225,16 @@ describe('the four pair items multiply their named stats (same ×1.5/×1.3 rule)
     expect(s.hp).toBe(120);
   });
 
+  it('Underdog Might multiplies Attack and Sp. Atk (Caterpie ×1.5: atk 50→65, spa 40→50)', () => {
+    const boost = underdogBoost(DEX, 'caterpie', 'underdog-might')!;
+    expect(boost.stats).toEqual(['spa', 'atk']); // both pool stats, ranked on the line's final
+    const s = underdogStats(DEX.species.caterpie.baseStats, 50, undefined, calcStats, boost);
+    expect(s.atk).toBe(65); // base 30×1.5=45
+    expect(s.spa).toBe(50); // base 20×1.5=30
+    expect(s.spe).toBe(65); // untouched
+    expect(s.hp).toBe(120);
+  });
+
   it('a final-stage holder gets ×1.3 on the pair items (Haunter + Spell: spa capped at 120, spd 91)', () => {
     const s = underdogStats(DEX.species.haunter.baseStats, 50, undefined, calcStats,
       underdogBoost(DEX, 'haunter', 'underdog-spell')!);
@@ -304,7 +314,7 @@ describe('edge items: flat addition plus the shared ×1.5/×1.3 multiplier (+10/
   });
 
   it('every underdog item shares the 450 eligibility limit', () => {
-    for (const item of ['underdog-charm', 'underdog-ward', 'underdog-spell', 'underdog-bulwark',
+    for (const item of ['underdog-charm', 'underdog-ward', 'underdog-spell', 'underdog-bulwark', 'underdog-might',
       'underdog-surge', 'underdog-rush', 'underdog-shell', 'underdog-veil',
       'underdog-anchor', 'underdog-brute', 'underdog-sage', 'underdog-aegis']) {
       expect(underdogRejection(DEX, 'sandslash', item)).toMatch(/base stat total 450/);
@@ -332,6 +342,7 @@ describe('edge items: flat addition plus the shared ×1.5/×1.3 multiplier (+10/
     expect(underdogChangeSummary('underdog-anchor')).toBe('HP +10/+5 · Defense ×1.5/×1.3');
     expect(underdogChangeSummary('underdog-charm')).toBe('Attack / Sp. Atk / Speed — best two ×1.5/×1.3');
     expect(underdogChangeSummary('underdog-spell')).toBe('Sp. Atk / Sp. Def ×1.5/×1.3');
+    expect(underdogChangeSummary('underdog-might')).toBe('Attack / Sp. Atk ×1.5/×1.3');
     expect(underdogChangeSummary('underdog-shell')).toBe('Speed +10/+5 · Defense ×1.5/×1.3');
     expect(underdogChangeSummary('underdog-veil')).toBe('Speed +10/+5 · Sp. Def ×1.5/×1.3');
     expect(underdogChangeSummary('underdog-brute')).toBe('HP +10/+5 · Attack ×1.5/×1.3');

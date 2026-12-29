@@ -83,7 +83,7 @@ await page.waitForTimeout(200);
 await page.click('#itemtab-custom');
 await page.waitForTimeout(200);
 const customTabCount = await page.locator('#item-list .it').count();
-check('Custom tab lists all twelve underdog items', customTabCount === 12, `items=${customTabCount}`);
+check('Custom tab lists all thirteen underdog items', customTabCount === 13, `items=${customTabCount}`);
 await page.locator('#item-list').screenshot({ path: `${out}/2-custom-tab-badges.png` });
 await page.click('#itemtab-all');
 await page.waitForTimeout(200);
