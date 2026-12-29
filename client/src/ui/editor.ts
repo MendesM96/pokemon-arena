@@ -480,21 +480,24 @@ export function renderEditor(app: App, existing?: SavedTeam) {
     const formeBase: typeof sp.baseStats = mega ? { ...mega.baseStats, hp: sp.baseStats.hp } : sp.baseStats;
 
     /**
-     * One statbox row. `shown` is the Lv50 stat the battle actually uses (nature
-     * applied to the displayed forme). `formeNeutral` is that forme's NEUTRAL
-     * Lv50 value (so the nature chip isolates exactly the nature's ±10%), and
-     * `baseNeutral` is the normal forme's neutral Lv50 value (so the Mega chip
-     * shows what the forme change itself did vs the normal forme). `customD`
-     * carries the custom-mechanics preview delta when one applies. Each chip
-     * names its source; neutral nature + normal forme → plain values, no chips.
-     * The last row is the Total: the sum of all six shown stat points (plus the
+     * One statbox row. `shown` is the Lv50 stat the battle actually uses (nature applied to
+     * the displayed forme, plus the custom boost when one applies). `formeNeutral` is that
+     * forme's NEUTRAL Lv50 value — no nature — so `shown − formeNeutral` isolates everything
+     * the nature (and boost) added; the CUSTOM delta is removed first so the nature chip
+     * shows exactly the nature's ±10%. `baseNeutral` is the normal forme's neutral Lv50
+     * value (no nature), so the Mega chip shows what the forme change itself did and never
+     * moves when the nature flips. `customD` carries the custom-mechanics preview delta when
+     * one applies. Each chip names its source; neutral nature + normal forme → plain values,
+     * no chips. The last row is the Total: the sum of all six shown stat points (plus the
      * displayed forme's base-stat total as a muted reference).
      */
     const statRows = (shown: typeof sp.baseStats, formeNeutral: typeof sp.baseStats, baseNeutral: typeof sp.baseStats, customD: Record<StatName, number> | null = null, customSrc: Record<StatName, string> | null = null) =>
       (['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const).map((k) => {
-        const natD = shown[k] - formeNeutral[k];
-        const formeD = formeNeutral[k] - baseNeutral[k];
         const custD = customD?.[k] ?? 0;
+        // shown − custD is the nature-applied stat without the boost, so the nature chip
+        // isolates exactly the ±10% even in the custom preview (where shown = boost on top).
+        const natD = shown[k] - custD - formeNeutral[k];
+        const formeD = formeNeutral[k] - baseNeutral[k];
         const sign = (d: number) => `${d > 0 ? '+' : ''}${d}`;
         return h('div', { class: 'stat' },
           h('span', null, { hp: 'HP', atk: 'Attack', def: 'Defense', spa: 'Sp. Atk', spd: 'Sp. Def', spe: 'Speed' }[k]),
@@ -553,28 +556,25 @@ export function renderEditor(app: App, existing?: SavedTeam) {
         boost ? h('p', { class: 'customnote small' }, `CUSTOM mechanic preview: holding ${DEX.items[m.item]?.name} ${boostSummary} — only in a battle whose lobby checkbox enables custom mechanics; elsewhere the item is inert.`) : null,
         natureRow),
       // The statbox shows the forme's Lv50 effective stats (nature applied; megas keep
-      // the HP-from-species rule). Deltas are split by source: nature vs that forme's
-      // neutral Lv50, mega vs the normal forme's neutral Lv50, custom vs the same forme
-      // without the item's boost — all named on the chips line — so picking a nature,
-      // switching forme or holding a custom item visibly moves the statbox.
+      // the HP-from-species rule). Deltas are split by source against NATURE-FREE
+      // baselines: the nature chip is shown − this forme's neutral (isolating the ±10%),
+      // the Mega chip is this forme's neutral − the normal forme's neutral (so it never
+      // moves when the nature flips), and the CUSTOM chip is shown − the nature-applied
+      // stat (isolating the item's boost) — all named on the chips line — so picking a
+      // nature, switching forme or holding a custom item visibly moves the statbox.
       h('div', { class: 'statbox' }, (() => {
-        const neutral = calcStats(formeBase, 50, m.nature);
-        const boosted = withBoost(formeBase);
-        // Full diff of the item's effect (multiplied AND flat-added stats), each chip
-        // naming its source: ×tier for multiplied stats, base +N for flat additions.
+        const neutral = calcStats(formeBase, 50); // displayed forme, no nature
+        const withNature = calcStats(formeBase, 50, m.nature); // displayed forme, nature applied
+        const boosted = withBoost(formeBase); // shown stat: nature + the item's boost when held
+        // Full diff of the item's effect vs the nature-applied baseline (multiplied AND
+        // flat-added stats), each chip naming its source: ×tier for multiplied stats,
+        // base +N for flat additions.
         const customD: Record<StatName, number> = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
         const customSrc: Record<StatName, string> = { hp: '', atk: '', def: '', spa: '', spd: '', spe: '' };
         if (boost) {
-          for (const st of boost.stats) {
-            customD[st] = boosted[st] - neutral[st];
-            customSrc[st] = `(×${underdogMultLabel(boost.multiplier)})`;
-          }
-          if (boost.add) {
-            const st = boost.add.stat;
-            if (customD[st] === 0) {
-              customD[st] = boosted[st] - neutral[st];
-              customSrc[st] = `(base +${boost.add.amount})`;
-            }
+          for (const st of [...boost.stats, ...(boost.add ? [boost.add.stat] : [])]) {
+            customD[st] = boosted[st] - withNature[st];
+            customSrc[st] = boost.add?.stat === st ? `(base +${boost.add.amount})` : `(×${underdogMultLabel(boost.multiplier)})`;
           }
         }
         return statRows(boosted, neutral, calcStats(sp.baseStats, 50), boost ? customD : null, boost ? customSrc : null);

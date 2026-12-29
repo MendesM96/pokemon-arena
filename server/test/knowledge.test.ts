@@ -120,6 +120,9 @@ describe('learning over the wire', () => {
       await srv.hub.flush();
       if (!aiLevel) expect(knowledge.size).toBe(0);
     }
+    // The recording is written asynchronously after the AI's next decision fires;
+    // poll instead of racing the scheduler (this test flaked under load otherwise).
+    for (let i = 0; i < 40 && knowledge.size === 0; i++) await new Promise((r) => setTimeout(r, 250));
     expect(knowledge.size).toBeGreaterThan(0);
     expect(new KnowledgeBase(file).size).toBe(knowledge.size);
     c.close();
