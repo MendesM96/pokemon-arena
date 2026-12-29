@@ -44,10 +44,10 @@ export function classifyRole(dex: Dex, member: TeamMemberSet): BotRole {
 // ---------------------------------------------------------------- team building
 
 /** Abilities that cripple a creature in the bot's hands. */
-const HAMPERED = ['truant', 'slow-start', 'defeatist'];
+export const HAMPERED = ['truant', 'slow-start', 'defeatist'];
 
 /** Moves that only work under conditions the bot rarely sets up, with the fraction of their value kept. */
-const CONDITIONAL: Record<string, number> = {
+export const CONDITIONAL: Record<string, number> = {
   'dream-eater': 0.15, snore: 0.1, 'last-resort': 0.1, belch: 0.1, synchronoise: 0.2, 'steel-roller': 0.1,
   'focus-punch': 0.3, 'future-sight': 0.4, 'doom-desire': 0.4, 'sucker-punch': 0.75, 'fake-out': 0.6, poltergeist: 0.8,
   'foul-play': 0.6,
@@ -71,7 +71,7 @@ function attackValue(dex: Dex, speciesId: string, moveId: string): number {
 }
 
 /** How useful a status move is to the bot (0 = it does not know how to use it). */
-function utilityValue(s: Species, m: MoveData): number {
+export function utilityValue(s: Species, m: MoveData): number {
   if (m.category !== 'status') return 0;
   const boosts = m.selfBoosts ?? (m.target === 'self' ? m.boosts : undefined);
   if (boosts) {
@@ -146,7 +146,7 @@ function drawSpecies(rng: Rng, candidates: Species[], role: BotRole, level: BotL
 }
 
 /** A nature that boosts the creature's better attacking stat, drawn from the rng (never one that lowers Speed). */
-function pickNature(rng: Rng, s: { baseStats: { atk: number; spa: number } }): string {
+export function pickNature(rng: Rng, s: { baseStats: { atk: number; spa: number } }): string {
   const up = s.baseStats.atk >= s.baseStats.spa ? 'atk' : 'spa';
   const fitting = NATURE_LIST.filter((n) => n.up === up && n.down !== 'spe');
   return fitting.length ? fitting[rng.int(fitting.length)].id : NATURE_LIST[0].id;
@@ -222,7 +222,7 @@ const megaStoneFor = (dex: Dex, speciesId: string) =>
   Object.values(MEGAS).filter((m) => m.base === speciesId && dex.items[m.stone]).map((m) => m.stone);
 
 /** One item each: a Mega Stone, survival and recovery for those who need it, damage boosters for attackers. */
-function giveItems(dex: Dex, rng: Rng, members: TeamMemberSet[], roles: BotRole[], level: BotLevel) {
+export function giveItems(dex: Dex, rng: Rng, members: TeamMemberSet[], roles: BotRole[], level: BotLevel) {
   const taken = new Set<string>();
   const give = (i: number, id: string | undefined) => {
     if (!id || members[i].item || !dex.items[id] || taken.has(id)) return false;

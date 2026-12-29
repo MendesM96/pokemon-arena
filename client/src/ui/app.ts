@@ -1,4 +1,4 @@
-import { NO_RULES, parseRules, type Format, type GauntletView, type OnlineUser, type SavedTeam, type ServerMessage, type TeamRules } from '@arena/shared';
+import { NO_RULES, isAiLevel, parseRules, type AiLevel, type Format, type GauntletView, type OnlineUser, type SavedTeam, type ServerMessage, type TeamRules } from '@arena/shared';
 import { api, ApiError, session } from '../net/api';
 import { Socket } from '../net/socket';
 import { installUiSounds, isMuted, setMuted, sfx } from '../sound';
@@ -34,6 +34,8 @@ export class App {
   botLevel: 'normal' | 'hard' = localStorage.getItem('arena.bot') === 'normal' ? 'normal' : 'hard';
   /** Which LLM brain the "AI challenge" uses. */
   brain: 'glm' | 'qwen' = localStorage.getItem('arena.brain') === 'qwen' ? 'qwen' : 'glm';
+  /** Difficulty of the "AI challenge". */
+  aiLevel: AiLevel = ((v) => (isAiLevel(v) ? v : 'rookie'))(localStorage.getItem('arena.ailevel'));
   selectedTeam: string | null = localStorage.getItem('arena.team');
   battle: BattleController | null = null;
   /** The active gauntlet run (own team only), or null. */
