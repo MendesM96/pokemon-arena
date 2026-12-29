@@ -27,6 +27,8 @@ export const config = {
   rules: { blockLegendary: flag(env.BLOCK_LEGENDARY), blockMythical: flag(env.BLOCK_MYTHICAL) },
   store: (env.STORE ?? 'memory') as 'memory' | 'clickhouse',
   clientDist: env.CLIENT_DIST ?? path.join(ROOT, 'client', 'dist'),
+  /** Where the AI opponents keep what they learned. */
+  aiKnowledgeFile: env.AI_KNOWLEDGE_FILE ?? path.join(ROOT, 'data', 'ai-knowledge.json'),
   clickhouse: {
     url: env.CLICKHOUSE_URL ?? 'http://127.0.0.1:8123',
     username: env.CLICKHOUSE_USER ?? 'arena',

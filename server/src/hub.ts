@@ -9,6 +9,7 @@ import { Matchmaker } from './matchmaking';
 import { BattleSession, type SessionBot, type SessionOptions, type SessionResult } from './session';
 import { createLlmOpponent, opponentName, probeBrain, type BrainId } from './llm';
 import { buildCounterTeam, matchupReport } from './counterpick';
+import { BattleMemory, type KnowledgeBase } from './knowledge';
 import {
   battleSeed, isChallengeId, newRun, opponentOf, restoreRun, shopViewOf, viewOf,
   type GauntletRun,
@@ -31,6 +32,8 @@ export interface HubOptions {
   /** Overrides for tests (timers). */
   session?: Partial<Pick<SessionOptions, 'turnMs' | 'reconnectMs' | 'resumeMinMs'>>;
   authTimeoutMs?: number;
+  /** Shared memory of the AI-challenge opponents; omitted = they do not learn. */
+  knowledge?: KnowledgeBase;
 }
 
 /** Stable id for the computer opponent in stored matches. */
@@ -424,6 +427,8 @@ export class Hub {
     const id = crypto.randomUUID();
     let them: { userId: string; username: string; team: TeamSet };
     let botOpt: SessionBot;
+    // Only battles with an AI level take part; the default paths stay as they were.
+    const memory = aiLevel && this.opts.knowledge ? new BattleMemory(this.opts.knowledge, botSide) : undefined;
     if (brain) {
       // AI challenge: the brain is a real LLM; the heuristic Bot is the fallback when the
       // endpoint is down, times out, or answers illegally. Team build and seed are identical
@@ -433,7 +438,7 @@ export class Hub {
       const alive = await probeBrain(brain);
       const name = `${opponentName(brain, aiLevel)}${alive ? '' : ' (offline tactics)'}`;
       const llm = createLlmOpponent({
-        brain, dex: DEX, side: botSide, level, aiLevel, fallback: fallbackBot,
+        brain, dex: DEX, side: botSide, level, aiLevel, memory, fallback: fallbackBot,
         onDecision: ({ brain: b, ms, choiceId, fallback, error }) =>
           console.log(`[llm] ${new Date().toISOString()} battle=${id} brain=${b} ms=${ms} choice=${choiceId} fallback=${fallback}${error ? ` error="${error}"` : ''}`),
       });
@@ -472,7 +477,10 @@ export class Hub {
       bot: botOpt,
       send: (uid, msg) => this.sendUser(uid, msg),
       onLog: (rows) => this.write(this.opts.store.appendTurns(rows)),
-      onEnd: (r) => this.onBattleEnd(r),
+      onEnd: (r) => {
+        if (memory) this.write(memory.finish(session.state, r.winner, r.reason));
+        this.onBattleEnd(r);
+      },
       ...this.opts.session,
     });
     this.battles.set(id, session);
