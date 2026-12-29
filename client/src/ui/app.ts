@@ -42,6 +42,8 @@ export class App {
   battle: BattleController | null = null;
   /** The active gauntlet run (own team only), or null. */
   gauntlet: GauntletView | null = null;
+  /** Which member the between-battles shop targets (index into the run's team). */
+  gauntletPick: number | null = null;
   /** The finished run's outcome, kept until the player leaves the result screen. */
   gauntletOver: { won: boolean; reason: string } | null = null;
   screen: Screen = 'login';
@@ -270,6 +272,10 @@ export class App {
       case 'challengeState': {
         this.gauntlet = m.gauntlet;
         this.gauntletOver = null;
+        // A brand-new run resets the shop's member selection.
+        if (m.gauntlet.index === 0 && m.gauntlet.battlesWon === 0) this.gauntletPick = null;
+        // The shop carries the live wallet balance; keep the topbar in sync.
+        if (m.gauntlet.shop) this.setWallet(m.gauntlet.shop.wallet);
         // Between battles (or at the start of a run) the run screen takes over.
         if (!m.gauntlet.battleId) {
           this.battle?.destroy();

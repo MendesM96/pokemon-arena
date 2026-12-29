@@ -3,9 +3,9 @@
 // their saved teams, so they can just start again).
 import {
   applyRestoreRule, deriveSeed, getChallenge, memberMaxHp,
-  CHALLENGES, DEX, NO_RULES,
+  CHALLENGES, DEX, NO_RULES, RUN_BUDGET,
   type CarrySquad, type CreatureCarryOver, type GauntletDifficulty, type GauntletMemberView,
-  type GauntletOpponentView, type GauntletView, type StatusName, type TeamRules, type TeamSet,
+  type GauntletOpponentView, type GauntletView, type ShopView, type StatusName, type TeamRules, type TeamSet,
 } from '@arena/shared';
 
 export interface GauntletRun {
@@ -25,6 +25,8 @@ export interface GauntletRun {
   carry: CarrySquad;
   /** Restore summary of the battle just finished, for the UI. */
   restore: string | null;
+  /** Wallet money spent in this run's shop so far (capped by RUN_BUDGET). */
+  shopSpent: number;
   /** The running battle session's id, if any. */
   battleId: string | null;
   battlesWon: number;
@@ -42,7 +44,7 @@ export function newRun(userId: string, challengeId: string, difficulty: Gauntlet
     format: 'singles',
     rules: NO_RULES,
     team, seed,
-    index: 0, carry: freshCarry(team), restore: null, battleId: null, battlesWon: 0,
+    index: 0, carry: freshCarry(team), restore: null, shopSpent: 0, battleId: null, battlesWon: 0,
     startedAt: Date.now(),
   };
 }
@@ -73,6 +75,7 @@ export function teamView(run: GauntletRun): GauntletMemberView[] {
     return {
       species: m.species,
       name: DEX.species[m.species].name,
+      moves: m.moves,
       hp,
       maxHp,
       pp: m.moves.map((mv, j) => {
@@ -97,7 +100,17 @@ export function opponentsView(run: GauntletRun): GauntletOpponentView[] {
   }));
 }
 
-export function viewOf(run: GauntletRun): GauntletView {
+/** The between-battles shop state, or null when this run has none (Easy, before the first
+ *  battle is won — nothing to fix on a fresh team — or the run is finished). */
+export function shopViewOf(run: GauntletRun, wallet: number): ShopView | null {
+  const cap = RUN_BUDGET[run.difficulty];
+  if (!cap) return null;
+  if (!run.restore) return null; // shop phase opens after the first won battle
+  if (run.index >= getChallenge(run.challengeId)!.opponents.length) return null; // nothing left to prepare for
+  return { cap, spent: run.shopSpent, wallet };
+}
+
+export function viewOf(run: GauntletRun, shop: ShopView | null = null): GauntletView {
   const ch = getChallenge(run.challengeId)!;
   return {
     challengeId: run.challengeId,
@@ -109,6 +122,7 @@ export function viewOf(run: GauntletRun): GauntletView {
     team: teamView(run),
     battleId: run.battleId,
     battlesWon: run.battlesWon,
+    shop,
   };
 }
 

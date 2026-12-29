@@ -1,4 +1,4 @@
-import { CHALLENGES, DEX, GAUNTLET_DIFFICULTIES, type GauntletView } from '@arena/shared';
+import { CHALLENGES, DEX, GAUNTLET_DIFFICULTIES, SHOP_CATALOG_LIST, type GauntletMemberView, type GauntletView, type ShopItem } from '@arena/shared';
 import { spriteImg, trainerImg } from '../sprites';
 import { backButton, type App } from './app';
 import { h } from './h';
@@ -14,20 +14,108 @@ const rosterSprite = (species: string) => {
   return img;
 };
 
-/** One member of the player's team with its live gauntlet state (HP pill, PP, status). */
-function memberView(m: GauntletView['team'][number]) {
+const money = (n: number) => `$${n.toLocaleString('en-US')}`;
+
+/** One member of the player's team with its live gauntlet state (HP pill, PP, status).
+ *  While the shop is open the cards double as the member-target selector. */
+function memberView(m: GauntletMemberView, opts: { pickable: boolean; selected: boolean; onPick: () => void }) {
   const pct = Math.max(0, Math.min(100, Math.round((100 * m.hp) / m.maxHp)));
   const cls = pct === 0 ? 'bad' : pct <= 25 ? 'low' : pct <= 50 ? 'mid' : '';
-  return h('div', { class: `gmember${m.fainted ? ' fainted' : ''}`, 'data-species': m.species },
-    spriteImg(m.species, 'front'),
-    h('div', { class: 'gmemberinfo' },
-      h('div', { class: 'small' }, h('b', null, m.name),
-        m.fainted ? h('span', { class: 'err' }, ' · fainted') : m.status ? h('span', { class: 'badge gstatus' }, STATUS_LABEL[m.status] ?? m.status) : null),
-      h('div', { class: 'hpbar', title: `${m.hp}/${m.maxHp} HP` }, h('i', { class: cls, style: `width:${pct}%` })),
-      h('div', { class: 'muted tiny' }, `${m.hp}/${m.maxHp} HP · PP ${m.pp.join('/')}`)));
+  return h('div', {
+    class: `gmember${m.fainted ? ' fainted' : ''}${opts.pickable ? ' pickable' : ''}${opts.selected ? ' sel' : ''}`,
+    'data-species': m.species,
+    title: opts.pickable ? `Buy for ${m.name}` : undefined,
+    onclick: opts.pickable ? opts.onPick : undefined,
+  },
+  spriteImg(m.species, 'front'),
+  h('div', { class: 'gmemberinfo' },
+    h('div', { class: 'small' }, h('b', null, m.name),
+      m.fainted ? h('span', { class: 'err' }, ' · fainted') : m.status ? h('span', { class: 'badge gstatus' }, STATUS_LABEL[m.status] ?? m.status) : null),
+    h('div', { class: 'hpbar', title: `${m.hp}/${m.maxHp} HP` }, h('i', { class: cls, style: `width:${pct}%` })),
+    h('div', { class: 'muted tiny' }, `${m.hp}/${m.maxHp} HP · PP ${m.pp.join('/')}`)));
 }
 
-/** The gauntlet run screen: ladder (✓ / ▶ / dimmed), own team state, start button, results. */
+/** Which member the shop defaults to: the one that needs help most (fainted → hurt → dry PP). */
+function firstNeedy(team: GauntletView['team']) {
+  const fainted = team.findIndex((m) => m.fainted);
+  if (fainted >= 0) return fainted;
+  const hurt = team.findIndex((m) => !m.fainted && (m.hp < m.maxHp || m.status !== null));
+  if (hurt >= 0) return hurt;
+  const dry = team.findIndex((m) => !m.fainted && m.pp.some((p, j) => p < DEX.moves[m.moves[j]].pp));
+  return dry >= 0 ? dry : 0;
+}
+
+/** Client-side mirror of the server's effect rules, so useless buys are disabled before they are sent. */
+function itemValidFor(item: ShopItem, m: GauntletMemberView): boolean {
+  const maxPp = (j: number) => DEX.moves[m.moves[j]].pp;
+  switch (item.id) {
+    case 'potion': case 'hyper-potion': return !m.fainted && m.hp < m.maxHp;
+    case 'full-restore': return !m.fainted && (m.hp < m.maxHp || m.status !== null);
+    case 'ether': case 'elixir': return !m.fainted && m.pp.some((p, j) => p < maxPp(j));
+    case 'full-heal': return !m.fainted && m.status !== null;
+    case 'revive': return m.fainted;
+  }
+}
+
+/** The between-battles shop: budget meter, wallet, catalog cards acting on the selected member. */
+function shopPanel(app: App, g: GauntletView) {
+  const s = g.shop!;
+  const left = s.cap - s.spent;
+  const pick = app.gauntletPick !== null && app.gauntletPick < g.team.length ? app.gauntletPick : firstNeedy(g.team);
+  app.gauntletPick = pick;
+  const target = g.team[pick];
+  const send = (m: { t: 'challengeBuy'; item: ShopItem['id']; member: number; move?: number }) => {
+    if (!app.socket) return;
+    app.socket.send(m);
+  };
+
+  const meter = h('div', { class: 'shopmeter', title: `${money(s.spent)} of ${money(s.cap)} spent this run` },
+    h('i', { style: `width:${Math.min(100, Math.round((100 * s.spent) / s.cap))}%` }));
+
+  const card = (item: ShopItem) => {
+    const overBudget = item.price > left;
+    const tooPoor = item.price > s.wallet;
+    const buy = (label: string, onclick: () => void, valid: boolean, title: string) => h('button', {
+      class: 'buy', disabled: overBudget || tooPoor || !valid, title,
+      onclick,
+    }, label);
+    const reason = overBudget ? `Over the ${money(s.cap)} run budget` : tooPoor ? `The wallet holds ${money(s.wallet)}` : 'No effect on this creature';
+    const actions: ReturnType<typeof h>[] = [];
+    if (item.id === 'ether') {
+      // One Ether refills exactly one move: the card lists the selected member's moves with their PP.
+      target.moves.forEach((mv, j) => {
+        const max = DEX.moves[mv].pp;
+        const cur = target.fainted ? max : target.pp[j];
+        actions.push(buy(
+          `${DEX.moves[mv].name} · ${cur}/${max} PP`,
+          () => send({ t: 'challengeBuy', item: 'ether', member: pick, move: j }),
+          !target.fainted && cur < max,
+          cur >= max ? 'That move still has full PP' : `Fill ${DEX.moves[mv].name} — ${money(item.price)}`));
+      });
+    } else {
+      actions.push(buy(
+        `${money(item.price)} — Buy for ${target.name}`,
+        () => send({ t: 'challengeBuy', item: item.id, member: pick }),
+        itemValidFor(item, target),
+        itemValidFor(item, target) ? `${item.effect} (${money(item.price)})` : reason));
+    }
+    return h('div', { class: 'shopitem', 'data-item': item.id },
+      h('div', { class: 'sihead' }, h('b', null, item.name), h('span', { class: 'price' }, money(item.price))),
+      h('p', { class: 'muted tiny' }, item.effect),
+      h('div', { class: 'sibuy' }, actions));
+  };
+
+  return h('div', { class: 'panel gshop', id: 'gauntlet-shop' },
+    h('div', { class: 'row' },
+      h('h3', { class: 'grow' }, 'Field shop'),
+      h('span', { class: 'shopwallet' }, `Wallet ${money(s.wallet)}`)),
+    h('div', { class: 'muted small', id: 'shop-budget' }, `${money(s.spent)} of ${money(s.cap)} spent this run · ${money(left)} left`),
+    meter,
+    h('p', { class: 'muted tiny' }, 'Tap a creature above, then buy: the effect applies right away, before the next battle.'),
+    h('div', { class: 'shopitems' }, SHOP_CATALOG_LIST.map(card)));
+}
+
+/** The gauntlet run screen: ladder (✓ / ▶ / dimmed), own team state, shop between battles, results. */
 export function renderGauntlet(app: App) {
   const g = app.gauntlet;
   if (!g) {
@@ -60,14 +148,25 @@ export function renderGauntlet(app: App) {
 
   const head = h('div', { class: 'row' },
     backButton(app), h('h2', { class: 'grow' }, `${g.challengeName} · ${GAUNTLET_DIFFICULTIES[g.difficulty].name}`));
+
+  // The shop is open between battles on Medium/Hard: the member cards become the target selector.
+  const shopOpen = !!g.shop && !g.battleId;
   const teamPanel = h('div', { class: 'panel' },
     h('h3', null, 'Your team'),
-    h('div', { class: 'gteam', id: 'gauntlet-team' }, g.team.map(memberView)));
+    h('div', { class: 'gteam', id: 'gauntlet-team' }, g.team.map((m, i) =>
+      memberView(m, {
+        pickable: shopOpen,
+        selected: shopOpen && i === (app.gauntletPick ?? firstNeedy(g.team)),
+        onPick: () => { app.gauntletPick = i; app.show('gauntlet'); },
+      }))));
+
   const ladderPanel = h('div', { class: 'panel' },
     h('div', { class: 'row' }, h('b', { class: 'grow' }, `Battle ${Math.min(g.index + 1, g.opponents.length)} of ${g.opponents.length}`),
       h('span', { class: 'muted small' }, `${g.battlesWon} won`)),
     ladder,
-    g.restore ? h('p', { class: 'restore', id: 'restore-summary' }, g.restore) : null);
+    g.restore ? h('p', { class: 'restore', id: 'restore-summary' }, g.restore) : null,
+    !app.gauntletOver && !g.battleId ? h('button', { id: 'btn-gauntlet-next', onclick: () => app.socket?.send({ t: 'challengeNext' }) },
+      `Start battle ${Math.min(g.index + 1, g.opponents.length)}`) : null);
 
   if (app.gauntletOver) {
     const win = app.gauntletOver.won;
@@ -91,8 +190,8 @@ export function renderGauntlet(app: App) {
     return h('div', null, head, ladderPanel, teamPanel,
       h('div', { class: 'panel' }, h('p', { class: 'muted' }, 'Battle in progress — switch to the battle view.')));
   }
-  return h('div', null, head, ladderPanel, teamPanel,
-    h('button', { id: 'btn-gauntlet-next', onclick: () => app.socket?.send({ t: 'challengeNext' }) },
-      `Start battle ${Math.min(g.index + 1, g.opponents.length)}`),
+  const shopBit = g.shop ? shopPanel(app, g) : h('p', { class: 'muted small', id: 'shop-easy' },
+    'Easy: your team is restored for free between battles — there is no shop. Medium and Hard open the field shop after each won battle.');
+  return h('div', null, head, ladderPanel, teamPanel, shopBit,
     h('p', { class: 'muted small' }, 'Leaving this screen keeps the run: come back any time between battles.'));
 }

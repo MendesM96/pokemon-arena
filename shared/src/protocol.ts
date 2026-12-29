@@ -2,6 +2,7 @@
 import type { SideRequest } from './engine';
 import { type TeamRules } from './data/rarity';
 import { type GauntletDifficulty } from './carry';
+import { type ShopItemId } from './shop';
 import type { BattleEvent, Format, SideChoice, SideId, StatusName, TeamMemberSet } from './types';
 import type { BattleView } from './view';
 
@@ -39,6 +40,9 @@ export type ClientMessage =
   | { t: 'botMatch'; format: Format; teamId: string; level: 'normal' | 'hard'; rules?: TeamRules; brain?: 'glm' | 'qwen'; aiLevel?: AiLevel }
   | { t: 'challengeStart'; challengeId: string; difficulty: GauntletDifficulty; teamId: string }
   | { t: 'challengeNext' }
+  /** Gauntlet shop (between battles): buy a consumable for one of your creatures.
+   *  `item` is validated server-side; `move` (Ether only) picks the move slot to refill. */
+  | { t: 'challengeBuy'; item: ShopItemId; member: number; move?: number }
   | { t: 'ping' };
 
 export interface BattlePayload {
@@ -86,6 +90,8 @@ export type ServerMessage =
 export interface GauntletMemberView {
   species: string;
   name: string;
+  /** Move ids per slot, so the client can draw per-move PP (Ether targets). */
+  moves: string[];
   hp: number;
   maxHp: number;
   /** Current PP per move slot. */
@@ -103,6 +109,17 @@ export interface GauntletOpponentView {
   champion: boolean;
 }
 
+/** The shop's state for the current between-battles phase (null when there is no shop:
+ *  Easy runs, a finished run, or while a battle is live). */
+export interface ShopView {
+  /** Total wallet money purchasable in this run (Medium $2000, Hard $4000). */
+  cap: number;
+  /** Already spent in this run. */
+  spent: number;
+  /** Current wallet balance. */
+  wallet: number;
+}
+
 /** The full gauntlet state the client needs to draw the run screen. */
 export interface GauntletView {
   challengeId: string;
@@ -117,6 +134,8 @@ export interface GauntletView {
   /** The battle session the player is in right now, if any. */
   battleId: string | null;
   battlesWon: number;
+  /** Between-battles shop (Medium/Hard); null on Easy or once the run is over. */
+  shop: ShopView | null;
 }
 
 // REST payloads

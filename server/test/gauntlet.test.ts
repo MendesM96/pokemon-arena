@@ -171,7 +171,8 @@ describe('gauntlet runs', () => {
   });
 
   it('runs a full Kanto gauntlet on easy to the victory screen', async () => {
-    const { c, teamId } = await strongPlayer('champ');
+    const { c, token, teamId } = await strongPlayer('champ');
+    let battlesWon = 0; // payouts persist across retries: every won battle earns $500
     for (let attempt = 1; attempt <= 10; attempt++) {
       inboxClear(c);
       c.send({ t: 'challengeStart', challengeId: 'kanto-elite-four', difficulty: 'easy', teamId });
@@ -182,7 +183,9 @@ describe('gauntlet runs', () => {
         const b = await c.next('battle');
         if (battle === 0) expect(b.names.some((n) => n === 'Lorelei')).toBe(true);
         if (battle === 4) expect(b.names.some((n) => n === 'Champion Blue')).toBe(true);
-        alive = (await playBattle(c, b)) === 'won';
+        const outcome = await playBattle(c, b);
+        if (outcome === 'won') battlesWon++;
+        alive = outcome === 'won';
         if (!alive) {
           const over = await c.next('challengeOver');
           expect(over.won).toBe(false);
@@ -203,6 +206,9 @@ describe('gauntlet runs', () => {
         expect(over.reason).toBe('victory');
         expect(over.gauntlet.battlesWon).toBe(5);
         expect(over.gauntlet.index).toBe(5);
+        // Every won battle pays $500 and completing the run adds $1000 on top of the $2000 start.
+        const w = await srv.api('GET', '/wallet', undefined, token);
+        expect(w.body.balance).toBe(2000 + battlesWon * 500 + 1000);
         return;
       }
     }

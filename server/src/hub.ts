@@ -10,9 +10,11 @@ import { BattleSession, type SessionBot, type SessionOptions, type SessionResult
 import { createLlmOpponent, opponentName, probeBrain, type BrainId } from './llm';
 import { buildCounterTeam, matchupReport } from './counterpick';
 import {
-  battleSeed, isChallengeId, newRun, opponentOf, restoreRun, viewOf,
+  battleSeed, isChallengeId, newRun, opponentOf, restoreRun, shopViewOf, viewOf,
   type GauntletRun,
 } from './gauntlet';
+import { tryPurchase, type PurchaseRequest } from './shop';
+import { EARN_GAUNTLET_BATTLE, EARN_GAUNTLET_RUN, EARN_ONLINE_MATCH } from './economy';
 import type { Store } from './store/types';
 
 interface Conn {
@@ -275,7 +277,7 @@ export class Hub {
         this.endGauntlet(userId, 'replaced');
         const run = newRun(userId, msg.challengeId, msg.difficulty, team, randomSeed());
         this.gauntlets.set(userId, run);
-        this.sendUser(userId, { t: 'challengeState', gauntlet: viewOf(run) });
+        void this.pushGauntletState(run);
         return;
       }
       case 'challengeNext': {
@@ -284,6 +286,24 @@ export class Hub {
         if (this.userBattle.has(userId)) return this.err(conn, 'You are already in a battle');
         if (run.battleId) return this.err(conn, 'A gauntlet battle is already running');
         this.startGauntletBattle(run);
+        return;
+      }
+      case 'challengeBuy': {
+        const run = this.gauntlets.get(userId);
+        if (!run) return this.err(conn, 'You have no gauntlet running');
+        if (run.battleId) return this.err(conn, 'A gauntlet battle is already running');
+        const wallet = await this.opts.store.getWallet(userId);
+        // The purchase is validated in full before anything mutates; the wallet debit is the
+        // only persistence, and if it loses a race (two windows) nothing was applied.
+        const out = tryPurchase(DEX, run.team, run.carry, {
+          difficulty: run.difficulty, shopSpent: run.shopSpent, wallet,
+        }, msg as PurchaseRequest);
+        if (out.error || !out.carry) return this.err(conn, out.error ?? 'Cannot buy that');
+        const next = await this.opts.store.spendWallet(userId, out.price!);
+        if (next === null) return this.err(conn, 'Not enough money in the wallet');
+        run.carry = out.carry;
+        run.shopSpent += out.price!;
+        await this.pushGauntletState(run);
         return;
       }
       default:
@@ -317,7 +337,7 @@ export class Hub {
     this.battleOf(user.id)?.reconnect(user.id);
     // A gauntlet run survives a reconnect between battles: re-push its state.
     const run = this.gauntlets.get(user.id);
-    if (run) this.sendUser(user.id, { t: 'challengeState', gauntlet: viewOf(run) });
+    if (run) void this.pushGauntletState(run);
     for (const c of this.mm.incoming(user.id)) {
       this.send(conn, { t: 'challengeReceived', from: this.names.get(c.from) ?? '?', format: c.format, rules: c.rules });
     }
@@ -493,34 +513,54 @@ export class Hub {
 
   /** A gauntlet battle finished: extract the player's end state, apply the difficulty rule and
    * either advance the ladder or end the run. A loss always ends the gauntlet. */
-  private onGauntletBattleEnd(run: GauntletRun, session: BattleSession, r: SessionResult) {
+  private async onGauntletBattleEnd(run: GauntletRun, session: BattleSession, r: SessionResult) {
     run.battleId = null;
     const side = r.players[0].userId === run.userId ? 0 : 1;
     const won = r.winner !== null && r.winner === side;
-    this.onBattleEnd(r); // gauntlet battles log as normal matches too
+    this.onBattleEnd(r, true); // gauntlet battles log as normal matches too
     if (!won) return this.endGauntlet(run.userId, 'defeat');
     run.battlesWon++;
+    await this.award(run.userId, EARN_GAUNTLET_BATTLE);
     run.carry = extractCarry(session.state, side);
     run.index++;
     if (run.index >= getChallenge(run.challengeId)!.opponents.length) return this.endGauntlet(run.userId, 'victory');
     restoreRun(run);
-    this.sendUser(run.userId, { t: 'challengeState', gauntlet: viewOf(run) });
+    await this.pushGauntletState(run); // shop phase: buy for the carried state, then start the next battle
   }
 
   /** Ends (and removes) the user's gauntlet, telling them how it ended. */
-  private endGauntlet(userId: string, reason: 'victory' | 'defeat' | 'forfeit' | 'replaced') {
+  private async endGauntlet(userId: string, reason: 'victory' | 'defeat' | 'forfeit' | 'replaced') {
     const run = this.gauntlets.get(userId);
     if (!run) return;
     this.gauntlets.delete(userId);
+    // Completing a run pays the completion bonus on top of the per-battle wins.
+    if (reason === 'victory') await this.award(userId, EARN_GAUNTLET_RUN);
     // A replaced run does not announce itself: the new run's challengeState takes over.
     if (reason !== 'replaced') this.sendUser(userId, { t: 'challengeOver', gauntlet: viewOf(run), won: reason === 'victory', reason });
   }
 
-  private onBattleEnd(r: SessionResult) {
+  /** Pushes the run screen state, including the between-battles shop with the live wallet. */
+  private async pushGauntletState(run: GauntletRun) {
+    const wallet = await this.opts.store.getWallet(run.userId);
+    this.sendUser(run.userId, { t: 'challengeState', gauntlet: viewOf(run, shopViewOf(run, wallet)) });
+  }
+
+  /** Pays coins into the user's wallet (tracked, awaited where ordering matters). */
+  private async award(userId: string, amount: number) {
+    if (amount <= 0) return;
+    await this.write(this.opts.store.addWallet(userId, amount));
+  }
+
+  private onBattleEnd(r: SessionResult, gauntlet = false) {
     this.battles.delete(r.battleId);
     for (const p of r.players) {
       if (this.userBattle.get(p.userId) === r.battleId) this.userBattle.delete(p.userId);
       if (!this.conns.has(p.userId)) this.names.delete(p.userId);
+    }
+    // Online-match payout: the human winner earns $250 (draws and losses pay nothing).
+    // Bot matches and gauntlet battles are excluded — gauntlet wins pay their own rate.
+    if (!gauntlet && r.winner !== null && !r.players.some((p) => p.userId === BOT_USER_ID)) {
+      void this.award(r.players[r.winner].userId, EARN_ONLINE_MATCH);
     }
     this.write(this.opts.store.saveMatch({
       id: r.battleId,
@@ -543,5 +583,6 @@ export class Hub {
   private write(p: Promise<unknown>) {
     const tracked = p.catch((err) => console.error('[store]', err)).finally(() => this.pendingWrites.delete(tracked));
     this.pendingWrites.add(tracked);
+    return tracked;
   }
 }
