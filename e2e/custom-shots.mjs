@@ -93,7 +93,8 @@ await page.click('#itemtab-custom');
 await page.click('#item-underdog-charm');
 await page.waitForTimeout(300);
 const statbox = await page.evaluate(() => document.querySelector('.statbox')?.textContent.replace(/\s+/g, ' '));
-check('statbox shows the CUSTOM boost chips (×2.0)', (statbox ?? '').includes('CUSTOM') && (statbox ?? '').includes('×2.0'), statbox ?? '');
+check('statbox shows the CUSTOM boost chips (×1.5)', (statbox ?? '').includes('CUSTOM') && (statbox ?? '').includes('×1.5'), statbox ?? '');
+check('statbox has the Total row (sum of all stat points, base total alongside)', (statbox ?? '').includes('Total') && (statbox ?? '').includes('base'), statbox ?? '');
 const lv50line = await page.evaluate(() => document.querySelector('.idcard')?.textContent.replace(/\s+/g, ' '));
 check('Lv50 line carries the CUSTOM summary', (lv50line ?? '').includes('CUSTOM'), lv50line ?? '');
 await page.locator('.idcard').screenshot({ path: `${out}/2-editor-statbox-preview.png` });
@@ -139,7 +140,7 @@ await page.waitForSelector('#battle-canvas canvas');
 await page.waitForTimeout(2500);
 let logText = await page.evaluate(() => document.querySelector('#battle-log')?.textContent ?? '');
 check('checkbox ON: the CUSTOM announcement is in the battle log', /CUSTOM: Rattata's Underdog Charm/.test(logText), logText.slice(0, 400));
-check('announcement names the doubled stats ×2.0', /doubles its (Speed and Attack|Attack and Speed) \(×2\.0\)/.test(logText), logText.slice(0, 400));
+check('announcement names the raised stats ×1.5', /raises its (Speed and Attack|Attack and Speed) \(×1\.5\)/.test(logText), logText.slice(0, 400));
 await page.evaluate(() => document.querySelector('details summary')?.click()); // open the log for the shot
 await page.waitForTimeout(300);
 await page.screenshot({ path: `${out}/4-battle-announcement-on.png`, fullPage: true });

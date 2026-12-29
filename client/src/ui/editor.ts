@@ -1,4 +1,4 @@
-import { calcStats, DEX, GENERATIONS, MEGAS, MOVES_PER_CREATURE, NATURE_LIST, TEAM_SIZE, TYPES, natureLabel, natureShort, speciesClass, underdogBoost, underdogRejection, validateTeam, type MoveCategory, type MoveData, type MoveTarget, type SavedTeam, type StatName, type TeamMemberSet, type TeamRules, type TypeName } from '@arena/shared';
+import { calcStats, DEX, GENERATIONS, MEGAS, MOVES_PER_CREATURE, NATURE_LIST, TEAM_SIZE, TYPES, natureLabel, natureShort, speciesClass, underdogBoost, underdogRejection, underdogStats, validateTeam, type MoveCategory, type MoveData, type MoveTarget, type SavedTeam, type StatName, type TeamMemberSet, type TeamRules, type TypeName } from '@arena/shared';
 import { ABILITIES } from '@arena/shared';
 
 import { api, ApiError } from '../net/api';
@@ -457,14 +457,19 @@ export function renderEditor(app: App, existing?: SavedTeam) {
      * forme view: the boost belongs to the base forme and does not apply while transformed.
      */
     const boost = !mega && app.custom && m.item ? underdogBoost(DEX, sp.id, m.item) : null;
-    /** calcStats plus the underdog multiplier (floored like the nature math, HP never). */
-    const withBoost = (base: typeof sp.baseStats) => {
-      const s = calcStats(base, 50, m.nature);
-      if (boost) for (const st of boost.stats) s[st] = Math.floor(s[st] * boost.multiplier);
-      return s;
-    };
+    /**
+     * calcStats plus the underdog boost — through the shared underdogStats helper so the
+     * preview is mathematically identical to what the engine builds (multiplier on the BASE
+     * stats first, nature on top, boosted Lv50 stat capped). The mega view never shows a
+     * boost: the multiplier belongs to the base forme's base stats, before any forme math.
+     */
+    const withBoost = (base: typeof sp.baseStats) =>
+      boost ? underdogStats(base, 50, m.nature, calcStats, boost) : calcStats(base, 50, m.nature);
     /** The base forme's Lv50 stats as a custom-enabled battle would build them (nature + boost). */
     const shownStats = withBoost(sp.baseStats);
+
+    /** The displayed forme's base stats (megas keep the HP-from-species rule). */
+    const formeBase: typeof sp.baseStats = mega ? { ...mega.baseStats, hp: sp.baseStats.hp } : sp.baseStats;
 
     /**
      * One statbox row. `shown` is the Lv50 stat the battle actually uses (nature
@@ -474,6 +479,8 @@ export function renderEditor(app: App, existing?: SavedTeam) {
      * shows what the forme change itself did vs the normal forme). `customD`
      * carries the custom-mechanics preview delta when one applies. Each chip
      * names its source; neutral nature + normal forme → plain values, no chips.
+     * The last row is the Total: the sum of all six shown stat points (plus the
+     * displayed forme's base-stat total as a muted reference).
      */
     const statRows = (shown: typeof sp.baseStats, formeNeutral: typeof sp.baseStats, baseNeutral: typeof sp.baseStats, customD: Record<StatName, number> | null = null) =>
       (['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const).map((k) => {
@@ -491,7 +498,21 @@ export function renderEditor(app: App, existing?: SavedTeam) {
             custD ? h('span', { class: 'customnote', title: 'CUSTOM mechanic preview — applies only in a battle whose lobby checkbox enables custom mechanics' }, `CUSTOM ${sign(custD)} (×${boost!.multiplier.toFixed(1)})`) : null,
           ) : null,
         );
-      });
+      }).concat([(() => {
+        const STATS: StatName[] = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
+        const total = STATS.reduce((a, k) => a + shown[k], 0);
+        const baseTotal = STATS.reduce((a, k) => a + formeBase[k], 0);
+        const totalD = total - STATS.reduce((a, k) => a + baseNeutral[k], 0);
+        const sign = (d: number) => `${d > 0 ? '+' : ''}${d}`;
+        return h('div', { class: 'stat total' },
+          h('span', null, 'Total'),
+          h('b', null, total),
+          h('span', { class: 'muted small', style: 'justify-self:end' }, `base ${baseTotal}`),
+          totalD ? h('div', { class: 'deltas' },
+            h('span', { class: totalD > 0 ? 'ok' : 'err', title: 'Sum of all stat-point deltas shown above (nature, Mega forme, CUSTOM preview)' }, `${sign(totalD)} vs this forme's neutral total`),
+          ) : null,
+        );
+      })()]);
 
     // Nature picker: a plain select (phone-friendly, 25 options) inside the identity card.
     // Changing it repaints the panel, so the Lv50 stat line reflects the +10% / −10% immediately.
@@ -529,7 +550,6 @@ export function renderEditor(app: App, existing?: SavedTeam) {
       // without the item's boost — all named on the chips line — so picking a nature,
       // switching forme or holding a custom item visibly moves the statbox.
       h('div', { class: 'statbox' }, (() => {
-        const formeBase = mega ? { ...mega.baseStats, hp: sp.baseStats.hp } : sp.baseStats;
         const neutral = calcStats(formeBase, 50, m.nature);
         const boosted = withBoost(formeBase);
         const customD: Record<StatName, number> = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };

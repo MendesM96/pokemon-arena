@@ -2,7 +2,7 @@
 import { calcDamage, critOdds, hasExtraEffect, hasFlag, makesContact } from './damage';
 import { ABILITIES } from './data/abilities';
 import { MEGAS, type MegaForm } from './data/megas';
-import { underdogAnnouncement, underdogBoost } from './data/custom';
+import { underdogAnnouncement, underdogBoost, underdogStats } from './data/custom';
 import { Rng } from './rng';
 import { SHOP_CATALOG, isShopItemId, type ShopItem } from './shop';
 import { accuracyStageMultiplier, calcStats, clampStage, LEVEL, stageMultiplier } from './stats';
@@ -109,19 +109,16 @@ function emptyBoosts(): Boosts {
 export function buildCreature(dex: Dex, set: TeamSet['members'][number], side: SideId, index: number, carry?: CreatureCarryOver | null, customMechanics = false): BattleCreature {
   const sp = dex.species[set.species];
   if (!sp) throw new Error(`Unknown species ${set.species}`);
-  const stats = calcStats(sp.baseStats, LEVEL, set.nature);
+  let stats = calcStats(sp.baseStats, LEVEL, set.nature);
   // Custom-mechanics gate: read once, at battle creation (createBattle passes the rule flag).
   // With the flag off — the default — nothing below runs and the creature is byte-identical
-  // to the pre-custom engine. The underdog boost is a base-forme init stat change: any forme
-  // change later recomputes stats from that forme's baseStats and therefore drops it.
+  // to the pre-custom engine. The underdog boost multiplies the BASE stats first (nature and
+  // forme math run on top, see underdogStats) and caps the boosted Lv50 stat; it is a
+  // base-forme init change: any forme change later recomputes stats from that forme's raw
+  // baseStats and therefore drops it.
   if (customMechanics && set.item) {
     const boost = underdogBoost(dex, sp.id, set.item);
-    if (boost) {
-      for (const stat of boost.stats) {
-        if (stat === 'hp') continue; // HP is never multiplied (Light-Ball rule)
-        stats[stat] = Math.floor(stats[stat] * boost.multiplier);
-      }
-    }
+    if (boost) stats = underdogStats(sp.baseStats, LEVEL, set.nature, calcStats, boost);
   }
   const c: BattleCreature = {
     uid: `${side}-${index}`,

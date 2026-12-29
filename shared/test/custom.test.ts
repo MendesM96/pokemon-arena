@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   NO_RULES, parseRules, underdogBoost, underdogRejection, underdogAnnouncement, validateTeam,
-  calcStats, createBattle, DEX, notFullyEvolved, type BattleEvent, type StatName, type TeamSet,
+  calcStats, createBattle, DEX, notFullyEvolved, underdogStats, type BattleEvent, type StatName, type TeamSet,
 } from '../src';
 
 const rulesOn = { ...NO_RULES, customMechanics: true };
@@ -54,16 +54,16 @@ describe('underdog eligibility (base stat total, evolution stage)', () => {
     expect(underdogRejection(DEX, 'fearow', 'underdog-charm')).toBeNull();
   });
 
-  it('multiplier curve: ×2.0 for a not-fully-evolved holder under BST 350, ×1.5 otherwise', () => {
-    // Boundary pair: Pidgeotto (NFE, 349) doubles; Growlithe (NFE, exactly 350) does not.
-    expect(underdogBoost(DEX, 'pidgeotto', 'underdog-charm')!.multiplier).toBe(2);
-    expect(underdogBoost(DEX, 'growlithe', 'underdog-charm')!.multiplier).toBe(1.5);
-    // A final-stage creature never gets ×2, however weak (Butterfree 395, Shedinja 236, Ditto 288).
-    expect(underdogBoost(DEX, 'butterfree', 'underdog-charm')!.multiplier).toBe(1.5);
-    expect(underdogBoost(DEX, 'shedinja', 'underdog-charm')!.multiplier).toBe(1.5);
-    expect(underdogBoost(DEX, 'ditto', 'underdog-charm')!.multiplier).toBe(1.5);
-    // Mid-tier NFE (Haunter 405): eligible but only ×1.5.
-    expect(underdogBoost(DEX, 'haunter', 'underdog-charm')!.multiplier).toBe(1.5);
+  it('multiplier curve: ×1.5 for a not-fully-evolved holder under BST 350, ×1.3 otherwise', () => {
+    // Boundary pair: Pidgeotto (NFE, 349) gets the top tier; Growlithe (NFE, exactly 350) does not.
+    expect(underdogBoost(DEX, 'pidgeotto', 'underdog-charm')!.multiplier).toBe(1.5);
+    expect(underdogBoost(DEX, 'growlithe', 'underdog-charm')!.multiplier).toBe(1.3);
+    // A final-stage creature never gets the top tier, however weak (Butterfree 395, Shedinja 236, Ditto 288).
+    expect(underdogBoost(DEX, 'butterfree', 'underdog-charm')!.multiplier).toBe(1.3);
+    expect(underdogBoost(DEX, 'shedinja', 'underdog-charm')!.multiplier).toBe(1.3);
+    expect(underdogBoost(DEX, 'ditto', 'underdog-charm')!.multiplier).toBe(1.3);
+    // Mid-tier NFE (Haunter 405): eligible but only ×1.3.
+    expect(underdogBoost(DEX, 'haunter', 'underdog-charm')!.multiplier).toBe(1.3);
   });
 
   it('is rule-gated: with the custom rule off a team holding the items stays valid (the item is inert)', () => {
@@ -81,20 +81,21 @@ describe('underdog eligibility (base stat total, evolution stage)', () => {
     expect(notFullyEvolved('beedrill')).toBe(false); // final stage
     expect(underdogRejection(DEX, 'beedrill', 'underdog-charm')).toBeNull();
     const boost = underdogBoost(DEX, 'beedrill', 'underdog-charm')!;
-    expect(boost).toMatchObject({ multiplier: 1.5, stats: ['atk', 'spe'] }); // base species' own stats
+    expect(boost).toMatchObject({ multiplier: 1.3, stats: ['atk', 'spe'] }); // base species' own stats
   });
 });
 
-describe('underdog stat math (Lv50, max IVs, floored like the nature math)', () => {
-  it('×2.0 goes only to the targeted stats; HP never changes (Caterpie: Sp. Atk + Speed)', () => {
+describe('underdog stat math (multiplier on the BASE stats, nature on top, Lv50 cap 120)', () => {
+  it('×1.5 boosts the two targeted stats via the base stats; HP never changes (Caterpie: Sp. Atk + Speed)', () => {
     const { state } = createBattle(DEX, 'singles',
       [teamAround(member('caterpie', 'underdog-charm')), teamAround(member('weedle', ''))],
       ['A', 'B'], 7, undefined, true);
     const neutral = neutralStats('caterpie');
     const c = state.sides[0].team[0];
     // Line final = Butterfree (spa 90 > spe 70 > atk 45): the charm targets Sp. Atk and Speed.
-    expect(c.stats.spa).toBe(neutral.spa * 2);
-    expect(c.stats.spe).toBe(neutral.spe * 2);
+    // The multiplier hits the base stats first: spa 20 → 30, spe 45 → 67, then the Lv50 math.
+    expect(c.stats.spa).toBe(50); // base 20×1.5=30 → floor((2·30+31)/2)+5
+    expect(c.stats.spe).toBe(87); // base 45×1.5=67 → floor((2·67+31)/2)+5
     expect(c.stats.atk).toBe(neutral.atk); // not targeted
     expect(c.stats.def).toBe(neutral.def);
     expect(c.stats.spd).toBe(neutral.spd);
@@ -102,39 +103,41 @@ describe('underdog stat math (Lv50, max IVs, floored like the nature math)', () 
     expect(c.stats.hp).toBe(c.maxHp);
   });
 
-  it('×1.5 floors exactly (Haunter: Sp. Atk 135 → 202, Speed 115 → 172)', () => {
+  it('the boosted Lv50 stat is capped at 120 (Haunter ×1.3: raw 169/143 → both clamp to 120)', () => {
     const { state } = createBattle(DEX, 'singles',
       [teamAround(member('haunter', 'underdog-charm')), teamAround(member('weedle', ''))],
       ['A', 'B'], 7, undefined, true);
     const neutral = neutralStats('haunter');
     const c = state.sides[0].team[0];
-    expect(neutral.spa).toBe(135);
-    expect(c.stats.spa).toBe(202); // floor(135 × 1.5)
-    expect(neutral.spe).toBe(115);
-    expect(c.stats.spe).toBe(172); // floor(115 × 1.5)
-    expect(c.stats.atk).toBe(neutral.atk);
+    // Without the cap the boosted values would be spa 169 (base 115×1.3=149) and spe 143
+    // (base 95×1.3=123); both clamp to the 120 cap.
+    expect(c.stats.spa).toBe(120);
+    expect(c.stats.spe).toBe(120);
+    expect(c.stats.atk).toBe(neutral.atk); // untargeted stat: exactly the stock value
   });
 
-  it('nature composes with the boost (the multiplier applies to the nature-adjusted stat)', () => {
+  it('nature composes AFTER the boost (the multiplier hits the base stats, the nature ±10% runs on top)', () => {
     const { state } = createBattle(DEX, 'singles',
       [teamAround(member('caterpie', 'underdog-charm', 'adamant')), teamAround(member('weedle', ''))],
       ['A', 'B'], 7, undefined, true);
     const c = state.sides[0].team[0];
-    const neutral = neutralStats('caterpie');
-    // Adamant: atk ×1.1 first; the ×2 boost applies to the targeted spa (×0.9 nature) and spe.
-    expect(c.stats.spa).toBe(Math.floor(Math.floor(neutral.spa * 0.9) * 2));
-    expect(c.stats.atk).toBe(Math.floor(neutral.atk * 1.1)); // untargeted: nature only
-    expect(c.stats.spe).toBe(neutral.spe * 2);
+    const boost = underdogBoost(DEX, 'caterpie', 'underdog-charm')!;
+    // Boosted base spa 20×1.5=30 → Lv50 50 → adamant −10% → 45. The untargeted atk gets only
+    // the nature's +10%: 50 → 55. Speed is neutral: 87.
+    expect(c.stats.spa).toBe(underdogStats(DEX.species.caterpie.baseStats, 50, 'adamant', calcStats, boost).spa);
+    expect(c.stats.spa).toBe(45);
+    expect(c.stats.atk).toBe(55);
+    expect(c.stats.spe).toBe(87);
   });
 
-  it('the defensive item targets the line\'s Defense-side stats (Geodude → Golem: Def + Sp. Def ×2)', () => {
+  it('the defensive item targets the line\'s Defense-side stats, capped at 120 (Geodude → Golem)', () => {
     const { state } = createBattle(DEX, 'singles',
       [teamAround(member('geodude', 'underdog-ward')), teamAround(member('weedle', ''))],
       ['A', 'B'], 7, undefined, true);
     const neutral = neutralStats('geodude');
     const c = state.sides[0].team[0];
-    expect(c.stats.def).toBe(neutral.def * 2);
-    expect(c.stats.spd).toBe(neutral.spd * 2);
+    expect(c.stats.def).toBe(120); // base 100×1.5=150 → Lv50 170 → capped
+    expect(c.stats.spd).toBe(65); // base 30×1.5=45 → Lv50 65 (under the cap)
     expect(c.stats.atk).toBe(neutral.atk); // offense stats untouched by the ward
     expect(c.stats.hp).toBe(neutral.hp);
   });
@@ -142,6 +145,7 @@ describe('underdog stat math (Lv50, max IVs, floored like the nature math)', () 
   it('ties in the line\'s final stats break toward the canonical stat order (Ditto: Atk + Sp. Atk)', () => {
     const boost = underdogBoost(DEX, 'ditto', 'underdog-charm')!;
     expect(boost.stats).toEqual(['atk', 'spa']); // the final stat pool is all 48s: stable sort keeps atk, spa
+    expect(underdogStats(DEX.species.ditto.baseStats, 50, undefined, calcStats, boost).atk).toBe(82); // 48×1.3=62
   });
 });
 
@@ -149,7 +153,7 @@ describe('tendency targeting follows the line\'s final stage', () => {
   it('a fast-attacker line gets Attack + Speed (Rattata → Raticate)', () => {
     const boost = underdogBoost(DEX, 'rattata', 'underdog-charm')!;
     expect(boost.stats).toEqual(['spe', 'atk']); // Raticate: spe 97, atk 81 vs spa 50 (ranked strongest first)
-    expect(boost.multiplier).toBe(2);
+    expect(boost.multiplier).toBe(1.5);
   });
 
   it('a bulky line gets Defense + Sp. Def (Geodude → Golem)', () => {
@@ -185,21 +189,24 @@ describe('engine gate: default battles are byte-identical, the rule applies the 
   it('with the rule on the boost applies exactly once and the holder\'s side is announced at battle start', () => {
     const off = createBattle(DEX, 'singles', gateTeams(), ['A', 'B'], 7);
     const on = createBattle(DEX, 'singles', gateTeams(), ['A', 'B'], 7, undefined, true);
-    expect(on.state.sides[0].team[0].stats.atk).toBe(off.state.sides[0].team[0].stats.atk * 2);
-    expect(on.state.sides[0].team[0].stats.spe).toBe(off.state.sides[0].team[0].stats.spe * 2);
+    const boost = underdogBoost(DEX, 'rattata', 'underdog-charm')!;
+    const expected = underdogStats(DEX.species.rattata.baseStats, 50, undefined, calcStats, boost);
+    expect(on.state.sides[0].team[0].stats).toEqual(expected); // exactly the shared helper's math
+    expect(on.state.sides[0].team[0].stats.atk).toBe(104); // base 56×1.5=84 → Lv50 104
+    expect(on.state.sides[0].team[0].stats.spe).toBe(120); // raw 128, capped
     expect(on.state.sides[0].team[0].stats.hp).toBe(off.state.sides[0].team[0].stats.hp);
     // Exactly one CUSTOM note, scoped to the holder's own side (the itemless opponent gets none).
     const notes = on.events.filter((e: BattleEvent) => e.t === 'info' && e.msg.includes('CUSTOM'));
     expect(notes).toHaveLength(1);
     const note = notes[0] as Extract<BattleEvent, { t: 'info' }>;
     expect(note.side).toBe(0);
-    expect(note.msg).toBe(underdogAnnouncement('Rattata', 'underdog-charm', underdogBoost(DEX, 'rattata', 'underdog-charm')!));
-    expect(note.msg).toBe('CUSTOM: Rattata\'s Underdog Charm doubles its Speed and Attack (×2.0)');
+    expect(note.msg).toBe(underdogAnnouncement('Rattata', 'underdog-charm', boost));
+    expect(note.msg).toBe('CUSTOM: Rattata\'s Underdog Charm raises its Speed and Attack (×1.5)');
   });
 
   it('the boost is applied at creature init (buildCreature), not per turn: it never compounds', () => {
     const { state } = createBattle(DEX, 'singles', gateTeams(), ['A', 'B'], 7, undefined, true);
-    expect(state.sides[0].team[0].stats.atk).toBe(neutralStats('rattata').atk * 2); // exactly ×2 of the stock stat
+    expect(state.sides[0].team[0].stats.atk).toBe(104); // exactly the one-shot helper value
   });
 });
 
@@ -217,7 +224,7 @@ describe('rules serialization: lobby checkbox → parseRules → engine gate', (
   it('the parsed flag drives the engine gate', () => {
     const parsed = parseRules({ customMechanics: true });
     const on = createBattle(DEX, 'singles', gateTeams(), ['A', 'B'], 7, undefined, parsed.customMechanics);
-    expect(on.state.sides[0].team[0].stats.atk).toBe(neutralStats('rattata').atk * 2);
+    expect(on.state.sides[0].team[0].stats.atk).toBe(104); // base 56×1.5=84 → Lv50 104
     const off = parseRules({ customMechanics: 'garbage' });
     const neutral = createBattle(DEX, 'singles', gateTeams(), ['A', 'B'], 7, undefined, off.customMechanics);
     expect(neutral.state.sides[0].team[0].stats).toEqual(neutralStats('rattata'));

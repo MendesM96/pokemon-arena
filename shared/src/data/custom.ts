@@ -71,22 +71,25 @@ export function itemEnabledInBattle(itemId: string, rules: TeamRules | undefined
 //     computed on the BASE species saved on the team (Mega formes cannot be reached anyway:
 //     one item per creature means an underdog holder never holds a Mega Stone).
 //   · Multiplier — not-fully-evolved (still has an evolution ahead in its chain) and weak
-//     (BST < UNDERDOG_DOUBLE_MAX): ×2.0, the Light-Ball tier (Pikachu: BST 320, ×2 Attack).
-//     Everyone else eligible: ×1.5. A final-stage creature is never ×2, however weak.
+//     (BST < UNDERDOG_TOP_TIER_MAX): ×1.5, the top tier. Everyone else eligible: ×1.3. A
+//     final-stage creature is never ×1.5, however weak.
 //   · Targeting — the stats boosted are the two highest base stats of the item's focus set,
 //     ranked on the evolution line's FINAL species' stats (EVOS[species].f) so a weak member
 //     of a strong line is guided by what its line is good at (a fast-attacker line gets
 //     Attack/Speed, never Defense). Branching lines without a unique final (Eevee) fall back
 //     to the holder's own stats. HP is never boosted (Light Ball mirrors this).
-//   · Application — the multiplier is applied to the holder's computed Lv50 stat (nature
-//     already inside), floored like the nature math, once at battle creation. The boost
-//     belongs to the base forme: any forme change recomputes stats from that forme's base
-//     stats and therefore drops it (the boost does not apply while transformed).
+//   · Application — the multiplier hits the BASE stats FIRST (underdogStats): the ordinary
+//     Lv50 stat math — IVs, level, nature ±10% — then runs on the boosted base, and the final
+//     Lv50 stat is capped at UNDERDOG_STAT_CAP so no underdog stat can run away. The boost
+//     belongs to the base forme: any forme change recomputes stats from that forme's (raw,
+//     unboosted) base stats and therefore drops it (the boost does not apply while transformed).
 
 /** BST under which a species counts as an underdog eligible to hold the items. */
 export const UNDERDOG_ELIGIBLE_MAX = 450;
-/** BST under which a not-fully-evolved holder gets the ×2.0 tier. */
-export const UNDERDOG_DOUBLE_MAX = 350;
+/** BST under which a not-fully-evolved holder gets the top ×1.5 tier. */
+export const UNDERDOG_TOP_TIER_MAX = 350;
+/** Hard cap for a boosted Lv50 stat: the underdog increase can never push a stat past this. */
+export const UNDERDOG_STAT_CAP = 120;
 
 export type UnderdogFocus = 'offense' | 'defense';
 /** The stat pools the two items draw from, in canonical tie-break order. */
@@ -131,7 +134,7 @@ export function underdogBoost(
   if (!holder) return null;
   const bst = Object.values(holder.baseStats).reduce((a, b) => a + b, 0);
   if (bst >= UNDERDOG_ELIGIBLE_MAX) return null;
-  const multiplier = notFullyEvolved(speciesId) && bst < UNDERDOG_DOUBLE_MAX ? 2 : 1.5;
+  const multiplier = notFullyEvolved(speciesId) && bst < UNDERDOG_TOP_TIER_MAX ? 1.5 : 1.3;
   // The line's final species guides the tendency (falls back to the holder for branchy lines).
   const lineFinal = EVOS[speciesId]?.f ?? null;
   const reference = (lineFinal && dex.species[lineFinal]) || holder;
@@ -161,12 +164,37 @@ export function underdogRejection(
   return null;
 }
 
+/**
+ * The one place the boost is turned into stats — the engine (buildCreature) and the editor
+ * preview both call this, so they can never drift. Order matters: the multiplier hits the
+ * BASE stats first, then the ordinary Lv50 math (IVs, level, nature ±10%) runs on the boosted
+ * base via `calc`, and only then the final Lv50 stat is capped at UNDERDOG_STAT_CAP. HP is
+ * never touched, and Shedinja's 1-HP special case stays inside calcStats.
+ */
+export function underdogStats(
+  base: Record<StatName, number>,
+  level: number,
+  nature: string | undefined,
+  calc: (base: Record<StatName, number>, level: number, nature?: string) => Record<StatName, number>,
+  boost: UnderdogBoost,
+): Record<StatName, number> {
+  const boostedBase = { ...base };
+  for (const stat of boost.stats) {
+    if (stat !== 'hp') boostedBase[stat] = Math.floor(boostedBase[stat] * boost.multiplier);
+  }
+  const stats = calc(boostedBase, level, nature);
+  for (const stat of boost.stats) {
+    if (stat !== 'hp') stats[stat] = Math.min(stats[stat], UNDERDOG_STAT_CAP);
+  }
+  return stats;
+}
+
 // ---------------------------------------------------------------------------
 // The items themselves (content of the underdog mechanic)
 
 const itemDescription = (focus: UnderdogFocus): string => {
   const pool = focus === 'offense' ? 'Attack / Sp. Atk / Speed' : 'Defense / Sp. Def';
-  return `CUSTOM mechanic (not from the real games): only a weak underdog can hold it — the two highest of the evolution line's final-forme ${pool} base stats get ×2.0 for a not-fully-evolved holder under a 350 base stat total, otherwise ×1.5 (limit 450). HP never changes. Does nothing unless the battle enables custom mechanics.`;
+  return `CUSTOM mechanic (not from the real games): only a weak underdog can hold it — the two highest of the evolution line's final-forme ${pool} base stats are multiplied ×1.5 for a not-fully-evolved holder under a 350 base stat total, otherwise ×1.3 (eligibility limit 450); the boost applies to the base stats, before nature, and the boosted Lv50 stat never exceeds 120. HP never changes. Does nothing unless the battle enables custom mechanics.`;
 };
 
 export function underdogFocusOf(itemId: string): UnderdogFocus | null {
@@ -197,6 +225,5 @@ export const CUSTOM_ITEMS: Record<string, ItemData> = {
 /** The battle-start announcement line for one holder (already scoped to the holder's side). */
 export function underdogAnnouncement(name: string, itemId: string, boost: UnderdogBoost): string {
   const item = CUSTOM_ITEMS[itemId];
-  const verb = boost.multiplier === 2 ? 'doubles' : 'raises';
-  return `CUSTOM: ${name}'s ${item?.name ?? itemId} ${verb} its ${boost.statNames} (×${boost.multiplier.toFixed(1)})`;
+  return `CUSTOM: ${name}'s ${item?.name ?? itemId} raises its ${boost.statNames} (×${boost.multiplier.toFixed(1)})`;
 }

@@ -219,6 +219,8 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
 .ed-sec .region { min-height: 36px; padding: 4px 11px; font-size: 13px; }
 .stat { display: grid; grid-template-columns: 58px 54px 1fr; gap: 6px; align-items: center; font-size: 13px; }
 .stat .bar { height: 8px; border-radius: 4px; background: var(--accent); }
+.stat.total { border-top: 1px solid var(--line); padding-top: 5px; margin-top: 3px; font-weight: 700; }
+.stat.total b { font-size: 14px; }
 /* Delta chips line (under the bar): each chip names the source of its change. */
 .stat .deltas { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 11px; font-weight: 600; line-height: 1.25; margin-top: -1px; }
 .stat .deltas .mega { color: #ff7ad9; }
