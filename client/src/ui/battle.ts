@@ -1,9 +1,9 @@
 import type { Game } from 'phaser';
-import { DEX, describeRules, natureLabel, natureShort, type BattlePayload, type SideChoice, type SlotChoice, type SideId } from '@arena/shared';
+import { DEX, SHOP_CATALOG, describeRules, natureLabel, natureShort, type BattlePayload, type BattleView, type ShopInventoryEntry, type ShopItem, type SideChoice, type SlotChoice, type SideId } from '@arena/shared';
 import StartGame, { battleScene } from '../game/main';
 import type { BattleScene } from '../game/scenes/BattleScene';
 import { sfx } from '../sound';
-import { spriteImg, TYPE_COLORS } from '../sprites';
+import { shopIcon, spriteImg, TYPE_COLORS } from '../sprites';
 import type { App } from './app';
 import { TARGET_LABEL } from './editor';
 import { confirmBox, h, mount } from './h';
@@ -37,6 +37,13 @@ export class BattleController {
   private picks: SlotChoice[] = [];
   /** The player armed the Mega Evolve toggle for the slot being chosen (sent along with the move pick). */
   private megaArmed = false;
+  /** Consumables stocked for this battle (from the run's inventory; the server refreshes them). */
+  private items: ShopInventoryEntry[] = [];
+  /** The item being used this turn (then its target, then its move slot for Ethers). */
+  private itemFor: ShopInventoryEntry | null = null;
+  private itemTarget: number | null = null;
+  /** The Items picker is open (a controller field: paintControls re-renders must keep it). */
+  private showItems = false;
   private result: { winner: SideId | null; reason: string } | null = null;
   private oppDeadline: number | null = null;
   /** An AI (LLM) opponent is currently thinking about its move (UI cue only). */
@@ -75,6 +82,7 @@ export class BattleController {
 
   onStart(p: BattlePayload & { resumed?: boolean }) {
     this.latest = p;
+    this.items = p.items ?? [];
     this.result = null;
     this.oppDeadline = p.opponentReconnectDeadline;
     this.paintHeader();
@@ -91,6 +99,7 @@ export class BattleController {
   onUpdate(p: BattlePayload) {
     const hadEvents = p.events.length > 0;
     this.latest = p;
+    this.items = p.items ?? []; // the server refreshes the stocked items every turn
     if (hadEvents) this.oppThinking = false; // a resolved turn ends any thinking cue
     if (!hadEvents) {
       if (!this.animating) this.paintControls();
@@ -98,6 +107,9 @@ export class BattleController {
     }
     this.picks = [];
     this.megaArmed = false;
+    this.showItems = false;
+    this.itemFor = null;
+    this.itemTarget = null;
     this.enqueue(async () => {
       const scene = await this.ensureScene();
       await scene.play(p.events, p.view);
@@ -120,6 +132,9 @@ export class BattleController {
     this.sentTurn = null;
     this.picks = [];
     this.megaArmed = false;
+    this.showItems = false;
+    this.itemFor = null;
+    this.itemTarget = null;
     if (!this.animating) this.paintControls();
   }
 
@@ -245,21 +260,85 @@ export class BattleController {
           }, h('span', null, m.name), h('span', { class: 'meta' }, `${md.type} · ${m.pp}/${m.maxPp} PP${md.power ? ` · ${md.power}` : ''} · ${TARGET_LABEL[md.target]}`));
         }));
     const benchHost = h('div');
+    const itemHost = h('div');
+
+    /** Battle validity mirror of the engine's checks, so useless item picks are disabled. */
+    const itemValidTarget = (item: ShopItem, c: BattleView['sides'][number]['team'][number]): boolean => {
+      switch (item.kind) {
+        case 'hp': return !c.fainted && (c.hp < c.maxHp || (item.cures !== undefined && c.status !== null));
+        case 'pp': return !c.fainted && c.moves.some((m) => (m.pp ?? 0) < DEX.moves[m.id].pp);
+        case 'status': return !c.fainted && c.status !== null && (!item.cures || item.cures === c.status);
+        case 'revive': return c.fainted;
+      }
+    };
+
+    // The consumable picker: item → target (→ move slot, for Ethers). Using an item is the
+    // turn's action — the request it sends is `{ type: 'item' }` instead of a move.
+    const itemPanel = () => {
+      if (!this.itemFor) {
+        return h('div', null,
+          h('div', { class: 'muted small', style: 'margin:6px 0' }, 'Use which item? (it takes this turn)'),
+          h('div', { class: 'benchgrid' }, this.items.map((e) => {
+            const item = SHOP_CATALOG[e.item];
+            return h('button', { class: 'benchbtn itembtn', onclick: () => { this.itemFor = e; this.itemTarget = null; this.paintControls(); } },
+              shopIcon(e.item, 'itemicon'),
+              h('span', null, h('b', null, item.name), h('br'), h('span', { class: 'small muted' }, item.effect)));
+          })));
+      }
+      const item = SHOP_CATALOG[this.itemFor.item];
+      if (this.itemTarget === null) {
+        const targets = mine.team.map((c) => h('button', {
+          class: 'benchbtn', id: `itemtarget-${c.teamIndex}`, disabled: !itemValidTarget(item, c),
+          title: itemValidTarget(item, c) ? item.effect : 'No effect on this creature',
+          onclick: () => {
+            if (item.kind === 'pp' && item.scope === 'one') { this.itemTarget = c.teamIndex; this.paintControls(); return; }
+            this.pick(slotIdx, { type: 'item', item: this.itemFor!.item, target: c.teamIndex });
+          },
+        }, spriteImg(c.species, 'front'),
+        h('span', null, h('b', null, c.name), h('br'), h('span', { class: 'small' }, `${c.hp}/${c.maxHp}${c.status ? ' · ' + c.status : ''}${c.fainted ? ' · fainted' : ''}`))));
+        return h('div', null,
+          h('div', { class: 'muted small', style: 'margin:6px 0' }, `${item.name}: use on which creature?`),
+          h('div', { class: 'benchgrid' }, targets));
+      }
+      const target = mine.team.find((x) => x.teamIndex === this.itemTarget)!;
+      const moves = target.moves.map((m, j) => h('button', {
+        class: 'movebtn', id: `itemmove-${j}`, disabled: (m.pp ?? 0) >= DEX.moves[m.id].pp,
+        onclick: () => this.pick(slotIdx, { type: 'item', item: this.itemFor!.item, target: this.itemTarget!, move: j }),
+      }, h('span', null, DEX.moves[m.id].name), h('span', { class: 'meta' }, `${m.pp}/${DEX.moves[m.id].pp} PP`)));
+      return h('div', null,
+        h('div', { class: 'muted small', style: 'margin:6px 0' }, `${item.name} on ${target.name}: refill which move?`),
+        h('div', { class: 'movegrid' }, moves));
+    };
+
     const megaBtn = this.megaButton(slotIdx);
     const switchBtn = h('button', {
       class: 'ghost', id: 'btn-switch', disabled: !bench.length || slot.trapped, title: slot.trapped ? 'This creature is trapped and cannot switch out' : '',
       onclick: () => {
         showBench = !showBench;
+        if (showBench) { this.showItems = false; this.itemFor = null; }
+        mount(itemHost, null);
         mount(benchHost, showBench ? benchGrid('Switch to:') : null);
       },
     }, slot.trapped ? 'Trapped!' : `Switch (${bench.length})`);
+    const itemsBtn = h('button', {
+      class: 'ghost', id: 'btn-items',
+      // Blocked when nothing is stocked: consumables come from the run's between-battle mart.
+      disabled: !this.items.length || slot.forceSwitch,
+      title: this.items.length ? 'Use a stocked consumable (it takes this turn)' : 'No consumables stocked — the shop opens between battles',
+      onclick: () => {
+        this.showItems = !this.showItems;
+        if (this.showItems) { this.itemFor = null; this.itemTarget = null; }
+        mount(benchHost, null);
+        mount(itemHost, this.showItems ? itemPanel() : null);
+      },
+    }, `Items (${this.items.length})`);
     mount(this.controls,
       h('div', { class: 'prompt' }, h('span', { id: 'prompt' }, `What will ${c?.name ?? 'your creature'} do?${req.slots.length > 1 ? (slotIdx === 0 ? ' (left)' : ' (right)') : ''}`),
         c?.nature ? h('span', { class: 'badge naturebadge', id: 'nature-tag', title: `Nature: ${natureLabel(c.nature)} — one stat is raised 10%, one lowered 10% at Lv50` }, natureShort(c.nature)) : null,
         h('span', { class: 'row' }, back, this.timer)),
-      moveGrid,
-      h('div', { class: 'row', style: 'margin-top:8px' }, megaBtn, switchBtn),
-      benchHost);
+      this.showItems ? itemPanel() : moveGrid,
+      h('div', { class: 'row', style: 'margin-top:8px' }, megaBtn, switchBtn, itemsBtn),
+      h('div', null, benchHost, itemHost));
   }
 
   /** Doubles: a single-target move asks which opponent to aim at (when both are standing). */

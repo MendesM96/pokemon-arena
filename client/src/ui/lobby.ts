@@ -127,6 +127,7 @@ export function renderLobby(app: App) {
           onclick: () => {
             if (diff === 'easy') return send({ t: 'challengeStart', challengeId: ch.id, difficulty: diff, teamId: app.selectedTeam! });
             app.prep = { challengeId: ch.id, difficulty: diff };
+            app.cart = []; // a fresh cart for the run being planned
             app.show('prep');
           },
         }, problem ? 'Fix your team first' : diff === 'easy' ? `Start ${ch.name}` : `Prepare ${ch.name} · shop`));

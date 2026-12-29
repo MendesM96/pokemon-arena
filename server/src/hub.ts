@@ -14,7 +14,7 @@ import {
   battleSeed, isChallengeId, newRun, opponentOf, restoreRun, shopViewOf, viewOf,
   type GauntletRun,
 } from './gauntlet';
-import { tryPurchase, type PurchaseRequest } from './shop';
+import { validateCart } from './shop';
 import type { Store } from './store/types';
 
 interface Conn {
@@ -294,21 +294,14 @@ export class Hub {
         const run = this.gauntlets.get(userId);
         if (!run) return this.err(conn, 'You have no gauntlet running');
         if (run.battleId) return this.err(conn, 'A gauntlet battle is already running');
-        if (!Array.isArray(msg.items) || !msg.items.length) return this.err(conn, 'The cart is empty');
-        if (msg.items.length > 40) return this.err(conn, 'Too many items in the cart');
-        // All-or-nothing: entries are validated and applied in order into a scratch carry, so
-        // each entry sees the mutations of the ones before it. The first failure rejects the
-        // whole cart with its reason; nothing was applied.
-        let spent = run.shopSpent;
-        let carry = run.carry;
-        for (const [idx, entry] of msg.items.entries()) {
-          const out = tryPurchase(DEX, run.team, carry, { difficulty: run.difficulty, shopSpent: spent }, entry as PurchaseRequest);
-          if (out.error || !out.carry) return this.err(conn, `Cart item ${idx + 1}: ${out.error ?? 'cannot be bought'}`);
-          carry = out.carry;
-          spent += out.price!;
+        const out = validateCart(run.difficulty, run.shopSpent, msg.items);
+        if (out.error || !out.entries) return this.err(conn, out.error ?? 'Cannot check out that cart');
+        // A checkout stocks the run's battle inventory: the items are used during battle as
+        // turn actions, not applied to the carried state directly.
+        run.shopSpent += out.total!;
+        for (const e of out.entries) {
+          run.inventory.push({ uid: crypto.randomUUID(), item: e.item, move: e.move });
         }
-        run.carry = carry;
-        run.shopSpent = spent;
         this.pushGauntletState(run);
         return;
       }
@@ -509,6 +502,7 @@ export class Hub {
       seed,
       players: playerSide === 0 ? [me, them] : [them, me],
       initial: playerSide === 0 ? [run.carry, undefined] : [undefined, run.carry],
+      items: { side: playerSide, entries: run.inventory },
       bot: { side: playerSide === 0 ? 1 : 0, act: (state) => bot.choose(state, playerSide === 0 ? 1 : 0), thinkMs: 150 },
       send: (uid, msg) => this.sendUser(uid, msg),
       onLog: (rows) => this.write(this.opts.store.appendTurns(rows)),
@@ -523,9 +517,11 @@ export class Hub {
   }
 
   /** A gauntlet battle finished: extract the player's end state, apply the difficulty rule and
-   * either advance the ladder or end the run. A loss always ends the gauntlet. */
+   * either advance the ladder or end the run. A loss always ends the gauntlet. Unused stocked
+   * items carry over to the next battle of the run. */
   private onGauntletBattleEnd(run: GauntletRun, session: BattleSession, r: SessionResult) {
     run.battleId = null;
+    run.inventory = session.remainingItems();
     const side = r.players[0].userId === run.userId ? 0 : 1;
     const won = r.winner !== null && r.winner === side;
     this.onBattleEnd(r); // gauntlet battles log as normal matches too
@@ -535,7 +531,7 @@ export class Hub {
     run.index++;
     if (run.index >= getChallenge(run.challengeId)!.opponents.length) return this.endGauntlet(run.userId, 'victory');
     restoreRun(run);
-    this.pushGauntletState(run); // shop phase: fill the cart, apply it, then start the next battle
+    this.pushGauntletState(run); // shop phase: restock the cart, then start the next battle
   }
 
   /** Ends (and removes) the user's gauntlet, telling them how it ended. */

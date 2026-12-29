@@ -2,7 +2,7 @@
 import type { SideRequest } from './engine';
 import { type TeamRules } from './data/rarity';
 import { type GauntletDifficulty } from './carry';
-import { type ShopCartEntry } from './shop';
+import { type ShopCartEntry, type ShopInventoryEntry } from './shop';
 import type { BattleEvent, Format, SideChoice, SideId, StatusName, TeamMemberSet } from './types';
 import type { BattleView } from './view';
 
@@ -59,6 +59,8 @@ export interface BattlePayload {
   deadline: number | null;
   /** True once this player's choice for the current decision was accepted. */
   chosen: boolean;
+  /** Gauntlet consumables stocked for your side (empty/omitted outside the challenges). */
+  items?: ShopInventoryEntry[];
   opponentConnected: boolean;
   /** Epoch ms when the disconnected opponent forfeits. */
   opponentReconnectDeadline: number | null;
@@ -114,8 +116,10 @@ export interface GauntletOpponentView {
 export interface ShopView {
   /** Total money this run can spend (Medium $2000, Hard $4000), fixed per challenge. */
   cap: number;
-  /** Already applied to the team in this run. */
+  /** Already stocked in this run. */
   spent: number;
+  /** Consumables stocked for battle (checked-out cart entries not yet used). */
+  inventory: ShopInventoryEntry[];
 }
 
 /** The full gauntlet state the client needs to draw the run screen. */
@@ -134,6 +138,8 @@ export interface GauntletView {
   battlesWon: number;
   /** Between-battles shop (Medium/Hard); null on Easy or once the run is over. */
   shop: ShopView | null;
+  /** Consumables stocked for battle (applied cart entries not yet used). */
+  inventory: ShopInventoryEntry[];
 }
 
 // REST payloads

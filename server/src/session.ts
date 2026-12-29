@@ -1,7 +1,7 @@
 import {
   applyTurn, autoChoice, NO_RULES, createBattle, DEX, forfeit as engineForfeit, getRequest, RECONNECT_SECONDS, TURN_SECONDS,
   validateChoice, viewFor, type BattleEvent, type BattlePayload, type BattleState, type CarrySquad, type Dex, type Format,
-  type ServerMessage, type SideChoice, type SideId, type TeamRules, type TeamSet,
+  type ServerMessage, type ShopInventoryEntry, type SideChoice, type SideId, type SlotChoice, type TeamRules, type TeamSet,
 } from '@arena/shared';
 import type { TurnLogRecord } from './store/types';
 
@@ -42,6 +42,8 @@ export interface SessionOptions {
   bot?: SessionBot;
   /** Gauntlet carry-over: per-side pre-battle HP/PP/status, aligned with each team's members. */
   initial?: [CarrySquad | undefined, CarrySquad | undefined];
+  /** Gauntlet consumables stocked for one side: validated on choose, consumed on use. */
+  items?: { side: SideId; entries: ShopInventoryEntry[] };
   id: string;
   format: Format;
   players: [SessionPlayer, SessionPlayer];
@@ -78,6 +80,9 @@ export class BattleSession {
   private turnMs: number;
   private reconnectMs: number;
   private resumeMinMs: number;
+  /** Gauntlet consumables (the side + the not-yet-used stock). */
+  private itemsSide: SideId | null = null;
+  private itemsRemaining: ShopInventoryEntry[] = [];
 
   constructor(private opts: SessionOptions) {
     this.id = opts.id;
@@ -88,6 +93,10 @@ export class BattleSession {
     this.turnMs = opts.turnMs ?? TURN_SECONDS * 1000;
     this.reconnectMs = opts.reconnectMs ?? RECONNECT_SECONDS * 1000;
     this.resumeMinMs = opts.resumeMinMs ?? 15_000;
+    if (opts.items) {
+      this.itemsSide = opts.items.side;
+      this.itemsRemaining = opts.items.entries.map((e) => ({ ...e }));
+    }
   }
 
   get ended() {
@@ -124,6 +133,15 @@ export class BattleSession {
     const req = getRequest(this.state, this.dex, side);
     if (req.wait) return 'Nothing to choose right now';
     if (this.pending[side]) return 'You already chose';
+    // Item uses must be backed by the side's stocked inventory (the engine is inventory-agnostic);
+    // this check comes first so the meaningful "nothing stocked" error wins over state details.
+    if (Array.isArray(choice) && choice.some((c) => (c as SlotChoice)?.type === 'item')) {
+      if (side !== this.itemsSide) return 'You have no items to use';
+      for (const c of choice as SlotChoice[]) {
+        if (c.type !== 'item') continue;
+        if (!this.itemsRemaining.some((e) => e.item === c.item)) return `You have no ${c.item} left`;
+      }
+    }
     const err = validateChoice(this.state, this.dex, side, choice);
     if (err) return err;
     this.pending[side] = structuredClone(choice as SideChoice);
@@ -141,6 +159,11 @@ export class BattleSession {
     this.log('forfeit', [null, null], r.events);
     for (const s of [0, 1] as SideId[]) this.sendTo(s, 'battleUpdate', r.events);
     this.finish();
+  }
+
+  /** The stocked items left after this battle (the hub writes them back into the run). */
+  remainingItems(): ShopInventoryEntry[] {
+    return this.itemsRemaining.map((e) => ({ ...e }));
   }
 
   disconnect(userId: string) {
@@ -264,6 +287,12 @@ export class BattleSession {
     const r = applyTurn(this.state, this.dex, choices);
     this.state = r.state;
     this.log(phase, choices, r.events, turn);
+    // Consume every stocked item that was actually used this turn (the engine resolved them).
+    const used = [...choices[0], ...choices[1]].filter((c) => c.type === 'item');
+    for (const c of used) {
+      const idx = this.itemsRemaining.findIndex((e) => e.item === (c as Extract<SlotChoice, { type: 'item' }>).item);
+      if (idx >= 0) this.itemsRemaining.splice(idx, 1);
+    }
     if (this.state.phase === 'ended') {
       for (const s of [0, 1] as SideId[]) this.sendTo(s, 'battleUpdate', r.events);
       this.finish();
@@ -312,6 +341,7 @@ export class BattleSession {
       events: events.filter((e) => e.t !== 'info' || e.side === undefined || e.side === side),
       deadline: this.deadlines[side] ?? (this.remaining[side] !== null ? Date.now() + this.remaining[side]! : null),
       chosen: !!this.pending[side] && !getRequest(this.state, this.dex, side).wait,
+      items: side === this.itemsSide ? this.itemsRemaining.map((e) => ({ ...e })) : undefined,
       opponentConnected: this.connected[foe],
       opponentReconnectDeadline: this.reconnectDeadlines[foe],
     };

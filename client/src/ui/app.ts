@@ -42,12 +42,11 @@ export class App {
   battle: BattleController | null = null;
   /** The active gauntlet run (own team only), or null. */
   gauntlet: GauntletView | null = null;
-  /** Which member the between-battles shop targets (index into the run's team). */
-  gauntletPick: number | null = null;
   /** The pre-run shop space's pending challenge (Medium/Hard only; see the lobby start buttons). */
   prep: { challengeId: string; difficulty: GauntletDifficulty } | null = null;
-  /** The shopping cart for the run's between-battles mart (client-side; the server only sees
-   *  it when the cart is applied). Entries carry their target member (and Ether move slot). */
+  /** The shopping cart for the run's mart (client-side; the server only sees it at checkout).
+   *  It can be filled before the run (prep) and between battles, then stocked as the battle
+   *  inventory — items are used during battle as turn actions. */
   cart: ShopCartEntry[] = [];
   /** Index of the cart entry that was just added (drives its entry animation), or null. */
   cartFlash: number | null = null;
@@ -204,6 +203,13 @@ export class App {
     if (id) localStorage.setItem('arena.team', id);
   }
 
+  /** Stocks the whole cart as the run's battle inventory (between-battle mart checkout). */
+  checkoutCart() {
+    if (!this.socket || !this.cart.length) return;
+    this.checkoutSent = true; // the next challengeState confirms it and clears the cart
+    this.socket.send({ t: 'challengeCheckout', items: this.cart });
+  }
+
   private lobbyChanged() {
     this.refreshLobby?.();
   }
@@ -256,13 +262,7 @@ export class App {
       case 'challengeState': {
         this.gauntlet = m.gauntlet;
         this.gauntletOver = null;
-        // A brand-new run resets the shop's member selection and the cart.
-        if (m.gauntlet.index === 0 && m.gauntlet.battlesWon === 0) {
-          this.gauntletPick = null;
-          this.cart = [];
-          this.checkoutSent = false;
-        }
-        // A confirmed checkout applies the cart: clear it and show the mutated state.
+        // A confirmed checkout stocks the cart as the battle inventory: clear it.
         if (this.checkoutSent) {
           this.cart = [];
           this.checkoutSent = false;
@@ -278,6 +278,7 @@ export class App {
       case 'challengeOver': {
         this.gauntlet = m.gauntlet;
         this.gauntletOver = { won: m.won, reason: m.reason };
+        this.cart = []; // the run is over: its cart and stocked items are gone with it
         this.battle?.destroy();
         this.battle = null;
         this.show('gauntlet');

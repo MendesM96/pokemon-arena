@@ -5,7 +5,7 @@ import {
   applyRestoreRule, deriveSeed, getChallenge, memberMaxHp,
   CHALLENGES, DEX, NO_RULES, RUN_BUDGET,
   type CarrySquad, type CreatureCarryOver, type GauntletDifficulty, type GauntletMemberView,
-  type GauntletOpponentView, type GauntletView, type ShopView, type StatusName, type TeamRules, type TeamSet,
+  type GauntletOpponentView, type GauntletView, type ShopInventoryEntry, type ShopView, type StatusName, type TeamRules, type TeamSet,
 } from '@arena/shared';
 
 export interface GauntletRun {
@@ -27,6 +27,8 @@ export interface GauntletRun {
   restore: string | null;
   /** Run money applied in this run's shop so far (capped by RUN_BUDGET). */
   shopSpent: number;
+  /** Consumables stocked for battle (checked-out cart entries not yet used). */
+  inventory: ShopInventoryEntry[];
   /** The running battle session's id, if any. */
   battleId: string | null;
   battlesWon: number;
@@ -44,7 +46,7 @@ export function newRun(userId: string, challengeId: string, difficulty: Gauntlet
     format: 'singles',
     rules: NO_RULES,
     team, seed,
-    index: 0, carry: freshCarry(team), restore: null, shopSpent: 0, battleId: null, battlesWon: 0,
+    index: 0, carry: freshCarry(team), restore: null, shopSpent: 0, inventory: [], battleId: null, battlesWon: 0,
     startedAt: Date.now(),
   };
 }
@@ -107,7 +109,7 @@ export function shopViewOf(run: GauntletRun): ShopView | null {
   if (!cap) return null;
   if (!run.restore) return null; // shop phase opens after the first won battle
   if (run.index >= getChallenge(run.challengeId)!.opponents.length) return null; // nothing left to prepare for
-  return { cap, spent: run.shopSpent };
+  return { cap, spent: run.shopSpent, inventory: run.inventory };
 }
 
 export function viewOf(run: GauntletRun, shop: ShopView | null = null): GauntletView {
@@ -123,6 +125,7 @@ export function viewOf(run: GauntletRun, shop: ShopView | null = null): Gauntlet
     battleId: run.battleId,
     battlesWon: run.battlesWon,
     shop,
+    inventory: run.inventory,
   };
 }
 

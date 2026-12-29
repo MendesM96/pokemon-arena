@@ -4,6 +4,7 @@ import { ABILITIES } from './data/abilities';
 import { MEGAS, type MegaForm } from './data/megas';
 import { underdogAnnouncement, underdogBoost } from './data/custom';
 import { Rng } from './rng';
+import { SHOP_CATALOG, isShopItemId, type ShopItem } from './shop';
 import { accuracyStageMultiplier, calcStats, clampStage, LEVEL, stageMultiplier } from './stats';
 import { typeEffectiveness } from './typechart';
 import type {
@@ -13,6 +14,56 @@ import type {
 import { BOOST_STATS, TYPES } from './types';
 
 const ABILITY_NAME = (idf: string) => ABILITIES[idf]?.name ?? idf;
+
+/** Plain-English status words for the item-use rejection messages. */
+const ITEM_STATUS_WORD: Record<string, string> = {
+  burn: 'burned', poison: 'poisoned', paralysis: 'paralyzed', sleep: 'sleeping', freeze: 'frozen',
+};
+
+/** Applies one gauntlet consumable as the user's turn action. The engine is inventory-agnostic:
+ *  the session validates that the side actually owns the item before the turn resolves. */
+function useItem(ctx: Ctx, pos: Pos, choice: Extract<SlotChoice, { type: 'item' }>) {
+  const s = ctx.s;
+  const item: ShopItem = SHOP_CATALOG[isShopItemId(choice.item) ? choice.item : 'potion']; // validated in validateChoice
+  const user = ctx.creature(pos)!;
+  const target = s.sides[pos.side].team[choice.target];
+  const targetSlot: number | null = s.sides[pos.side].active.indexOf(choice.target) >= 0
+    ? s.sides[pos.side].active.indexOf(choice.target)
+    : null;
+  ctx.ev.push({
+    t: 'useitem', pos, uid: user.uid, item: item.id, name: item.name, side: pos.side,
+    target: choice.target, targetSlot, hp: target.hp, maxHp: target.maxHp,
+    cured: target.status ?? undefined,
+  });
+  switch (item.kind) {
+    case 'hp': {
+      const before = target.hp;
+      target.hp = item.heal === 'full' ? target.maxHp : Math.min(target.maxHp, target.hp + item.heal!);
+      if (item.cures !== undefined && target.status) target.status = null;
+      if (targetSlot !== null) {
+        ctx.ev.push({ t: 'heal', target: { side: pos.side, slot: targetSlot }, amount: target.hp - before, hp: target.hp, maxHp: target.maxHp, source: 'item' });
+      }
+      break;
+    }
+    case 'pp': {
+      const move = choice.move ?? 0;
+      const slots = item.scope === 'one' ? [move] : target.moves.map((_, j) => j);
+      for (const j of slots) target.moves[j].pp = ctx.dex.moves[target.moves[j].id].pp;
+      break;
+    }
+    case 'status': {
+      if (target.status) target.status = null;
+      break;
+    }
+    case 'revive': {
+      target.fainted = false;
+      target.hp = Math.max(1, Math.floor(target.maxHp * item.revive!)); // Revive 50%, Max Revive 100%
+      for (const m of target.moves) m.pp = ctx.dex.moves[m.id].pp;
+      target.status = null;
+      break;
+    }
+  }
+}
 
 export const STRUGGLE: MoveData = {
   id: 'struggle', name: 'Struggle', type: 'Normal', category: 'physical', power: 50,
@@ -495,6 +546,35 @@ export function validateChoice(state: BattleState, dex: Dex, side: SideId, choic
       }
       continue;
     }
+    if (ch.type === 'item') {
+      if (state.phase !== 'choose') return `Slot ${i}: items can only be used while choosing`;
+      if (slot.forceSwitch) return `Slot ${i}: you must switch`;
+      if (!isShopItemId(ch.item)) return `Slot ${i}: unknown item`;
+      const item = SHOP_CATALOG[ch.item];
+      const squad = state.sides[side].team;
+      if (!Number.isInteger(ch.target) || ch.target < 0 || ch.target >= squad.length) return `Slot ${i}: invalid item target`;
+      const t = squad[ch.target];
+      if (item.kind === 'revive') {
+        if (!t.fainted) return `Slot ${i}: that creature has not fainted`;
+      } else {
+        if (t.fainted) return `Slot ${i}: that creature fainted — only a Revive helps`;
+        if (item.kind === 'hp') {
+          const cure = item.cures !== undefined;
+          if (t.hp >= t.maxHp && (!cure || !t.status)) return `Slot ${i}: that creature needs nothing`;
+        } else if (item.kind === 'pp') {
+          const full = (j: number) => t.moves[j].pp >= dex.moves[t.moves[j].id].pp;
+          if (item.scope === 'one') {
+            const move = ch.move;
+            if (!Number.isInteger(move) || move! < 0 || move! >= t.moves.length) return `Slot ${i}: pick a move for the Ether`;
+            if (full(move!)) return `Slot ${i}: that move still has full PP`;
+          } else if (t.moves.every((_, j) => full(j))) return `Slot ${i}: every move still has full PP`;
+        } else if (item.kind === 'status') {
+          if (!t.status) return `Slot ${i}: no status to cure`;
+          if (item.cures && t.status !== item.cures) return `Slot ${i}: that cures a ${ITEM_STATUS_WORD[item.cures]} creature`;
+        }
+      }
+      continue;
+    }
     return `Slot ${i}: unknown choice type`;
   }
   return null;
@@ -520,7 +600,7 @@ export function autoChoice(state: BattleState, dex: Dex, side: SideId): SideChoi
 // Turn resolution
 
 interface Action {
-  kind: 'switch' | 'move';
+  kind: 'switch' | 'move' | 'item';
   pos: Pos;
   uid: string;
   choice: SlotChoice;
@@ -663,7 +743,7 @@ function resolveTurn(ctx: Ctx, choices: [SideChoice, SideChoice]) {
         }
       }
       if (ch.type === 'pass') return;
-      actions.push({ kind: ch.type === 'switch' ? 'switch' : 'move', pos, uid: c.uid, choice: ch, priority: 0, speed: 0, tie: 0 });
+      actions.push({ kind: ch.type === 'switch' ? 'switch' : ch.type === 'item' ? 'item' : 'move', pos, uid: c.uid, choice: ch, priority: 0, speed: 0, tie: 0 });
     });
   }
 
@@ -690,6 +770,23 @@ function resolveTurn(ctx: Ctx, choices: [SideChoice, SideChoice]) {
   for (const a of switches) {
     if (a.choice.type === 'switch') doSwitch(ctx, a.pos, a.choice.to);
   }
+
+  // 1.5. Gauntlet consumables: using an item is the user's whole action. Both sides' items
+  // resolve in speed order BEFORE any move (intentional simplification: real games interleave
+  // items with moves by speed; here the item always lands before the turn's attacks).
+  const itemUses = actions.filter((a) => a.kind === 'item');
+  for (const a of itemUses) {
+    a.speed = effectiveSpeed(ctx.creature(a.pos)!, ctx.dex, s.weather?.type ?? null, s);
+    a.tie = ctx.rng.next();
+  }
+  itemUses.sort((a, b) => (tr ? a.speed - b.speed : b.speed - a.speed) || a.tie - b.tie);
+  for (const a of itemUses) {
+    if (ctx.ended) return;
+    const c = s.sides[a.pos.side].team.find((x) => x.uid === a.uid);
+    if (!c || c.fainted) continue;
+    useItem(ctx, a.pos, a.choice as Extract<SlotChoice, { type: 'item' }>);
+  }
+  if (ctx.ended) return;
 
   // 2. Moves: priority, then speed, ties random.
   const moves = actions.filter((a) => a.kind === 'move');

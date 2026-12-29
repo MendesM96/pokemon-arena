@@ -68,9 +68,17 @@ export const SHOP_SECTIONS: { id: ShopKind; title: string }[] = [
 export const isShopItemId = (v: unknown): v is ShopItemId =>
   typeof v === 'string' && v in SHOP_CATALOG;
 
-/** One line of the shopping cart: an item chosen for a specific creature (and move, for Ether). */
+/** One line of the shopping cart. The member is only a planning hint — items are targeted
+ *  live when they are used in battle. */
 export interface ShopCartEntry {
   item: ShopItemId;
-  member: number;
+  member?: number;
+  move?: number;
+}
+
+/** A stocked consumable waiting in the run's battle inventory (uid for client keys). */
+export interface ShopInventoryEntry {
+  uid: string;
+  item: ShopItemId;
   move?: number;
 }

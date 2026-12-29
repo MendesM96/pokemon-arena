@@ -476,6 +476,9 @@ export type SlotChoice =
   /** `mega`: also Mega Evolve the user this turn (server-validated; one per player per battle). */
   | { type: 'move'; move: number; target?: number; mega?: boolean }
   | { type: 'switch'; to: number }
+  /** Gauntlet consumables: using an item is the user's action for this turn (the server
+   *  validates the run's inventory; the engine validates the battle state). */
+  | { type: 'item'; item: string; target: number; move?: number }
   | { type: 'pass' };
 export type SideChoice = SlotChoice[];
 
@@ -501,6 +504,9 @@ export type BattleEvent =
   | { t: 'weather'; weather: WeatherName | null; reason: 'start' | 'end' }
   | { t: 'item'; pos: Pos; item: string; name: string; effect: 'heal' | 'recoil' | 'survive' | 'pinchHeal' | 'cure' | 'resist' | 'pop' | 'boost' | 'custap' | 'herb' }
   | { t: 'ability'; pos: Pos; ability: string; name: string }
+  /** A gauntlet consumable was used as a turn action. `pos`/`uid` identify the user; `target`
+   *  is the team index that received the effect and `targetSlot` its field slot (null = bench). */
+  | { t: 'useitem'; pos: Pos; uid: string; item: string; name: string; side: SideId; target: number; targetSlot: number | null; hp: number; maxHp: number; cured?: StatusName }
   | { t: 'mega'; pos: Pos; species: string; name: string }
   | { t: 'flinch'; pos: Pos }
   | { t: 'hazards'; side: SideId; hazard: 'stealthRock' | 'spikes' | 'toxicSpikes' | 'stickyWeb' }

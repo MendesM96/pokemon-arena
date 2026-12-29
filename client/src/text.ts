@@ -96,6 +96,8 @@ export function describe(e: BattleEvent, ctx: NameCtx): string[] {
     }
     case 'ability':
       return [`${who(ctx, e.pos)}'s ${e.name} activated!`];
+    case 'useitem':
+      return [`${who(ctx, e.pos)} used the ${e.name}!`];
     case 'mega':
       return [`${who(ctx, e.pos)} Mega Evolved into ${e.name}!`.replace('into Primal', 'into its Primal form!')];
     case 'flinch':
