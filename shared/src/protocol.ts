@@ -14,6 +14,13 @@ export interface OnlineUser {
   status: UserStatus;
 }
 
+/** Difficulty of the "AI challenge" (LLM opponent).
+ *  rookie: random team, plain prompt. trainer: strong role-based team, reasoning prompt.
+ *  rival: team built to counter the player's team, reasoning prompt. */
+export type AiLevel = 'rookie' | 'trainer' | 'rival';
+export const AI_LEVEL_LABELS: Record<AiLevel, string> = { rookie: 'Rookie', trainer: 'Trainer', rival: 'Rival' };
+export const isAiLevel = (v: unknown): v is AiLevel => v === 'rookie' || v === 'trainer' || v === 'rival';
+
 export type ClientMessage =
   | { t: 'auth'; token: string }
   | { t: 'queue'; format: Format; teamId: string; rules?: TeamRules }
@@ -26,8 +33,10 @@ export type ClientMessage =
   /** `brain` (optional) picks an LLM opponent for the "AI challenge": 'glm' | 'qwen'.
    *  Omitted or unknown values keep the classic heuristic bot. Protocol extension is
    *  backward compatible: older clients never send it, the server ignores it for the
-   *  heuristic path. */
-  | { t: 'botMatch'; format: Format; teamId: string; level: 'normal' | 'hard'; rules?: TeamRules; brain?: 'glm' | 'qwen' }
+   *  heuristic path.
+   *  `aiLevel` (optional, only with `brain`): omitted behaves like before (= 'rookie' play).
+   *  'trainer' and 'rival' ignore `level` and always use the hard team/fallback. */
+  | { t: 'botMatch'; format: Format; teamId: string; level: 'normal' | 'hard'; rules?: TeamRules; brain?: 'glm' | 'qwen'; aiLevel?: AiLevel }
   | { t: 'challengeStart'; challengeId: string; difficulty: GauntletDifficulty; teamId: string }
   | { t: 'challengeNext' }
   | { t: 'ping' };
