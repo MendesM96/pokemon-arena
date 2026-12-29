@@ -226,12 +226,17 @@ export function giveItems(dex: Dex, rng: Rng, members: TeamMemberSet[], roles: B
   const taken = new Set<string>();
   const give = (i: number, id: string | undefined) => {
     if (!id || members[i].item || !dex.items[id] || taken.has(id)) return false;
+    // Canon species-locked items (Light Ball): only the listed species may hold one.
+    const lock = dex.items[id].speciesOnly;
+    if (lock && !lock.includes(members[i].species)) return false;
     members[i].item = id;
     taken.add(id);
     return true;
   };
-  const byKind = (match: (e: Dex['items'][string]['effect']) => boolean) =>
-    Object.values(dex.items).find((x) => !taken.has(x.id) && match(x.effect))?.id;
+  const byKind = (i: number, match: (e: Dex['items'][string]['effect']) => boolean) =>
+    Object.values(dex.items).find((x) => !taken.has(x.id)
+      && (!x.speciesOnly || x.speciesOnly.includes(members[i].species))
+      && match(x.effect))?.id;
 
   if (level === 'hard') {
     const megas = members.map((m, i) => ({ i, stones: megaStoneFor(dex, m.species) })).filter((x) => x.stones.length);
@@ -248,16 +253,16 @@ export function giveItems(dex: Dex, rng: Rng, members: TeamMemberSet[], roles: B
   roles.forEach((role, i) => {
     if (role !== 'physical' && role !== 'special') return;
     const top = members[i].moves.map((x) => dex.moves[x]).filter((x) => x.category !== 'status').sort((a, b) => b.power - a.power)[0];
-    const typed = byKind((e) => e.kind === 'typeBoost' && e.type === top?.type);
-    const amp = byKind((e) => e.kind === 'powerRecoil') ?? byKind((e) => e.kind === 'damageAmp');
+    const typed = byKind(i, (e) => e.kind === 'typeBoost' && e.type === top?.type);
+    const amp = byKind(i, (e) => e.kind === 'powerRecoil') ?? byKind(i, (e) => e.kind === 'damageAmp');
     const options = [typed, amp, 'focus-sash', 'leftovers'].filter((x): x is string => !!x && !taken.has(x));
     if (options.length) give(i, options[weightedIndex(rng, options.map((_, k) => options.length - k))]);
   });
   members.forEach((_, i) => {
     // Choice items lock the bot into one move, Assault Vest disables its utility move, and
     // self-damaging items play badly in the bot's hands.
-    const fallback = byKind((e) => !['choiceAtk', 'choiceSpa', 'choiceSpe', 'assaultVest', 'stickyBarb', 'blackSludge', 'selfStatus', 'megaStone'].includes(e.kind))
-      ?? byKind(() => true);
+    const fallback = byKind(i, (e) => !['choiceAtk', 'choiceSpa', 'choiceSpe', 'assaultVest', 'stickyBarb', 'blackSludge', 'selfStatus', 'megaStone'].includes(e.kind))
+      ?? byKind(i, () => true);
     give(i, fallback);
   });
 }
