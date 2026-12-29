@@ -71,6 +71,7 @@ const extra: MoveData[] = [
   base({ id: 'uturn', pivot: 'uTurn', type: 'Bug' }),
   base({ id: 'volts', pivot: 'uTurn', type: 'Electric', category: 'special', power: 60 }),
   base({ id: 'batonpass', category: 'status', power: 0, target: 'self', pivot: 'batonPass' }),
+  base({ id: 'partingshot', category: 'status', power: 0, target: 'opponent', boosts: { atk: -1, spa: -1 }, pivot: 'partingShot', flags: ['sound', 'reflectable'] }),
   base({ id: 'sharpen', category: 'status', power: 0, target: 'self', selfBoosts: { atk: 2 } }),
   base({ id: 'sub', category: 'status', power: 0, target: 'self', special: 'substitute' }),
   base({ id: 'bellydrum', category: 'status', power: 0, target: 'self', special: 'belly-drum' }),

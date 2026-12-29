@@ -1613,8 +1613,11 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
       applyReflected(ctx, tpos, move, user);
       return false;
     }
-    // Substitute blocks status moves aimed at the creature behind it.
-    if (!isSelf && move.category === 'status' && target.substitute > 0 && user.ability !== 'infiltrator' && (move.status || move.boosts || move.confuseChance || move.leechSeed || move.taunt || move.encore || move.disable || move.torment || move.trap)) {
+    // Substitute blocks status moves aimed at the creature behind it — except sound-based ones:
+    // from Gen VI on, sound moves bypass Substitute and affect the target directly (Bulbapedia
+    // "Substitute (move)"; Showdown "bypasssub"). So Parting Shot's stat drops land through the
+    // doll and the user still pivots; Growl/Sing/Perish Song behave the same.
+    if (!isSelf && move.category === 'status' && target.substitute > 0 && user.ability !== 'infiltrator' && !hasFlag(move, 'sound') && (move.status || move.boosts || move.confuseChance || move.leechSeed || move.taunt || move.encore || move.disable || move.torment || move.trap)) {
       ctx.ev.push({ t: 'info', pos: tpos, msg: '{p} is protected by its substitute!' });
       return false;
     }
