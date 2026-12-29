@@ -5,7 +5,7 @@ import type { App } from './app';
 import { h, mount, toast } from './h';
 
 const AI_LEVEL_HELP: Record<AiLevel, string> = {
-  rookie: 'A random team and quick decisions. Follows the Normal / Hard switch above.',
+  rookie: 'The classic AI: quick decisions. Its team follows the Normal / Hard switch above.',
   trainer: 'A strong, balanced team, and an AI that plans before it moves. No peeking.',
   rival: 'Reads your team and picks its counters before the battle.',
 };
