@@ -172,6 +172,107 @@ describe('tendency targeting follows the line\'s final stage', () => {
   });
 });
 
+describe('the four pair items multiply their named stats (same ×1.5/×1.3 rule)', () => {
+  it('Underdog Spell multiplies Sp. Atk and Sp. Def (Caterpie ×1.5: both 40 → 50)', () => {
+    const boost = underdogBoost(DEX, 'caterpie', 'underdog-spell')!;
+    expect(boost.stats).toEqual(['spa', 'spd']); // both pool stats, ranked on the line's final
+    const s = underdogStats(DEX.species.caterpie.baseStats, 50, undefined, calcStats, boost);
+    expect(s.spa).toBe(50); // base 20×1.5=30
+    expect(s.spd).toBe(50);
+    expect(s.spe).toBe(65); // untouched (neutral)
+    expect(s.hp).toBe(120);
+  });
+
+  it('Underdog Bulwark multiplies Attack and Defense (Caterpie ×1.5: atk 50→65, def 55→72)', () => {
+    const s = underdogStats(DEX.species.caterpie.baseStats, 50, undefined, calcStats,
+      underdogBoost(DEX, 'caterpie', 'underdog-bulwark')!);
+    expect(s.atk).toBe(65); // base 30×1.5=45
+    expect(s.def).toBe(72); // base 35×1.5=52
+    expect(s.spa).toBe(40); // untouched
+    expect(s.hp).toBe(120);
+  });
+
+  it('a final-stage holder gets ×1.3 on the pair items (Haunter + Spell: spa capped at 120, spd 91)', () => {
+    const s = underdogStats(DEX.species.haunter.baseStats, 50, undefined, calcStats,
+      underdogBoost(DEX, 'haunter', 'underdog-spell')!);
+    expect(s.spa).toBe(120); // base 115×1.3=149 → Lv50 169 → capped
+    expect(s.spd).toBe(91); // base 55×1.3=71 → Lv50 91
+  });
+
+  it('all four pair items reject a too-strong holder and stay valid with the rule off', () => {
+    for (const item of ['underdog-charm', 'underdog-ward', 'underdog-spell', 'underdog-bulwark']) {
+      expect(underdogRejection(DEX, 'machamp', item)).toMatch(/too strong/);
+      expect(validateTeam(DEX, teamAround(member('machamp', item)), NO_RULES).ok).toBe(true);
+    }
+  });
+});
+
+describe('edge items: flat addition plus a BST-tiered multiplier (+10/×1.35 under 350, +5/×1.25 up to 450)', () => {
+  it('Underdog Surge: +10 base Speed and ×1.35 Sp. Atk in the top tier (Rattata)', () => {
+    const boost = underdogBoost(DEX, 'rattata', 'underdog-surge')!;
+    expect(boost).toMatchObject({ multiplier: 1.35, stats: ['spa'], add: { stat: 'spe', amount: 10 } });
+    const s = underdogStats(DEX.species.rattata.baseStats, 50, undefined, calcStats, boost);
+    expect(s.spe).toBe(102); // base 72+10=82 → Lv50 102
+    expect(s.spa).toBe(53); // base 25×1.35=33 → Lv50 53
+    expect(s.atk).toBe(76); // untouched
+    expect(s.hp).toBe(105);
+  });
+
+  it('Underdog Rush: +10 base Speed and ×1.35 Attack in the top tier (Caterpie)', () => {
+    const boost = underdogBoost(DEX, 'caterpie', 'underdog-rush')!;
+    expect(boost).toMatchObject({ multiplier: 1.35, stats: ['atk'], add: { stat: 'spe', amount: 10 } });
+    const s = underdogStats(DEX.species.caterpie.baseStats, 50, undefined, calcStats, boost);
+    expect(s.atk).toBe(60); // base 30×1.35=40 → Lv50 60
+    expect(s.spe).toBe(75); // base 45+10=55 → Lv50 75
+  });
+
+  it('Underdog Anchor: +10 base HP and ×1.35 Defense & Sp. Def (Rattata), HP never capped', () => {
+    const boost = underdogBoost(DEX, 'rattata', 'underdog-anchor')!;
+    expect(boost).toMatchObject({ multiplier: 1.35, stats: ['def', 'spd'], add: { stat: 'hp', amount: 10 } });
+    const s = underdogStats(DEX.species.rattata.baseStats, 50, undefined, calcStats, boost);
+    expect(s.hp).toBe(115); // base 30+10=40 → Lv50 115 (no cap on HP)
+    expect(s.def).toBe(67); // base 35×1.35=47 → Lv50 67
+    expect(s.spd).toBe(67);
+    expect(s.spe).toBe(92); // untouched
+  });
+
+  it('the edge tiers are BST-only (no evolution-stage gate): final-stage Haunter still gets ×1.25/+5', () => {
+    const boost = underdogBoost(DEX, 'haunter', 'underdog-surge')!; // BST 405, final stage
+    expect(boost).toMatchObject({ multiplier: 1.25, add: { amount: 5 } });
+    const s = underdogStats(DEX.species.haunter.baseStats, 50, undefined, calcStats, boost);
+    expect(s.spa).toBe(120); // base 115×1.25=143 → Lv50 163 → capped
+    expect(s.spe).toBe(120); // base 95+5=100 → Lv50 120 (exactly at the cap)
+  });
+
+  it('the edge tier boundary follows BST: Pidgeotto (349) top tier, Growlithe (350) low tier', () => {
+    expect(underdogBoost(DEX, 'pidgeotto', 'underdog-surge')!.multiplier).toBe(1.35);
+    expect(underdogBoost(DEX, 'growlithe', 'underdog-surge')!.multiplier).toBe(1.25);
+    expect(underdogBoost(DEX, 'pidgeotto', 'underdog-surge')!.add!.amount).toBe(10);
+    expect(underdogBoost(DEX, 'growlithe', 'underdog-surge')!.add!.amount).toBe(5);
+  });
+
+  it('every underdog item shares the 450 eligibility limit', () => {
+    for (const item of ['underdog-charm', 'underdog-ward', 'underdog-spell', 'underdog-bulwark', 'underdog-surge', 'underdog-rush', 'underdog-anchor']) {
+      expect(underdogRejection(DEX, 'sandslash', item)).toMatch(/base stat total 450/);
+      expect(underdogBoost(DEX, 'sandslash', item)).toBeNull();
+    }
+  });
+
+  it('the announcement names the addition for edge items', () => {
+    const line = underdogAnnouncement('Rattata', 'underdog-surge', underdogBoost(DEX, 'rattata', 'underdog-surge')!);
+    expect(line).toBe('CUSTOM: Rattata\'s Underdog Surge raises its Sp. Atk (×1.35) and its Speed (base +10)');
+    const anchor = underdogAnnouncement('Rattata', 'underdog-anchor', underdogBoost(DEX, 'rattata', 'underdog-anchor')!);
+    expect(anchor).toBe('CUSTOM: Rattata\'s Underdog Anchor raises its Defense and Sp. Def (×1.35) and its HP (base +10)');
+  });
+
+  it('edge items compose with a nature like the pair items (base first, then the ±10%)', () => {
+    const boost = underdogBoost(DEX, 'rattata', 'underdog-surge')!;
+    const s = underdogStats(DEX.species.rattata.baseStats, 50, 'modest', calcStats, boost);
+    expect(s.spa).toBe(58); // boosted base 33 → Lv50 53 → modest +10% → 58
+    expect(s.spe).toBe(102); // the addition is a flat base amount; nature never touches Speed here
+  });
+});
+
 describe('engine gate: default battles are byte-identical, the rule applies the boost once and announces it', () => {
   it('with the rule off (default) the stats are neutral and no announcement exists', () => {
     const { state, events } = createBattle(DEX, 'singles', gateTeams(), ['A', 'B'], 7);

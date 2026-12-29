@@ -1,4 +1,4 @@
-import { calcStats, DEX, GENERATIONS, MEGAS, MOVES_PER_CREATURE, NATURE_LIST, TEAM_SIZE, TYPES, natureLabel, natureShort, speciesClass, underdogBoost, underdogRejection, underdogStats, validateTeam, type MoveCategory, type MoveData, type MoveTarget, type SavedTeam, type StatName, type TeamMemberSet, type TeamRules, type TypeName } from '@arena/shared';
+import { calcStats, DEX, GENERATIONS, MEGAS, MOVES_PER_CREATURE, NATURE_LIST, TEAM_SIZE, TYPES, natureLabel, natureShort, speciesClass, underdogBoost, underdogMultLabel, underdogRejection, underdogStats, validateTeam, type MoveCategory, type MoveData, type MoveTarget, type SavedTeam, type StatName, type TeamMemberSet, type TeamRules, type TypeName } from '@arena/shared';
 import { ABILITIES } from '@arena/shared';
 
 import { api, ApiError } from '../net/api';
@@ -36,6 +36,8 @@ function moveFlags(mv: MoveData) {
 }
 /** Category pill: pairs with the type badge on the title row as the move's identity line. */
 const CATEGORY_CAP: Record<MoveCategory, string> = { physical: 'Physical', special: 'Special', status: 'Status' };
+/** Stat display names for the custom-mechanics preview lines. */
+const STAT_LABELS: Record<StatName, string> = { hp: 'HP', atk: 'Attack', def: 'Defense', spa: 'Sp. Atk', spd: 'Sp. Def', spe: 'Speed' };
 const categoryBadge = (mv: MoveData) =>
   h('span', { class: `mv-cat ${mv.category}`, title: `${CATEGORY_CAP[mv.category]} move` }, CATEGORY_CAP[mv.category]);
 /** Stats line for a move card: power / accuracy / PP / priority / target — the category lives on the title row. */
@@ -465,6 +467,12 @@ export function renderEditor(app: App, existing?: SavedTeam) {
      */
     const withBoost = (base: typeof sp.baseStats) =>
       boost ? underdogStats(base, 50, m.nature, calcStats, boost) : calcStats(base, 50, m.nature);
+    /** Human summary of the boost for the Lv50 line and the preview caption. */
+    const boostSummary = boost
+      ? boost.add
+        ? `raises its ${boost.stats.map((s) => STAT_LABELS[s]).join(' and ')} ×${underdogMultLabel(boost.multiplier)} and its ${STAT_LABELS[boost.add.stat]} (base +${boost.add.amount})`
+        : `raises its ${boost.statNames} ×${underdogMultLabel(boost.multiplier)}`
+      : '';
     /** The base forme's Lv50 stats as a custom-enabled battle would build them (nature + boost). */
     const shownStats = withBoost(sp.baseStats);
 
@@ -482,7 +490,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
      * The last row is the Total: the sum of all six shown stat points (plus the
      * displayed forme's base-stat total as a muted reference).
      */
-    const statRows = (shown: typeof sp.baseStats, formeNeutral: typeof sp.baseStats, baseNeutral: typeof sp.baseStats, customD: Record<StatName, number> | null = null) =>
+    const statRows = (shown: typeof sp.baseStats, formeNeutral: typeof sp.baseStats, baseNeutral: typeof sp.baseStats, customD: Record<StatName, number> | null = null, customSrc: Record<StatName, string> | null = null) =>
       (['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const).map((k) => {
         const natD = shown[k] - formeNeutral[k];
         const formeD = formeNeutral[k] - baseNeutral[k];
@@ -495,7 +503,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
           (natD || formeD || custD) ? h('div', { class: 'deltas' },
             natD ? h('span', { class: natD > 0 ? 'ok' : 'err', title: `${natureLabel(m.nature)} — the nature's ±10% at Lv50` }, `${natureShort(m.nature)} ${sign(natD)}`) : null,
             formeD ? h('span', { class: 'mega', title: `${mega?.name ?? 'Mega forme'} — vs the normal forme's Lv50 stats` }, `Mega ${sign(formeD)}`) : null,
-            custD ? h('span', { class: 'customnote', title: 'CUSTOM mechanic preview — applies only in a battle whose lobby checkbox enables custom mechanics' }, `CUSTOM ${sign(custD)} (×${boost!.multiplier.toFixed(1)})`) : null,
+            custD ? h('span', { class: 'customnote', title: 'CUSTOM mechanic preview — applies only in a battle whose lobby checkbox enables custom mechanics' }, `CUSTOM ${sign(custD)} ${customSrc?.[k] ?? `(×${underdogMultLabel(boost!.multiplier)})`}`) : null,
           ) : null,
         );
       }).concat([(() => {
@@ -541,8 +549,8 @@ export function renderEditor(app: App, existing?: SavedTeam) {
           : null,
         h('div', { class: 'muted small' }, mega
           ? `Lv50 stats: ${calcStats({ ...mega.baseStats, hp: sp.baseStats.hp }, 50, m.nature).hp} HP · ${calcStats(mega.baseStats, 50, m.nature).atk} Atk · ${calcStats(mega.baseStats, 50, m.nature).def} Def · ${calcStats(mega.baseStats, 50, m.nature).spa} SpA · ${calcStats(mega.baseStats, 50, m.nature).spd} SpD · ${calcStats(mega.baseStats, 50, m.nature).spe} Spe`
-          : `Lv50 stats: ${shownStats.hp} HP · ${shownStats.atk} Atk · ${shownStats.def} Def · ${shownStats.spa} SpA · ${shownStats.spd} SpD · ${shownStats.spe} Spe${boost ? ` · CUSTOM ${boost.statNames.toLowerCase()} ×${boost.multiplier.toFixed(1)}` : ''}`),
-        boost ? h('p', { class: 'customnote small' }, `CUSTOM mechanic preview: holding ${DEX.items[m.item]?.name} raises its ${boost.statNames} ×${boost.multiplier.toFixed(1)} — only in a battle whose lobby checkbox enables custom mechanics; elsewhere the item is inert.`) : null,
+          : `Lv50 stats: ${shownStats.hp} HP · ${shownStats.atk} Atk · ${shownStats.def} Def · ${shownStats.spa} SpA · ${shownStats.spd} SpD · ${shownStats.spe} Spe${boost ? ` · CUSTOM ${boostSummary}` : ''}`),
+        boost ? h('p', { class: 'customnote small' }, `CUSTOM mechanic preview: holding ${DEX.items[m.item]?.name} ${boostSummary} — only in a battle whose lobby checkbox enables custom mechanics; elsewhere the item is inert.`) : null,
         natureRow),
       // The statbox shows the forme's Lv50 effective stats (nature applied; megas keep
       // the HP-from-species rule). Deltas are split by source: nature vs that forme's
@@ -552,9 +560,24 @@ export function renderEditor(app: App, existing?: SavedTeam) {
       h('div', { class: 'statbox' }, (() => {
         const neutral = calcStats(formeBase, 50, m.nature);
         const boosted = withBoost(formeBase);
+        // Full diff of the item's effect (multiplied AND flat-added stats), each chip
+        // naming its source: ×tier for multiplied stats, base +N for flat additions.
         const customD: Record<StatName, number> = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
-        if (boost) for (const st of boost.stats) customD[st] = boosted[st] - neutral[st];
-        return statRows(boosted, neutral, calcStats(sp.baseStats, 50), boost ? customD : null);
+        const customSrc: Record<StatName, string> = { hp: '', atk: '', def: '', spa: '', spd: '', spe: '' };
+        if (boost) {
+          for (const st of boost.stats) {
+            customD[st] = boosted[st] - neutral[st];
+            customSrc[st] = `(×${underdogMultLabel(boost.multiplier)})`;
+          }
+          if (boost.add) {
+            const st = boost.add.stat;
+            if (customD[st] === 0) {
+              customD[st] = boosted[st] - neutral[st];
+              customSrc[st] = `(base +${boost.add.amount})`;
+            }
+          }
+        }
+        return statRows(boosted, neutral, calcStats(sp.baseStats, 50), boost ? customD : null, boost ? customSrc : null);
       })()));
 
     const changeHost = h('div', { id: 'change-host' });

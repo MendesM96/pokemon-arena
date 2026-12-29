@@ -43,9 +43,12 @@ export const CUSTOM_MECHANICS: CustomMechanic[] = [
   {
     id: 'underdog',
     name: 'Underdog items',
-    description: 'Custom stat-boost items that only weak, not-fully-evolved creatures may hold; the boost is bigger for weaker holders and targets the stats the evolution line is strong in.',
+    description: 'Custom stat-boost items that only weak creatures may hold; the boost is bigger for weaker holders and targets the stats the evolution line is strong in.',
     flag: 'customMechanics',
-    itemIds: ['underdog-charm', 'underdog-ward'],
+    itemIds: [
+      'underdog-charm', 'underdog-ward', 'underdog-spell', 'underdog-bulwark',
+      'underdog-surge', 'underdog-rush', 'underdog-anchor',
+    ],
   },
 ];
 
@@ -65,47 +68,93 @@ export function itemEnabledInBattle(itemId: string, rules: TeamRules | undefined
 // ---------------------------------------------------------------------------
 // Mechanic 1: underdog stat-boost items (Light-Ball-style, adaptive per holder)
 //
-// Design rules (deliberate, grounded in the roster's stat distribution — see the report):
-//   · Eligibility — the holder's species base stat total (BST) must be under
-//     UNDERDOG_ELIGIBLE_MAX. Stronger creatures cannot hold the items at all. Eligibility is
-//     computed on the BASE species saved on the team (Mega formes cannot be reached anyway:
-//     one item per creature means an underdog holder never holds a Mega Stone).
-//   · Multiplier — not-fully-evolved (still has an evolution ahead in its chain) and weak
-//     (BST < UNDERDOG_TOP_TIER_MAX): ×1.5, the top tier. Everyone else eligible: ×1.3. A
-//     final-stage creature is never ×1.5, however weak.
-//   · Targeting — the stats boosted are the two highest base stats of the item's focus set,
-//     ranked on the evolution line's FINAL species' stats (EVOS[species].f) so a weak member
-//     of a strong line is guided by what its line is good at (a fast-attacker line gets
-//     Attack/Speed, never Defense). Branching lines without a unique final (Eevee) fall back
-//     to the holder's own stats. HP is never boosted (Light Ball mirrors this).
-//   · Application — the multiplier hits the BASE stats FIRST (underdogStats): the ordinary
-//     Lv50 stat math — IVs, level, nature ±10% — then runs on the boosted base, and the final
-//     Lv50 stat is capped at UNDERDOG_STAT_CAP so no underdog stat can run away. The boost
-//     belongs to the base forme: any forme change recomputes stats from that forme's (raw,
-//     unboosted) base stats and therefore drops it (the boost does not apply while transformed).
+// Two item shapes share the same skeleton:
+//
+//   PAIR items (charm, ward, spell, bulwark) — multiply two stats.
+//     · Eligibility — the holder's species base stat total (BST) must be under
+//       UNDERDOG_ELIGIBLE_MAX. Stronger creatures cannot hold the items at all. Eligibility
+//       is computed on the BASE species saved on the team (Mega formes cannot be reached
+//       anyway: one item per creature means an underdog holder never holds a Mega Stone).
+//     · Multiplier — not-fully-evolved (still has an evolution ahead in its chain) and weak
+//       (BST < UNDERDOG_TOP_TIER_MAX): ×1.5, the top tier. Everyone else eligible: ×1.3. A
+//       final-stage creature is never ×1.5, however weak.
+//     · Targeting — the boosted stats are the highest base stats of the item's focus pool,
+//       ranked on the evolution line's FINAL species' stats (EVOS[species].f) so a weak
+//       member of a strong line is guided by what its line is good at. Branching lines
+//       without a unique final (Eevee) fall back to the holder's own stats. HP is never
+//       multiplied (Light Ball mirrors this).
+//
+//   EDGE items (surge, rush, anchor) — one flat addition plus a tiered multiplier.
+//     · Eligibility is the same BST < 450 limit.
+//     · Tiers are BST-only (the spec does not gate them on evolution stage): BST < 350 →
+//       +10 of the add stat and ×1.35; otherwise (BST < 450) → +5 and ×1.25.
+//     · surge: +Speed & ×Sp. Atk. rush: +Speed & ×Atk. anchor: +HP & ×Defense & ×Sp. Def
+//       (the addition moves from Speed to HP; the multiplied stats are the defensive pair).
+//
+//   Application (underdogStats, shared by the engine and the editor preview): the multiplier
+//   and the flat addition hit the BASE stats FIRST (base × mult, base + add), then the
+//   ordinary Lv50 math — IVs, level, nature ±10% — runs on the adjusted base via `calc`,
+//   and only then the final Lv50 stat is capped at UNDERDOG_STAT_CAP so no underdog stat can
+//   run away. The cap covers every underdog-increased non-HP stat (multiplied or added);
+//   HP additions are bounded by their own flat +10/+5 and are never capped. The boost
+//   belongs to the base forme: any forme change recomputes stats from that forme's (raw,
+//   unboosted) base stats and therefore drops it (the boost does not apply while transformed).
 
 /** BST under which a species counts as an underdog eligible to hold the items. */
 export const UNDERDOG_ELIGIBLE_MAX = 450;
-/** BST under which a not-fully-evolved holder gets the top ×1.5 tier. */
+/** BST under which a not-fully-evolved holder gets the top ×1.5 tier (pair items). */
 export const UNDERDOG_TOP_TIER_MAX = 350;
+/** BST under which an edge item gives its top tier (+10 & ×1.35). */
+export const UNDERDOG_EDGE_TOP_MAX = 350;
 /** Hard cap for a boosted Lv50 stat: the underdog increase can never push a stat past this. */
 export const UNDERDOG_STAT_CAP = 120;
+/** Edge-item tiers: top (+10 & ×1.35) below 350 BST, low (+5 & ×1.25) up to 450. */
+export const UNDERDOG_EDGE_MULT_TOP = 1.35;
+export const UNDERDOG_EDGE_MULT_LOW = 1.25;
+export const UNDERDOG_EDGE_ADD_TOP = 10;
+export const UNDERDOG_EDGE_ADD_LOW = 5;
 
-export type UnderdogFocus = 'offense' | 'defense';
-/** The stat pools the two items draw from, in canonical tie-break order. */
+export type UnderdogFocus = 'offense' | 'defense' | 'special' | 'bulwark';
+/** The stat pools the pair items draw from, in canonical tie-break order. */
 const FOCUS_STATS: Record<UnderdogFocus, StatName[]> = {
   offense: ['atk', 'spa', 'spe'],
   defense: ['def', 'spd'],
+  special: ['spa', 'spd'],
+  bulwark: ['atk', 'def'],
 };
+
+/** Per-item underdog spec: 'pair' = multiply a ranked pool; 'edge' = flat add + tiered multiplier. */
+interface UnderdogSpec {
+  kind: 'pair' | 'edge';
+  /** Pair items: the stats ranked (strongest first) for the multiplier. */
+  pool?: StatName[];
+  /** Edge items: the stats the tiered multiplier applies to. */
+  mult?: StatName[];
+  /** Edge items: the stat that receives the flat base addition. */
+  add?: StatName;
+}
+
+const UNDERDOG_SPECS: Record<string, UnderdogSpec> = {
+  'underdog-charm': { kind: 'pair', pool: FOCUS_STATS.offense },
+  'underdog-ward': { kind: 'pair', pool: FOCUS_STATS.defense },
+  'underdog-spell': { kind: 'pair', pool: FOCUS_STATS.special },
+  'underdog-bulwark': { kind: 'pair', pool: FOCUS_STATS.bulwark },
+  'underdog-surge': { kind: 'edge', mult: ['spa'], add: 'spe' },
+  'underdog-rush': { kind: 'edge', mult: ['atk'], add: 'spe' },
+  'underdog-anchor': { kind: 'edge', mult: ['def', 'spd'], add: 'hp' },
+};
+
 const STAT_LABEL: Record<StatName, string> = {
   hp: 'HP', atk: 'Attack', def: 'Defense', spa: 'Sp. Atk', spd: 'Sp. Def', spe: 'Speed',
 };
 
 export interface UnderdogBoost {
-  /** The resolved multiplier (2 or 1.5). */
+  /** The resolved multiplier (1.5/1.3 for pair items, 1.35/1.25 for edge items). */
   multiplier: number;
-  /** Exactly two non-HP stat ids, ordered strongest first. */
-  stats: [StatName, StatName];
+  /** The non-HP stats the multiplier applies to, ordered strongest first. */
+  stats: StatName[];
+  /** Edge items only: the flat base-stat addition (its tier already resolved). */
+  add?: { stat: StatName; amount: number };
   /** Human stat list for the battle log ("Attack and Speed"). */
   statNames: string;
 }
@@ -118,34 +167,53 @@ interface SpeciesLike {
 }
 type DexLike = { species: Record<string, SpeciesLike> };
 
+const bstOf = (holder: SpeciesLike) => Object.values(holder.baseStats).reduce((a, b) => a + b, 0);
+
 /**
  * Resolves an underdog item's adaptive effect for one holder: null when the item is not an
- * underdog item or the holder is ineligible (too strong); otherwise the multiplier and the
- * two targeted stats. Pure — the engine, validateTeam and the editor preview all call this.
+ * underdog item or the holder is ineligible (too strong); otherwise the multiplier, the
+ * targeted stats and (edge items) the flat addition. Pure — the engine, validateTeam and
+ * the editor preview all call this.
  */
 export function underdogBoost(
   dex: DexLike,
   speciesId: string,
   itemId: string,
 ): UnderdogBoost | null {
-  const focus = underdogFocusOf(itemId);
-  if (!focus) return null;
+  const spec = UNDERDOG_SPECS[itemId];
+  if (!spec) return null;
   const holder = dex.species[speciesId];
   if (!holder) return null;
-  const bst = Object.values(holder.baseStats).reduce((a, b) => a + b, 0);
+  const bst = bstOf(holder);
   if (bst >= UNDERDOG_ELIGIBLE_MAX) return null;
+  if (spec.kind === 'edge') {
+    const top = bst < UNDERDOG_EDGE_TOP_MAX;
+    const multiplier = top ? UNDERDOG_EDGE_MULT_TOP : UNDERDOG_EDGE_MULT_LOW;
+    const ranked = [...spec.mult!].sort((a, b) => holder.baseStats[b] - holder.baseStats[a]);
+    return {
+      multiplier,
+      stats: ranked,
+      add: { stat: spec.add!, amount: top ? UNDERDOG_EDGE_ADD_TOP : UNDERDOG_EDGE_ADD_LOW },
+      statNames: ranked.map((s) => STAT_LABEL[s]).join(' and '),
+    };
+  }
   const multiplier = notFullyEvolved(speciesId) && bst < UNDERDOG_TOP_TIER_MAX ? 1.5 : 1.3;
   // The line's final species guides the tendency (falls back to the holder for branchy lines).
   const lineFinal = EVOS[speciesId]?.f ?? null;
   const reference = (lineFinal && dex.species[lineFinal]) || holder;
-  const pool = FOCUS_STATS[focus];
-  const ranked = [...pool].sort((a, b) => reference.baseStats[b] - reference.baseStats[a]);
-  const [first, second] = ranked as [StatName, StatName];
+  const ranked = [...spec.pool!].sort((a, b) => reference.baseStats[b] - reference.baseStats[a]);
+  // Pair items multiply exactly TWO stats: the two highest-ranked of the pool.
+  const stats = ranked.slice(0, 2);
   return {
     multiplier,
-    stats: [first, second],
-    statNames: `${STAT_LABEL[first]} and ${STAT_LABEL[second]}`,
+    stats,
+    statNames: stats.map((s) => STAT_LABEL[s]).join(' and '),
   };
+}
+
+/** True when the item is any underdog item (either shape). */
+export function isUnderdogItem(itemId: string): boolean {
+  return !!UNDERDOG_SPECS[itemId];
 }
 
 /** Why this holder cannot hold an underdog item, or null when it can. Used by validateTeam (rule-gated). */
@@ -154,10 +222,10 @@ export function underdogRejection(
   speciesId: string,
   itemId: string,
 ): string | null {
-  if (!underdogFocusOf(itemId)) return null;
+  if (!isUnderdogItem(itemId)) return null;
   const holder = dex.species[speciesId];
   if (!holder) return null;
-  const bst = Object.values(holder.baseStats).reduce((a, b) => a + b, 0);
+  const bst = bstOf(holder);
   if (bst >= UNDERDOG_ELIGIBLE_MAX) {
     return `${holder.name} is too strong for underdog items (base stat total ${bst}, limit ${UNDERDOG_ELIGIBLE_MAX})`;
   }
@@ -166,10 +234,12 @@ export function underdogRejection(
 
 /**
  * The one place the boost is turned into stats — the engine (buildCreature) and the editor
- * preview both call this, so they can never drift. Order matters: the multiplier hits the
- * BASE stats first, then the ordinary Lv50 math (IVs, level, nature ±10%) runs on the boosted
- * base via `calc`, and only then the final Lv50 stat is capped at UNDERDOG_STAT_CAP. HP is
- * never touched, and Shedinja's 1-HP special case stays inside calcStats.
+ * preview both call this, so they can never drift. Order matters: the multiplier and the
+ * flat addition hit the BASE stats first (base × mult, base + add), then the ordinary Lv50
+ * math (IVs, level, nature ±10%) runs on the adjusted base via `calc`, and only then the
+ * final Lv50 stat is capped at UNDERDOG_STAT_CAP. Every underdog-increased non-HP stat is
+ * capped (multiplied or added); the flat HP addition is bounded by its own +10/+5 and is
+ * never capped. Shedinja's 1-HP special case stays inside calcStats.
  */
 export function underdogStats(
   base: Record<StatName, number>,
@@ -179,11 +249,17 @@ export function underdogStats(
   boost: UnderdogBoost,
 ): Record<StatName, number> {
   const boostedBase = { ...base };
+  const increased = new Set<StatName>(boost.stats);
   for (const stat of boost.stats) {
     if (stat !== 'hp') boostedBase[stat] = Math.floor(boostedBase[stat] * boost.multiplier);
   }
+  if (boost.add) {
+    const stat = boost.add.stat;
+    boostedBase[stat] += boost.add.amount;
+    if (stat !== 'hp') increased.add(stat);
+  }
   const stats = calc(boostedBase, level, nature);
-  for (const stat of boost.stats) {
+  for (const stat of increased) {
     if (stat !== 'hp') stats[stat] = Math.min(stats[stat], UNDERDOG_STAT_CAP);
   }
   return stats;
@@ -192,22 +268,17 @@ export function underdogStats(
 // ---------------------------------------------------------------------------
 // The items themselves (content of the underdog mechanic)
 
-const itemDescription = (focus: UnderdogFocus): string => {
-  const pool = focus === 'offense' ? 'Attack / Sp. Atk / Speed' : 'Defense / Sp. Def';
-  return `CUSTOM mechanic (not from the real games): only a weak underdog can hold it — the two highest of the evolution line's final-forme ${pool} base stats are multiplied ×1.5 for a not-fully-evolved holder under a 350 base stat total, otherwise ×1.3 (eligibility limit 450); the boost applies to the base stats, before nature, and the boosted Lv50 stat never exceeds 120. HP never changes. Does nothing unless the battle enables custom mechanics.`;
-};
+const pairDescription = (poolLabel: string, stageNote: string): string =>
+  `CUSTOM mechanic (not from the real games): only a weak underdog can hold it — the highest of the evolution line's final-forme ${poolLabel} base stats are multiplied ×1.5 for ${stageNote} under a 350 base stat total, otherwise ×1.3 (eligibility limit 450); the boost applies to the base stats, before nature, and the boosted Lv50 stat never exceeds 120. HP never changes. Does nothing unless the battle enables custom mechanics.`;
 
-export function underdogFocusOf(itemId: string): UnderdogFocus | null {
-  if (itemId === 'underdog-charm') return 'offense';
-  if (itemId === 'underdog-ward') return 'defense';
-  return null;
-}
+const edgeDescription = (addLabel: string, multLabel: string): string =>
+  `CUSTOM mechanic (not from the real games): only a weak underdog can hold it — ${addLabel} and ${multLabel} are multiplied ×1.35 for a holder under a 350 base stat total, otherwise +5 and ×1.25 (eligibility limit 450); the boost applies to the base stats, before nature, and the boosted Lv50 stat never exceeds 120. Does nothing unless the battle enables custom mechanics.`;
 
 export const CUSTOM_ITEMS: Record<string, ItemData> = {
   'underdog-charm': {
     id: 'underdog-charm',
     name: 'Underdog Charm',
-    description: itemDescription('offense'),
+    description: pairDescription('Attack / Sp. Atk / Speed', 'a not-fully-evolved holder'),
     effect: { kind: 'custom', mechanic: 'underdog' },
     category: 'custom',
     custom: true,
@@ -215,15 +286,62 @@ export const CUSTOM_ITEMS: Record<string, ItemData> = {
   'underdog-ward': {
     id: 'underdog-ward',
     name: 'Underdog Ward',
-    description: itemDescription('defense'),
+    description: pairDescription('Defense / Sp. Def', 'a not-fully-evolved holder'),
+    effect: { kind: 'custom', mechanic: 'underdog' },
+    category: 'custom',
+    custom: true,
+  },
+  'underdog-spell': {
+    id: 'underdog-spell',
+    name: 'Underdog Spell',
+    description: pairDescription('Sp. Atk / Sp. Def', 'a not-fully-evolved holder'),
+    effect: { kind: 'custom', mechanic: 'underdog' },
+    category: 'custom',
+    custom: true,
+  },
+  'underdog-bulwark': {
+    id: 'underdog-bulwark',
+    name: 'Underdog Bulwark',
+    description: pairDescription('Attack / Defense', 'a not-fully-evolved holder'),
+    effect: { kind: 'custom', mechanic: 'underdog' },
+    category: 'custom',
+    custom: true,
+  },
+  'underdog-surge': {
+    id: 'underdog-surge',
+    name: 'Underdog Surge',
+    description: edgeDescription('Speed', 'Sp. Atk'),
+    effect: { kind: 'custom', mechanic: 'underdog' },
+    category: 'custom',
+    custom: true,
+  },
+  'underdog-rush': {
+    id: 'underdog-rush',
+    name: 'Underdog Rush',
+    description: edgeDescription('Speed', 'Attack'),
+    effect: { kind: 'custom', mechanic: 'underdog' },
+    category: 'custom',
+    custom: true,
+  },
+  'underdog-anchor': {
+    id: 'underdog-anchor',
+    name: 'Underdog Anchor',
+    description: edgeDescription('HP', 'Defense / Sp. Def'),
     effect: { kind: 'custom', mechanic: 'underdog' },
     category: 'custom',
     custom: true,
   },
 };
 
+/** Multiplier for display: keeps two decimals when they matter (1.35), one or none otherwise. */
+export const underdogMultLabel = (m: number) => String(+m.toFixed(2));
+
 /** The battle-start announcement line for one holder (already scoped to the holder's side). */
 export function underdogAnnouncement(name: string, itemId: string, boost: UnderdogBoost): string {
   const item = CUSTOM_ITEMS[itemId];
-  return `CUSTOM: ${name}'s ${item?.name ?? itemId} raises its ${boost.statNames} (×${boost.multiplier.toFixed(1)})`;
+  const mult = `raises its ${boost.statNames} (×${underdogMultLabel(boost.multiplier)})`;
+  const add = boost.add
+    ? ` and its ${STAT_LABEL[boost.add.stat]} (base +${boost.add.amount})`
+    : '';
+  return `CUSTOM: ${name}'s ${item?.name ?? itemId} ${mult}${add}`;
 }

@@ -82,6 +82,8 @@ await page.evaluate(() => document.querySelector('.modal button.ghost')?.click()
 await page.waitForTimeout(200);
 await page.click('#itemtab-custom');
 await page.waitForTimeout(200);
+const customTabCount = await page.locator('#item-list .it').count();
+check('Custom tab lists all seven underdog items', customTabCount === 7, `items=${customTabCount}`);
 const customTabItems = await page.locator('#item-list .it').count();
 check('Custom tab lists exactly the two underdog items', customTabItems === 2, `items=${customTabItems}`);
 await page.locator('#item-list').screenshot({ path: `${out}/2-custom-tab-badges.png` });
