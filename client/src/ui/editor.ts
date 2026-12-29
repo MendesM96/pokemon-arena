@@ -699,7 +699,8 @@ export function renderEditor(app: App, existing?: SavedTeam) {
           },
         },
           // Custom items lead with the one-line stat summary so the changes are readable
-          // without opening anything; the whole description below is never clamped.
+          // without opening anything; the description behaves like every other card
+          // (clamped at rest, fully expanded once the item is picked).
           it.custom ? h('span', { class: 'custom-changes' }, underdogChangeSummary(it.id)) : null,
           itemIcon(it.id),
           h('span', { class: 'card-title' }, it.name, it.custom ? h('span', { class: 'custombadge' }, 'CUSTOM') : null, tick(m.item === it.id)),

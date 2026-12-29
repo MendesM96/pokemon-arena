@@ -211,8 +211,8 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
 .mv-facts .meta { margin-right: 2px; }
 .move .card-desc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.35; }
 .move.on .card-desc { -webkit-line-clamp: unset; }
-/* Custom items show the stat changes at the top of the card and never clamp their text. */
-.it-custom .card-desc { -webkit-line-clamp: unset; }
+/* Custom item cards keep the changes line on top at rest; the full description expands
+   on selection like every other card (the summary alone is enough without clicking). */
 .custom-changes { font-size: 11px; font-weight: 700; color: var(--accent); letter-spacing: .2px; }
 
 .moveflags { display: flex; flex-wrap: wrap; gap: 4px; } /* one group: the chips move to the next line together */
