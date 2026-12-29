@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import fs from 'node:fs';
-import path from 'node:path';
 import {
   CHALLENGES, DEX, GAUNTLET_DIFFICULTY_LIST, GENERATIONS, NO_RULES, applyRestoreRule, challengeTeamIssues, getChallenge,
   validateTeam, type CarrySquad,
@@ -33,9 +31,6 @@ const LADDER_LENGTHS: Record<string, number> = {
   'galar-gym-circuit': 9,
   'paldea-gym-circuit': 9,
 };
-
-const ROOT = path.resolve(import.meta.dirname, '../..');
-const TRAINERS = path.join(ROOT, 'client', 'public', 'assets', 'trainers');
 
 describe('challenge data', () => {
   it('offers every regional challenge with its canon ladder length, champion last', () => {
@@ -96,12 +91,10 @@ describe('challenge data', () => {
     }
   });
 
-  it('every opponent has a portrait or emblem asset on disk', () => {
+  it('every opponent has a portrait or emblem asset (path shape; files asserted in server tests)', () => {
     for (const ch of CHALLENGES) {
       for (const opp of ch.opponents) {
         expect(opp.image, `${ch.id}/${opp.name}`).toMatch(/^\/assets\/trainers\/.+\.png$/);
-        const file = path.join(TRAINERS, opp.image!.split('/').pop()!);
-        expect(fs.existsSync(file), `missing asset: ${opp.image} (${ch.id}/${opp.name})`).toBe(true);
       }
     }
   });
