@@ -81,9 +81,16 @@ export function renderLobby(app: App) {
     app.socket.send(m);
   };
 
-  /** The offline challenge gauntlets: pick a challenge, pick a difficulty, run the ladder. */
+  /** The offline challenge gauntlets: pick a region, pick a challenge + difficulty, run the ladder.
+   *  The band holds 13 challenges now, so the cards are grouped by region and only one region's
+   *  cards render at a time (region chips at the top, phone-first 44px tap targets). */
   const paintGauntlets = (problem: string | null) => {
-    const cards = CHALLENGES.map((ch) => {
+    const regionIds = [...new Set(CHALLENGES.map((ch) => ch.region))];
+    let region = localStorage.getItem('arena.challenge-region') ?? regionIds[0];
+    if (!regionIds.includes(region)) region = regionIds[0];
+    localStorage.setItem('arena.challenge-region', region);
+    const regionName = GENERATIONS.find((g) => g.id === region)?.name ?? region;
+    const cards = CHALLENGES.filter((ch) => ch.region === region).map((ch) => {
       let diff: GauntletDifficulty = localStorage.getItem('arena.gauntlet') as GauntletDifficulty || 'easy';
       if (!GAUNTLET_DIFFICULTY_LIST.includes(diff)) diff = 'easy';
       const card = h('div', { class: 'gcard' },
@@ -115,6 +122,15 @@ export function renderLobby(app: App) {
     mount(gauntletPanel,
       h('div', { class: 'phead' }, h('span', { class: 'picon', 'aria-hidden': 'true' }, '🏆'), h('h2', null, 'Elite challenges')),
       h('p', { class: 'muted small' }, 'Offline gauntlet runs: fight the whole ladder with one team. Each battle has its own seed; a loss ends the run — retry from battle 1. Opponent teams stay a surprise until they are beaten.'),
+      h('div', { class: 'regions cregions', role: 'tablist', 'aria-label': 'Challenge regions' },
+        regionIds.map((id) => h('button', {
+          class: `region${id === region ? ' on' : ''}`,
+          id: `cregion-${id}`,
+          role: 'tab', 'aria-selected': id === region ? 'true' : 'false',
+          title: `${GENERATIONS.find((g) => g.id === id)?.name ?? id} challenges`,
+          onclick: () => { localStorage.setItem('arena.challenge-region', id); paintGauntlets(problem); },
+        }, GENERATIONS.find((g) => g.id === id)?.name ?? id))),
+      h('p', { class: 'muted small', id: 'challenge-region-label' }, `${regionName} · ${CHALLENGES.filter((ch) => ch.region === region).length} challenge${CHALLENGES.filter((ch) => ch.region === region).length === 1 ? '' : 's'}`),
       h('div', { class: 'gcards' }, cards));
   };
 
