@@ -46,7 +46,7 @@ export const CUSTOM_MECHANICS: CustomMechanic[] = [
     description: 'Custom stat-boost items that only weak creatures may hold; the boost is bigger for weaker holders and targets the stats the evolution line is strong in.',
     flag: 'customMechanics',
     itemIds: [
-      'underdog-charm', 'underdog-ward', 'underdog-spell', 'underdog-bulwark',
+      'underdog-charm', 'underdog-ward', 'underdog-spell', 'underdog-bulwark', 'underdog-might',
       'underdog-surge', 'underdog-rush', 'underdog-shell', 'underdog-veil',
       'underdog-anchor', 'underdog-brute', 'underdog-sage', 'underdog-aegis',
     ],
@@ -115,13 +115,14 @@ export const UNDERDOG_STAT_CAP = 120;
 export const UNDERDOG_EDGE_ADD_TOP = 10;
 export const UNDERDOG_EDGE_ADD_LOW = 5;
 
-export type UnderdogFocus = 'offense' | 'defense' | 'special' | 'bulwark';
+export type UnderdogFocus = 'offense' | 'defense' | 'special' | 'bulwark' | 'might';
 /** The stat pools the pair items draw from, in canonical tie-break order. */
 const FOCUS_STATS: Record<UnderdogFocus, StatName[]> = {
   offense: ['atk', 'spa', 'spe'],
   defense: ['def', 'spd'],
   special: ['spa', 'spd'],
   bulwark: ['atk', 'def'],
+  might: ['atk', 'spa'],
 };
 
 /** Per-item underdog spec: 'pair' = multiply the two ranked pool stats; 'edge' = flat add + ×1 stat. */
@@ -140,6 +141,7 @@ const UNDERDOG_SPECS: Record<string, UnderdogSpec> = {
   'underdog-ward': { kind: 'pair', pool: FOCUS_STATS.defense },
   'underdog-spell': { kind: 'pair', pool: FOCUS_STATS.special },
   'underdog-bulwark': { kind: 'pair', pool: FOCUS_STATS.bulwark },
+  'underdog-might': { kind: 'pair', pool: FOCUS_STATS.might },
   'underdog-surge': { kind: 'edge', mult: 'spa', add: 'spe' },
   'underdog-rush': { kind: 'edge', mult: 'atk', add: 'spe' },
   'underdog-shell': { kind: 'edge', mult: 'def', add: 'spe' },
@@ -320,6 +322,14 @@ export const CUSTOM_ITEMS: Record<string, ItemData> = {
     id: 'underdog-bulwark',
     name: 'Underdog Bulwark',
     description: pairDescription('Attack / Defense', 'a not-fully-evolved holder'),
+    effect: { kind: 'custom', mechanic: 'underdog' },
+    category: 'custom',
+    custom: true,
+  },
+  'underdog-might': {
+    id: 'underdog-might',
+    name: 'Underdog Might',
+    description: pairDescription('Attack / Sp. Atk', 'a not-fully-evolved holder'),
     effect: { kind: 'custom', mechanic: 'underdog' },
     category: 'custom',
     custom: true,
