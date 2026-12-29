@@ -86,18 +86,21 @@ function shopPanel(app: App, g: GauntletView) {
       target.moves.forEach((mv, j) => {
         const max = DEX.moves[mv].pp;
         const cur = target.fainted ? max : target.pp[j];
+        const valid = !target.fainted && cur < max;
+        const blocked = overBudget || tooPoor || !valid;
         actions.push(buy(
           `${DEX.moves[mv].name} · ${cur}/${max} PP`,
           () => send({ t: 'challengeBuy', item: 'ether', member: pick, move: j }),
-          !target.fainted && cur < max,
-          cur >= max ? 'That move still has full PP' : `Fill ${DEX.moves[mv].name} — ${money(item.price)}`));
+          valid,
+          blocked ? reason : `Fill ${DEX.moves[mv].name} — ${money(item.price)}`));
       });
     } else {
+      const valid = itemValidFor(item, target);
       actions.push(buy(
         `${money(item.price)} — Buy for ${target.name}`,
         () => send({ t: 'challengeBuy', item: item.id, member: pick }),
-        itemValidFor(item, target),
-        itemValidFor(item, target) ? `${item.effect} (${money(item.price)})` : reason));
+        valid,
+        overBudget || tooPoor || !valid ? reason : `${item.effect} (${money(item.price)})`));
     }
     return h('div', { class: 'shopitem', 'data-item': item.id },
       h('div', { class: 'sihead' }, h('b', null, item.name), h('span', { class: 'price' }, money(item.price))),
