@@ -214,11 +214,15 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
 /* Custom items show the stat changes at the top of the card and never clamp their text. */
 .it-custom .card-desc { -webkit-line-clamp: unset; }
 .custom-changes { font-size: 11px; font-weight: 700; color: var(--accent); letter-spacing: .2px; }
+
 .moveflags { display: flex; flex-wrap: wrap; gap: 4px; } /* one group: the chips move to the next line together */
 .moveflags .flag { font-size: 10px; font-weight: 700; line-height: 15px; padding: 0 7px; border-radius: 99px; background: #ffffff14; color: #c8ccf4; white-space: nowrap; }
 .cards .move.it { display: grid; grid-template-columns: 26px minmax(0, 1fr); column-gap: 8px; align-content: center; }
 .it .itemicon { grid-column: 1; grid-row: 1 / span 2; align-self: center; }
 .it .card-title, .it .meta { grid-column: 2; line-height: 1.35; }
+/* Custom item cards: the changes line leads, full description below — icon spans all rows. */
+.it-custom .itemicon { grid-row: 1 / span 3; }
+.it .custom-changes { grid-column: 2; align-self: end; }
 .ed-sec .region { min-height: 36px; padding: 4px 11px; font-size: 13px; }
 .stat { display: grid; grid-template-columns: 58px 54px 1fr; gap: 6px; align-items: center; font-size: 13px; }
 .stat .bar { height: 8px; border-radius: 4px; background: var(--accent); }

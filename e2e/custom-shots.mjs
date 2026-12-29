@@ -103,7 +103,7 @@ await page.waitForTimeout(150);
 await page.click('#item-underdog-surge');
 await page.waitForTimeout(300);
 const surgeBox = await page.evaluate(() => document.querySelector('.statbox')?.textContent.replace(/\s+/g, ' '));
-check('edge item preview: Surge shows the ×1.35 and base +10 chips', (surgeBox ?? '').includes('×1.35') && (surgeBox ?? '').includes('base +10'), surgeBox ?? '');
+check('edge item preview: Surge shows the ×1.5 and base +10 chips', (surgeBox ?? '').includes('×1.5') && (surgeBox ?? '').includes('base +10') && (surgeBox ?? '').includes('+12'), surgeBox ?? '');
 await page.locator('.idcard').screenshot({ path: `${out}/2b-surge-preview.png` });
 await page.click('#sec-chip-item');
 await page.click('#itemtab-custom');
