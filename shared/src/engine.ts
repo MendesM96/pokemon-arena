@@ -561,6 +561,13 @@ export function forfeit(state: BattleState, side: SideId): TurnResult {
   return { state: s, events };
 }
 
+// Intentional simplification (pivot audit D3): officially the pivot user is replaced IMMEDIATELY —
+// the incoming creature is on the field for the rest of the turn, so a slower foe acting after the
+// U-turn hits the INCOMING creature (an Electric attack would miss a Ground-type reserve that came
+// in). Here the replacement is deferred to the end-of-turn replace phase, so later-acting foes hit
+// the OUTGOING creature this turn and the reserve takes no action until next turn. The timing is
+// left as-is on purpose: changing it would interleave pivots with the whole move/end-of-turn
+// pipeline instead of resolving them in one clean phase.
 function resolveReplace(ctx: Ctx, choices: [SideChoice, SideChoice]) {
   const s = ctx.s;
   for (const side of [0, 1] as SideId[]) {
@@ -1613,8 +1620,11 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
       applyReflected(ctx, tpos, move, user);
       return false;
     }
-    // Substitute blocks status moves aimed at the creature behind it.
-    if (!isSelf && move.category === 'status' && target.substitute > 0 && user.ability !== 'infiltrator' && (move.status || move.boosts || move.confuseChance || move.leechSeed || move.taunt || move.encore || move.disable || move.torment || move.trap)) {
+    // Substitute blocks status moves aimed at the creature behind it — except sound-based ones:
+    // from Gen VI on, sound moves bypass Substitute and affect the target directly (Bulbapedia
+    // "Substitute (move)"; Showdown "bypasssub"). So Parting Shot's stat drops land through the
+    // doll and the user still pivots; Growl/Sing/Perish Song behave the same.
+    if (!isSelf && move.category === 'status' && target.substitute > 0 && user.ability !== 'infiltrator' && !hasFlag(move, 'sound') && (move.status || move.boosts || move.confuseChance || move.leechSeed || move.taunt || move.encore || move.disable || move.torment || move.trap)) {
       ctx.ev.push({ t: 'info', pos: tpos, msg: '{p} is protected by its substitute!' });
       return false;
     }
@@ -2217,8 +2227,11 @@ function applyBaton(ctx: Ctx, pos: Pos, pass: BatonPass) {
 }
 
 function queuePivot(ctx: Ctx, pos: Pos, user: BattleCreature, baton: boolean) {
-  if (isTrapped(ctx.s, user, pos) && !baton) return;
-  if (isTrapped(ctx.s, user, pos) && baton) { ctx.ev.push({ t: 'fail', pos }); return; }
+  // Pivot moves are not blocked by trapping effects (official): U-turn, Volt Switch, Flip Turn,
+  // Baton Pass and Parting Shot all switch the user out even while it is trapped by Shadow Tag,
+  // Arena Trap, Magnet Pull, Mean Look, Block or Ingrain (Bulbapedia "Shadow Tag (Ability)" /
+  // "Arena Trap (Ability)": "Using Baton Pass, U-turn, Volt Switch, Flip Turn, or Parting Shot
+  // will still cause the Pokémon to switch out."). Voluntary switching stays blocked (validateChoice).
   if (switchTargets(ctx.s, pos.side).length === 0) {
     if (baton) ctx.ev.push({ t: 'fail', pos });
     return;
