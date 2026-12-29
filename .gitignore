@@ -5,6 +5,7 @@ dist/
 .DS_Store
 coverage/
 test-results/
+/data/
 playwright-report/
 .pm2/
 e2e/shots-rebrand/frames/

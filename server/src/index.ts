@@ -1,6 +1,7 @@
 import { config } from './config';
 import { createAppServer } from './app';
 import { MemoryStore } from './store/memory';
+import { KnowledgeBase } from './knowledge';
 import type { Store } from './store/types';
 
 async function makeStore(): Promise<Store> {
@@ -15,7 +16,9 @@ async function makeStore(): Promise<Store> {
 async function main() {
   const store = await makeStore();
   await store.init();
-  const { server, hub } = createAppServer({ store, secret: config.authSecret, clientDist: config.clientDist, rules: config.rules });
+  const knowledge = new KnowledgeBase(config.aiKnowledgeFile);
+  console.log(`[knowledge] ${knowledge.size} lessons loaded from ${config.aiKnowledgeFile}`);
+  const { server, hub } = createAppServer({ store, secret: config.authSecret, clientDist: config.clientDist, rules: config.rules, hub: { knowledge } });
   console.log(`[arena] team rules: legendary ${config.rules.blockLegendary ? 'BLOCKED' : 'allowed'}, mythical ${config.rules.blockMythical ? 'BLOCKED' : 'allowed'}`);
   server.listen(config.port, config.host, () => {
     console.log(`[arena] listening on http://${config.host}:${config.port} (store: ${config.store})`);

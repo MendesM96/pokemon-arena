@@ -1,6 +1,7 @@
 # systemd unit for Creature Arena (alternative to pm2; survives reboots).
 # Install (as root), after `npm ci && npm run build` and a filled-in .env:
 #   npm run prod:stop                       # stop the pm2 copy first (same port)
+#   mkdir -p data                           # the AI opponents' battle memory lives here
 #   cp deploy/creature-arena.service /etc/systemd/system/
 #   systemctl daemon-reload
 #   systemctl enable --now creature-arena
@@ -28,6 +29,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=read-only
+ReadWritePaths=-/home/mendes/github/games/pokemon-arena/data
 ProtectKernelTunables=true
 ProtectKernelModules=true
 ProtectControlGroups=true
