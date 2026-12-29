@@ -18,8 +18,12 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const OUT = path.join(ROOT, 'client/public/assets/trainers');
 const BASE = 'https://play.pokemonshowdown.com/sprites/trainers';
 
-/** Local file id -> Showdown sprite id. Gen 3 (FRLG-style) art, matching the FRLG-based rosters. */
+/** Local file id -> Showdown sprite id. Art is picked to match each roster's source game:
+ *  Gen 3 (FRLG-style) for Kanto, Gen 2 (HGSS-style) for Johto, Gen 3 (Emerald-style) for Hoenn,
+ *  D/P-gen art for Sinnoh, BW art for Unova, XY art for Kalos, SM art for Alola, SwSh for Galar
+ *  and SV for Paldea. Every id below was probed with an HTTP 200 before being listed here. */
 const SHOWDOWN_IDS: Record<string, string> = {
+  // Kanto (FRLG-style art)
   lorelei: 'lorelei-gen3',
   bruno: 'bruno-gen3',
   agatha: 'agatha-gen3',
@@ -30,6 +34,87 @@ const SHOWDOWN_IDS: Record<string, string> = {
   surge: 'ltsurge-gen3', // Lt. Surge ("ltsurge" on Showdown)
   erika: 'erika-gen3',
   giovanni: 'giovanni-gen3',
+  // Johto (Gen 2 / HGSS-style art)
+  will: 'will-gen2',
+  koga: 'koga-gen2',
+  bruno2: 'bruno-gen2', // Johto's Bruno — same trainer as Kanto's, Gen 2 art
+  karen: 'karen-gen2',
+  lance2: 'lance-gen2', // Champion Lance of Johto, Gen 2 art
+  falkner: 'falkner-gen2',
+  bugsy: 'bugsy-gen2',
+  whitney: 'whitney-gen2',
+  morty: 'morty-gen2',
+  chuck: 'chuck-gen2',
+  jasmine: 'jasmine-gen2',
+  pryce: 'pryce-gen2',
+  clair: 'clair-gen2',
+  // Hoenn (Emerald-style Gen 3 art)
+  sidney: 'sidney-gen3',
+  phoebe: 'phoebe-gen3',
+  glacia: 'glacia-gen3',
+  drake: 'drake-gen3',
+  steven: 'steven-gen3',
+  roxanne: 'roxanne-gen3',
+  brawly: 'brawly',
+  wattson: 'wattson',
+  flannery: 'flannery',
+  norman: 'norman',
+  winona: 'winona',
+  tate: 'tate',
+  liza: 'liza',
+  juan: 'juan-gen3',
+  // Sinnoh (D/P-gen art)
+  aaron: 'aaron',
+  bertha: 'bertha',
+  flint: 'flint',
+  lucian: 'lucian',
+  cynthia: 'cynthia',
+  roark: 'roark',
+  gardenia: 'gardenia',
+  fantina: 'fantina',
+  maylene: 'maylene',
+  crasherwake: 'crasherwake',
+  byron: 'byron',
+  candice: 'candice',
+  volkner: 'volkner',
+  // Unova (BW art)
+  shauntal: 'shauntal',
+  grimsley: 'grimsley',
+  caitlin: 'caitlin',
+  marshal: 'marshal',
+  alder: 'alder',
+  // Kalos (XY art)
+  malva: 'malva',
+  siebold: 'siebold',
+  wikstrom: 'wikstrom',
+  drasna: 'drasna',
+  diantha: 'diantha',
+  // Alola (SM art)
+  molayne: 'molayne',
+  olivia: 'olivia',
+  hala: 'hala',
+  kahili: 'kahili',
+  kukui: 'kukui',
+  // Galar (SwSh art)
+  milo: 'milo',
+  nessa: 'nessa',
+  kabu: 'kabu',
+  bea: 'bea',
+  opal: 'opal',
+  gordie: 'gordie',
+  piers: 'piers',
+  raihan: 'raihan',
+  leon: 'leon',
+  // Paldea (SV art)
+  katy: 'katy',
+  brassius: 'brassius',
+  iono: 'iono',
+  kofu: 'kofu',
+  larry: 'larry',
+  ryme: 'ryme',
+  tulip: 'tulip',
+  grusha: 'grusha',
+  geeta: 'geeta',
 };
 
 /** PNG IHDR width/height (big-endian at bytes 16..24). */

@@ -116,6 +116,11 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
 .regions { display: flex; flex-wrap: wrap; gap: 6px; }
 .region { background: var(--panel2); border: 2px solid transparent; border-radius: 8px; padding: 6px 14px; cursor: pointer; color: var(--text); font-weight: 700; min-height: 0; }
 .region.on { border-color: var(--accent); background: var(--accent); color: #1d2033; }
+/* Challenge region tabs (Elite challenges band): nine regions — one scrollable chip row on
+   phones so nothing wraps into two tall rows, 44px tap targets like the rules region chips. */
+.cregions { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 4px 0 2px; }
+.cregions::-webkit-scrollbar { display: none; }
+.cregions .region { flex: 0 0 auto; min-height: 44px; padding: 6px 14px; font-size: 14px; }
 .itemicon { width: 24px; height: 24px; image-rendering: pixelated; vertical-align: -7px; }
 /* Member tiles (My Teams expanded grid + lobby preview): panel2 tile, sprite with the
    held item as a corner badge, species name, nature pill (dot = raised stat), then the

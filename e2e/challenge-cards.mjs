@@ -1,7 +1,8 @@
-// End-to-end proof for the redesigned lobby Challenges section + rival roster previews.
-// Proves: the two renamed sections ('Battle invites' for incoming PvP, 'Elite challenges' for the
-// gauntlet band), every challenge card shows its 5-opponent ladder with a 6-sprite roster row per
-// opponent, the gauntlet run screen shows the same sprite ladder, and no horizontal overflow at
+// End-to-end proof for the lobby Challenges band with regional navigation.
+// Proves: the 'Battle invites' panel for incoming PvP, the 'Elite challenges' band with region
+// tabs (default Kanto = 3 cards), every card showing its full ladder with a trainer portrait per
+// opponent, region navigation across all nine regions (one challenge set each; Galar/Paldea run
+// 9-battle ladders), the gauntlet run screen for a non-5 ladder, and no horizontal overflow at
 // Pixel 7 width. Screenshots land in e2e/shots-challenges/.
 // Usage: node e2e/challenge-cards.mjs [baseUrl] [outDir]
 import { chromium, devices } from 'playwright';
@@ -53,6 +54,25 @@ async function setupUser(page, name) {
   log('registered', name);
 }
 
+/** The visible challenge band state: region tabs, active region, its cards and ladders. */
+const bandState = (page) => page.evaluate(() => ({
+  tabs: [...document.querySelectorAll('#gauntlet-cards .cregions .region')].map((b) => ({ id: b.id, label: b.textContent, on: b.classList.contains('on') })),
+  label: document.querySelector('#challenge-region-label')?.textContent,
+  cards: [...document.querySelectorAll('#gauntlet-cards .gcard')].map((c) => ({
+    title: c.querySelector('h3')?.textContent,
+    badge: c.querySelector('.gbadge')?.textContent,
+    opponents: [...c.querySelectorAll('.gladder li')].map((li) => ({
+      name: li.querySelector('b')?.textContent,
+      champ: li.classList.contains('champ'),
+      portrait: !!li.querySelector('.gwho img.tface'),
+    })),
+  })),
+}));
+
+const LADDERS = { johto: { cards: 2, ladders: [5, 8] }, hoenn: { cards: 2, ladders: [5, 9] }, sinnoh: { cards: 2, ladders: [5, 8] },
+  unova: { cards: 1, ladders: [5] }, kalos: { cards: 1, ladders: [5] }, alola: { cards: 1, ladders: [5] },
+  galar: { cards: 1, ladders: [9] }, paldea: { cards: 1, ladders: [9] } };
+
 const browser = await chromium.launch();
 
 // --- desktop lobby (player A), with a live incoming challenge from player B
@@ -70,23 +90,18 @@ await pageB.click(`#challenge-${nameA}`);
 await pageA.waitForSelector('text=Battle invites');
 log('battle invites panel shown for player A');
 
-// --- assert the redesigned section: 3 cards x 5 ladder rows x 6 roster sprites
-const cards = await pageA.$$eval('#gauntlet-cards .gcard', (cs) => cs.map((c) => ({
-  title: c.querySelector('h3')?.textContent,
-  badge: c.querySelector('.gbadge')?.textContent,
-  opponents: [...c.querySelectorAll('.gladder li')].map((li) => ({
-    name: li.querySelector('b')?.textContent,
-    sprites: li.querySelectorAll('.gmon .gspr').length,
-    titled: [...li.querySelectorAll('.gmon .gspr')].every((s) => (s.title ?? '').length > 0),
-  })),
-})));
-log('cards:', JSON.stringify(cards, null, 1));
-if (cards.length !== 3) throw new Error(`expected 3 challenge cards, got ${cards.length}`);
-for (const c of cards) {
-  if (c.opponents.length !== 5) throw new Error(`card "${c.title}": expected 5 opponents, got ${c.opponents.length}`);
-  for (const o of c.opponents) {
-    if (o.sprites !== 6) throw new Error(`card "${c.title}" vs ${o.name}: expected 6 roster sprites, got ${o.sprites}`);
-    if (!o.titled) throw new Error(`card "${c.title}" vs ${o.name}: a roster sprite has no species title`);
+// --- default region: Kanto, 3 cards x 5-opponent ladders with portraits and a champion last
+let state = await bandState(pageA);
+log('kanto band:', JSON.stringify(state, null, 1));
+if (state.tabs.length !== 9) throw new Error(`expected 9 region tabs, got ${state.tabs.length}`);
+if (!state.tabs[0].on || state.tabs[0].id !== 'cregion-kanto') throw new Error(`kango tab not default: ${state.tabs[0].id}`);
+if (state.label !== 'Kanto · 3 challenges') throw new Error(`bad region label: ${state.label}`);
+if (state.cards.length !== 3) throw new Error(`expected 3 kanto cards, got ${state.cards.length}`);
+for (const c of state.cards) {
+  if (c.badge !== '5 battles') throw new Error(`card "${c.title}": expected 5 battles, got ${c.badge}`);
+  for (const [i, o] of c.opponents.entries()) {
+    if (!o.portrait) throw new Error(`card "${c.title}" vs ${o.name}: no trainer portrait`);
+    if ((i < 4) === o.champ) throw new Error(`card "${c.title}": champion flag wrong at slot ${i}`);
   }
 }
 const headings = await pageA.$$eval('#screen h2', (hs) => hs.map((h) => h.textContent));
@@ -94,9 +109,25 @@ if (!headings.includes('Elite challenges')) throw new Error(`no 'Elite challenge
 if (!headings.includes('Battle invites')) throw new Error(`no 'Battle invites' heading in ${headings}`);
 log('headings:', headings.join(' | '));
 
-await shot(pageA, '01-lobby-desktop-challenges');
+await shot(pageA, '01-lobby-desktop-challenges-kanto');
 
-// --- phone (Pixel 7, 412px): no horizontal overflow, cards stack
+// --- region navigation: each tab shows exactly its region's challenges (canon ladder lengths)
+for (const [region, want] of Object.entries(LADDERS)) {
+  await pageA.click(`#cregion-${region}`);
+  state = await bandState(pageA);
+  if (state.cards.length !== want.cards) throw new Error(`${region}: expected ${want.cards} cards, got ${state.cards.length}`);
+  const lengths = state.cards.map((c) => c.opponents.length);
+  if (JSON.stringify(lengths) !== JSON.stringify(want.ladders)) throw new Error(`${region}: ladder lengths ${lengths} != ${want.ladders}`);
+  for (const c of state.cards) {
+    for (const o of c.opponents) if (!o.portrait) throw new Error(`${region}/${c.title}: ${o.name} has no trainer portrait`);
+    const last = c.opponents[c.opponents.length - 1];
+    if (!last.champ) throw new Error(`${region}/${c.title}: last ladder slot is not the champion`);
+  }
+  log(`${region}: ${state.cards.map((c) => `${c.title} (${c.opponents.length})`).join(', ')}`);
+  await shot(pageA, `02-lobby-desktop-${region}`);
+}
+
+// --- phone (Pixel 7, 412px): region tabs + cards, no horizontal overflow
 const ctxP = await browser.newContext({ ...devices['Pixel 7'] });
 const pageP = await ctxP.newPage();
 watch(pageP);
@@ -105,23 +136,35 @@ const overflow = await pageP.evaluate(() => ({
   scrollWidth: document.scrollingElement.scrollWidth,
   innerWidth: window.innerWidth,
   cardOverflow: [...document.querySelectorAll('#gauntlet-cards .gcard')].some((c) => c.scrollWidth > c.clientWidth + 1),
+  tabTarget: document.querySelector('#cregion-paldea')?.getBoundingClientRect().height,
 }));
 if (overflow.scrollWidth > overflow.innerWidth) throw new Error(`horizontal overflow at 412px: ${JSON.stringify(overflow)}`);
 if (overflow.cardOverflow) throw new Error(`a challenge card overflows at 412px: ${JSON.stringify(overflow)}`);
-log('no horizontal overflow at 412px:', JSON.stringify(overflow));
-await shot(pageP, '02-lobby-phone-challenges');
+if (overflow.tabTarget < 44) throw new Error(`region tabs below 44px target: ${overflow.tabTarget}`);
+log('no horizontal overflow at 412px; region tab height:', overflow.tabTarget);
+// every region is reachable by touch on the phone, no horizontal page scroll introduced
+for (const region of Object.keys(LADDERS)) {
+  await pageP.click(`#cregion-${region}`);
+  state = await bandState(pageP);
+  if (state.cards.length !== LADDERS[region].cards) throw new Error(`phone ${region}: ${state.cards.length} cards`);
+}
+log('all 8 regions reachable on the phone');
+await pageP.click('#cregion-kanto');
+await shot(pageP, '03-lobby-phone-challenges-kanto');
+await pageP.click('#cregion-galar');
+await shot(pageP, '04-lobby-phone-galar-circuit');
 
-// --- gauntlet run screen: the ladder shows sprite rosters too
-await pageP.click('#gdiff-kanto-elite-four-easy');
-await pageP.click('#gstart-kanto-elite-four');
+// --- gauntlet run screen: a non-5 ladder (Galar, 9 battles) renders in full
+await pageP.click('#gdiff-galar-gym-circuit-easy');
+await pageP.click('#gstart-galar-gym-circuit');
 await pageP.waitForSelector('#btn-gauntlet-next');
 const runLadder = await pageP.$$eval('.gladder.grun li', (lis) => lis.map((li) => ({
   name: li.querySelector('b')?.textContent,
-  sprites: li.querySelectorAll('.gmon .gspr').length,
+  portrait: !!li.querySelector('.gwho img.tface'),
 })));
 log('run ladder:', JSON.stringify(runLadder));
-if (runLadder.length !== 5 || runLadder.some((o) => o.sprites !== 6)) throw new Error(`run ladder wrong: ${JSON.stringify(runLadder)}`);
-await shot(pageP, '03-gauntlet-run-sprite-ladder');
+if (runLadder.length !== 9 || runLadder.some((o) => !o.portrait)) throw new Error(`run ladder wrong: ${JSON.stringify(runLadder)}`);
+await shot(pageP, '05-gauntlet-run-galar-9');
 
 log('done');
 if (errors.length) { console.log('BROWSER ERRORS:'); for (const e of errors) console.log(' ', e); process.exitCode = 1; }

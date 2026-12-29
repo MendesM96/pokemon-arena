@@ -148,6 +148,28 @@ describe('gauntlet runs', () => {
     await c.next('battleEnd');
   });
 
+  it('runs a non-5 ladder: the Galar circuit (9 battles) starts at Milo and advances', async () => {
+    const { c, teamId } = await strongPlayer('traineegalar');
+    c.send({ t: 'challengeStart', challengeId: 'galar-gym-circuit', difficulty: 'easy', teamId });
+    const st = await c.next('challengeState');
+    expect(st.gauntlet.challengeId).toBe('galar-gym-circuit');
+    expect(st.gauntlet.opponents).toHaveLength(9);
+    expect(st.gauntlet.opponents.map((o: { name: string }) => o.name)).toEqual([
+      'Milo', 'Nessa', 'Kabu', 'Bea', 'Opal', 'Gordie', 'Piers', 'Raihan', 'Leon',
+    ]);
+    expect(st.gauntlet.opponents[8].champion).toBe(true);
+    expect(st.gauntlet.opponents.slice(0, 8).every((o: { champion: boolean }) => !o.champion)).toBe(true);
+    // Battle 1 is Milo (not a 5-ladder trainer) and the index advances like on any other ladder.
+    c.send({ t: 'challengeNext' });
+    const b = await c.next('battle');
+    expect(b.names.some((n) => n === 'Milo')).toBe(true);
+    c.send({ t: 'forfeit', battleId: b.battleId });
+    await c.next('battleEnd');
+    const over = await c.next('challengeOver');
+    expect(over.won).toBe(false);
+    expect(over.gauntlet.opponents).toHaveLength(9);
+  });
+
   it('runs a full Kanto gauntlet on easy to the victory screen', async () => {
     const { c, teamId } = await strongPlayer('champ');
     for (let attempt = 1; attempt <= 10; attempt++) {
