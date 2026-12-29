@@ -241,7 +241,15 @@ export type ItemEffect =
    * which resolves the effect per holder (eligibility, multiplier, targeted stats) — these items are
    * adaptive, not flat. Inert unless the battle's rules enable the owning custom mechanic.
    */
-  | { kind: 'custom'; mechanic: string };
+  | { kind: 'custom'; mechanic: string }
+  /**
+   * Canon species-locked stat item (Light Ball): the listed FINAL Lv50 stats are multiplied after
+   * nature (the official order — nature is baked into the stat first), floored; HP is never a
+   * target. Only meaningful on an item with `speciesOnly`; the engine re-checks the holder's
+   * species itself, so the boost can never apply to another holder. Future canon species-locked
+   * items (Soul Dew, Deep Sea Tooth, ...) plug in the same way.
+   */
+  | { kind: 'speciesStatBoost'; multiplier: number; stats: StatName[] };
 
 export interface ItemData {
   id: string;
@@ -252,6 +260,13 @@ export interface ItemData {
   category?: 'berries' | 'choice' | 'offense' | 'defense' | 'recovery' | 'utility' | 'mega' | 'custom';
   /** True for custom-mechanics content: only shown in the UI while the client's custom-content toggle is on. */
   custom?: boolean;
+  /**
+   * Canon species-locked items (Light Ball): the species ids that may hold it, EXACT match —
+   * evolutions and pre-evolutions do not inherit the restriction (Raichu cannot hold a Light
+   * Ball). Enforced ALWAYS: a real-game rule, never gated on the custom-mechanics toggle
+   * (validate.ts and the editor picker both call itemRejection, shared/src/data/itemRules.ts).
+   */
+  speciesOnly?: string[];
 }
 
 export interface Dex {

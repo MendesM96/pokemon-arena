@@ -2,15 +2,22 @@
 // maps to an engine mechanic; each description states exactly WHEN the item triggers and whether
 // it is consumed (one-time battle use). Deliberate simplifications are noted in the description:
 // Sticky Barb's transfer keeps the 1/8 chip on the new holder, Toxic Orb inflicts regular poison,
-// and Custap Berry acts as +1 priority. Species-specific items (Light Ball, Soul Dew, Deep Sea
-// Tooth, Adamant/Lustrous/Griseous Orb, Eviolite), flinch items (King's Rock, Razor Fang) and
+// and Custap Berry acts as +1 priority. Species-specific items (Soul Dew, Deep Sea Tooth,
+// Adamant/Lustrous/Griseous Orb, Eviolite), flinch items (King's Rock, Razor Fang) and
 // out-of-battle/utility items are not included. Light Clay, Terrain Extender, Binding Band, Grip Claw,
 // Shed Shell and Iron Ball are 'marker' items: the engine looks them up by id.
+// Light Ball is the first species-locked item (`speciesOnly`, enforced always — see itemRules.ts);
+// its stat layer lives in engine.ts buildCreature (speciesStatBoost), not in turn resolution.
 // Items keyed on move flags (Punching Glove's punch boost, Rocky Helmet's contact trigger,
 // Safety Goggles' powder immunity, Sticky Barb's contact transfer) use the shared move-flag data.
 import type { ItemData, TypeName } from '../types';
 
 const list: ItemData[] = [
+  // ---- species-locked items (canon: ONLY the `speciesOnly` species may hold them; the rule is
+  // real-game content, enforced unconditionally by itemRejection — never the custom toggle).
+  // The stat boost applies to the FINAL Lv50 stat, after nature, floored (Gen V+ rule).
+  { id: 'light-ball', name: 'Light Ball', description: 'If held by Pikachu, its Attack and Sp. Atk are doubled (the modern, Gen V+ rule — earlier generations boosted Sp. Atk only). Held by anyone else it does nothing. Never consumed.', effect: { kind: 'speciesStatBoost', multiplier: 2, stats: ['atk', 'spa'] }, category: 'utility', speciesOnly: ['pikachu'] },
+
   // ---- constant / recurring effects
   { id: 'leftovers', name: 'Leftovers', description: 'Restores 1/16 of max HP at the end of every turn.', effect: { kind: 'residualHeal', fraction: 1 / 16 } , category: 'recovery' },
   { id: 'black-sludge', name: 'Black Sludge', description: 'Restores 1/8 of max HP at the end of every turn for Poison types; everyone else loses 1/8 instead.', effect: { kind: 'blackSludge', fraction: 1 / 8 } , category: 'recovery' },

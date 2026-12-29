@@ -1,6 +1,6 @@
 import { blockedClass, type TeamRules } from './data/rarity';
 import { blockedRegion } from './data/regions';
-import { underdogRejection } from './data/custom';
+import { itemRejection } from './data/itemRules';
 import { NATURES } from './data/natures';
 import type { Dex, TeamMemberSet, TeamSet } from './types';
 
@@ -68,11 +68,12 @@ export function validateTeam(dex: Dex, input: unknown, rules?: TeamRules): TeamV
     else if (!itemData.custom && seenItems.has(itemId)) errors.push(`${label}: ${itemData.name} is already held by another creature`);
     if (itemData && !itemData.custom) seenItems.add(itemId);
 
-    // Custom-mechanics eligibility is rule-gated: with the flag off the item is inert and any
-    // team stays valid; with it on, an ineligible holder is rejected with a clear error — the
-    // client passes this as a hint (editor / lobby), the server re-checks with the parsed rules.
-    if (itemId && rules?.customMechanics && dex.items[itemId]) {
-      const rejection = underdogRejection(dex, species.id, itemId);
+    // Item eligibility, both layers through the one shared helper: canon species-locked items
+    // (Light Ball) are rejected ALWAYS — a real-game rule, independent of any toggle — while
+    // custom-mechanics items stay rule-gated (with the flag off the item is inert and legal).
+    // The client passes this as a hint (editor / lobby), the server re-checks with the parsed rules.
+    if (itemId && dex.items[itemId]) {
+      const rejection = itemRejection(dex, species.id, itemId, rules);
       if (rejection) errors.push(`${label}: ${rejection}`);
     }
 

@@ -3,6 +3,7 @@ import { calcDamage, critOdds, hasExtraEffect, hasFlag, makesContact } from './d
 import { ABILITIES } from './data/abilities';
 import { MEGAS, type MegaForm } from './data/megas';
 import { underdogAnnouncement, underdogBoost, underdogStats } from './data/custom';
+import { speciesStatBoost } from './data/itemRules';
 import { Rng } from './rng';
 import { SHOP_CATALOG, isShopItemId, type ShopItem } from './shop';
 import { accuracyStageMultiplier, calcStats, clampStage, LEVEL, stageMultiplier } from './stats';
@@ -119,6 +120,20 @@ export function buildCreature(dex: Dex, set: TeamSet['members'][number], side: S
   if (customMechanics && set.item) {
     const boost = underdogBoost(dex, sp.id, set.item);
     if (boost) stats = underdogStats(sp.baseStats, LEVEL, set.nature, calcStats, boost);
+  }
+  // Canon species-locked items (Light Ball): NOT rule-gated — a real-game item effect, applied
+  // in every battle. The multiplier hits the FINAL Lv50 stat, after nature (the official order,
+  // Gen V+ rule: nature is baked into the stat, then the ×2 applies, floored — Showdown's
+  // onModifyAtk/onModifySpA; HP is never a target). speciesStatBoost re-checks the holder's
+  // species itself, so a hand-built non-Pikachu holding the item gains nothing. Like the
+  // underdog boost it belongs to the base forme: any forme change later recomputes stats from
+  // that forme's baseStats and therefore drops it. A holder has ONE item, so this never
+  // combines with an underdog item.
+  const locked = speciesStatBoost(dex, sp.id, set.item);
+  if (locked) {
+    for (const stat of locked.stats) {
+      if (stat !== 'hp') stats[stat] = Math.floor(stats[stat] * locked.multiplier);
+    }
   }
   const c: BattleCreature = {
     uid: `${side}-${index}`,

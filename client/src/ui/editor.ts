@@ -1,4 +1,4 @@
-import { calcStats, DEX, GENERATIONS, MEGAS, MOVES_PER_CREATURE, NATURE_LIST, TEAM_SIZE, TYPES, natureLabel, natureShort, speciesClass, underdogBoost, underdogChangeSummary, underdogMultLabel, underdogRejection, underdogStats, validateTeam, type MoveCategory, type MoveData, type MoveTarget, type SavedTeam, type StatName, type TeamMemberSet, type TeamRules, type TypeName } from '@arena/shared';
+import { calcStats, DEX, GENERATIONS, MEGAS, MOVES_PER_CREATURE, NATURE_LIST, TEAM_SIZE, TYPES, itemRejection, natureLabel, natureShort, speciesClass, speciesStatBoost, underdogBoost, underdogChangeSummary, underdogMultLabel, underdogStats, validateTeam, type MoveCategory, type MoveData, type MoveTarget, type SavedTeam, type StatName, type TeamMemberSet, type TeamRules, type TypeName } from '@arena/shared';
 import { ABILITIES } from '@arena/shared';
 
 import { api, ApiError } from '../net/api';
@@ -435,11 +435,13 @@ export function renderEditor(app: App, existing?: SavedTeam) {
     // Already-held but species-ineligible item (the species changed, or a rule/toggle turned
     // on over a team edited while it was off): auto-clear it on this paint so the draft stays
     // valid without a chosen-then-warned state. Idempotent — the item is gone, so the next
-    // paint is a no-op. Underdog items are checked only while the custom toggle is on (with
-    // it off the item is inert and legal, and it is not even shown in the picker); Mega
-    // stones are checked always (base-game content shown in every picker).
+    // paint is a no-op. Both layers through the shared itemRejection helper: canon
+    // species-locked items (Light Ball) are checked ALWAYS (a real-game rule, independent of
+    // the toggle); underdog items only while the custom toggle is on (with it off the item is
+    // inert and legal, and it is not even shown in the picker); Mega stones apply always
+    // (base-game content shown in every picker).
     if (m.item) {
-      const rejection = (app.custom ? underdogRejection(DEX, sp.id, m.item) : null) ?? megaStoneRejection(sp.id, m.item);
+      const rejection = itemRejection(DEX, sp.id, m.item, { customMechanics: app.custom, blockLegendary: false, blockMythical: false }) ?? megaStoneRejection(sp.id, m.item);
       if (rejection) {
         const name = DEX.items[m.item]?.name ?? 'Held item';
         m.item = '';
@@ -462,6 +464,14 @@ export function renderEditor(app: App, existing?: SavedTeam) {
      */
     const boost = !mega && app.custom && m.item ? underdogBoost(DEX, sp.id, m.item) : null;
     /**
+     * Canon species-locked item boost (Light Ball): resolved through the SAME shared helper
+     * the engine's buildCreature uses, so the preview is mathematically identical (the ×2
+     * hits the FINAL Lv50 stat, after nature, floored; HP is never a target). Canon content:
+     * shown in every editor, never gated on the custom toggle, and never shown for a Mega
+     * forme view (the boost belongs to the base forme and does not apply while transformed).
+     */
+    const locked = !mega ? speciesStatBoost(DEX, sp.id, m.item) : null;
+    /**
      * calcStats plus the underdog boost — through the shared underdogStats helper so the
      * preview is mathematically identical to what the engine builds (multiplier on the BASE
      * stats first, nature on top, boosted Lv50 stat capped). The mega view never shows a
@@ -475,39 +485,53 @@ export function renderEditor(app: App, existing?: SavedTeam) {
         ? `raises its ${boost.stats.map((s) => STAT_LABELS[s]).join(' and ')} ×${underdogMultLabel(boost.multiplier)} and its ${STAT_LABELS[boost.add.stat]} (base +${boost.add.amount})`
         : `raises its ${boost.statNames} ×${underdogMultLabel(boost.multiplier)}`
       : '';
-    /** The base forme's Lv50 stats as a custom-enabled battle would build them (nature + boost). */
-    const shownStats = withBoost(sp.baseStats);
+    /** Human summary of the species-locked item boost (Light Ball). */
+    const lockedSummary = locked ? `doubles its ${locked.statNames} (×${underdogMultLabel(locked.multiplier)})` : '';
+    /** The base forme's Lv50 stats as a battle would build them (nature + underdog boost + the
+     * species-locked item's final-stat ×2, in the official order). */
+    const shownStats = (() => {
+      const base = withBoost(sp.baseStats);
+      if (!locked) return base;
+      const out = { ...base };
+      for (const stat of locked.stats) out[stat] = Math.floor(out[stat] * locked.multiplier);
+      return out;
+    })();
 
     /** The displayed forme's base stats (megas keep the HP-from-species rule). */
     const formeBase: typeof sp.baseStats = mega ? { ...mega.baseStats, hp: sp.baseStats.hp } : sp.baseStats;
 
     /**
      * One statbox row. `shown` is the Lv50 stat the battle actually uses (nature applied to
-     * the displayed forme, plus the custom boost when one applies). `formeNeutral` is that
-     * forme's NEUTRAL Lv50 value — no nature — so `shown − formeNeutral` isolates everything
-     * the nature (and boost) added; the CUSTOM delta is removed first so the nature chip
-     * shows exactly the nature's ±10%. `baseNeutral` is the normal forme's neutral Lv50
-     * value (no nature), so the Mega chip shows what the forme change itself did and never
-     * moves when the nature flips. `customD` carries the custom-mechanics preview delta when
-     * one applies. Each chip names its source; neutral nature + normal forme → plain values,
-     * no chips. The last row is the Total: the sum of all six shown stat points (plus the
-     * displayed forme's base-stat total as a muted reference).
+     * the displayed forme, plus the custom boost and the species-locked item's final-stat
+     * ×2 when one applies). `formeNeutral` is that forme's NEUTRAL Lv50 value — no nature —
+     * so `shown − formeNeutral` isolates everything the nature (and boosts) added; the item
+     * and CUSTOM deltas are removed first so the nature chip shows exactly the nature's
+     * ±10%. `baseNeutral` is the normal forme's neutral Lv50 value (no nature), so the Mega
+     * chip shows what the forme change itself did and never moves when the nature flips.
+     * `customD` carries the custom-mechanics preview delta and `itemD` the species-locked
+     * item's delta (Light Ball) when one applies. Each chip names its source; neutral nature
+     * + normal forme + no item → plain values, no chips. The last row is the Total: the sum
+     * of all six shown stat points (plus the displayed forme's base-stat total as a muted
+     * reference).
      */
-    const statRows = (shown: typeof sp.baseStats, formeNeutral: typeof sp.baseStats, baseNeutral: typeof sp.baseStats, customD: Record<StatName, number> | null = null, customSrc: Record<StatName, string> | null = null) =>
+    const statRows = (shown: typeof sp.baseStats, formeNeutral: typeof sp.baseStats, baseNeutral: typeof sp.baseStats, customD: Record<StatName, number> | null = null, customSrc: Record<StatName, string> | null = null, itemD: Record<StatName, number> | null = null) =>
       (['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const).map((k) => {
         const custD = customD?.[k] ?? 0;
-        // shown − custD is the nature-applied stat without the boost, so the nature chip
-        // isolates exactly the ±10% even in the custom preview (where shown = boost on top).
-        const natD = shown[k] - custD - formeNeutral[k];
+        const itemDv = itemD?.[k] ?? 0;
+        // shown − itemD − custD is the nature-applied stat without either boost, so the
+        // nature chip isolates exactly the ±10% even in a boosted preview (where shown has
+        // the item boost on top).
+        const natD = shown[k] - itemDv - custD - formeNeutral[k];
         const formeD = formeNeutral[k] - baseNeutral[k];
         const sign = (d: number) => `${d > 0 ? '+' : ''}${d}`;
         return h('div', { class: 'stat' },
           h('span', null, { hp: 'HP', atk: 'Attack', def: 'Defense', spa: 'Sp. Atk', spd: 'Sp. Def', spe: 'Speed' }[k]),
           h('b', null, shown[k]),
           h('div', null, h('div', { class: 'bar', style: `width:${Math.min(100, shown[k] / 1.5)}%` })),
-          (natD || formeD || custD) ? h('div', { class: 'deltas' },
+          (natD || formeD || custD || itemDv) ? h('div', { class: 'deltas' },
             natD ? h('span', { class: natD > 0 ? 'ok' : 'err', title: `${natureLabel(m.nature)} — the nature's ±10% at Lv50` }, `${natureShort(m.nature)} ${sign(natD)}`) : null,
             formeD ? h('span', { class: 'mega', title: `${mega?.name ?? 'Mega forme'} — vs the normal forme's Lv50 stats` }, `Mega ${sign(formeD)}`) : null,
+            itemDv ? h('span', { class: 'itemnote', title: `${DEX.items[m.item]?.name ?? m.item} — canon item: it ${lockedSummary}, on the final Lv50 stat, in every battle` }, `LB ${sign(itemDv)}`) : null,
             custD ? h('span', { class: 'customnote', title: 'CUSTOM mechanic preview — applies only in a battle whose lobby checkbox enables custom mechanics' }, `CUSTOM ${sign(custD)} ${customSrc?.[k] ?? `(×${underdogMultLabel(boost!.multiplier)})`}`) : null,
           ) : null,
         );
@@ -522,7 +546,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
           h('b', null, total),
           h('span', { class: 'muted small', style: 'justify-self:end' }, `base ${baseTotal}`),
           totalD ? h('div', { class: 'deltas' },
-            h('span', { class: totalD > 0 ? 'ok' : 'err', title: 'Sum of all stat-point deltas shown above (nature, Mega forme, CUSTOM preview)' }, `${sign(totalD)} vs this forme's neutral total`),
+            h('span', { class: totalD > 0 ? 'ok' : 'err', title: 'Sum of all stat-point deltas shown above (nature, Mega forme, species-locked item, CUSTOM preview)' }, `${sign(totalD)} vs this forme's neutral total`),
           ) : null,
         );
       })()]);
@@ -554,16 +578,19 @@ export function renderEditor(app: App, existing?: SavedTeam) {
           : null,
         h('div', { class: 'muted small' }, mega
           ? `Lv50 stats: ${calcStats({ ...mega.baseStats, hp: sp.baseStats.hp }, 50, m.nature).hp} HP · ${calcStats(mega.baseStats, 50, m.nature).atk} Atk · ${calcStats(mega.baseStats, 50, m.nature).def} Def · ${calcStats(mega.baseStats, 50, m.nature).spa} SpA · ${calcStats(mega.baseStats, 50, m.nature).spd} SpD · ${calcStats(mega.baseStats, 50, m.nature).spe} Spe`
-          : `Lv50 stats: ${shownStats.hp} HP · ${shownStats.atk} Atk · ${shownStats.def} Def · ${shownStats.spa} SpA · ${shownStats.spd} SpD · ${shownStats.spe} Spe${boost ? ` · CUSTOM ${boostSummary}` : ''}`),
+          : `Lv50 stats: ${shownStats.hp} HP · ${shownStats.atk} Atk · ${shownStats.def} Def · ${shownStats.spa} SpA · ${shownStats.spd} SpD · ${shownStats.spe} Spe${locked ? ` · Light Ball ${lockedSummary}` : ''}${boost ? ` · CUSTOM ${boostSummary}` : ''}`),
+        locked ? h('p', { class: 'ok small' }, `Holding Light Ball — it ${lockedSummary} (canon item effect, applies in every battle).`) : null,
         boost ? h('p', { class: 'customnote small' }, `CUSTOM mechanic preview: holding ${DEX.items[m.item]?.name} ${boostSummary} — only in a battle whose lobby checkbox enables custom mechanics; elsewhere the item is inert.`) : null,
         natureRow),
       // The statbox shows the forme's Lv50 effective stats (nature applied; megas keep
       // the HP-from-species rule). Deltas are split by source against NATURE-FREE
       // baselines: the nature chip is shown − this forme's neutral (isolating the ±10%),
       // the Mega chip is this forme's neutral − the normal forme's neutral (so it never
-      // moves when the nature flips), and the CUSTOM chip is shown − the nature-applied
-      // stat (isolating the item's boost) — all named on the chips line — so picking a
-      // nature, switching forme or holding a custom item visibly moves the statbox.
+      // moves when the nature flips), the LB chip is the species-locked item's final-stat
+      // ×2 (Light Ball; canon content, shown in every editor), and the CUSTOM chip is
+      // shown − the nature-applied stat (isolating the item's boost) — all named on the
+      // chips line — so picking a nature, switching forme or holding an item visibly
+      // moves the statbox.
       h('div', { class: 'statbox' }, (() => {
         const neutral = calcStats(formeBase, 50); // displayed forme, no nature
         const withNature = calcStats(formeBase, 50, m.nature); // displayed forme, nature applied
@@ -579,7 +606,15 @@ export function renderEditor(app: App, existing?: SavedTeam) {
             customSrc[st] = boost.add?.stat === st ? `(base +${boost.add.amount})` : `(×${underdogMultLabel(boost.multiplier)})`;
           }
         }
-        return statRows(boosted, neutral, calcStats(sp.baseStats, 50), boost ? customD : null, boost ? customSrc : null);
+        // Canon species-locked item (Light Ball): its delta vs the nature-applied (and
+        // custom-boosted) stat — the final Lv50 ×2, floored, exactly as buildCreature applies
+        // it. A holder has ONE item, so this never combines with the CUSTOM chip in practice.
+        const itemD: Record<StatName, number> = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
+        if (locked) {
+          for (const st of locked.stats) itemD[st] = Math.floor(boosted[st] * locked.multiplier) - boosted[st];
+        }
+        const shown = locked ? (() => { const s = { ...boosted }; for (const st of locked.stats) s[st] = Math.floor(s[st] * locked.multiplier); return s; })() : boosted;
+        return statRows(shown, neutral, calcStats(sp.baseStats, 50), boost ? customD : null, boost ? customSrc : null, locked ? itemD : null);
       })()));
 
     const changeHost = h('div', { id: 'change-host' });
@@ -683,10 +718,12 @@ export function renderEditor(app: App, existing?: SavedTeam) {
         && (!q || it.name.toLowerCase().includes(q) || it.description.toLowerCase().includes(q)));
       mount(itemListEl, list.length ? list.map((it) => {
         // Species eligibility: an item this creature cannot use is disabled in place —
-        // blocked at the picker instead of chosen-then-warned. Underdog items apply only
-        // while app.custom is on (they are filtered out below); Mega stones apply always,
-        // since a stone transforms only the species whose forme it triggers.
-        const rejection = (app.custom ? underdogRejection(DEX, sp.id, it.id) : null) ?? megaStoneRejection(sp.id, it.id);
+        // blocked at the picker instead of chosen-then-warned. Both layers through the shared
+        // itemRejection helper: canon species-locked items (Light Ball) apply ALWAYS with the
+        // canon tooltip ("Only Pikachu can hold Light Ball"); underdog items only while
+        // app.custom is on (they are filtered out below); Mega stones apply always, since a
+        // stone transforms only the species whose forme it triggers.
+        const rejection = itemRejection(DEX, sp.id, it.id, { customMechanics: app.custom, blockLegendary: false, blockMythical: false }) ?? megaStoneRejection(sp.id, it.id);
         const taken = usedI.has(it.id);
         return h('button', {
           class: `move it${it.custom ? ' it-custom' : ''}${m.item === it.id ? ' on' : ''}`, id: `item-${it.id}`,

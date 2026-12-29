@@ -26,5 +26,6 @@ export const WEATHER_NAMES: Record<string, string> = {
   frostfall: 'Frostfall',
 };
 export * from './custom';
+export * from './itemRules';
 export * from './evolution';
 export * from './rarity';

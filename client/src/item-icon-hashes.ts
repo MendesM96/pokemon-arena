@@ -89,6 +89,7 @@ export const ITEM_ICON_HASHES: Record<string, string> = {
   "leftovers": "3ea874aaa1",
   "leppa-berry": "69db79560f",
   "liechi-berry": "e6278b9b9d",
+  "light-ball": "244a301fdd",
   "life-orb": "6a9aed6825",
   "lopunnite": "ef2b6e9b90",
   "lucarionite": "8e532ab941",
