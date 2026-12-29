@@ -84,19 +84,34 @@ await page.click('#itemtab-custom');
 await page.waitForTimeout(200);
 const customTabCount = await page.locator('#item-list .it').count();
 check('Custom tab lists all seven underdog items', customTabCount === 7, `items=${customTabCount}`);
-const customTabItems = await page.locator('#item-list .it').count();
-check('Custom tab lists exactly the two underdog items', customTabItems === 2, `items=${customTabItems}`);
 await page.locator('#item-list').screenshot({ path: `${out}/2-custom-tab-badges.png` });
 await page.click('#itemtab-all');
 await page.waitForTimeout(200);
 
-// ---- 2 · Give the Rattata the Underdog Charm (BST 253, NFE → ×2) and check the preview
+// ---- 2 · Give the Rattata the Underdog Charm (BST 253, NFE → ×1.5/×1.3 rule) and check the preview
 await page.click('#itemtab-custom');
 await page.click('#item-underdog-charm');
 await page.waitForTimeout(300);
 const statbox = await page.evaluate(() => document.querySelector('.statbox')?.textContent.replace(/\s+/g, ' '));
 check('statbox shows the CUSTOM boost chips (×1.5)', (statbox ?? '').includes('CUSTOM') && (statbox ?? '').includes('×1.5'), statbox ?? '');
 check('statbox has the Total row (sum of all stat points, base total alongside)', (statbox ?? '').includes('Total') && (statbox ?? '').includes('base'), statbox ?? '');
+// An edge item on the same Rattata: +10 base Speed and ×1.35 Sp. Atk (BST 253 < 350 tier).
+await page.click('#sec-chip-item');
+await page.click('#itemtab-custom');
+await page.click('#item-underdog-charm'); // unselect
+await page.waitForTimeout(150);
+await page.click('#item-underdog-surge');
+await page.waitForTimeout(300);
+const surgeBox = await page.evaluate(() => document.querySelector('.statbox')?.textContent.replace(/\s+/g, ' '));
+check('edge item preview: Surge shows the ×1.35 and base +10 chips', (surgeBox ?? '').includes('×1.35') && (surgeBox ?? '').includes('base +10'), surgeBox ?? '');
+await page.locator('.idcard').screenshot({ path: `${out}/2b-surge-preview.png` });
+await page.click('#sec-chip-item');
+await page.click('#itemtab-custom');
+await page.click('#item-underdog-surge'); // unselect
+await page.waitForTimeout(150);
+await page.click('#itemtab-all');
+await page.click('#item-underdog-charm'); // back to the charm for the battle proof
+await page.waitForTimeout(300);
 const lv50line = await page.evaluate(() => document.querySelector('.idcard')?.textContent.replace(/\s+/g, ' '));
 check('Lv50 line carries the CUSTOM summary', (lv50line ?? '').includes('CUSTOM'), lv50line ?? '');
 await page.locator('.idcard').screenshot({ path: `${out}/2-editor-statbox-preview.png` });
