@@ -291,9 +291,11 @@ await ppage.waitForSelector('text=Players online');
 await ppage.waitForSelector('#gauntlet-reorder-hint', { timeout: 15_000 });
 await ctx.close(); // the desktop connection was replaced by the phone's: safe to leave now
 const tbefore = await rowsOf(ppage);
+const overflow = await ppage.evaluate(() => document.documentElement.scrollWidth);
 record('E. the run survived the handoff (same carried pills as the desktop left it)',
   tbefore.length === 6 && tbefore.every((r, i) => r.species === post[i].species && r.bar === post[i].bar),
   tbefore.map((r) => r.species).join(','));
+record('E. no horizontal overflow at 412px (Pixel 7)', overflow <= 412, `scrollWidth=${overflow}`);
 
 // Real touch drag via CDP (Playwright's touchscreen only taps): hold, move, release.
 const cdp = await ppage.context().newCDPSession(ppage);
