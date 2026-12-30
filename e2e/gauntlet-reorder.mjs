@@ -286,7 +286,14 @@ await ppage.goto(base);
 await ppage.fill('#login-user', name);
 await ppage.fill('#login-pass', 'password123');
 await ppage.click('#btn-login');
-await ppage.waitForSelector('text=Players online');
+// The auth re-push can land the app straight on the run screen: wait for the lobby OR it.
+try {
+  await ppage.locator('#gauntlet-reorder-hint').or(ppage.getByText('Players online')).waitFor({ timeout: 20_000 });
+} catch (e) {
+  await ppage.screenshot({ path: `${out}/debug-phone-login.png`, fullPage: true });
+  console.log('phone url:', ppage.url(), 'console errors:', errors);
+  throw e;
+}
 // The auth re-pushes the run state: the phone lands on the run screen between battles.
 await ppage.waitForSelector('#gauntlet-reorder-hint', { timeout: 15_000 });
 await ctx.close(); // the desktop connection was replaced by the phone's: safe to leave now

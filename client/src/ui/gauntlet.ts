@@ -162,16 +162,28 @@ function flyToCart(icon: HTMLElement) {
   setTimeout(() => ghost.remove(), 650);
 }
 
-const cartTotal = (app: App) => app.cart.reduce((sum, e) => sum + SHOP_CATALOG[e.item].price, 0);
+/** The cart holds one line per item id: repeated picks merge into that line and bump its
+ *  `qty` counter (the server validates and expands quantities at checkout). */
+const cartTotal = (app: App) => app.cart.reduce((sum, e) => sum + SHOP_CATALOG[e.item].price * (e.qty ?? 1), 0);
+const cartUnits = (app: App) => app.cart.reduce((sum, e) => sum + (e.qty ?? 1), 0);
 
 function addToCart(app: App, entry: ShopCartEntry, icon: HTMLElement) {
-  app.cart.push(entry);
-  app.cartFlash = app.cart.length - 1;
+  const line = app.cart.find((e) => e.item === entry.item);
+  if (line) line.qty = (line.qty ?? 1) + 1; // a repeated pick: bump the counter, no new row
+  else app.cart.push({ ...entry, qty: 1 });
+  app.cartFlash = app.cart.findIndex((e) => e.item === entry.item);
   flyToCart(icon);
   app.show(app.prep && !app.gauntlet ? 'prep' : 'gauntlet');
 }
 
+/** Removes ONE unit of the line (the counter drops; the row goes when it reaches 0).
+ *  Only reachable from the pre-run prep shop — between battles the cart is add-only. */
 function removeFromCart(app: App, entry: ShopCartEntry, row: HTMLElement) {
+  if ((entry.qty ?? 1) > 1) {
+    entry.qty = (entry.qty ?? 1) - 1;
+    app.cartFlash = null;
+    return app.show(app.prep && !app.gauntlet ? 'prep' : 'gauntlet');
+  }
   row.classList.add('out');
   setTimeout(() => {
     const idx = app.cart.indexOf(entry);
@@ -181,31 +193,36 @@ function removeFromCart(app: App, entry: ShopCartEntry, row: HTMLElement) {
   }, 170);
 }
 
-/** The shopping-cart box: entries with their own remove buttons, plus the running total. */
-function cartBox(app: App, opts: { cap: number; spent?: number; apply?: { label: (total: number) => string; title: string } }) {
+/** The shopping-cart box: one line per item with its unit counter, plus the running total.
+ *  `removable` (the pre-run prep shop only) shows per-line remove buttons — between battles
+ *  the cart is add-only: what's in it can simply be left unstocked by not checking out. */
+function cartBox(app: App, opts: { cap: number; spent?: number; apply?: { label: (total: number) => string; title: string }; removable?: boolean }) {
   const spent = opts.spent ?? 0;
   const total = cartTotal(app);
   const committed = spent + total;
   const rows = app.cart.map((entry, i) => {
     const item = SHOP_CATALOG[entry.item];
+    const qty = entry.qty ?? 1;
     return h('div', { class: `cartitem${i === app.cartFlash ? ' just' : ''}`, 'data-item': entry.item },
       shopIcon(entry.item, 'micon cicon'),
       h('span', { class: 'cgrow' },
-        h('b', null, item.name),
+        h('b', null, item.name, qty > 1 ? h('span', { class: 'cartqty', title: `${qty} of these in the cart` }, `×${qty}`) : null),
         h('div', { class: 'muted tiny' }, item.effect)),
-      h('span', { class: 'price' }, money(item.price)),
-      h('button', {
-        class: 'ghost small cartx', title: 'Remove from cart', 'aria-label': `Remove ${item.name} from the cart`,
+      h('span', { class: 'price' }, money(item.price * qty)),
+      opts.removable ? h('button', {
+        class: 'ghost small cartx', title: 'Remove one', 'aria-label': `Remove one ${item.name} from the cart`,
         onclick: (ev: Event) => removeFromCart(app, entry, (ev.currentTarget as HTMLElement).closest('.cartitem') as HTMLElement),
-      }, '✕'));
+      }, '✕') : null);
   });
   if (app.cartFlash !== null) app.cartFlash = null; // the animation class is on the row now
   return h('div', { class: 'cartbox', id: 'gauntlet-cart' },
     h('div', { class: 'row' },
-      h('b', { class: 'grow' }, `🛒 Cart (${app.cart.length})`),
+      h('b', { class: 'grow' }, `🛒 Cart (${cartUnits(app)})`),
       h('span', { class: 'shopwallet' }, `${money(committed)} of ${money(opts.cap)} committed`)),
     app.cart.length ? h('div', { class: 'cartlist' }, rows)
       : h('p', { class: 'muted tiny' }, 'The cart is empty — add items from the shelves below.'),
+    opts.removable ? null
+      : h('p', { class: 'muted tiny' }, 'The cart is add-only between battles — items can be removed only before the run starts (in the prep shop).'),
     opts.apply
       ? h('button', { id: 'btn-cart-apply', disabled: !app.cart.length, title: opts.apply.title, onclick: () => app.checkoutCart() },
           app.cart.length ? opts.apply.label(total) : opts.apply.label(0))
@@ -302,7 +319,7 @@ export function renderGauntletPrep(app: App) {
         h('span', { class: 'shopwallet', id: 'prep-budget' }, `${money(RUN_BUDGET[p.difficulty])} for this run`)),
       h('div', { class: 'muted small', id: 'prep-budget-line' }, `You will have ${money(RUN_BUDGET[p.difficulty])} to spend on this run · ${info.name}`),
       h('div', { class: 'shopmeter' }, h('i', { style: `width:${Math.min(100, Math.round((100 * cartTotal(app)) / RUN_BUDGET[p.difficulty]))}%` })),
-      cartBox(app, { cap: RUN_BUDGET[p.difficulty] }),
+      cartBox(app, { cap: RUN_BUDGET[p.difficulty], removable: true }),
       SHOP_SECTIONS.map((sec) => shelf(sec.id, card)),
       h('button', {
         id: 'btn-prep-begin', style: 'margin-top:10px', disabled: !app.selectedTeam,

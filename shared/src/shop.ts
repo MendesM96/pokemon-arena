@@ -70,11 +70,15 @@ export const isShopItemId = (v: unknown): v is ShopItemId =>
   typeof v === 'string' && v in SHOP_CATALOG;
 
 /** One line of the shopping cart. The member is only a planning hint — items are targeted
- *  live when they are used in battle. */
+ *  live when they are used in battle. Repeated picks of the same item merge into one line:
+ *  `qty` counts the units on it (omitted = 1), so the client sends compact carts and the
+ *  server validates the whole quantity authoritatively. */
 export interface ShopCartEntry {
   item: ShopItemId;
   member?: number;
   move?: number;
+  /** Units of this line (positive integer, default 1). */
+  qty?: number;
 }
 
 /** A stocked consumable waiting in the run's battle inventory (uid for client keys). */

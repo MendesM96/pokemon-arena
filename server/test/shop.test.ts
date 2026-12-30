@@ -30,6 +30,24 @@ describe('cart validation (pure)', () => {
     // already-spent money counts against the remaining budget
     expect(validateCart('hard', 3900, [{ item: 'potion' }]).error).toMatch(/only \$100 of \$4,000/);
   });
+
+  it('a line\'s qty multiplies the price and expands to one entry per unit', () => {
+    const ok = validateCart('hard', 0, [{ item: 'potion', qty: 3 }, { item: 'ether' }]);
+    expect(ok.error).toBeUndefined();
+    expect(ok.total).toBe(900); // 3 × $200 + $300
+    expect(ok.entries).toHaveLength(4);
+    expect(ok.entries!.map((e) => e.item)).toEqual(['potion', 'potion', 'potion', 'ether']);
+    // the budget counts the whole quantity: 3 potions fit, 21 do not (hard = $4000)
+    expect(validateCart('hard', 0, [{ item: 'potion', qty: 20 }]).total).toBe(4000);
+    expect(validateCart('hard', 0, [{ item: 'potion', qty: 21 }]).error).toMatch(/Run budget/);
+    // a qty on the checkout must be a whole number of 1..40 units
+    for (const bad of [0, -1, 2.5, 41, '3', null]) {
+      expect(validateCart('hard', 0, [{ item: 'potion', qty: bad } as never]).error)
+        .toMatch(/quantity must be a whole number from 1 to 40/);
+    }
+    // an omitted qty is one unit (old clients keep working)
+    expect(validateCart('hard', 0, [{ item: 'potion' }])).toEqual({ total: 200, entries: [{ item: 'potion', move: undefined }] });
+  });
 });
 
 let srv: TestServer;
