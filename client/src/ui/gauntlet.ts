@@ -79,12 +79,13 @@ function wireReorder(listEl: HTMLElement, app: App) {
     try { listEl.setPointerCapture(rec.pointerId); } catch { /* pointer already gone: pointercancel cleans up */ }
   };
 
-  /** Move the dragged member to `dst`'s place (insert semantics) and ask the server to apply it. */
+  /** Move the dragged member to `dst`'s place (it takes the target row's position, the rows
+   *  in between shift by one) and ask the server to apply it. */
   const sendOrder = (from: number, dst: number) => {
     const n = app.gauntlet?.team.length ?? 0;
     const order = [...Array(n).keys()];
     order.splice(from, 1);
-    order.splice(dst > from ? dst - 1 : dst, 0, from);
+    order.splice(dst, 0, from);
     app.socket?.send({ t: 'challengeReorder', order });
   };
 
