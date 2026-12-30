@@ -231,13 +231,19 @@ for (let attempt = 1; attempt <= 6 && !battle1Proven; attempt++) {
 if (!battle1Proven) throw new Error('battle 1 was never won within 6 attempts');
 
 // --- 2. the FULL run to the FINAL battle: challengeOver + the victory run-over screen.
-// Played on Easy (the naive autopilot legitimately loses Hard runs mid-ladder — elite-four.mjs
-// proves its victory screen the same way); every won battle still passes through Continue, and
-// the final win must end the run through the same overlay.
+// Played on Easy over the Kanto Gym Gauntlet (4 leaders + the champion) — the naive autopilot
+// legitimately loses Elite-Four runs around Lance's dragons (elite-four.mjs hits the same
+// wall); the challengeOver wire flow is identical on every run. Every won battle still passes
+// through Continue, and the final win must end the run through the same overlay.
 let runWon = false;
-for (let attempt = 1; attempt <= 10 && !runWon; attempt++) {
-  log(`easy run attempt ${attempt}`);
-  await startRun('easy');
+for (let attempt = 1; attempt <= 6 && !runWon; attempt++) {
+  log(`gym run attempt ${attempt}`);
+  await page.goto(base);
+  await page.waitForSelector('#team-select');
+  await page.locator('#gauntlet-cards').scrollIntoViewIfNeeded();
+  await page.click('#gdiff-kanto-gym-gauntlet-easy');
+  await page.click('#gstart-kanto-gym-gauntlet');
+  await page.waitForSelector('#btn-gauntlet-next');
   for (let battle = 1; battle <= 5; battle++) {
     await page.click('#btn-gauntlet-next');
     await page.waitForSelector('#battle-canvas canvas', { timeout: 30_000 });
