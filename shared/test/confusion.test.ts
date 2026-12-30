@@ -177,14 +177,14 @@ describe('confusion audit probes', () => {
 describe('Full Heal / consumable cure path (gauntlet in-battle items)', () => {
   it('5 · the validator accepts a confused (status-less) creature as the target', () => {
     const st = confusedMe();
-    expect(validateChoice(st, dex, 0, [item('full-heal'), M(0)])).toBeNull();
-    // A specific cure (Antidote) must still refuse: it cures poison, not confusion.
-    expect(validateChoice(st, dex, 0, [item('antidote'), M(0)])).toMatch(/no status to cure/);
+    expect(validateChoice(st, dex, 0, [item('full-heal')])).toBeNull();
+    // A specific cure (Antidote) must still refuse a confused (status-less) creature.
+    expect(validateChoice(st, dex, 0, [item('antidote')])).toMatch(/cures a poisoned creature/);
   });
 
   it('5b · Full Heal cures confusion mid-battle', () => {
     const st = confusedMe();
-    const r = turn(st, [item('full-heal')], [M(0)]);
+    const r = turn(st, [item('full-heal')], [M(1)]); // side 1 idles: no re-confusion
     expect(of(r.events, 'useitem').some((e) => e.item === 'full-heal')).toBe(true);
     expect(of(r.events, 'confused').some((e) => e.turns === 0 && e.pos.side === 0)).toBe(true);
     expect(act(r.state, 0).confusedTurns).toBe(0);
@@ -194,7 +194,7 @@ describe('Full Heal / consumable cure path (gauntlet in-battle items)', () => {
 
   it('5c · Full Restore (an HP cure-any item) cures confusion too', () => {
     const st = confusedMe();
-    const r = turn(st, [item('full-restore')], [M(0)]);
+    const r = turn(st, [item('full-restore')], [M(1)]);
     expect(of(r.events, 'confused').some((e) => e.turns === 0 && e.pos.side === 0)).toBe(true);
     expect(act(r.state, 0).confusedTurns).toBe(0);
   });

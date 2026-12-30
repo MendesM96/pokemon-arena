@@ -31,6 +31,14 @@ function useItem(ctx: Ctx, pos: Pos, choice: Extract<SlotChoice, { type: 'item' 
   const targetSlot: number | null = s.sides[pos.side].active.indexOf(choice.target) >= 0
     ? s.sides[pos.side].active.indexOf(choice.target)
     : null;
+  // Cures-any consumables (Full Heal, Full Restore) also cure confusion — a volatile, not a
+  // status condition. The cure is announced with the same {t:'confused', turns:0} event the
+  // engine pushes when a creature snaps out, so the client clears its confusion chip.
+  const cureConfusion = () => {
+    if (target.confusedTurns <= 0) return;
+    target.confusedTurns = 0;
+    if (targetSlot !== null) ctx.ev.push({ t: 'confused', pos: { side: pos.side, slot: targetSlot }, turns: 0 });
+  };
   ctx.ev.push({
     t: 'useitem', pos, uid: user.uid, item: item.id, name: item.name, side: pos.side,
     target: choice.target, targetSlot, hp: target.hp, maxHp: target.maxHp,
@@ -41,6 +49,7 @@ function useItem(ctx: Ctx, pos: Pos, choice: Extract<SlotChoice, { type: 'item' 
       const before = target.hp;
       target.hp = item.heal === 'full' ? target.maxHp : Math.min(target.maxHp, target.hp + item.heal!);
       if (item.cures !== undefined && target.status) target.status = null;
+      if (item.cures !== undefined) cureConfusion();
       if (targetSlot !== null) {
         ctx.ev.push({ t: 'heal', target: { side: pos.side, slot: targetSlot }, amount: target.hp - before, hp: target.hp, maxHp: target.maxHp, source: 'item' });
       }
@@ -54,6 +63,7 @@ function useItem(ctx: Ctx, pos: Pos, choice: Extract<SlotChoice, { type: 'item' 
     }
     case 'status': {
       if (target.status) target.status = null;
+      if (item.cures === null) cureConfusion(); // Full Heal (cures any): confusion goes too
       break;
     }
     case 'revive': {
@@ -572,7 +582,7 @@ export function validateChoice(state: BattleState, dex: Dex, side: SideId, choic
         if (t.fainted) return `Slot ${i}: that creature fainted — only a Revive helps`;
         if (item.kind === 'hp') {
           const cure = item.cures !== undefined;
-          if (t.hp >= t.maxHp && (!cure || !t.status)) return `Slot ${i}: that creature needs nothing`;
+          if (t.hp >= t.maxHp && (!cure || (!t.status && t.confusedTurns <= 0))) return `Slot ${i}: that creature needs nothing`;
         } else if (item.kind === 'pp') {
           const full = (j: number) => t.moves[j].pp >= dex.moves[t.moves[j].id].pp;
           if (item.scope === 'one') {
@@ -581,7 +591,7 @@ export function validateChoice(state: BattleState, dex: Dex, side: SideId, choic
             if (full(move!)) return `Slot ${i}: that move still has full PP`;
           } else if (t.moves.every((_, j) => full(j))) return `Slot ${i}: every move still has full PP`;
         } else if (item.kind === 'status') {
-          if (!t.status) return `Slot ${i}: no status to cure`;
+          if (!t.status && t.confusedTurns <= 0) return `Slot ${i}: no status to cure`;
           if (item.cures && t.status !== item.cures) return `Slot ${i}: that cures a ${ITEM_STATUS_WORD[item.cures]} creature`;
         }
       }
