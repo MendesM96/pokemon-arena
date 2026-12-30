@@ -13,7 +13,7 @@ export const RUN_BUDGET: Record<GauntletDifficulty, number> = {
 };
 
 export type ShopItemId =
-  | 'potion' | 'super-potion' | 'hyper-potion' | 'full-restore'
+  | 'potion' | 'super-potion' | 'hyper-potion' | 'max-potion' | 'full-restore'
   | 'ether' | 'elixir'
   | 'antidote' | 'burn-heal' | 'ice-heal' | 'awakening' | 'paralyze-heal' | 'full-heal'
   | 'revive' | 'max-revive';
@@ -39,9 +39,10 @@ export interface ShopItem {
 
 /** The mart catalog (standard item flavors, applied immediately to a chosen creature). */
 export const SHOP_CATALOG: Record<ShopItemId, ShopItem> = {
-  potion: { id: 'potion', name: 'Potion', effect: 'Restores 50 HP to one creature.', price: 400, kind: 'hp', heal: 50 },
-  'super-potion': { id: 'super-potion', name: 'Super Potion', effect: 'Restores 100 HP to one creature.', price: 700, kind: 'hp', heal: 100 },
-  'hyper-potion': { id: 'hyper-potion', name: 'Hyper Potion', effect: 'Restores 200 HP to one creature.', price: 1000, kind: 'hp', heal: 200 },
+  potion: { id: 'potion', name: 'Potion', effect: 'Restores 50 HP to one creature.', price: 200, kind: 'hp', heal: 50 },
+  'super-potion': { id: 'super-potion', name: 'Super Potion', effect: 'Restores 100 HP to one creature.', price: 500, kind: 'hp', heal: 100 },
+  'hyper-potion': { id: 'hyper-potion', name: 'Hyper Potion', effect: 'Restores 200 HP to one creature.', price: 700, kind: 'hp', heal: 200 },
+  'max-potion': { id: 'max-potion', name: 'Max Potion', effect: "Fully restores one creature's HP.", price: 1000, kind: 'hp', heal: 'full' },
   'full-restore': { id: 'full-restore', name: 'Full Restore', effect: "Fully restores one creature's HP and cures any status.", price: 1200, kind: 'hp', heal: 'full', cures: null },
   ether: { id: 'ether', name: 'Ether', effect: 'Fully restores the PP of one move.', price: 300, kind: 'pp', scope: 'one' },
   elixir: { id: 'elixir', name: 'Elixir', effect: "Fully restores every move's PP of one creature.", price: 900, kind: 'pp', scope: 'all' },

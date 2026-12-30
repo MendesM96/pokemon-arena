@@ -10,6 +10,7 @@ export const SHOP_ICON_HASHES: Record<string, string> = {
   "full-restore": "a6928656a6",
   "hyper-potion": "0aa7cad60a",
   "ice-heal": "215aab7f1f",
+  "max-potion": "61f408dac1",
   "max-revive": "a3e20e4d60",
   "paralyze-heal": "fe3c35089c",
   "potion": "db5a0fa234",

@@ -202,14 +202,14 @@ for (let attempt = 1; attempt <= 8; attempt++) {
   if ((await cartSize()) !== 3) throw new Error(`the cart should hold revive + potion + ether (size ${await cartSize()})`);
   const budget0 = await budgetText();
   log('budget before stocking:', budget0);
-  if (!/^\$2,200 of \$4,000 committed this run · \$1,800 left$/.test(budget0)) throw new Error(`unexpected budget line: ${budget0}`);
+  if (!/^\$2,000 of \$4,000 committed this run · \$2,000 left$/.test(budget0)) throw new Error(`unexpected budget line: ${budget0}`);
   await page.locator('#gauntlet-shop').screenshot({ path: `${out}/04-mart-cart.png` }).then(() => log('shot 04-mart-cart'));
 
   // --- stock the cart: it becomes the run's battle inventory.
   await page.click('#btn-cart-apply');
   await page.waitForFunction(() => !!document.querySelector('#stocked-items'), {}, { timeout: 10_000 });
   const budget1 = await budgetText();
-  if (!/^\$2,200 of \$4,000 committed this run/.test(budget1)) throw new Error(`stocking did not commit: ${budget1}`);
+  if (!/^\$2,000 of \$4,000 committed this run/.test(budget1)) throw new Error(`stocking did not commit: ${budget1}`);
   if ((await cartSize()) !== 0) throw new Error('the cart did not clear after stocking');
   log('stocked: ', await page.$eval('#stocked-items', (el) => el.textContent.trim()));
 
