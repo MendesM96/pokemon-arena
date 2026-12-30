@@ -43,6 +43,12 @@ export type ClientMessage =
   /** Gauntlet shop (between battles): apply the whole cart at once. The cart lives on the
    *  client; the server validates and applies every entry in order (all-or-nothing). */
   | { t: 'challengeCheckout'; items: ShopCartEntry[] }
+  /** Gauntlet run screen: reorder the player's own team before a battle starts (before the
+   *  first battle or between battles — never during a live battle, the server rejects that).
+   *  `order` is the new arrangement as old member indices: the member currently at index
+   *  `order[i]` becomes slot `i` (each index 0..5 exactly once). The carried HP/PP/status
+   *  follows each creature, so a reordered member keeps its battle-worn state. */
+  | { t: 'challengeReorder'; order: number[] }
   | { t: 'ping' };
 
 export interface BattlePayload {

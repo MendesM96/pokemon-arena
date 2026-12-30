@@ -11,7 +11,7 @@ import { createLlmOpponent, opponentName, probeBrain, type BrainId } from './llm
 import { buildCounterTeam, matchupReport } from './counterpick';
 import { BattleMemory, type KnowledgeBase } from './knowledge';
 import {
-  battleSeed, isChallengeId, newRun, opponentOf, restoreRun, shopViewOf, viewOf,
+  battleSeed, isChallengeId, isReorderOrder, newRun, opponentOf, reorderRun, restoreRun, shopViewOf, viewOf,
   type GauntletRun,
 } from './gauntlet';
 import { validateCart } from './shop';
@@ -302,6 +302,19 @@ export class Hub {
         for (const e of out.entries) {
           run.inventory.push({ uid: crypto.randomUUID(), item: e.item, move: e.move });
         }
+        this.pushGauntletState(run);
+        return;
+      }
+      case 'challengeReorder': {
+        const run = this.gauntlets.get(userId);
+        if (!run) return this.err(conn, 'You have no gauntlet running');
+        // Reordering is a between-battles action: while the run's battle session is live (choose
+        // phase included) the team order is frozen — the battle already read the old order.
+        if (run.battleId || this.userBattle.has(userId)) return this.err(conn, 'You cannot reorder during a battle');
+        if (!isReorderOrder(msg.order, run.team.members.length)) return this.err(conn, 'That is not a valid team order');
+        // Members and their carried state permute atomically (see reorderRun), then the
+        // updated run screen is pushed back so the client shows the new arrangement.
+        reorderRun(run, msg.order);
         this.pushGauntletState(run);
         return;
       }

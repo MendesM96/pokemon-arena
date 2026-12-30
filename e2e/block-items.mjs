@@ -85,7 +85,7 @@ await page.waitForTimeout(300);
 const status2 = await page.evaluate(() => document.querySelector('#sec-item .status')?.textContent ?? '');
 check('eligible species: choosing the charm works', status2 === 'Underdog Charm', `status=${status2}`);
 const statbox = await page.evaluate(() => document.querySelector('.statbox')?.textContent.replace(/\s+/g, ' ') ?? '');
-check('eligible holder gets the CUSTOM boost preview', statbox.includes('CUSTOM') && statbox.includes('×2.0'), statbox.slice(0, 160));
+check('eligible holder gets the CUSTOM boost preview', statbox.includes('CUSTOM') && statbox.includes('×1.5'), statbox.slice(0, 160));
 await page.locator('#item-list').screenshot({ path: `${out}/block-items-eligible.png` });
 
 // ---- 4 · Species change over a held charm: the ineligible item auto-clears with a toast

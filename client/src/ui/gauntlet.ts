@@ -16,17 +16,128 @@ const rosterSprite = (species: string) => {
 
 const money = (n: number) => `$${n.toLocaleString('en-US')}`;
 
-/** One member of the player's team with its live gauntlet state (HP pill, PP, status). */
-function memberView(m: GauntletMemberView) {
+/** One member of the player's team with its live gauntlet state (HP pill, PP, status).
+ *  `reorderable` rows get a drag handle behavior (see wireReorder) and slot 1 a LEAD tag. */
+function memberView(m: GauntletMemberView, i: number, reorderable: boolean) {
   const pct = Math.max(0, Math.min(100, Math.round((100 * m.hp) / m.maxHp)));
   const cls = pct === 0 ? 'bad' : pct <= 25 ? 'low' : pct <= 50 ? 'mid' : '';
-  return h('div', { class: `gmember${m.fainted ? ' fainted' : ''}`, 'data-species': m.species },
+  return h('div', { class: `gmember${m.fainted ? ' fainted' : ''}${reorderable ? ' reorderable' : ''}`, 'data-idx': i, 'data-species': m.species },
     spriteImg(m.species, 'front'),
     h('div', { class: 'gmemberinfo' },
       h('div', { class: 'small' }, h('b', null, m.name),
+        reorderable && i === 0 ? h('span', { class: 'badge glead', title: 'Leads the next battle' }, 'LEAD') : null,
         m.fainted ? h('span', { class: 'err' }, ' · fainted') : m.status ? h('span', { class: 'badge gstatus' }, STATUS_LABEL[m.status] ?? m.status) : null),
       h('div', { class: 'hpbar', title: `${m.hp}/${m.maxHp} HP` }, h('i', { class: cls, style: `width:${pct}%` })),
       h('div', { class: 'muted tiny' }, `${m.hp}/${m.maxHp} HP · PP ${m.pp.join('/')}`)));
+}
+
+/** Long-press drag reordering for the run screen's team panel — the team editor's slot drag
+ *  (feat/slot-dragdrop) adapted to the `.gmember` rows. Pointer Events only, so mouse and
+ *  finger run the exact same gesture: press-and-hold ~250ms picks the row up (a quick press
+ *  does nothing — rows have no tap action), movement past a small slop before the hold ends
+ *  the hold so the page still scrolls, and dropping onto another row moves the creature there
+ *  (insert semantics). The permutation is sent to the server, which permutes members and the
+ *  carried state together and echoes `challengeState`; until then the list stays as-is. */
+function wireReorder(listEl: HTMLElement, app: App) {
+  const HOLD_MS = 250;
+  const SLOP_PX = 10;
+  type RowDrag = {
+    pointerId: number; from: number;
+    startX: number; startY: number; grabDX: number; grabDY: number;
+    timer: number | null; picked: boolean; ghost: HTMLElement | null; over: number | null;
+  };
+  let drag: RowDrag | null = null;
+
+  /** Row index under a viewport point, or null when the point is not on a row. */
+  const rowAt = (x: number, y: number): number | null => {
+    const el = document.elementFromPoint(x, y)?.closest('.gmember[data-idx]') as HTMLElement | null;
+    return el ? Number(el.dataset.idx) : null;
+  };
+
+  const endHold = (rec: RowDrag) => {
+    if (rec.timer !== null) { clearTimeout(rec.timer); rec.timer = null; }
+  };
+
+  const pickUp = (rec: RowDrag) => {
+    endHold(rec);
+    const src = listEl.querySelector(`.gmember[data-idx="${rec.from}"]`) as HTMLElement | null;
+    if (!src) return;
+    rec.picked = true;
+    const r = src.getBoundingClientRect();
+    rec.grabDX = rec.startX - r.left;
+    rec.grabDY = rec.startY - r.top;
+    const ghost = src.cloneNode(true) as HTMLElement;
+    ghost.classList.remove('lifted', 'drop-target');
+    ghost.classList.add('drag-ghost');
+    ghost.style.width = `${r.width}px`;
+    ghost.style.height = `${r.height}px`;
+    ghost.style.transform = `translate(${rec.startX - rec.grabDX}px, ${rec.startY - rec.grabDY}px) scale(1.03)`;
+    document.body.appendChild(ghost);
+    rec.ghost = ghost;
+    src.classList.add('lifted');
+    listEl.classList.add('reordering');
+    try { listEl.setPointerCapture(rec.pointerId); } catch { /* pointer already gone: pointercancel cleans up */ }
+  };
+
+  /** Move the dragged member to `dst`'s place (it takes the target row's position, the rows
+   *  in between shift by one) and ask the server to apply it. */
+  const sendOrder = (from: number, dst: number) => {
+    const n = app.gauntlet?.team.length ?? 0;
+    const order = [...Array(n).keys()];
+    order.splice(from, 1);
+    order.splice(dst, 0, from);
+    app.socket?.send({ t: 'challengeReorder', order });
+  };
+
+  const endDrag = (e: PointerEvent, cancelled: boolean) => {
+    const rec = drag;
+    if (!rec || e.pointerId !== rec.pointerId) return;
+    endHold(rec);
+    drag = null;
+    if (!rec.picked) return; // a short press: no tap action on rows, nothing to do
+    rec.ghost?.remove();
+    listEl.classList.remove('reordering');
+    const dst = cancelled ? null : rec.over;
+    document.querySelector('.gmember.lifted')?.classList.remove('lifted');
+    document.querySelector('.gmember.drop-target')?.classList.remove('drop-target');
+    if (dst === null || dst === rec.from) return; // dropped outside (or back home): no change
+    sendOrder(rec.from, dst);
+  };
+
+  listEl.addEventListener('pointerdown', (e) => {
+    if (drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const row = (e.target as HTMLElement).closest('.gmember[data-idx]') as HTMLElement | null;
+    if (!row) return;
+    const rec: RowDrag = { pointerId: e.pointerId, from: Number(row.dataset.idx), startX: e.clientX, startY: e.clientY, grabDX: 0, grabDY: 0, timer: null, picked: false, ghost: null, over: null };
+    drag = rec;
+    rec.timer = window.setTimeout(() => pickUp(rec), HOLD_MS);
+  });
+  listEl.addEventListener('pointermove', (e) => {
+    const rec = drag;
+    if (!rec || e.pointerId !== rec.pointerId) return;
+    if (!rec.picked) {
+      // moved before the hold completed: the finger is scrolling the page, not holding
+      const dx = e.clientX - rec.startX, dy = e.clientY - rec.startY;
+      if (dx * dx + dy * dy > SLOP_PX * SLOP_PX) endHold(rec);
+      return;
+    }
+    e.preventDefault();
+    rec.ghost!.style.transform = `translate(${e.clientX - rec.grabDX}px, ${e.clientY - rec.grabDY}px) scale(1.03)`;
+    const over = rowAt(e.clientX, e.clientY);
+    if (over !== rec.over) {
+      if (rec.over !== null) document.querySelector('.gmember.drop-target')?.classList.remove('drop-target');
+      rec.over = over === rec.from ? null : over;
+      if (rec.over !== null) document.querySelector(`.gmember[data-idx="${rec.over}"]`)?.classList.add('drop-target');
+    }
+  });
+  listEl.addEventListener('pointerup', (e) => endDrag(e, false));
+  listEl.addEventListener('pointercancel', (e) => endDrag(e, true));
+  // Touch scroll lock during an active drag: the hold began while the finger was still, so
+  // no scroll was underway — preventing the first touchmove keeps the page still for the
+  // whole gesture (touch-action cannot be changed once a gesture has started).
+  listEl.addEventListener('touchmove', (e) => { if (drag?.picked) e.preventDefault(); }, { passive: false });
+  // The long-press must not pop the touch callout / context menu mid-drag.
+  listEl.addEventListener('contextmenu', (e) => { if (drag?.picked) e.preventDefault(); });
 }
 
 /** Flies a clone of the item's sprite from its card into the cart (pure CSS transition). */
@@ -232,9 +343,20 @@ export function renderGauntlet(app: App) {
 
   const head = h('div', { class: 'row' },
     backButton(app), h('h2', { class: 'grow' }, `${g.challengeName} · ${GAUNTLET_DIFFICULTIES[g.difficulty].name}`));
+
+  // Between battles (or before the first) the team can be reordered by dragging: the run is
+  // not in a battle and has not ended. The server echoes challengeState with the new order.
+  const reorderable = !app.gauntletOver && !g.battleId;
+  const leadNote = g.team[0]?.fainted
+    ? ' The leader is fainted — the first healthy creature leads instead.'
+    : '';
+  const teamList = h('div', { class: 'gteam', id: 'gauntlet-team' }, g.team.map((m, i) => memberView(m, i, reorderable)));
+  if (reorderable) wireReorder(teamList, app);
   const teamPanel = h('div', { class: 'panel' },
     h('h3', null, 'Your team'),
-    h('div', { class: 'gteam', id: 'gauntlet-team' }, g.team.map(memberView)));
+    reorderable ? h('p', { class: 'muted tiny', id: 'gauntlet-reorder-hint' },
+      'Drag a creature onto another to reorder — slot 1 (LEAD) opens the next battle.', leadNote) : null,
+    teamList);
 
   const ladderPanel = h('div', { class: 'panel' },
     h('div', { class: 'row' }, h('b', { class: 'grow' }, `Battle ${Math.min(g.index + 1, g.opponents.length)} of ${g.opponents.length}`),

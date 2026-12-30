@@ -249,3 +249,104 @@ describe('gauntlet runs', () => {
     throw new Error('no hard battle-1 win within 10 attempts');
   }, 240_000);
 });
+
+describe('gauntlet team reorder (challengeReorder)', () => {
+  /** Sends a raw reorder message (hand-crafted payloads included) and expects an error. */
+  async function expectReorderError(c: TestClient, order: unknown, message?: RegExp) {
+    c.send({ t: 'challengeReorder', order } as never);
+    const err = await c.next('error');
+    if (message) expect(err.message).toMatch(message);
+    return err;
+  }
+
+  /** The player's team as compact tuples (species + HP + PP + fainted) for order assertions. */
+  function teamTuples(gauntlet: { team: { species: string; hp: number; maxHp: number; pp: number[]; fainted: boolean }[] }) {
+    return gauntlet.team.map((m) => `${m.species}:${m.hp}/${m.maxHp}:${m.pp.join(',')}:${m.fainted ? 'F' : 'ok'}`);
+  }
+
+  it('before battle 1: a reorder rearranges the team and the created battle leads with it', async () => {
+    const { c, teamId } = await strongPlayer('reorderer');
+    c.send({ t: 'challengeStart', challengeId: 'kanto-elite-four', difficulty: 'easy', teamId });
+    const st = await c.next('challengeState');
+    const before = teamTuples(st.gauntlet);
+    // Move the member at slot 2 to the front: order[i] = old index of the member placed at i.
+    c.send({ t: 'challengeReorder', order: [1, 0, 2, 3, 4, 5] });
+    const st2 = await c.next('challengeState');
+    const after = teamTuples(st2.gauntlet);
+    expect(after).toEqual([before[1], before[0], ...before.slice(2)]); // members permuted
+    // The created battle leads with the newly chosen member (the battle reads member order).
+    c.send({ t: 'challengeNext' });
+    const b = await c.next('battle');
+    const mine = b.view.sides[b.you];
+    const lead = mine.team.find((x) => x.teamIndex === mine.active[0])!;
+    expect(lead.species).toBe(st.gauntlet.team[1].species);
+    c.send({ t: 'forfeit', battleId: b.battleId });
+    await c.next('battleEnd');
+  });
+
+  it('between battles: carried HP/PP follows the permuted creature into the run view and battle 2', async () => {
+    const { c, teamId } = await strongPlayer('carriermover');
+    let pre: Extract<ServerMessage, { t: 'challengeState' }> | null = null;
+    for (let attempt = 1; attempt <= 10 && !pre; attempt++) {
+      c.send({ t: 'challengeStart', challengeId: 'kanto-elite-four', difficulty: 'hard', teamId });
+      await c.next('challengeState');
+      c.send({ t: 'challengeNext' });
+      const b = await c.next('battle');
+      if ((await playBattle(c, b)) !== 'won') {
+        await c.next('challengeOver'); // battle 1 lost legitimately ends the run: retry
+        continue;
+      }
+      pre = await c.next('challengeState');
+    }
+    if (!pre) throw new Error('no hard battle-1 win within 10 attempts');
+    const before = teamTuples(pre!.gauntlet);
+    // Battle-worn team (hard restores nothing): some HP, PP or a faint was carried.
+    expect(pre!.gauntlet.team.some((m) => m.hp < m.maxHp || m.fainted
+      || m.pp.some((pp, j) => pp < DEX.moves[m.moves[j]].pp))).toBe(true);
+    // Move old slot 2 to slot 1: every carried stat must follow its creature.
+    c.send({ t: 'challengeReorder', order: [1, 0, 2, 3, 4, 5] });
+    const post = await c.next('challengeState');
+    const after = teamTuples(post.gauntlet);
+    expect(after).toEqual([before[1], before[0], ...before.slice(2)]);
+    // Battle 2 starts with the new lead carrying its exact HP (a fainted lead defers to the
+    // engine's first-healthy rule; the asserted member is whichever creature was sent out).
+    c.send({ t: 'challengeNext' });
+    const b2 = await c.next('battle');
+    const mine = b2.view.sides[b2.you];
+    const members = post.gauntlet.team;
+    const lead = mine.team.find((x) => x.teamIndex === mine.active[0])!;
+    expect(lead.species).toBe(members[mine.active[0] ?? 0].species);
+    expect(lead.hp).toBe(members[mine.active[0] ?? 0].hp);
+  }, 240_000);
+
+  it('rejects invalid permutations: duplicate, missing, out of range, wrong length, non-array', async () => {
+    const { c, teamId } = await strongPlayer('permutator');
+    c.send({ t: 'challengeStart', challengeId: 'kanto-elite-four', difficulty: 'easy', teamId });
+    await c.next('challengeState');
+    for (const bad of [[0, 0, 2, 3, 4, 5], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4, 5, 5], [0, 1, 2, 3, 4, 6], [0, 1, 2, 3, 4, 5.5], 'nope', [0, 1, 2, 3, 4, null]]) {
+      await expectReorderError(c, bad, /not a valid team order/i);
+    }
+    // A valid identity reorder still works after the rejects (no state was touched).
+    c.send({ t: 'challengeReorder', order: [0, 1, 2, 3, 4, 5] });
+    await c.next('challengeState');
+  });
+
+  it('rejects reorders while a battle is live, and after the run has ended', async () => {
+    const { c, teamId } = await strongPlayer('frozen');
+    c.send({ t: 'challengeStart', challengeId: 'kanto-elite-four', difficulty: 'easy', teamId });
+    await c.next('challengeState');
+    c.send({ t: 'challengeNext' });
+    const b = await c.next('battle');
+    await expectReorderError(c, [1, 0, 2, 3, 4, 5], /during a battle/i);
+    c.send({ t: 'forfeit', battleId: b.battleId });
+    const over = await c.next('challengeOver');
+    expect(over.reason).toBe('defeat');
+    // The run is gone: a reorder is just "no gauntlet running" now.
+    await expectReorderError(c, [1, 0, 2, 3, 4, 5], /no gauntlet running/i);
+  });
+
+  it('rejects reorders when there is no run at all', async () => {
+    const { c } = await strongPlayer('runless');
+    await expectReorderError(c, [1, 0, 2, 3, 4, 5], /no gauntlet running/i);
+  });
+});
