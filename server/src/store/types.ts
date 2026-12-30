@@ -1,4 +1,4 @@
-import type { BattleEvent, Format, SideChoice, TeamMemberSet, TeamSet } from '@arena/shared';
+import type { BattleEvent, Format, GauntletDifficulty, SideChoice, TeamMemberSet, TeamSet } from '@arena/shared';
 
 export interface UserRecord {
   id: string;
@@ -39,6 +39,15 @@ export interface TurnLogRecord {
   at: number;
 }
 
+/** One finished gauntlet run: the user beat the whole ladder of a challenge on one difficulty.
+ *  Immutable once earned; a re-completion of the same level keeps the earliest date. */
+export interface ChallengeCompletion {
+  userId: string;
+  challengeId: string;
+  difficulty: GauntletDifficulty;
+  completedAt: number;
+}
+
 /**
  * Persistence. Live battle state never goes here, only users, teams, finished matches
  * and the turn-by-turn log. Username uniqueness is enforced by UserService, not the store.
@@ -57,4 +66,8 @@ export interface Store {
   appendTurns(rows: TurnLogRecord[]): Promise<void>;
   listMatches(userId: string, limit: number): Promise<MatchRecord[]>;
   getTurns(matchId: string): Promise<TurnLogRecord[]>;
+  /** Records a completed gauntlet run (idempotent per user/challenge/difficulty). */
+  saveCompletion(c: ChallengeCompletion): Promise<void>;
+  /** One row per completed (challenge, difficulty) of the user, earliest completion date kept. */
+  listCompletions(userId: string): Promise<ChallengeCompletion[]>;
 }

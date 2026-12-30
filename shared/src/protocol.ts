@@ -162,6 +162,10 @@ export interface SavedTeam {
   updatedAt: number;
 }
 
+/** Which gauntlet challenge the user completed at which difficulty (GET /api/challenges-completed).
+ *  `Record<challengeId, [completed difficulties in easy→medium→hard order]>`. */
+export type ChallengeCompletions = Record<string, GauntletDifficulty[]>;
+
 /** Server settings the client needs (GET /api/config). `rules` are only the defaults of the lobby switches. */
 export interface PublicConfig {
   rules: TeamRules;
