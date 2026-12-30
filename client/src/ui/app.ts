@@ -132,9 +132,19 @@ export class App {
     const s = new Socket(session.token!);
     this.socket = s;
     const dot = document.getElementById('conn')!;
-    s.onStatus((on) => {
+    s.onStatus((on, code) => {
       dot.className = on ? 'on' : 'off';
       dot.title = on ? 'Connected' : 'Reconnecting...';
+      // A real drop between battles forfeits the run server-side (documented caveat): the
+      // challengeOver notice is lost with the connection, so stop showing the stale run
+      // screen here. An auth-replacement close (4000: another window took over, the run is
+      // alive there) and the auth timeout are not drops — the session's own flows own them.
+      if (!on && code !== 4000 && code !== 4001 && this.screen === 'gauntlet' && this.gauntlet
+        && !this.gauntletOver && !this.gauntlet.battleId) {
+        toast('The connection dropped — the run was abandoned.', true);
+        this.clearGauntletUi();
+        this.show('lobby');
+      }
     });
     s.on((m) => this.onMessage(m));
     s.connect();
@@ -222,6 +232,16 @@ export class App {
   private repaint() {
     if (this.screen === 'gauntlet') mount(this.root, renderGauntlet(this));
     else if (this.screen === 'prep') mount(this.root, renderGauntletPrep(this));
+  }
+
+  /** Drops every trace of a run from the client state (the server said it is gone). */
+  private clearGauntletUi() {
+    this.gauntlet = null;
+    this.gauntletOver = null;
+    this.cart = [];
+    this.checkoutSent = false;
+    this.bagItem = null;
+    this.bagTarget = null;
   }
 
   private lobbyChanged() {
@@ -319,6 +339,14 @@ export class App {
       case 'error':
         toast(m.message, true);
         if (this.screen === 'battle') this.battle?.onError();
+        // The run screen can outlive its run: a disconnect between battles forfeits the run
+        // while the client is offline, and a server restart empties the memory store. The
+        // moment the server says the run is gone, stop acting on a ghost and go back to the
+        // lobby, where a fresh run can be started.
+        if (this.screen === 'gauntlet' && /no gauntlet running/i.test(m.message)) {
+          this.clearGauntletUi();
+          this.show('lobby');
+        }
         return;
       case 'authed':
       case 'pong':
