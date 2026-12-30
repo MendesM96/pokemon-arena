@@ -60,6 +60,25 @@ export function opponentOf(run: GauntletRun) {
 /** Builds a fresh carry from nothing (all members start full). */
 export const freshCarry = (team: TeamSet): CarrySquad => team.members.map(() => null);
 
+/** True when `order` is a valid reorder permutation for a team of `size` members:
+ *  every old index 0..size-1 appears exactly once (no duplicates, none missing). */
+export function isReorderOrder(order: unknown, size: number): order is number[] {
+  return Array.isArray(order) && order.length === size
+    && new Set(order).size === size
+    && order.every((i) => Number.isInteger(i) && i >= 0 && i < size);
+}
+
+/** Applies a validated reorder permutation to the run, mutating it. The members and the
+ *  carried state are permuted TOGETHER (the same `order` indexes both arrays), so each
+ *  creature's HP/PP/status/fainted moves with it — slot data never shifts under a creature. */
+export function reorderRun(run: GauntletRun, order: number[]) {
+  if (!isReorderOrder(order, run.team.members.length)) {
+    throw new Error('not a valid team order');
+  }
+  run.team = { ...run.team, members: order.map((i) => run.team.members[i]) };
+  run.carry = order.map((i) => run.carry[i] ?? null);
+}
+
 /** Applies the difficulty's restore rule to the run's carried state; mutates the run. */
 export function restoreRun(run: GauntletRun) {
   const { carry, summary } = applyRestoreRule(DEX, run.team, run.carry, run.difficulty);
