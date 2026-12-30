@@ -129,6 +129,13 @@ async function battleLoop(page) {
   for (let i = 0; i < 3000; i++) {
     if (await page.$('#gauntlet-over')) return 'over';
     if (await page.$('#btn-gauntlet-next')) return 'gauntlet';
+    // feat/gauntlet-continue: the outcome plays out first; the Continue overlay stands
+    // between the KO and the run screen — press it, then judge from the run screen.
+    if (await page.$('#btn-battle-continue')) {
+      await page.click('#btn-battle-continue');
+      await page.waitForSelector('#gauntlet-team');
+      return (await page.$('#gauntlet-over')) ? 'over' : 'gauntlet';
+    }
     const forced = await page.$$('#controls .benchbtn');
     const moves = await page.$$('#controls .movebtn:not([disabled])');
     if (forced.length && !moves.length) { await forced[Math.floor(Math.random() * forced.length)].click(); continue; }

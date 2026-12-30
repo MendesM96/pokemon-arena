@@ -174,6 +174,13 @@ async function battleLoop() {
   for (let i = 0; i < 2500; i++) {
     if (await page.$('#gauntlet-over')) return 'over';
     if (await page.$('#btn-gauntlet-next')) return 'gauntlet';
+    // feat/gauntlet-continue: the outcome plays out first; the Continue overlay stands
+    // between the KO and the run screen — press it, then judge from the run screen.
+    if (await page.$('#btn-battle-continue')) {
+      await page.click('#btn-battle-continue');
+      await page.waitForSelector('#gauntlet-team');
+      return (await page.$('#gauntlet-over')) ? 'over' : 'gauntlet';
+    }
     const forced = await page.$$('#controls .benchbtn');
     const moves = await page.$$('#controls .movebtn:not([disabled])');
     if (forced.length && !moves.length) { await forced[Math.floor(Math.random() * forced.length)].click(); continue; }
@@ -343,6 +350,8 @@ await shot(ppage, '05-battle2-lead-carried-hp');
 await ppage.click('#btn-forfeit');
 await ppage.waitForSelector('.modal .danger', { timeout: 5000 });
 await ppage.click('.modal .danger');
+await ppage.waitForSelector('#btn-battle-continue'); // the outcome overlay (feat/gauntlet-continue)
+await ppage.click('#btn-battle-continue');
 await ppage.waitForSelector('#gauntlet-over');
 await pctx.close();
 await browser.close();
