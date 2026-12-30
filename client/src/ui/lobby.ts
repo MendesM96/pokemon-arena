@@ -10,6 +10,21 @@ const AI_LEVEL_HELP: Record<AiLevel, string> = {
   rival: 'Reads your team and picks its counters before the battle.',
 };
 
+/** The three completion medals of a challenge card: E/M/H light up per completed difficulty
+ *  (server-recorded at the won run's end, read via /api/challenges-completed). Read-only —
+ *  small badges on the card head, no tap targets. */
+function completionMedals(challengeId: string, done: GauntletDifficulty[]) {
+  const medals = GAUNTLET_DIFFICULTY_LIST.map((d) => {
+    const info = GAUNTLET_DIFFICULTIES[d];
+    const lit = done.includes(d);
+    return h('span', {
+      class: `cmedal${lit ? ' done' : ''}`, 'data-diff': d, id: `cmedal-${challengeId}-${d}`,
+      title: lit ? `${info.name}: completed` : `${info.name}: not completed yet`,
+    }, info.name[0]); // E / M / H
+  });
+  return h('span', { class: 'cmedals', id: `cmedals-${challengeId}`, 'aria-label': 'Completed difficulties' }, medals);
+}
+
 export function renderLobby(app: App) {
   const battlePanel = h('div', { class: 'panel' });
   const challengePanel = h('div');
@@ -100,10 +115,15 @@ export function renderLobby(app: App) {
     const cards = CHALLENGES.filter((ch) => ch.region === region).map((ch) => {
       let diff: GauntletDifficulty = localStorage.getItem('arena.gauntlet') as GauntletDifficulty || 'easy';
       if (!GAUNTLET_DIFFICULTY_LIST.includes(diff)) diff = 'easy';
-      const card = h('div', { class: 'gcard' },
+      // This user's completed difficulties for the challenge (empty until the REST read lands).
+      const done = app.completions[ch.id] ?? [];
+      const complete = GAUNTLET_DIFFICULTY_LIST.every((d) => done.includes(d));
+      const card = h('div', { class: `gcard${complete ? ' complete' : ''}`, 'data-challenge': ch.id },
         h('div', { class: 'ghead' },
           h('h3', null, ch.name),
-          h('span', { class: 'gbadge' }, `${ch.opponents.length} battles`)),
+          completionMedals(ch.id, done),
+          h('span', { class: 'gbadge' }, `${ch.opponents.length} battles`),
+          complete ? h('span', { class: 'gbadge gdone', title: 'Every difficulty completed' }, '✓ Complete') : null),
         h('p', { class: 'muted small' }, ch.blurb),
         // Surprise rule: before the fight you see only the trainer's portrait, name and title — never their team.
         h('ol', { class: 'gladder' }, ch.opponents.map((o, i) => h('li', { class: o.champion ? 'champ' : '' },

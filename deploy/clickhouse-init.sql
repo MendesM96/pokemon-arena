@@ -69,6 +69,19 @@ CREATE TABLE IF NOT EXISTS arena.match_turns
 ENGINE = MergeTree
 ORDER BY (match_id, seq);
 
+-- Completed gauntlet runs: one row per earned (user, challenge, difficulty). Immutable once
+-- earned; ReplacingMergeTree dedupes a re-completion of the same key at merge time, and reads
+-- collapse duplicates with GROUP BY + min(completed_at), so they are correct before merges too.
+CREATE TABLE IF NOT EXISTS arena.challenge_completions
+(
+    user_id      UUID,
+    challenge_id LowCardinality(String),
+    difficulty   LowCardinality(String),  -- easy | medium | hard
+    completed_at DateTime64(3, 'UTC')
+)
+ENGINE = ReplacingMergeTree
+ORDER BY (user_id, challenge_id, difficulty);
+
 -- Application user, limited to the arena database.
 CREATE USER IF NOT EXISTS arena IDENTIFIED WITH sha256_password BY '{{ARENA_PASSWORD}}' DEFAULT DATABASE arena;
 GRANT SELECT, INSERT, CREATE TABLE, DROP TABLE, SHOW TABLES ON arena.* TO arena;

@@ -1,4 +1,5 @@
-import type { MatchRecord, Store, TeamRecord, TurnLogRecord, UserRecord } from './types';
+import type { ChallengeCompletion, MatchRecord, Store, TeamRecord, TurnLogRecord, UserRecord } from './types';
+import { GAUNTLET_DIFFICULTY_LIST, type GauntletDifficulty } from '@arena/shared';
 
 /** In-memory store for development and tests. */
 export class MemoryStore implements Store {
@@ -6,6 +7,8 @@ export class MemoryStore implements Store {
   teams = new Map<string, TeamRecord>();
   matches: MatchRecord[] = [];
   turns: TurnLogRecord[] = [];
+  /** userId -> `${challengeId}:${difficulty}` -> earliest completion (ms). */
+  completions = new Map<string, Map<string, number>>();
 
   async init() {}
   async close() {}
@@ -46,5 +49,25 @@ export class MemoryStore implements Store {
   }
   async getTurns(matchId: string) {
     return this.turns.filter((t) => t.matchId === matchId).sort((a, b) => a.seq - b.seq);
+  }
+
+  async saveCompletion(c: ChallengeCompletion) {
+    let mine = this.completions.get(c.userId);
+    if (!mine) this.completions.set(c.userId, (mine = new Map()));
+    const key = `${c.challengeId}:${c.difficulty}`;
+    const prev = mine.get(key);
+    if (prev === undefined || c.completedAt < prev) mine.set(key, c.completedAt); // earliest wins
+  }
+
+  async listCompletions(userId: string): Promise<ChallengeCompletion[]> {
+    const mine = this.completions.get(userId);
+    if (!mine) return [];
+    return [...mine.entries()]
+      .map(([key, completedAt]): ChallengeCompletion => {
+        const [challengeId, difficulty] = key.split(':');
+        return { userId, challengeId, difficulty: difficulty as GauntletDifficulty, completedAt };
+      })
+      .sort((a, b) => a.challengeId.localeCompare(b.challengeId)
+        || GAUNTLET_DIFFICULTY_LIST.indexOf(a.difficulty) - GAUNTLET_DIFFICULTY_LIST.indexOf(b.difficulty));
   }
 }

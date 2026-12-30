@@ -1,4 +1,4 @@
-import { CHALLENGES, DEX, GAUNTLET_DIFFICULTIES, RUN_BUDGET, SHOP_CATALOG, SHOP_CATALOG_LIST, SHOP_SECTIONS, type GauntletMemberView, type GauntletView, type ShopCartEntry, type ShopInventoryEntry, type ShopItem } from '@arena/shared';
+import { CHALLENGES, DEX, GAUNTLET_DIFFICULTIES, GAUNTLET_DIFFICULTY_LIST, RUN_BUDGET, SHOP_CATALOG, SHOP_CATALOG_LIST, SHOP_SECTIONS, type GauntletMemberView, type GauntletView, type ShopCartEntry, type ShopInventoryEntry, type ShopItem } from '@arena/shared';
 import { shopIcon, spriteImg, trainerImg } from '../sprites';
 import { backButton, type App } from './app';
 import { h, mount } from './h';
@@ -528,6 +528,9 @@ export function renderGauntlet(app: App) {
 
   if (app.gauntletOver) {
     const win = app.gauntletOver.won;
+    // The difficulties of this challenge the user had already beaten (server-recorded);
+    // shown on the run-over screen so a loss still acknowledges earlier completions.
+    const beaten = GAUNTLET_DIFFICULTY_LIST.filter((d) => (app.completions[g.challengeId] ?? []).includes(d));
     return h('div', null, head,
       h('div', { class: `panel gover ${win ? 'victory' : 'defeat'}`, id: 'gauntlet-over' },
         h('h2', { class: win ? 'ok' : 'err' }, win ? `You conquered the ${g.challengeName}!` : 'The run is over.'),
@@ -538,6 +541,8 @@ export function renderGauntlet(app: App) {
             : 'You lost the gauntlet. The Elite Four remains unbroken... for now.'),
         h('p', { class: 'muted small' }, `Battles won: ${g.battlesWon} of ${g.opponents.length}.`),
         win ? null : h('p', { class: 'muted small' }, 'Retry from battle 1: re-pick difficulty and team, then start again.'),
+        beaten.length ? h('p', { class: 'ok small', id: 'gauntlet-beaten' },
+          `You already beat this at ${beaten.map((d) => GAUNTLET_DIFFICULTIES[d].name).join(' / ')}.`) : null,
         h('div', { class: 'row', style: 'margin-top:10px' },
           h('button', { id: 'btn-gauntlet-lobby', onclick: () => app.show('lobby') }, 'Back to lobby'))),
       ladderPanel, teamPanel);

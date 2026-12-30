@@ -332,9 +332,19 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
 .invites { border-color: var(--accent); }
 .gcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 10px; }
 .gcard { background: var(--panel2); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; }
-.gcard .ghead { display: flex; align-items: baseline; gap: 8px; }
+.gcard .ghead { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .gcard .ghead h3 { margin: 0; }
 .gbadge { margin-left: auto; flex: none; font-size: 11px; font-weight: 800; color: var(--accent); background: var(--panel); border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; }
+/* completion medals on the card head: E/M/H, one per difficulty, lit when that difficulty
+   of the challenge was completed (server-recorded). Read-only, no tap targets. */
+.cmedals { flex: none; align-self: center; display: inline-flex; gap: 4px; }
+.cmedal { width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 800; color: var(--muted); background: var(--panel); border: 1px solid var(--line); }
+.cmedal.done { color: #1b1b1b; background: var(--accent); border-color: var(--accent); }
+.gbadge.gdone { margin-left: 0; color: var(--good); }
+/* fully completed challenge: the card is gently dimmed and accent-bordered */
+.gcard.complete { opacity: .85; border-color: var(--accent); }
+.gcard.complete .ghead h3 { color: var(--muted); }
 .gcard p { margin: 2px 0 0; }
 .gcard button { margin-top: 8px; }
 .gdiff { margin-top: 6px; }

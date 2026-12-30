@@ -1,4 +1,4 @@
-import { NO_RULES, isAiLevel, parseRules, type AiLevel, type Format, type GauntletDifficulty, type GauntletView, type OnlineUser, type SavedTeam, type ServerMessage, type ShopCartEntry, type ShopInventoryEntry, type TeamRules } from '@arena/shared';
+import { NO_RULES, isAiLevel, parseRules, type AiLevel, type ChallengeCompletions, type Format, type GauntletDifficulty, type GauntletView, type OnlineUser, type SavedTeam, type ServerMessage, type ShopCartEntry, type ShopInventoryEntry, type TeamRules } from '@arena/shared';
 import { api, ApiError, session } from '../net/api';
 import { Socket } from '../net/socket';
 import { installUiSounds, isMuted, setMuted, sfx } from '../sound';
@@ -54,6 +54,9 @@ export class App {
   checkoutSent = false;
   /** The finished run's outcome, kept until the player leaves the result screen. */
   gauntletOver: { won: boolean; reason: string } | null = null;
+  /** Which elite challenges this user completed at which difficulty (the lobby's medal badges).
+   *  Loaded when the app enters and refreshed after a won run — server-recorded, read via REST. */
+  completions: ChallengeCompletions = {};
   /**
    * A gauntlet state held back so the battle's ending can play out (faint animation, win/lose
    * jingle): the between-battles `challengeState` or the run-over `challengeOver` arrives while
@@ -122,6 +125,7 @@ export class App {
     const saved = localStorage.getItem('arena.rules');
     this.rules = saved ? parseRules(JSON.parse(saved), defaults) : defaults;
     await this.loadTeams();
+    await this.refreshCompletions();
     this.connect();
     if (this.screen === 'login') this.show('lobby');
   }
@@ -176,6 +180,7 @@ export class App {
     session.clear();
     this.username = null;
     this.teams = [];
+    this.completions = {};
     document.getElementById('user')!.textContent = '';
     document.getElementById('logout')!.hidden = true;
     document.getElementById('conn')!.className = '';
@@ -255,6 +260,17 @@ export class App {
     this.bagTarget = null;
   }
 
+  /** Re-fetches the user's completed challenges (the lobby's medal badges) and repaints the
+   *  lobby if it is showing: a won run's badges light up without a manual reload. */
+  async refreshCompletions() {
+    try {
+      this.completions = await api.completions();
+    } catch {
+      /* keep whatever we have — badges are cosmetic */
+    }
+    this.lobbyChanged();
+  }
+
   private lobbyChanged() {
     this.refreshLobby?.();
   }
@@ -300,6 +316,9 @@ export class App {
     this.battle?.destroy();
     this.battle = null;
     this.show('gauntlet');
+    // The completion was recorded server-side the moment the run was won: refresh the badge
+    // data now so the lobby already shows the lit medal when the player gets back there.
+    if (m.won) void this.refreshCompletions();
   }
 
   private onMessage(m: ServerMessage) {

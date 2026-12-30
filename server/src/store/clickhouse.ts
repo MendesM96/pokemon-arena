@@ -1,5 +1,6 @@
 import { createClient, type ClickHouseClient } from '@clickhouse/client';
-import type { MatchRecord, Store, TeamRecord, TurnLogRecord, UserRecord } from './types';
+import { GAUNTLET_DIFFICULTY_LIST, type GauntletDifficulty } from '@arena/shared';
+import type { ChallengeCompletion, MatchRecord, Store, TeamRecord, TurnLogRecord, UserRecord } from './types';
 
 export interface ClickHouseConfig {
   url: string;
@@ -23,7 +24,7 @@ const ts = (ms: number) => new Date(ms).toISOString().replace('T', ' ').replace(
  */
 export class ClickHouseStore implements Store {
   private ch: ClickHouseClient;
-  private t: { users: string; teams: string; matches: string; turns: string };
+  private t: { users: string; teams: string; matches: string; turns: string; completions: string };
   private lastVersion = 0;
 
   constructor(cfg: ClickHouseConfig) {
@@ -37,7 +38,7 @@ export class ClickHouseStore implements Store {
       clickhouse_settings: { wait_end_of_query: 1, prefer_column_name_to_alias: 1 },
     });
     const p = cfg.prefix ?? '';
-    this.t = { users: `${p}users`, teams: `${p}teams`, matches: `${p}matches`, turns: `${p}match_turns` };
+    this.t = { users: `${p}users`, teams: `${p}teams`, matches: `${p}matches`, turns: `${p}match_turns`, completions: `${p}challenge_completions` };
   }
 
   /** Monotonic version numbers for ReplacingMergeTree. */
@@ -59,6 +60,12 @@ export class ClickHouseStore implements Store {
         turns UInt32, started_at DateTime64(3, 'UTC'), ended_at DateTime64(3, 'UTC')) ENGINE = MergeTree ORDER BY (ended_at, id)`,
       `CREATE TABLE IF NOT EXISTS ${this.t.turns} (match_id UUID, seq UInt32, turn UInt32, phase LowCardinality(String),
         choices String, events String, at DateTime64(3, 'UTC')) ENGINE = MergeTree ORDER BY (match_id, seq)`,
+      // Completed gauntlet runs: immutable once earned. ReplacingMergeTree dedupes a
+      // re-completion of the same (user, challenge, difficulty) key at merge time; the read
+      // below collapses duplicates with GROUP BY anyway, so it is correct before merges too.
+      `CREATE TABLE IF NOT EXISTS ${this.t.completions} (user_id UUID, challenge_id LowCardinality(String),
+        difficulty LowCardinality(String), completed_at DateTime64(3, 'UTC'))
+        ENGINE = ReplacingMergeTree ORDER BY (user_id, challenge_id, difficulty)`,
     ];
     for (const q of ddl) await this.ch.command({ query: q });
   }
@@ -206,5 +213,32 @@ export class ClickHouseStore implements Store {
       matchId: String(x.matchId), seq: Number(x.seq), turn: Number(x.turn), phase: x.phase as TurnLogRecord['phase'],
       choices: JSON.parse(String(x.choices)), events: JSON.parse(String(x.events)), at: Number(x.at),
     }));
+  }
+
+  // ---------------------------------------------------------------- challenge completions
+
+  async saveCompletion(c: ChallengeCompletion) {
+    if (!UUID_RE.test(c.userId)) return;
+    await this.insert(this.t.completions, [{
+      user_id: c.userId, challenge_id: c.challengeId, difficulty: c.difficulty, completed_at: ts(c.completedAt),
+    }]);
+  }
+
+  async listCompletions(userId: string): Promise<ChallengeCompletion[]> {
+    if (!UUID_RE.test(userId)) return [];
+    // GROUP BY collapses duplicate rows of the same key immediately (no FINAL needed) and
+    // min() keeps the earliest completion date across re-completions.
+    const r = await this.rows<Record<string, unknown>>(
+      `SELECT challenge_id AS challengeId, difficulty, toUnixTimestamp64Milli(min(completed_at)) AS completedAt
+       FROM ${this.t.completions} WHERE user_id = {u:UUID} GROUP BY challenge_id, difficulty`,
+      { u: userId },
+    );
+    return r
+      .map((x): ChallengeCompletion => ({
+        userId, challengeId: String(x.challengeId), difficulty: String(x.difficulty) as GauntletDifficulty,
+        completedAt: Number(x.completedAt),
+      }))
+      .sort((a, b) => a.challengeId.localeCompare(b.challengeId)
+        || GAUNTLET_DIFFICULTY_LIST.indexOf(a.difficulty) - GAUNTLET_DIFFICULTY_LIST.indexOf(b.difficulty));
   }
 }

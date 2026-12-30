@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { DEX, NO_RULES, validateTeam, type PublicConfig, type SavedTeam, type TeamRules } from '@arena/shared';
+import { DEX, GAUNTLET_DIFFICULTY_LIST, NO_RULES, validateTeam, type GauntletDifficulty, type PublicConfig, type SavedTeam, type TeamRules } from '@arena/shared';
 import { RateLimiter, signToken, verifyToken } from './auth';
 import type { Store, TeamRecord } from './store/types';
 import type { UserService } from './users';
@@ -120,6 +120,17 @@ export function createApi(deps: ApiDeps) {
       id: m.id, format: m.format, players: m.players.map((p) => p.username), winner: m.winner, reason: m.reason,
       turns: m.turns, endedAt: m.endedAt, you: m.players.findIndex((p) => p.userId === req.userId),
     })));
+  }));
+
+  /** Which gauntlet challenges the user completed, and at which difficulty:
+   *  `{ "kanto-elite-four": ["easy", "hard"], ... }` (difficulties in easy→medium→hard order). */
+  router.get('/challenges-completed', requireAuth, wrap(async (req, res) => {
+    const rows = await store.listCompletions(req.userId!);
+    const byChallenge: Record<string, GauntletDifficulty[]> = {};
+    for (const r of rows) (byChallenge[r.challengeId] ??= []).push(r.difficulty);
+    const order = GAUNTLET_DIFFICULTY_LIST;
+    for (const list of Object.values(byChallenge)) list.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    res.json(byChallenge);
   }));
 
   router.use((_req, res) => {

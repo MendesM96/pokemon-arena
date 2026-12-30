@@ -1,4 +1,4 @@
-import type { PublicConfig, SavedTeam, TeamSet } from '@arena/shared';
+import type { ChallengeCompletions, PublicConfig, SavedTeam, TeamSet } from '@arena/shared';
 
 const TOKEN_KEY = 'arena.token';
 const USER_KEY = 'arena.user';
@@ -51,4 +51,5 @@ export const api = {
   updateTeam: (id: string, t: TeamSet) => call<SavedTeam>('PUT', `/teams/${id}`, t),
   deleteTeam: (id: string) => call<void>('DELETE', `/teams/${id}`),
   matches: () => call<{ id: string; format: string; players: string[]; winner: number | null; reason: string; turns: number; endedAt: number; you: number }[]>('GET', '/matches'),
+  completions: () => call<ChallengeCompletions>('GET', '/challenges-completed'),
 };

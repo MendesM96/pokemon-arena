@@ -581,11 +581,18 @@ export class Hub {
     this.pushGauntletState(run); // shop phase: restock the cart, then start the next battle
   }
 
-  /** Ends (and removes) the user's gauntlet, telling them how it ended. */
+  /** Ends (and removes) the user's gauntlet, telling them how it ended. A victory records the
+   *  completion (user + challenge + difficulty) in the store — the anti-cheat point: it is written
+   *  server-side from the run's own state only, never from a client claim. */
   private endGauntlet(userId: string, reason: 'victory' | 'defeat' | 'forfeit' | 'replaced') {
     const run = this.gauntlets.get(userId);
     if (!run) return;
     this.gauntlets.delete(userId);
+    if (reason === 'victory') {
+      this.write(this.opts.store.saveCompletion({
+        userId, challengeId: run.challengeId, difficulty: run.difficulty, completedAt: Date.now(),
+      }));
+    }
     // A replaced run does not announce itself: the new run's challengeState takes over.
     if (reason !== 'replaced') this.sendUser(userId, { t: 'challengeOver', gauntlet: viewOf(run), won: reason === 'victory', reason });
   }
