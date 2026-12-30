@@ -108,21 +108,21 @@ describe('learning over the wire', () => {
     const { token, teamId } = await registerWithTeam(srv, 'learner', 5);
     const c = new TestClient(srv.port);
     await c.login(token);
+    let prevBattleId: string | undefined; // the previous battle's last battleUpdate lingers
     for (const aiLevel of [undefined, 'rookie'] as const) {
       c.send({ t: 'botMatch', format: 'singles', teamId, level: 'hard', brain: 'glm', aiLevel });
-      const b = await c.next('battle', () => true, 20_000);
+      const b = await c.next('battle', (m) => m.battleId !== prevBattleId, 20_000);
+      prevBattleId = b.battleId;
       // Play one full turn: both sides choose, then give up.
       c.send({ t: 'choose', battleId: b.battleId, turn: b.view.turn, choice: [{ type: 'move', move: 0 }] });
-      await c.next('battleUpdate', (m) => m.view.turn > b.view.turn || m.view.phase !== 'choose', 20_000);
-      await new Promise((r) => setTimeout(r, 1500)); // the AI's next decision judges this turn
+      await c.next('battleUpdate', (m) => m.battleId === b.battleId && (m.view.turn > b.view.turn || m.view.phase !== 'choose'), 20_000);
       c.send({ t: 'forfeit', battleId: b.battleId });
-      await c.next('battleEnd');
+      await c.next('battleEnd', (m) => m.battleId === b.battleId);
       await srv.hub.flush();
       if (!aiLevel) expect(knowledge.size).toBe(0);
     }
-    // The recording is written asynchronously after the AI's next decision fires (a GLM
-    // call can take ~9s, longer under load); poll up to 30s instead of racing it.
-    for (let i = 0; i < 60 && knowledge.size === 0; i++) await new Promise((r) => setTimeout(r, 500));
+    // The turn that resolved judged the AI's decision on the spot, so the forfeit's
+    // `memory.finish` (learn + save) already ran before `battleEnd` was sent.
     expect(knowledge.size).toBeGreaterThan(0);
     expect(new KnowledgeBase(file).size).toBe(knowledge.size);
     c.close();

@@ -202,7 +202,11 @@ export class BattleMemory {
     if (this.done) return Promise.resolve();
     this.done = true;
     const forfeited = reason === 'forfeit';
-    // A forfeit cuts the last decision off before it had any effect.
+    // Applied decisions are already judged the moment their turn resolves (the session's
+    // onTurnEnd → observe), so a battle can never end with an applied-but-unjudged choice.
+    // A normal end keeps judging a still-pending decision as a safety net; a forfeit must
+    // not: the engine faints the forfeiting side, so the final state would fake damage/KOs
+    // for a decision that (by definition here) never took effect.
     if (!forfeited) this.observe(final);
     this.knowledge.learn(this.outcomes, forfeited || winner === null ? null : winner === this.side);
     return this.knowledge.save();

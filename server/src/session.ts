@@ -51,6 +51,9 @@ export interface SessionOptions {
   dex?: Dex;
   send: (userId: string, msg: ServerMessage) => void;
   onLog?: (rows: TurnLogRecord[]) => void;
+  /** Called with the state right after each resolved turn (including replace steps and the
+   *  battle-ending one) — for bookkeeping that must not depend on a side's next decision. */
+  onTurnEnd?: (state: BattleState) => void;
   onEnd?: (result: SessionResult) => void;
   turnMs?: number;
   reconnectMs?: number;
@@ -286,6 +289,9 @@ export class BattleSession {
     const turn = this.state.turn;
     const r = applyTurn(this.state, this.dex, choices);
     this.state = r.state;
+    // The turn's outcome is now known — notify before anything else (an ending battle never
+    // resolves again, so this is the last chance to book-keep against the applied choices).
+    this.opts.onTurnEnd?.(this.state);
     this.log(phase, choices, r.events, turn);
     // Consume every stocked item that was actually used this turn (the engine resolved them).
     const used = [...choices[0], ...choices[1]].filter((c) => c.type === 'item');

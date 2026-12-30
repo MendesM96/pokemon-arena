@@ -517,6 +517,9 @@ export class Hub {
       bot: botOpt,
       send: (uid, msg) => this.sendUser(uid, msg),
       onLog: (rows) => this.write(this.opts.store.appendTurns(rows)),
+      // The AI's memory judges each decision as soon as its turn resolves — not at the next
+      // decision — so a forfeit or an ending turn can never drop the last applied lesson.
+      onTurnEnd: memory ? (state) => memory.observe(state) : undefined,
       onEnd: (r) => {
         if (memory) this.write(memory.finish(session.state, r.winner, r.reason));
         this.onBattleEnd(r);
