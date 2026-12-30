@@ -37,6 +37,13 @@ export interface CreatureView {
   /** Display-only: the charge move this creature is mid-way through (Solar Beam, Fly, ...).
    *  Purely presentational — the engine's charge mechanics are unchanged. */
   charging: ChargeView | null;
+  /** Display-only: remaining confusion turns. Confusion is PUBLIC information in the official
+   *  games — both players watch "X is confused" being announced and the wobble each turn — so
+   *  it is exposed for BOTH sides. There is no hidden-information violation: everything the
+   *  opponent legitimately knows from the battle log is already on the wire here, and the
+   *  engine's confusion mechanics (chance, duration) are unchanged. The view is per-turn, so
+   *  the chip reflects the remaining state naturally and clears on snap-out or switch. */
+  confusedTurns?: number;
 }
 
 export interface SideView {
@@ -108,6 +115,7 @@ function own(c: BattleCreature): CreatureView {
     moves: c.moves.map((m) => ({ id: m.id, pp: m.pp, maxPp: m.maxPp })),
     item: c.item, ability: c.ability || undefined, nature: c.nature, stats: { ...c.stats },
     charging: chargeView(c),
+    confusedTurns: c.confusedTurns > 0 ? c.confusedTurns : undefined,
   };
 }
 
@@ -120,6 +128,7 @@ function foe(c: BattleCreature): CreatureView {
   };
   if (c.revealed.item) v.item = c.item === null ? null : c.originalItem;
   if (c.revealed.ability) v.ability = c.ability || undefined;
+  if (c.confusedTurns > 0) v.confusedTurns = c.confusedTurns;
   return v;
 }
 
