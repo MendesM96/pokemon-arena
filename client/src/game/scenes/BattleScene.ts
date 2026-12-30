@@ -39,6 +39,12 @@ interface SlotDisplay {
   chargeGlow: GameObjects.Container | null;
   /** Slow ambient motes while hiding underground / underwater or gathering light. */
   chargeTimer: Phaser.Time.TimerEvent | null;
+  /** Remaining confusion turns (mirror of the view's `confusedTurns`); 0 = not confused. */
+  confusedTurns: number;
+  /** Confusion chip above the sprite, in the scene's chip language (visible while confused). */
+  confusionChip: GameObjects.Container | null;
+  /** Transient dizzy swirl above the head while the act-turn wobble plays (null when idle). */
+  confuseFx: GameObjects.Container | null;
 }
 
 type ChargeKind = 'air' | 'ground' | 'water' | 'ghost' | 'glow';
@@ -221,7 +227,7 @@ export class BattleScene extends Scene {
     const boostText = this.add.text(330, 58, '', { fontFamily: FONT, fontSize: '13px', fontStyle: 'bold', color: '#ffd58a', resolution: 2 }).setOrigin(1, 0);
     box.add([bg, nameText, statusText, hpBack, hpGhost, hpBar, hpText, typeBox, boostText]);
     box.setVisible(false);
-    return { pos, uid: null, species: '', name: '', hp: 0, maxHp: 1, status: null, sprite, shadow, box, nameText, hpBar, hpGhost, hpText, statusText, boostText, typeBox, home: { x: L.x, y: L.y, scale: L.scale }, charge: null, chargeGlow: null, chargeTimer: null };
+    return { pos, uid: null, species: '', name: '', hp: 0, maxHp: 1, status: null, sprite, shadow, box, nameText, hpBar, hpGhost, hpText, statusText, boostText, typeBox, home: { x: L.x, y: L.y, scale: L.scale }, charge: null, chargeGlow: null, chargeTimer: null, confusedTurns: 0, confusionChip: null, confuseFx: null };
   }
 
   private slot(pos: Pos): SlotDisplay {
@@ -247,6 +253,8 @@ export class BattleScene extends Scene {
     const reset = this.you !== p.you || this.format !== p.format || this.names.join() !== p.names.join();
     if (reset) {
       for (const s of this.slots.values()) {
+        this.destroyChip(s);
+        this.stopConfuseFx(s);
         s.sprite.destroy();
         s.shadow.destroy();
         s.box.destroy();
@@ -273,6 +281,8 @@ export class BattleScene extends Scene {
     for (const s of this.slots.values()) {
       this.stopChargeFx(s);
       s.charge = null;
+      this.stopConfuseFx(s);
+      this.destroyChip(s);
     }
     this.banners.clear();
     this.weather.set(null, true);
@@ -323,6 +333,9 @@ export class BattleScene extends Scene {
         this.setCreature(s, c.uid, c.species, c.name, c.hp, c.maxHp, c.status, c.types);
         const b = Object.entries(c.boosts).filter(([, v]) => v !== 0).map(([k, v]) => `${k === 'accuracy' ? 'Acc' : k === 'evasion' ? 'Eva' : k[0].toUpperCase() + k.slice(1)} ${v > 0 ? '+' : ''}${v}`);
         s.boostText.setText(b.join(' '));
+        // The confusion chip mirrors the view's public confusedTurns (both sides; the view is
+        // per-turn, so the chip reflects the remaining state and clears on snap-out/switch).
+        this.setConfusion(s, c.confusedTurns ?? 0);
         // The view diff drives the charge pose: applying it restores the sprite whenever anything
         // cleared `charging` mid-turn (flinch, sleep, faint, switch, Gravity...).
         if (c.charging) void this.applyCharge(s, c.charging.move);
@@ -361,6 +374,9 @@ export class BattleScene extends Scene {
       // A different creature took the slot: its charge pose (if any) goes with it.
       this.stopChargeFx(s);
       s.charge = null;
+      // ...and so does any confusion (a re-entered creature is fresh — official behavior).
+      this.stopConfuseFx(s);
+      this.destroyChip(s);
       s.shadow.setScale(1).setAlpha(1);
     }
     s.uid = uid;
@@ -800,6 +816,96 @@ export class BattleScene extends Scene {
     ]);
   }
 
+  // ------------------------------------------------------------------ confusion
+
+  /** The confusion chip color (the scene's dizzy purple, distinct from status tag colors). */
+  private static readonly CONFUSE_COLOR = 0xb08aff;
+
+  /** The chip position: just above the creature's head, clear of the info box and popups. */
+  private chipPos(s: SlotDisplay): { x: number; y: number } {
+    return { x: s.home.x, y: s.home.y - 58 * s.home.scale };
+  }
+
+  /** Paints (or clears) the persistent confusion chip for a slot. Idempotent: repeated calls
+   *  only refresh the remaining-turns count. Driven from the view field AND the live events. */
+  private setConfusion(s: SlotDisplay, turns: number) {
+    s.confusedTurns = Math.max(0, turns);
+    if (s.confusedTurns <= 0) {
+      this.destroyChip(s);
+      return;
+    }
+    const at = this.chipPos(s);
+    if (!s.confusionChip?.active) {
+      this.destroyChip(s); // clear any half-built leftovers
+      const g = this.add.graphics();
+      g.fillStyle(0x10132a, 0.92).fillRoundedRect(-33, -12, 66, 24, 12);
+      g.fillStyle(BattleScene.CONFUSE_COLOR, 1).fillRoundedRect(-33, -12, 7, 24, { tl: 12, bl: 12, tr: 0, br: 0 });
+      g.lineStyle(2, 0xffffff, 0.85).strokeRoundedRect(-33, -12, 66, 24, 12);
+      const tag = this.add.text(-18, 0, 'CNF', { fontFamily: FONT, fontSize: '14px', color: '#e6d9ff', fontStyle: 'bold', resolution: 2 }).setOrigin(0, 0.5);
+      const count = this.add.text(18, 0, `${s.confusedTurns}`, { fontFamily: FONT, fontSize: '15px', color: '#10132a', fontStyle: 'bold', resolution: 2 }).setOrigin(0.5).setName('cnf-count');
+      g.fillStyle(0xffffff, 1).fillCircle(18, 0, 10);
+      s.confusionChip = this.add.container(at.x, at.y, [g, tag, count]).setDepth(DEPTH.hud).setVisible(s.sprite.visible);
+    } else {
+      const count = s.confusionChip.list.find((c) => c.name === 'cnf-count') as GameObjects.Text | undefined;
+      count?.setText(`${s.confusedTurns}`);
+    }
+  }
+
+  private destroyChip(s: SlotDisplay) {
+    if (s.confusionChip) {
+      s.confusionChip.destroy();
+      s.confusionChip = null;
+    }
+    s.confusedTurns = 0;
+  }
+
+  /** The act-turn wobble: a short x oscillation with a slight rotation (~320ms, ≤400ms),
+   *  plus a swirl of stars over the head (capped: 3 sprites, no emitters). Idempotent and
+   *  cancellable — a re-entry kills the previous swirl and the sprite always lands back home. */
+  private async wobbleConfused(s: SlotDisplay) {
+    this.stopConfuseFx(s);
+    if (s.sprite.visible) {
+      this.tweens.killTweensOf(s.sprite);
+      s.sprite.x = s.home.x;
+      s.sprite.angle = 0;
+    }
+    if (this.instant) return;
+    const at = { x: s.home.x, y: s.home.y - 44 * s.home.scale };
+    const stars = [0, 1, 2].map((i) => {
+      const a = (i / 3) * Math.PI * 2;
+      return this.add.image(Math.cos(a) * 20, Math.sin(a) * 9, 'p-star').setTint(BattleScene.CONFUSE_COLOR).setScale(0.7);
+    });
+    const swirl = this.add.container(at.x, at.y, stars).setDepth(DEPTH.fx).setAlpha(0.95);
+    s.confuseFx = swirl;
+    this.tweens.add({ targets: swirl, angle: 360, duration: 320 / this.speed });
+    this.tweens.add({ targets: swirl, alpha: 0, delay: 240 / this.speed, duration: 90 / this.speed, onComplete: () => this.stopConfuseFx(s) });
+    if (!s.sprite.visible) return;
+    await this.tween({ targets: s.sprite, x: s.home.x - 11, angle: -5, yoyo: true, repeat: 1, ease: 'Sine.easeInOut' }, 80);
+    s.sprite.x = s.home.x;
+    s.sprite.angle = 0;
+  }
+
+  private stopConfuseFx(s: SlotDisplay) {
+    if (s.confuseFx) {
+      const fx = s.confuseFx;
+      s.confuseFx = null;
+      this.tweens.killTweensOf(fx);
+      fx.destroy();
+    }
+  }
+
+  /** Snap-out cue: the chip drops with a brief sparkle ("snapped out" float text). Also fired
+   *  when a cure (Full Heal, Lum Berry, Heal Bell, Rest) clears the confusion. */
+  private snappedOut(s: SlotDisplay) {
+    if (!s.confusionChip?.active && !s.confusedTurns) return; // nothing to clear
+    const at = this.center(s);
+    this.stopConfuseFx(s);
+    this.destroyChip(s);
+    if (this.instant) return;
+    burst(this, at, 'p-star', [0xfff0a0, 0xffffff], 10, 0.7, this.speed);
+    floatText(this, { x: at.x, y: at.y - 30 }, 'Snapped out!', '#fff0a0', this.speed, 22);
+  }
+
   // ------------------------------------------------------------------ action popups
 
   /** Popups currently showing per slot, so several in a row stack instead of overlapping. */
@@ -1008,6 +1114,26 @@ export class BattleScene extends Scene {
         // Give the change a beat to land before the battle moves on.
         await this.pause(800);
         break;
+      case 'confused': {
+        // turns > 0: the confusion is applied — the chip goes up right away (both sides can see
+        // it). turns = 0: the creature snapped out (or a cure — Full Heal, Lum, Heal Bell —
+        // cleared it): clear the chip with the snap-out sparkle. The rampage-fatigue confusion
+        // (post-Outrage) arrives through the same event, so it inherits chip + animation.
+        const s = this.slot(e.pos);
+        if (e.turns > 0) this.setConfusion(s, e.turns);
+        else this.snappedOut(s);
+        break;
+      }
+      case 'info': {
+        // The act turn while still confused: the tick already ran (the engine pushes no confused
+        // event for this), so mirror the remaining count on the chip and play the wobble.
+        if (e.msg === '{p} is confused!' && e.pos) {
+          const s = this.slot(e.pos);
+          if (s.confusedTurns > 0) this.setConfusion(s, s.confusedTurns - 1);
+          await this.wobbleConfused(s);
+        }
+        break;
+      }
       case 'field':
         if (e.effect.endsWith('Terrain')) {
           const type = e.effect.replace('Terrain', '') as TerrainName;
@@ -1021,6 +1147,8 @@ export class BattleScene extends Scene {
         sfx.faint();
         this.stopChargeFx(s); // any charge visual goes down with the creature
         s.charge = null;
+        this.stopConfuseFx(s);
+        this.destroyChip(s); // confusion goes down with it too
         for (const l of lines) await this.say(l);
         if (!this.instant) s.sprite.setTint(0x777a99);
         await this.tween({ targets: s.sprite, y: s.home.y + 60, scaleY: s.home.scale * 0.4, alpha: 0, ease: 'Quad.easeIn' }, 420);
