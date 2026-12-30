@@ -216,6 +216,14 @@ export class App {
     this.socket.send({ t: 'challengeCheckout', items: this.cart });
   }
 
+  /** Re-renders the visible run/prep screen in place: echoes (a reorder, a bag use, a
+   *  checkout confirmation) only update what is shown — scrolling back to the top on every
+   *  tap would be hostile. Navigation still goes through show(). */
+  private repaint() {
+    if (this.screen === 'gauntlet') mount(this.root, renderGauntlet(this));
+    else if (this.screen === 'prep') mount(this.root, renderGauntletPrep(this));
+  }
+
   private lobbyChanged() {
     this.refreshLobby?.();
   }
@@ -275,11 +283,13 @@ export class App {
           this.cart = [];
           this.checkoutSent = false;
         }
-        // Between battles (or at the start of a run) the run screen takes over.
+        // Between battles (or at the start of a run) the run screen takes over. When it is
+        // already on screen (an echo) it re-renders in place — no scroll jump.
         if (!m.gauntlet.battleId) {
           this.battle?.destroy();
           this.battle = null;
-          this.show('gauntlet');
+          if (this.screen === 'gauntlet') this.repaint();
+          else this.show('gauntlet');
         }
         return;
       }
