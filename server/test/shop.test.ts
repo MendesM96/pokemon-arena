@@ -12,9 +12,9 @@ describe('cart validation (pure)', () => {
   it('totals a cart and enforces the fixed per-run budget', () => {
     const ok = validateCart('hard', 0, [{ item: 'revive' }, { item: 'potion' }, { item: 'ether' }]);
     expect(ok.error).toBeUndefined();
-    expect(ok.total).toBe(2200);
-    // the cap: 2 revives (3000) + a potion (400) fits, a third revive (1500) does not
-    expect(validateCart('hard', 0, [{ item: 'revive' }, { item: 'revive' }, { item: 'potion' }]).total).toBe(3400);
+    expect(ok.total).toBe(2000); // $1,500 + $200 + $300
+    // the cap: 2 revives (3000) + a potion (200) fits, a third revive (1500) does not
+    expect(validateCart('hard', 0, [{ item: 'revive' }, { item: 'revive' }, { item: 'potion' }]).total).toBe(3200);
     const over = validateCart('hard', 0, [{ item: 'revive' }, { item: 'revive' }, { item: 'revive' }]);
     expect(over.error).toMatch(/Cart item 3.*Run budget: only \$1,000 of \$4,000 left this run/);
     // Medium: $2000 cap — a Max Revive is exactly the whole budget
@@ -28,7 +28,7 @@ describe('cart validation (pure)', () => {
     expect(validateCart('hard', 0, 'potion').error).toMatch(/cart is empty/i);
     expect(validateCart('easy', 0, [{ item: 'potion' }])).toEqual({ error: 'Easy has no shop: your team is restored for free between battles.' });
     // already-spent money counts against the remaining budget
-    expect(validateCart('hard', 3700, [{ item: 'potion' }]).error).toMatch(/only \$300 of \$4,000/);
+    expect(validateCart('hard', 3900, [{ item: 'potion' }]).error).toMatch(/only \$100 of \$4,000/);
   });
 });
 
@@ -145,7 +145,7 @@ describe('shop over a real run (hub)', () => {
       const cart: ShopCartEntry[] = [{ item: 'potion' }, { item: 'full-heal' }];
       c.send({ t: 'challengeCheckout', items: cart });
       const s2 = await c.next('challengeState');
-      expect(s2.gauntlet.shop!.spent).toBe(900); // $400 + $500
+      expect(s2.gauntlet.shop!.spent).toBe(700); // $200 + $500
       expect(s2.gauntlet.inventory).toHaveLength(2);
       expect(s2.gauntlet.inventory.map((e) => e.item)).toEqual(['potion', 'full-heal']);
       // Nothing was applied to the carried state: the potion is still in the inventory.
