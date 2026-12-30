@@ -361,7 +361,7 @@ export class BattleScene extends Scene {
       // A different creature took the slot: its charge pose (if any) goes with it.
       this.stopChargeFx(s);
       s.charge = null;
-      s.shadow.setScale(1).setAlpha(0.28);
+      s.shadow.setScale(1).setAlpha(1);
     }
     s.uid = uid;
     s.species = species;
@@ -677,7 +677,7 @@ export class BattleScene extends Scene {
   private snapHome(s: SlotDisplay) {
     s.sprite.setVisible(true).setAlpha(1).clearTint().setTintMode(TintModes.MULTIPLY);
     s.sprite.setPosition(s.home.x, s.home.y).setScale(s.home.scale, s.home.scale);
-    s.shadow.setVisible(true).setScale(1).setAlpha(0.28);
+    s.shadow.setVisible(true).setScale(1).setAlpha(1);
   }
 
   /** The charged pose, set without animation (used for instant speed and after a sync reset). */
@@ -768,7 +768,7 @@ export class BattleScene extends Scene {
         // The dive back down onto its platform.
         await Promise.all([
           this.tween({ targets: s.sprite, y: s.home.y, ease: 'Cubic.easeIn' }, 300),
-          this.tween({ targets: s.shadow, scaleX: 1, scaleY: 1, alpha: 0.28 }, 300),
+          this.tween({ targets: s.shadow, scaleX: 1, scaleY: 1, alpha: 1 }, 300),
         ]);
         this.dust(s);
         break;
@@ -796,7 +796,7 @@ export class BattleScene extends Scene {
     else this.splashPuff(s);
     await Promise.all([
       this.tween({ targets: s.sprite, y: s.home.y, scaleX: s.home.scale, scaleY: s.home.scale, alpha: 1, ease: 'Quad.easeOut' }, 340),
-      this.tween({ targets: s.shadow, alpha: 0.28 }, 340),
+      this.tween({ targets: s.shadow, alpha: 1 }, 340),
     ]);
   }
 
