@@ -1,7 +1,8 @@
 // Between-battle state rules for gauntlet runs (Elite-Four style ladders). Pure and shared by
 // server (which applies the rule) and client (which describes it in plain words).
 import { LEVEL, calcStats } from './stats';
-import type { CarrySquad, Dex, TeamMemberSet, TeamSet } from './types';
+import { SHOP_CATALOG, type ShopItem, type ShopItemId } from './shop';
+import type { CarrySquad, CreatureCarryOver, Dex, TeamMemberSet, TeamSet } from './types';
 
 export type GauntletDifficulty = 'easy' | 'medium' | 'hard';
 
@@ -82,4 +83,102 @@ export function deriveSeed(gauntletSeed: number, battleIndex: number): number {
   h = Math.imul(h, 0x735a2d97);
   h ^= h >>> 15;
   return h >>> 0;
+}
+
+const ITEM_STATUS_WORD: Record<string, string> = {
+  burn: 'burned', poison: 'poisoned', paralysis: 'paralyzed', sleep: 'sleeping', freeze: 'frozen',
+};
+
+/** True when the stocked consumable would do something to this member's carried state (the
+ *  client mirrors the server's check to gray out useless picks; the server re-validates). */
+export function carryItemValid(
+  dex: Dex,
+  member: TeamMemberSet,
+  carry: CreatureCarryOver | null | undefined,
+  itemId: ShopItemId,
+  move?: number,
+): boolean {
+  const item: ShopItem = SHOP_CATALOG[itemId];
+  const fainted = carry?.fainted === true;
+  const status = fainted ? null : carry?.status ?? null;
+  if (item.kind === 'revive') return fainted;
+  if (fainted) return false;
+  if (item.kind === 'hp') {
+    const cure = item.cures !== undefined;
+    const hp = carry?.hp ?? memberMaxHp(dex, member);
+    return hp < memberMaxHp(dex, member) || (cure && status !== null);
+  }
+  if (item.kind === 'pp') {
+    const full = (j: number) => (carry?.pp?.[j] ?? dex.moves[member.moves[j]].pp) >= dex.moves[member.moves[j]].pp;
+    if (item.scope === 'one') {
+      return typeof move === 'number' && move >= 0 && move < member.moves.length && !full(move);
+    }
+    return member.moves.some((_, j) => !full(j));
+  }
+  if (item.kind === 'status') return status !== null && (!item.cures || item.cures === status);
+  return false;
+}
+
+/** Uses one stocked consumable on a member's carried state between battles (the run screen's
+ *  Field bag). The rules mirror the engine's in-battle item use exactly: HP items heal or cure
+ *  (never revive), PP items refill one move (Ether) or every move (Elixir), status items cure,
+ *  and a Revive brings a fainted creature back with full PP. Returns the new carried state, or
+ *  why the item would do nothing (the same plain-worded reasons as in battle). */
+export function useCarryItem(
+  dex: Dex,
+  member: TeamMemberSet,
+  carry: CreatureCarryOver | null | undefined,
+  itemId: ShopItemId,
+  move?: number,
+): { carry: CreatureCarryOver; error?: string } {
+  const item = SHOP_CATALOG[itemId];
+  const maxHp = memberMaxHp(dex, member);
+  const fainted = carry?.fainted === true;
+  const status = fainted ? null : carry?.status ?? null;
+  const slot: CreatureCarryOver = { ...carry };
+  if (item.kind === 'revive') {
+    if (!fainted) return { carry: slot, error: 'That creature has not fainted' };
+  } else {
+    if (fainted) return { carry: slot, error: 'That creature fainted — only a Revive helps' };
+    if (item.kind === 'hp') {
+      const cure = item.cures !== undefined;
+      const hp = carry?.hp ?? maxHp;
+      if (hp >= maxHp && (!cure || !status)) return { carry: slot, error: 'That creature needs nothing' };
+    } else if (item.kind === 'pp') {
+      const full = (j: number) => (carry?.pp?.[j] ?? dex.moves[member.moves[j]].pp) >= dex.moves[member.moves[j]].pp;
+      if (item.scope === 'one') {
+        if (typeof move !== 'number' || move < 0 || move >= member.moves.length) return { carry: slot, error: 'Pick a move for the Ether' };
+        if (full(move)) return { carry: slot, error: 'That move still has full PP' };
+      } else if (member.moves.every((_, j) => full(j))) return { carry: slot, error: 'Every move still has full PP' };
+    } else if (item.kind === 'status') {
+      if (!status) return { carry: slot, error: 'No status to cure' };
+      if (item.cures && status !== item.cures) return { carry: slot, error: `That cures a ${ITEM_STATUS_WORD[item.cures]} creature` };
+    }
+  }
+  switch (item.kind) {
+    case 'hp': {
+      const hp = carry?.hp ?? maxHp;
+      slot.hp = item.heal === 'full' ? maxHp : Math.min(maxHp, hp + item.heal!);
+      if (item.cures !== undefined && status) slot.status = null;
+      break;
+    }
+    case 'pp': {
+      const slots = item.scope === 'one' ? [move!] : member.moves.map((_, j) => j);
+      const pp = member.moves.map((mv, j) => (slots.includes(j) ? dex.moves[mv].pp : carry?.pp?.[j] ?? dex.moves[mv].pp));
+      slot.pp = pp;
+      break;
+    }
+    case 'status': {
+      slot.status = null;
+      break;
+    }
+    case 'revive': {
+      slot.fainted = false;
+      slot.hp = Math.max(1, Math.floor(maxHp * item.revive!)); // Revive 50%, Max Revive 100%
+      slot.pp = member.moves.map((mv) => dex.moves[mv].pp); // PP comes back full
+      slot.status = null;
+      break;
+    }
+  }
+  return { carry: slot };
 }

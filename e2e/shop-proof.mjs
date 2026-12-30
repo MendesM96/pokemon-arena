@@ -127,11 +127,14 @@ const teamPills = () => page.$$eval('#gauntlet-team .gmember', (ms) => ms.map((m
 }));
 
 // --- the prep space: the fixed money AND a working cart before the run starts.
+// (The cart is stocked for battle 1 when the run begins — proved by shop-cart-qty.mjs; this
+// proof's demo run keeps the prep cart EMPTY so the "stock between battles" path stays the
+// one under test: the Items button must be blocked in battle 1 here.)
 await openPrep();
 const prepLine = await page.$eval('#prep-budget-line', (el) => el.textContent.trim());
 log('prep budget line:', prepLine);
 if (prepLine !== 'You will have $4,000 to spend on this run · Hard') throw new Error(`prep budget line wrong: ${prepLine}`);
-// Fill the cart BEFORE the run: revive + potion, with a removal in between.
+// The cart works before the run: revive + potion, with a removal in between, then cleared.
 await page.click('.shopitem[data-item="revive"] .sibuy button:not([disabled])');
 if ((await cartSize()) !== 1) throw new Error('the prep cart did not take the revive');
 await page.click('.shopitem[data-item="potion"] .sibuy button:not([disabled])');
@@ -142,6 +145,11 @@ log('removed the potion in the prep cart; re-adding it');
 await page.click('.shopitem[data-item="potion"] .sibuy button:not([disabled])');
 if ((await cartSize()) !== 2) throw new Error('the re-added potion did not land');
 await shot(page, '02-prep-space-with-cart');
+await page.click('.cartitem[data-item="revive"] .cartx');
+await page.waitForFunction(() => document.querySelectorAll('.cartitem').length === 1, {}, { timeout: 5000 });
+await page.click('.cartitem[data-item="potion"] .cartx');
+await page.waitForFunction(() => document.querySelectorAll('.cartitem').length === 0, {}, { timeout: 5000 });
+log('prep cart cleared: the demo run starts with nothing stocked');
 await beginRun();
 
 // desktop pass of the same screens (mouse parity)

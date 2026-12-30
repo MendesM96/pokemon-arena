@@ -350,3 +350,120 @@ describe('gauntlet team reorder (challengeReorder)', () => {
     await expectReorderError(c, [1, 0, 2, 3, 4, 5], /no gauntlet running/i);
   });
 });
+
+describe('gauntlet items (prep cart + Field bag)', () => {
+  async function expectError(c: TestClient, message: RegExp) {
+    const err = await c.next('error');
+    expect(err.message).toMatch(message);
+  }
+
+  it('the prep cart is stocked for battle 1 (and its money counts against the run)', async () => {
+    const { c, teamId } = await strongPlayer('stocker');
+    c.send({ t: 'challengeStart', challengeId: 'kanto-elite-four', difficulty: 'hard', teamId, items: [{ item: 'potion', qty: 2 }, { item: 'ether' }] });
+    const st = await c.next('challengeState');
+    expect(st.gauntlet.inventory.map((e) => e.item)).toEqual(['potion', 'potion', 'ether']);
+    expect(st.gauntlet.battleId).toBeNull();
+    // Battle 1 is fought with the stocked items (the Items button's payload).
+    c.send({ t: 'challengeNext' });
+    const b = await c.next('battle');
+    expect(b.items!.map((e) => e.item)).toEqual(['potion', 'potion', 'ether']);
+    c.send({ t: 'forfeit', battleId: b.battleId });
+    await c.next('battleEnd');
+    await c.next('challengeOver');
+  });
+
+  it('a rejected prep cart is refused and leaves the running run untouched', async () => {
+    const { c, teamId } = await strongPlayer('careful');
+    c.send({ t: 'challengeStart', challengeId: 'kanto-elite-four', difficulty: 'easy', teamId });
+    await c.next('challengeState');
+    for (const bad of [
+      [{ item: 'potion', qty: 21 }], // over the $4,000 hard budget
+      [{ item: 'potion', qty: 0 }], // not a whole number of 1..40
+    ] as never[]) {
+      c.send({ t: 'challengeStart', challengeId: 'kanto-elite-four', difficulty: 'hard', teamId, items: bad });
+      await expectError(c, /Run budget|whole number/);
+    }
+    // The easy run survived the rejected replacements: battle 1 is still Lorelei's.
+    c.send({ t: 'challengeNext' });
+    const b = await c.next('battle');
+    expect(b.names.some((n) => n === 'Lorelei')).toBe(true);
+    c.send({ t: 'forfeit', battleId: b.battleId });
+    await c.next('battleEnd');
+    await c.next('challengeOver');
+  });
+
+  it('the Field bag: items are used on the team between battles and consumed', async () => {
+    const { c, teamId } = await strongPlayer('bagger');
+    for (let attempt = 1; attempt <= 10; attempt++) {
+      c.send({ t: 'challengeStart', challengeId: 'kanto-elite-four', difficulty: 'hard', teamId, items: [{ item: 'potion', qty: 2 }, { item: 'ether' }] });
+      await c.next('challengeState');
+      c.send({ t: 'challengeNext' });
+      const b = await c.next('battle');
+      if ((await playBattle(c, b)) !== 'won') {
+        await c.next('challengeOver');
+        continue;
+      }
+      const st = await c.next('challengeState');
+      expect(st.gauntlet.shop!.spent).toBe(700); // the prep cart's money counts against the run
+      const hurt = st.gauntlet.team.findIndex((m) => !m.fainted && m.hp < m.maxHp);
+      const full = st.gauntlet.team.findIndex((m) => !m.fainted && m.hp >= m.maxHp);
+      if (hurt < 0) { // an untouched win: retry with a fresh run
+        c.send({ t: 'challengeNext' });
+        const b2 = await c.next('battle');
+        c.send({ t: 'forfeit', battleId: b2.battleId });
+        await c.next('battleEnd');
+        await c.next('challengeOver');
+        continue;
+      }
+      // A potion on a full-HP member would do nothing: the engine's wording, rejected.
+      if (full >= 0) {
+        const fullEntry = st.gauntlet.inventory.find((e) => e.item === 'potion')!;
+        c.send({ t: 'challengeUseItem', uid: fullEntry.uid, member: full });
+        await expectError(c, /needs nothing/i);
+      }
+      // Unknown uid and bad member are rejected.
+      c.send({ t: 'challengeUseItem', uid: 'nope', member: 0 });
+      await expectError(c, /not stocked/i);
+      c.send({ t: 'challengeUseItem', uid: st.gauntlet.inventory[0].uid, member: 99 });
+      await expectError(c, /pick a creature/i);
+      // The real use: the hurt member heals by 50 (capped), the unit is consumed.
+      const potions = st.gauntlet.inventory.filter((e) => e.item === 'potion');
+      const before = st.gauntlet.team[hurt].hp;
+      c.send({ t: 'challengeUseItem', uid: potions[0].uid, member: hurt });
+      const st2 = await c.next('challengeState');
+      expect(st2.gauntlet.team[hurt].hp).toBe(Math.min(st2.gauntlet.team[hurt].maxHp, before + 50));
+      expect(st2.gauntlet.inventory).toHaveLength(2);
+      expect(st2.gauntlet.inventory.some((e) => e.uid === potions[0].uid)).toBe(false);
+      // An Ether refills a spent move's PP to full.
+      const ether = st2.gauntlet.inventory.find((e) => e.item === 'ether')!;
+      const spent = st2.gauntlet.team[hurt].moves.findIndex((mv, j) => st2.gauntlet.team[hurt].pp[j] < DEX.moves[mv].pp);
+      c.send({ t: 'challengeNext' });
+      const b2 = await c.next('battle');
+      // Using items mid-battle is rejected (the bag is a between-battles action).
+      c.send({ t: 'challengeUseItem', uid: ether.uid, member: hurt });
+      await expectError(c, /during a battle/i);
+      c.send({ t: 'forfeit', battleId: b2.battleId });
+      await c.next('battleEnd');
+      await c.next('challengeOver');
+      if (spent >= 0) {
+        // The run is over; open a fresh one and spend the Ether there to prove the refill.
+        c.send({ t: 'challengeStart', challengeId: 'kanto-elite-four', difficulty: 'hard', teamId, items: [{ item: 'ether' }] });
+        await c.next('challengeState');
+        c.send({ t: 'challengeNext' });
+        const b3 = await c.next('battle');
+        if ((await playBattle(c, b3)) !== 'won') { await c.next('challengeOver'); return; }
+        const st3 = await c.next('challengeState');
+        const tired = st3.gauntlet.team.findIndex((m, i) => !m.fainted && m.pp.some((pp, j) => pp < DEX.moves[m.moves[j]].pp));
+        if (tired < 0) return;
+        const move = st3.gauntlet.team[tired].moves.findIndex((mv, j) => st3.gauntlet.team[tired].pp[j] < DEX.moves[mv].pp);
+        const ether3 = st3.gauntlet.inventory.find((e) => e.item === 'ether')!;
+        c.send({ t: 'challengeUseItem', uid: ether3.uid, member: tired, move });
+        const st4 = await c.next('challengeState');
+        expect(st4.gauntlet.team[tired].pp[move]).toBe(DEX.moves[st3.gauntlet.team[tired].moves[move]].pp);
+        expect(st4.gauntlet.inventory).toHaveLength(0);
+      }
+      return;
+    }
+    throw new Error('no hard battle-1 win within 10 attempts');
+  }, 300_000);
+});

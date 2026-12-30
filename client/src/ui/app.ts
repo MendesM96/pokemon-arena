@@ -1,4 +1,4 @@
-import { NO_RULES, isAiLevel, parseRules, type AiLevel, type Format, type GauntletDifficulty, type GauntletView, type OnlineUser, type SavedTeam, type ServerMessage, type ShopCartEntry, type TeamRules } from '@arena/shared';
+import { NO_RULES, isAiLevel, parseRules, type AiLevel, type Format, type GauntletDifficulty, type GauntletView, type OnlineUser, type SavedTeam, type ServerMessage, type ShopCartEntry, type ShopInventoryEntry, type TeamRules } from '@arena/shared';
 import { api, ApiError, session } from '../net/api';
 import { Socket } from '../net/socket';
 import { installUiSounds, isMuted, setMuted, sfx } from '../sound';
@@ -54,6 +54,10 @@ export class App {
   checkoutSent = false;
   /** The finished run's outcome, kept until the player leaves the result screen. */
   gauntletOver: { won: boolean; reason: string } | null = null;
+  /** The run screen's Field bag (between battles): the stocked entry being used and, once
+   *  picked, the target slot. Ether-style items then ask for the move. */
+  bagItem: ShopInventoryEntry | null = null;
+  bagTarget: number | null = null;
   screen: Screen = 'login';
   private refreshLobby: (() => void) | null = null;
   /** Set by the visible screen (the editor) to re-render when the custom-content toggle flips. */
@@ -146,6 +150,8 @@ export class App {
     this.prep = null;
     this.cart = [];
     this.checkoutSent = false;
+    this.bagItem = null;
+    this.bagTarget = null;
     session.clear();
     this.username = null;
     this.teams = [];
@@ -262,6 +268,8 @@ export class App {
       case 'challengeState': {
         this.gauntlet = m.gauntlet;
         this.gauntletOver = null;
+        this.bagItem = null;
+        this.bagTarget = null;
         // A confirmed checkout stocks the cart as the battle inventory: clear it.
         if (this.checkoutSent) {
           this.cart = [];
@@ -278,6 +286,8 @@ export class App {
       case 'challengeOver': {
         this.gauntlet = m.gauntlet;
         this.gauntletOver = { won: m.won, reason: m.reason };
+        this.bagItem = null;
+        this.bagTarget = null;
         this.cart = []; // the run is over: its cart and stocked items are gone with it
         this.battle?.destroy();
         this.battle = null;

@@ -38,11 +38,17 @@ export type ClientMessage =
    *  `aiLevel` (optional, only with `brain`): omitted behaves like before (= 'rookie' play).
    *  'trainer' and 'rival' ignore `level` and always use the hard team/fallback. */
   | { t: 'botMatch'; format: Format; teamId: string; level: 'normal' | 'hard'; rules?: TeamRules; brain?: 'glm' | 'qwen'; aiLevel?: AiLevel }
-  | { t: 'challengeStart'; challengeId: string; difficulty: GauntletDifficulty; teamId: string }
+  /** `items` (optional, Medium/Hard only): the prep shop's cart, stocked as the run's battle
+   *  inventory right away — battle 1 is fought with it (server-validated against the run budget). */
+  | { t: 'challengeStart'; challengeId: string; difficulty: GauntletDifficulty; teamId: string; items?: ShopCartEntry[] }
   | { t: 'challengeNext' }
   /** Gauntlet shop (between battles): apply the whole cart at once. The cart lives on the
    *  client; the server validates and applies every entry in order (all-or-nothing). */
   | { t: 'challengeCheckout'; items: ShopCartEntry[] }
+  /** Gauntlet run screen (between battles): use one stocked consumable directly on the team —
+   *  the run screen's Field bag. `uid` picks the inventory entry, `member` the slot, and Ether
+   *  needs `move`. It applies to the carried state and consumes the item (no battle turn). */
+  | { t: 'challengeUseItem'; uid: string; member: number; move?: number }
   /** Gauntlet run screen: reorder the player's own team before a battle starts (before the
    *  first battle or between battles — never during a live battle, the server rejects that).
    *  `order` is the new arrangement as old member indices: the member currently at index

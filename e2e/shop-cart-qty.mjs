@@ -2,9 +2,11 @@
 // 1. PREP shop (before the run): adding the same item twice merges into ONE cart line with
 //    a ×2 counter (no duplicate rows), the committed total counts both units;
 // 2. removing a unit decrements the counter (the row only goes when it reaches 0);
-// 3. the run starts with the cart carried over; after winning battle 1 the between-battles
-//    mart shows the cart as ADD-ONLY: no remove buttons, the removal note is shown, and
-//    adding the same item again still merges into the same line (×3);
+// 3. the run starts with the cart stocked for battle 1 (the Field bag lists it); after
+//    winning battle 1 the between-battles mart cart is add-only: no remove buttons, the
+//    removal note is shown, and adding the same item again still merges into the same line;
+// 3b. a stocked item is used directly on the team between battles (the Field bag): the
+//     carried HP pill improves and the unit is consumed;
 // 4. the checkout sends the quantity line and the server stocks one inventory unit per
 //    counter (Stocked for battle: Potion, Potion, Potion).
 // Screenshots land in e2e/shots-cart/.
@@ -130,6 +132,10 @@ for (let attempt = 1; attempt <= 8 && !between; attempt++) {
   await page.waitForSelector('#btn-gauntlet-next');
   await page.click('#btn-gauntlet-next');
   await page.waitForSelector('#battle-canvas canvas');
+  await page.waitForSelector('#controls .movebtn', { timeout: 30_000 });
+  const items1 = await page.$eval('#btn-items', (el) => el.textContent).catch(() => null);
+  record(`3. battle 1 is fought with the stocked prep cart (attempt ${attempt})`,
+    !!items1 && items1.includes('Items (2)'), items1 ?? 'no Items button');
   for (let i = 0; i < 2500; i++) {
     if (await page.$('#btn-gauntlet-next')) { between = true; break; }
     if (await page.$('#gauntlet-over')) break; // lost the run: retry from the prep shop
@@ -156,24 +162,68 @@ for (let attempt = 1; attempt <= 8 && !between; attempt++) {
 }
 if (!between) throw new Error('no hard run won battle 1 within 8 attempts');
 await page.waitForSelector('#gauntlet-shop');
+// The prep cart was stocked at run start: the Field bag lists it for battle 1.
+const bag = () => page.evaluate(() => ({
+  panel: !!document.querySelector('#gauntlet-bag .gbag'),
+  buttons: [...document.querySelectorAll('#gauntlet-bag .itembtn')].map((b) => ({ text: b.textContent, disabled: b.disabled })),
+}));
+const bag0 = await bag();
+record('3. the run screen shows the stocked prep cart in the Field bag',
+  bag0.panel && bag0.buttons.some((b) => b.text.includes('Potion') && b.text.includes('×2')),
+  JSON.stringify(bag0));
 c = await cart();
-record('3. the prep cart carried into the run (one potion line, ×2)', c.rows.length === 1 && c.rows[0].item === 'potion' && c.rows[0].qty === '×2',
+record('3. the mart cart itself starts empty (the prep cart was stocked, not carried)', c.rows.length === 0,
   JSON.stringify(c.rows));
-record('3. between battles the cart is add-only: no remove buttons', c.rows.length > 0 && c.rows.every((r) => !r.removable),
-  JSON.stringify(c.rows.map((r) => `${r.item}${r.qty} removable=${r.removable}`)));
 const note = await page.evaluate(() => [...document.querySelectorAll('#gauntlet-cart .muted.tiny')].some((n) => n.textContent.includes('add-only between battles')));
 record('3. the cart explains the rule (add-only between battles)', note);
 await addToCart('potion');
 c = await cart();
-record('3. adding between battles still merges into the same line (×3)', c.rows.length === 1 && c.rows[0].qty === '×3',
+record('3. adding between battles merges into its own line (×1, add-only)', c.rows.length === 1 && c.rows[0].qty === '×1' && !c.rows[0].removable,
   JSON.stringify(c.rows));
 await shot(page, '03-between-battles-cart-add-only');
 
+// 3b. the Field bag: use one of the stocked potions on a hurt member between battles.
+const pill = () => page.evaluate(() => [...document.querySelectorAll('#gauntlet-team .gmember')].map((m) => ({
+  idx: Number(m.dataset.idx), species: m.dataset.species,
+  tiny: m.querySelector('.muted.tiny')?.textContent ?? '',
+  fainted: m.className.includes('fainted'),
+})));
+const hpOf = (t) => Number(/(\d+)\/(\d+)/.exec(t)?.[1]);
+const hurt = (await pill()).find((m) => !m.fainted && hpOf(m.tiny) < Number(/(\d+)\/(\d+)/.exec(m.tiny)?.[2]));
+if (!hurt) throw new Error('nobody is hurt after the won battle; rerun');
+const beforeHp = hpOf(hurt.tiny);
+await page.click('#gauntlet-bag .itembtn:not([disabled])'); // the Potion ×2 button
+const pickable = await page.evaluate(() => [...document.querySelectorAll('#gauntlet-team .gmember')].every((m) => m.className.includes('pickable')));
+record('3b. picking a bag item makes the team rows pickable', pickable);
+await page.click(`#gauntlet-team .gmember[data-idx="${hurt.idx}"]`);
+// The echo re-renders the run screen: wait for the healed pill, then check the bag.
+const deadline = Date.now() + 6000;
+let after = null;
+while (Date.now() < deadline) {
+  after = await pill();
+  const healed = after.find((m) => m.idx === hurt.idx);
+  if (hpOf(healed.tiny) !== beforeHp) break;
+  await page.waitForTimeout(150);
+}
+const healed = after.find((m) => m.idx === hurt.idx);
+const afterHp = hpOf(healed.tiny);
+record('3b. the used potion healed the picked member (+50, capped)', afterHp === Math.min(Number(/(\d+)\/(\d+)/.exec(healed.tiny)?.[2]), beforeHp + 50),
+  `${hurt.species} ${beforeHp} -> ${afterHp}`);
+const bag1 = await bag();
+record('3b. the used unit left the bag (one Potion left, no ×2)', bag1.buttons.some((b) => b.text.includes('Potion') && !b.text.includes('×2')),
+  JSON.stringify(bag1.buttons));
+await shot(page, '04-field-bag-used');
+
 // --- 4: checkout stocks one unit per counter
 await page.click('#btn-cart-apply');
-await page.waitForSelector('#stocked-items');
-const stocked = await page.evaluate(() => document.getElementById('stocked-items')?.textContent ?? '');
-record('4. the checkout stocks one unit per counter (3 potions)', stocked.includes('Potion, Potion, Potion'), stocked);
+const stockedDeadline = Date.now() + 8000;
+let stocked = '';
+while (Date.now() < stockedDeadline) {
+  stocked = await page.evaluate(() => document.getElementById('stocked-items')?.textContent ?? '');
+  if (stocked.includes('Potion, Potion')) break; // 1 in the bag + 1 newly stocked
+  await page.waitForTimeout(150);
+}
+record('4. the checkout stocks one unit per counter (2 potions total)', stocked.includes('Potion, Potion'), stocked);
 await page.click('#btn-gauntlet-next');
 await page.waitForSelector('#battle-canvas canvas');
 await page.click('#btn-forfeit');

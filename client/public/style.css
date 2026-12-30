@@ -400,6 +400,9 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
 .sibuy button { min-height: 44px; } /* touch parity with the rest of the UI */
 
 .cartqty { display: inline-block; vertical-align: 1px; font-size: 10px; font-weight: 800; padding: 0 6px; margin-left: 6px; border-radius: 99px; background: var(--accent); color: #1d2033; }
+/* Run screen Field bag: stocked consumables used on the team between battles. */
+.gbag { margin-top: 10px; }
+.gbag .benchgrid { margin-top: 8px; }
 
 /* The shopping cart (client-side): add and remove freely, then apply to the team in one go. */
 .cartbox { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); padding: 10px; margin: 8px 0; }

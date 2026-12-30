@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
 import type { WebSocket } from 'ws';
 import {
-  Bot, buildBotTeam, DEX, NO_RULES, extractCarry, getChallenge, isAiLevel, isGauntletDifficulty, parseRules, randomSeed, validateTeam,
-  type AiLevel, type BotLevel, type ClientMessage, type Format, type OnlineUser, type ServerMessage, type TeamRules, type TeamSet,
+  Bot, buildBotTeam, DEX, NO_RULES, extractCarry, getChallenge, isAiLevel, isGauntletDifficulty, parseRules, randomSeed, useCarryItem, validateTeam,
+  type AiLevel, type BotLevel, type ClientMessage, type Format, type OnlineUser, type ServerMessage, type ShopItemId, type TeamRules, type TeamSet,
 } from '@arena/shared';
 import { verifyToken } from './auth';
 import { Matchmaker } from './matchmaking';
@@ -275,9 +275,22 @@ export class Hub {
         if (this.userBattle.has(userId)) return this.err(conn, 'You are already in a battle');
         const team = await this.loadTeam(userId, msg.teamId, NO_RULES);
         if (typeof team === 'string') return this.err(conn, team);
+        // The prep shop's cart (Medium/Hard) is stocked for battle 1 right away: validate it
+        // BEFORE replacing any old run, so a rejected cart leaves the current run untouched.
+        // An omitted or empty cart stocks nothing (the run simply starts with no items).
+        let stock: { item: ShopItemId; move?: number }[] = [];
+        let stockTotal = 0;
+        if (Array.isArray(msg.items) && msg.items.length) {
+          const out = validateCart(msg.difficulty, 0, msg.items);
+          if (out.error || !out.entries) return this.err(conn, out.error ?? 'Cannot stock that cart');
+          stock = out.entries;
+          stockTotal = out.total!;
+        }
         // One active gauntlet per user: starting a new one cancels the old one.
         this.endGauntlet(userId, 'replaced');
         const run = newRun(userId, msg.challengeId, msg.difficulty, team, randomSeed());
+        run.inventory = stock.map((e) => ({ uid: crypto.randomUUID(), item: e.item, move: e.move }));
+        run.shopSpent = stockTotal;
         this.gauntlets.set(userId, run);
         this.pushGauntletState(run);
         return;
@@ -315,6 +328,24 @@ export class Hub {
         // Members and their carried state permute atomically (see reorderRun), then the
         // updated run screen is pushed back so the client shows the new arrangement.
         reorderRun(run, msg.order);
+        this.pushGauntletState(run);
+        return;
+      }
+      case 'challengeUseItem': {
+        const run = this.gauntlets.get(userId);
+        if (!run) return this.err(conn, 'You have no gauntlet running');
+        // The Field bag is a between-battles action: mid-battle, consumables are turn actions.
+        if (run.battleId || this.userBattle.has(userId)) return this.err(conn, 'You cannot use items during a battle');
+        if (typeof msg.uid !== 'string') return this.err(conn, 'That item is not stocked');
+        const idx = run.inventory.findIndex((e) => e.uid === msg.uid);
+        if (idx < 0) return this.err(conn, 'That item is not stocked');
+        if (!Number.isInteger(msg.member) || msg.member < 0 || msg.member >= run.team.members.length) return this.err(conn, 'Pick a creature');
+        // The rules mirror the engine's in-battle item use (useCarryItem); a useless pick is
+        // rejected with the same plain-worded reason, and the unit is consumed on success.
+        const applied = useCarryItem(DEX, run.team.members[msg.member], run.carry[msg.member], run.inventory[idx].item, msg.move);
+        if (applied.error) return this.err(conn, applied.error);
+        run.carry[msg.member] = applied.carry;
+        run.inventory.splice(idx, 1);
         this.pushGauntletState(run);
         return;
       }

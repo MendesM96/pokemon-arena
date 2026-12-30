@@ -1,7 +1,7 @@
-import { CHALLENGES, DEX, GAUNTLET_DIFFICULTIES, RUN_BUDGET, SHOP_CATALOG, SHOP_CATALOG_LIST, SHOP_SECTIONS, type GauntletMemberView, type GauntletView, type ShopCartEntry, type ShopItem } from '@arena/shared';
+import { CHALLENGES, DEX, GAUNTLET_DIFFICULTIES, RUN_BUDGET, SHOP_CATALOG, SHOP_CATALOG_LIST, SHOP_SECTIONS, type GauntletMemberView, type GauntletView, type ShopCartEntry, type ShopInventoryEntry, type ShopItem } from '@arena/shared';
 import { shopIcon, spriteImg, trainerImg } from '../sprites';
 import { backButton, type App } from './app';
-import { h } from './h';
+import { h, mount } from './h';
 
 const STATUS_LABEL: Record<string, string> = {
   burn: 'BRN', poison: 'PSN', paralysis: 'PAR', sleep: 'SLP', freeze: 'FRZ',
@@ -15,6 +15,26 @@ const rosterSprite = (species: string) => {
 };
 
 const money = (n: number) => `$${n.toLocaleString('en-US')}`;
+
+/** The run screen's mirror of the engine's between-battle item rules (the Field bag grays out
+ *  picks that would do nothing; the server re-validates with the same rules before applying).
+ *  `move` is only needed to check a single Ether slot; without it any move counts. */
+function bagItemValid(item: ShopItem, m: GauntletMemberView, move?: number): boolean {
+  if (item.kind === 'revive') return m.fainted;
+  if (m.fainted) return false;
+  if (item.kind === 'hp') {
+    return m.hp < m.maxHp || (item.cures !== undefined && m.status !== null);
+  }
+  if (item.kind === 'pp') {
+    const full = (j: number) => m.pp[j] >= DEX.moves[m.moves[j]].pp;
+    if (item.scope === 'one') {
+      return move === undefined ? m.pp.some((_, j) => !full(j)) : move >= 0 && move < m.moves.length && !full(move);
+    }
+    return m.pp.some((_, j) => !full(j));
+  }
+  if (item.kind === 'status') return m.status !== null && (!item.cures || item.cures === m.status);
+  return false;
+}
 
 /** One member of the player's team with its live gauntlet state (HP pill, PP, status).
  *  `reorderable` rows get a drag handle behavior (see wireReorder) and slot 1 a LEAD tag. */
@@ -47,6 +67,9 @@ function wireReorder(listEl: HTMLElement, app: App) {
     timer: number | null; picked: boolean; ghost: HTMLElement | null; over: number | null;
   };
   let drag: RowDrag | null = null;
+  /** Set on pickup, cleared by the next click (swallowed in the capture phase): the click that
+   *  trails a completed drag must not reach the team panel's other handlers (the Field bag). */
+  let dragConsumed = false;
 
   /** Row index under a viewport point, or null when the point is not on a row. */
   const rowAt = (x: number, y: number): number | null => {
@@ -63,6 +86,7 @@ function wireReorder(listEl: HTMLElement, app: App) {
     const src = listEl.querySelector(`.gmember[data-idx="${rec.from}"]`) as HTMLElement | null;
     if (!src) return;
     rec.picked = true;
+    dragConsumed = true;
     const r = src.getBoundingClientRect();
     rec.grabDX = rec.startX - r.left;
     rec.grabDY = rec.startY - r.top;
@@ -132,6 +156,12 @@ function wireReorder(listEl: HTMLElement, app: App) {
   });
   listEl.addEventListener('pointerup', (e) => endDrag(e, false));
   listEl.addEventListener('pointercancel', (e) => endDrag(e, true));
+  // A click trailing a completed drag is swallowed before the row's other handlers see it.
+  listEl.addEventListener('click', (e) => {
+    if (!dragConsumed) return;
+    dragConsumed = false;
+    e.stopPropagation();
+  }, true);
   // Touch scroll lock during an active drag: the hold began while the finger was still, so
   // no scroll was underway — preventing the first touchmove keeps the page still for the
   // whole gesture (touch-action cannot be changed once a gesture has started).
@@ -226,7 +256,7 @@ function cartBox(app: App, opts: { cap: number; spent?: number; apply?: { label:
     opts.apply
       ? h('button', { id: 'btn-cart-apply', disabled: !app.cart.length, title: opts.apply.title, onclick: () => app.checkoutCart() },
           app.cart.length ? opts.apply.label(total) : opts.apply.label(0))
-      : h('p', { class: 'muted tiny' }, 'You can stock these after your first won battle.'));
+      : h('p', { class: 'muted tiny' }, 'The cart is stocked for battle 1 when you begin the challenge.'));
 }
 
 /** One mart shelf: a section header and its item cards. */
@@ -323,7 +353,13 @@ export function renderGauntletPrep(app: App) {
       SHOP_SECTIONS.map((sec) => shelf(sec.id, card)),
       h('button', {
         id: 'btn-prep-begin', style: 'margin-top:10px', disabled: !app.selectedTeam,
-        onclick: () => app.socket?.send({ t: 'challengeStart', challengeId: p.challengeId, difficulty: p.difficulty, teamId: app.selectedTeam! }),
+        onclick: () => {
+          if (!app.selectedTeam) return;
+          // The cart is stocked for battle 1 right away; the challengeState echo confirms it
+          // and clears the cart (the run screen's Field bag shows what was stocked).
+          app.checkoutSent = true;
+          app.socket?.send({ t: 'challengeStart', challengeId: p.challengeId, difficulty: p.difficulty, teamId: app.selectedTeam, items: app.cart.length ? app.cart : undefined });
+        },
       }, 'Begin the challenge')));
 }
 
@@ -369,11 +405,100 @@ export function renderGauntlet(app: App) {
     : '';
   const teamList = h('div', { class: 'gteam', id: 'gauntlet-team' }, g.team.map((m, i) => memberView(m, i, reorderable)));
   if (reorderable) wireReorder(teamList, app);
+
+  // Field bag: stocked consumables used directly on the team between battles (no battle turn).
+  // Pick an item, then the target row; an Ether asks for the move slot. The server applies it
+  // to the carried state and consumes the unit, then echoes challengeState.
+  const bagHost = h('div', { id: 'gauntlet-bag' });
+  const setPickable = (on: boolean) => {
+    for (const r of teamList.querySelectorAll('.gmember')) r.classList.toggle('pickable', on);
+  };
+  const paintBag = () => { mount(bagHost, bagContent()); };
+  const sendBagUse = (member: number, move?: number) => {
+    const entry = app.bagItem;
+    app.bagItem = null;
+    app.bagTarget = null;
+    setPickable(false);
+    paintBag();
+    if (entry) app.socket?.send({ t: 'challengeUseItem', uid: entry.uid, member, move });
+  };
+  const bagContent = (): HTMLElement | null => {
+    if (app.gauntletOver || g.battleId || !g.inventory.length) return null;
+    const entry = app.bagItem && g.inventory.some((x) => x.uid === app.bagItem!.uid) ? app.bagItem! : null;
+    if (app.bagItem && !entry) { app.bagItem = null; app.bagTarget = null; setPickable(false); }
+    const item = entry ? SHOP_CATALOG[entry.item] : null;
+    const head = (title: string, withCancel = false) => h('div', { class: 'row' },
+      h('span', { class: 'picon', 'aria-hidden': 'true' }, '🎒'),
+      h('b', { class: 'grow' }, title),
+      withCancel ? h('button', { class: 'ghost small', onclick: () => {
+        app.bagItem = null;
+        app.bagTarget = null;
+        setPickable(false);
+        paintBag();
+      } }, 'Cancel') : null);
+    // One button per stocked item (units grouped): a pick the rules reject everywhere is disabled.
+    const groups = new Map<string, ShopInventoryEntry[]>();
+    for (const e of g.inventory) {
+      const list = groups.get(e.item) ?? [];
+      list.push(e);
+      groups.set(e.item, list);
+    }
+    if (!item) {
+      return h('div', { class: 'panel gbag' },
+        head(`Field bag — ${g.inventory.length} stocked`),
+        h('p', { class: 'muted small' }, 'Use a stocked item on your team between battles — it does not take a battle turn.'),
+        h('div', { class: 'benchgrid' }, [...groups.entries()].map(([id, list]) => {
+          const it = SHOP_CATALOG[id as keyof typeof SHOP_CATALOG];
+          const usable = g.team.some((m) => bagItemValid(it, m));
+          return h('button', { class: 'benchbtn itembtn', disabled: !usable,
+            title: usable ? `${it.effect} — pick a creature next` : `${it.name} would help nobody right now`,
+            onclick: () => { app.bagItem = list[0]; app.bagTarget = null; setPickable(true); paintBag(); } },
+            shopIcon(id, 'itemicon'),
+            h('span', null, h('b', null, it.name, list.length > 1 ? ` ×${list.length}` : ''),
+              h('br'), h('span', { class: 'small muted' }, it.effect)));
+        })));
+    }
+    if (app.bagTarget === null) {
+      return h('div', { class: 'panel gbag' },
+        head(`${item.name}: pick a creature`, true),
+        h('p', { class: 'muted small' }, item.effect));
+    }
+    const target = g.team[app.bagTarget];
+    if (item.kind === 'pp' && item.scope === 'one') {
+      return h('div', { class: 'panel gbag' },
+        head(`${item.name} on ${target.name}: refill which move?`, true),
+        h('div', { class: 'benchgrid' }, target.moves.map((mv, j) => {
+          const max = DEX.moves[mv].pp;
+          return h('button', { class: 'benchbtn', disabled: target.pp[j] >= max,
+            title: target.pp[j] >= max ? 'That move still has full PP' : `Refill ${DEX.moves[mv].name}`,
+            onclick: () => sendBagUse(app.bagTarget!, j) },
+            h('b', null, DEX.moves[mv].name), h('span', { class: 'small muted' }, ` ${target.pp[j]}/${max} PP`));
+        })));
+    }
+    return h('div', { class: 'panel gbag' }, head(`${item.name}: pick a creature`, true)); // unreachable: others sent on the row click
+  };
+  if (reorderable && g.inventory.length) {
+    teamList.addEventListener('click', (e) => {
+      if (!app.bagItem) return;
+      const row = (e.target as HTMLElement).closest('.gmember[data-idx]') as HTMLElement | null;
+      if (!row) return;
+      const member = Number(row.dataset.idx);
+      const it = SHOP_CATALOG[app.bagItem.item];
+      if (it.kind === 'pp' && it.scope === 'one') {
+        app.bagTarget = member;
+        paintBag();
+        return;
+      }
+      sendBagUse(member);
+    });
+  }
+
   const teamPanel = h('div', { class: 'panel' },
     h('h3', null, 'Your team'),
     reorderable ? h('p', { class: 'muted tiny', id: 'gauntlet-reorder-hint' },
       'Drag a creature onto another to reorder — slot 1 (LEAD) opens the next battle.', leadNote) : null,
     teamList);
+  paintBag();
 
   const ladderPanel = h('div', { class: 'panel' },
     h('div', { class: 'row' }, h('b', { class: 'grow' }, `Battle ${Math.min(g.index + 1, g.opponents.length)} of ${g.opponents.length}`),
@@ -409,6 +534,6 @@ export function renderGauntlet(app: App) {
     : g.difficulty === 'easy'
       ? h('p', { class: 'muted small', id: 'shop-easy' }, 'Easy: your team is restored for free between battles — there is no shop.')
       : h('p', { class: 'muted small', id: 'shop-later' }, 'The Field Mart opens after each won battle.');
-  return h('div', null, head, ladderPanel, teamPanel, shopBit,
+  return h('div', null, head, ladderPanel, teamPanel, bagHost, shopBit,
     h('p', { class: 'muted small' }, 'Leaving this screen keeps the run: come back any time between battles.'));
 }
