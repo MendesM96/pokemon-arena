@@ -6,7 +6,7 @@ type Listener = (m: ServerMessage) => void;
 export class Socket {
   private ws: WebSocket | null = null;
   private listeners = new Set<Listener>();
-  private statusListeners = new Set<(online: boolean) => void>();
+  private statusListeners = new Set<(online: boolean, code?: number) => void>();
   private retry = 0;
   private stopped = false;
   private pinger: number | undefined;
@@ -42,7 +42,7 @@ export class Socket {
     ws.onclose = (e) => {
       window.clearInterval(this.pinger);
       this.authed = false;
-      this.emitStatus(false);
+      this.emitStatus(false, e.code);
       if (this.stopped || e.code === 4001 || e.code === 4000) return;
       const delay = Math.min(10_000, 500 * 2 ** this.retry++);
       window.setTimeout(() => !this.stopped && this.connect(), delay);
@@ -64,12 +64,12 @@ export class Socket {
     return () => this.listeners.delete(l);
   }
 
-  onStatus(l: (online: boolean) => void) {
+  onStatus(l: (online: boolean, code?: number) => void) {
     this.statusListeners.add(l);
     return () => this.statusListeners.delete(l);
   }
 
-  private emitStatus(online: boolean) {
-    for (const l of this.statusListeners) l(online);
+  private emitStatus(online: boolean, code?: number) {
+    for (const l of this.statusListeners) l(online, code);
   }
 }

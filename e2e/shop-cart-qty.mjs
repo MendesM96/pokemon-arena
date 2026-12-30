@@ -13,6 +13,7 @@
 // Usage: node e2e/shop-cart-qty.mjs [baseUrl] [outDir]
 import { chromium, devices } from 'playwright';
 import fs from 'node:fs';
+import { execSync } from 'node:child_process';
 
 const base = process.argv[2] ?? 'http://127.0.0.1:5174';
 const out = process.argv[3] ?? 'e2e/shots-cart';
@@ -32,6 +33,8 @@ const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } })
 const page = await ctx.newPage();
 page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
 page.on('console', (m) => m.type() === 'error' && !/404|Failed to load resource/.test(m.text()) && errors.push(`console: ${m.text()}`));
+const sockets = []; // every live WebSocket of the page (the last one is the current connection)
+page.on('websocket', (ws) => sockets.push(ws));
 await page.addInitScript(() => { localStorage.setItem('arena.speed', '6'); localStorage.setItem('arena.gauntlet', 'hard'); });
 
 // --- register + a strong hand-built team through the REST api
@@ -286,9 +289,38 @@ await page.click('.modal .danger');
 await page.waitForSelector('#btn-battle-continue'); // the outcome overlay (feat/gauntlet-continue)
 await page.click('#btn-battle-continue');
 await page.waitForSelector('#gauntlet-over');
+
+// --- 5: a dead connection + wiped memory runs (server restart) must NOT leave a stale run
+// screen. Restart the dev server (tsx watch): the socket dies and the memory run is lost —
+// the exact scenario behind "No gauntlet is running" errors on a still-open run screen.
+await openPrep();
+await addToCart('potion');
+await addToCart('potion');
+await page.click('#btn-prep-begin');
+await page.waitForSelector('#gauntlet-bag .gbag');
+const sockCount = sockets.length;
+execSync('touch server/src/index.ts'); // tsx watch restarts the server
+let sawReconnect = false;
+const staleDeadline = Date.now() + 25_000;
+let stale = null;
+while (Date.now() < staleDeadline) {
+  const now = await page.evaluate(() => ({
+    runScreen: !!document.querySelector('#gauntlet-team'),
+    lobby: !!document.querySelector('#gauntlet-cards'),
+    login: !!document.querySelector('#login-user'),
+  }));
+  if (sockets.length > sockCount) sawReconnect = true;
+  if (sawReconnect) { stale = now; if (!now.runScreen) break; }
+  await page.waitForTimeout(250);
+}
+// The dev server rotates its token secret on restart, so the client may come back logged
+// out (login screen) — in production the token survives and the lobby is shown. Either way
+// the stale run screen must be gone.
+record('5. a dead connection abandons the run and leaves NO stale run screen',
+  sawReconnect && !!stale && !stale.runScreen && (stale.lobby || stale.login),
+  `reconnected=${sawReconnect} screen=${JSON.stringify(stale)}`);
 await ctx.close();
 await browser.close();
-
 if (errors.length) { console.log('BROWSER ERRORS:'); for (const e of errors) console.log(' ', e); }
 const bad = results.filter((r) => !r.ok);
 console.log(`\n${results.length - bad.length}/${results.length} checks passed`);
