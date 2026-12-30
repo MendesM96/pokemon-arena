@@ -61,6 +61,8 @@ const bandState = (page) => page.evaluate(() => ({
   cards: [...document.querySelectorAll('#gauntlet-cards .gcard')].map((c) => ({
     title: c.querySelector('h3')?.textContent,
     badge: c.querySelector('.gbadge')?.textContent,
+    medals: [...c.querySelectorAll('.cmedal')].map((m) => ({ diff: m.dataset.diff, lit: m.classList.contains('done') })),
+    complete: c.classList.contains('complete'),
     opponents: [...c.querySelectorAll('.gladder li')].map((li) => ({
       name: li.querySelector('b')?.textContent,
       champ: li.classList.contains('champ'),
@@ -99,6 +101,10 @@ if (state.label !== 'Kanto · 3 challenges') throw new Error(`bad region label: 
 if (state.cards.length !== 3) throw new Error(`expected 3 kanto cards, got ${state.cards.length}`);
 for (const c of state.cards) {
   if (c.badge !== '5 battles') throw new Error(`card "${c.title}": expected 5 battles, got ${c.badge}`);
+  // feat/challenge-completions: every card carries three completion medals (E/M/H), unlit for a fresh user.
+  if (JSON.stringify(c.medals) !== JSON.stringify([
+    { diff: 'easy', lit: false }, { diff: 'medium', lit: false }, { diff: 'hard', lit: false },
+  ])) throw new Error(`card "${c.title}": expected 3 unlit completion medals, got ${JSON.stringify(c.medals)}`);
   for (const [i, o] of c.opponents.entries()) {
     if (!o.portrait) throw new Error(`card "${c.title}" vs ${o.name}: no trainer portrait`);
     if ((i < 4) === o.champ) throw new Error(`card "${c.title}": champion flag wrong at slot ${i}`);
