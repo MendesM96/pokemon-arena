@@ -1,6 +1,17 @@
 // Per-player redacted views. A player never receives the opponent's unrevealed moves,
 // items or bench creatures.
 import type { BattleCreature, BattleState, Boosts, Format, SideId, StatName, StatusName, TerrainName, TypeName, WeatherName } from './types';
+import { MOVES } from './data/moves';
+
+/** The charging move is public information in the official games: both players watch the move
+ *  being announced and the creature leave the field, so it is exposed for BOTH sides. Matches
+ *  are stored as event streams and never re-simulated, so old transcripts replay with
+ *  `charging: null` everywhere. */
+export interface ChargeView {
+  move: string;
+  /** Semi-invulnerability state while charging (Fly → 'air', Dig → 'ground', Dive → 'water'). */
+  state?: 'air' | 'ground' | 'water';
+}
 
 export interface CreatureView {
   uid: string;
@@ -23,6 +34,9 @@ export interface CreatureView {
   /** Chosen nature id; undefined = neutral or hidden (the opponent's nature is never sent). */
   nature?: string;
   stats?: Record<StatName, number>;
+  /** Display-only: the charge move this creature is mid-way through (Solar Beam, Fly, ...).
+   *  Purely presentational — the engine's charge mechanics are unchanged. */
+  charging: ChargeView | null;
 }
 
 export interface SideView {
@@ -81,12 +95,19 @@ export interface BattleView {
   sides: [SideView, SideView];
 }
 
+const chargeView = (c: BattleCreature): ChargeView | null => {
+  if (!c.charging) return null;
+  const state = MOVES[c.charging]?.chargeState;
+  return state ? { move: c.charging, state } : { move: c.charging };
+};
+
 function own(c: BattleCreature): CreatureView {
   return {
     uid: c.uid, teamIndex: c.teamIndex, species: c.species, name: c.name, types: [...c.types], level: c.level,
     hp: c.hp, maxHp: c.maxHp, status: c.status, boosts: { ...c.boosts }, fainted: c.fainted,
     moves: c.moves.map((m) => ({ id: m.id, pp: m.pp, maxPp: m.maxPp })),
     item: c.item, ability: c.ability || undefined, nature: c.nature, stats: { ...c.stats },
+    charging: chargeView(c),
   };
 }
 
@@ -95,6 +116,7 @@ function foe(c: BattleCreature): CreatureView {
     uid: c.uid, teamIndex: c.teamIndex, species: c.species, name: c.name, types: [...c.types], level: c.level,
     hp: c.hp, maxHp: c.maxHp, status: c.status, boosts: { ...c.boosts }, fainted: c.fainted,
     moves: c.revealed.moves.map((id) => ({ id })),
+    charging: chargeView(c),
   };
   if (c.revealed.item) v.item = c.item === null ? null : c.originalItem;
   if (c.revealed.ability) v.ability = c.ability || undefined;
