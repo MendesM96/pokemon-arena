@@ -33,6 +33,18 @@ interface SlotDisplay {
   boostText: GameObjects.Text;
   typeBox: GameObjects.Container;
   home: { x: number; y: number; scale: number };
+  /** The charge visual currently painted on this slot (from the view's `charging` field). */
+  charge: ChargeApplied | null;
+  /** Pulsing gathering aura for charge moves without a semi-invulnerability state. */
+  chargeGlow: GameObjects.Container | null;
+  /** Slow ambient motes while hiding underground / underwater or gathering light. */
+  chargeTimer: Phaser.Time.TimerEvent | null;
+}
+
+type ChargeKind = 'air' | 'ground' | 'water' | 'ghost' | 'glow';
+interface ChargeApplied {
+  move: string;
+  kind: ChargeKind;
 }
 
 const STATUS_TAG: Record<StatusName, [string, string]> = {
@@ -209,7 +221,7 @@ export class BattleScene extends Scene {
     const boostText = this.add.text(330, 58, '', { fontFamily: FONT, fontSize: '13px', fontStyle: 'bold', color: '#ffd58a', resolution: 2 }).setOrigin(1, 0);
     box.add([bg, nameText, statusText, hpBack, hpGhost, hpBar, hpText, typeBox, boostText]);
     box.setVisible(false);
-    return { pos, uid: null, species: '', name: '', hp: 0, maxHp: 1, status: null, sprite, shadow, box, nameText, hpBar, hpGhost, hpText, statusText, boostText, typeBox, home: { x: L.x, y: L.y, scale: L.scale } };
+    return { pos, uid: null, species: '', name: '', hp: 0, maxHp: 1, status: null, sprite, shadow, box, nameText, hpBar, hpGhost, hpText, statusText, boostText, typeBox, home: { x: L.x, y: L.y, scale: L.scale }, charge: null, chargeGlow: null, chargeTimer: null };
   }
 
   private slot(pos: Pos): SlotDisplay {
@@ -258,6 +270,10 @@ export class BattleScene extends Scene {
   /** Drops weather, terrain and banners (leaving a battle, or before a new one). */
   clearField() {
     this.tweens.killAll(); // cosmetic tweens must not touch slots that a reset is about to destroy
+    for (const s of this.slots.values()) {
+      this.stopChargeFx(s);
+      s.charge = null;
+    }
     this.banners.clear();
     this.weather.set(null, true);
     this.terrain.set(null, true);
@@ -297,6 +313,8 @@ export class BattleScene extends Scene {
         const c = idx === null ? undefined : side.team.find((x) => x.teamIndex === idx);
         if (!c || c.fainted) {
           s.uid = null;
+          this.stopChargeFx(s);
+          s.charge = null;
           s.sprite.setVisible(false);
           s.shadow.setVisible(false);
           s.box.setVisible(false);
@@ -305,6 +323,10 @@ export class BattleScene extends Scene {
         this.setCreature(s, c.uid, c.species, c.name, c.hp, c.maxHp, c.status, c.types);
         const b = Object.entries(c.boosts).filter(([, v]) => v !== 0).map(([k, v]) => `${k === 'accuracy' ? 'Acc' : k === 'evasion' ? 'Eva' : k[0].toUpperCase() + k.slice(1)} ${v > 0 ? '+' : ''}${v}`);
         s.boostText.setText(b.join(' '));
+        // The view diff drives the charge pose: applying it restores the sprite whenever anything
+        // cleared `charging` mid-turn (flinch, sleep, faint, switch, Gravity...).
+        if (c.charging) void this.applyCharge(s, c.charging.move);
+        else if (s.charge) void this.clearCharge(s, true);
       }
     }
     // Terrain and the other conditions first, so the chips are complete when the weather is applied.
@@ -335,6 +357,12 @@ export class BattleScene extends Scene {
 
   private setCreature(s: SlotDisplay, uid: string, species: string, name: string, hp: number, maxHp: number, status: StatusName | null, types: readonly TypeName[]) {
     const mine = s.pos.side === this.you;
+    if (s.uid && s.uid !== uid) {
+      // A different creature took the slot: its charge pose (if any) goes with it.
+      this.stopChargeFx(s);
+      s.charge = null;
+      s.shadow.setScale(1).setAlpha(1);
+    }
     s.uid = uid;
     s.species = species;
     s.name = name;
@@ -477,8 +505,10 @@ export class BattleScene extends Scene {
     return this.instant ? Promise.resolve() : sleep(ms / this.speed);
   }
 
-  /** Where effects aim at: the middle of the creature (or its spot, if it is not on screen). */
+  /** Where effects aim at: the middle of the creature (or its spot, if it is not on screen).
+   *  Follows the sprite itself, so a raised (Fly) or sunk (Dig/Dive) target is aimed at correctly. */
   private center(s: SlotDisplay): Point {
+    if (s.sprite.visible) return { x: s.sprite.x, y: s.sprite.y + 6 };
     return { x: s.home.x, y: s.home.y + 6 };
   }
 
@@ -521,9 +551,11 @@ export class BattleScene extends Scene {
       await this.tween({ targets: s.sprite, y: s.home.y - 22, yoyo: true, ease: 'Quad.easeOut' }, 170);
     } else if (md.category === 'physical') {
       const t = foes[0];
+      // Contact moves track the target's sprite, so a raised (Fly) climber is lunged at up high.
+      const ty = t.sprite.visible ? t.sprite.y : t.home.y;
       await this.tween({ targets: s.sprite, x: s.home.x - 26 * dir, ease: 'Quad.easeOut' }, 110);
       this.ghosts(s);
-      await this.tween({ targets: s.sprite, x: s.home.x + (t.home.x - s.home.x) * 0.62, y: s.home.y + (t.home.y - s.home.y) * 0.62, ease: 'Cubic.easeIn' }, 170);
+      await this.tween({ targets: s.sprite, x: s.home.x + (t.home.x - s.home.x) * 0.62, y: s.home.y + (ty - s.home.y) * 0.62, ease: 'Cubic.easeIn' }, 170);
       // Spring home while the hit lands.
       void this.tween({ targets: s.sprite, x: s.home.x, y: s.home.y, ease: 'Quad.easeOut' }, 230);
     } else {
@@ -554,6 +586,218 @@ export class BattleScene extends Scene {
     void this.tween({ targets: s.sprite, x: s.home.x + back * (strong ? 28 : 16), yoyo: true, ease: 'Quad.easeOut' }, 80);
     await this.flash(s);
     s.sprite.x = s.home.x;
+  }
+
+  // ------------------------------------------------------------------ charge turns
+
+  /** How a charging move reads on the field: a semi-invulnerable pose, a ghost silhouette,
+   *  or a generic gathering glow (Solar Beam, Meteor Beam...). */
+  private chargeKind(move: string): ChargeKind {
+    const md = DEX.moves[move];
+    if (md?.chargeState) return md.chargeState;
+    if (md?.type === 'Ghost') return 'ghost';
+    return 'glow';
+  }
+
+  /** Element tint of the gathering glow: gold for the Solar pair, otherwise the move's type. */
+  private chargeTint(move: string): number {
+    if (move === 'solar-beam' || move === 'solar-blade') return 0xffd75a;
+    const t = DEX.moves[move]?.type;
+    return t ? typeColor(t) : 0xffffff;
+  }
+
+  /** How high above the platform a Fly/Bounce/Sky Attack climber parks. */
+  private chargeY(s: SlotDisplay) {
+    return s.home.y - 54;
+  }
+
+  private dirtPuff(s: SlotDisplay) {
+    burst(this, { x: s.home.x, y: s.home.y + 38 * s.home.scale }, 'p-soft', [0xb98d5a, 0xd9d2c0, 0x8a6a44], 14, 0.9, this.speed);
+  }
+
+  private splashPuff(s: SlotDisplay) {
+    burst(this, { x: s.home.x, y: s.home.y + 38 * s.home.scale }, 'p-dot', [0x68c8f0, 0xbfeaff, 0xffffff], 16, 0.9, this.speed);
+  }
+
+  /** An incoming attack whiffs against the absent target: a puff where it used to be. */
+  private dodgePuff(s: SlotDisplay) {
+    if (s.charge?.kind === 'ground') this.dirtPuff(s);
+    else if (s.charge?.kind === 'water') this.splashPuff(s);
+    else burst(this, { x: s.home.x, y: s.home.y }, 'p-soft', [0xffffff, 0xc9d4ff], 8, 0.7, this.speed);
+  }
+
+  /** The pulsing gathering aura for charge moves with no field to hide in. */
+  private makeGlow(s: SlotDisplay, move: string) {
+    const c = this.center(s);
+    const tint = this.chargeTint(move);
+    const halo = this.add.image(0, 0, 'p-soft').setTint(tint).setScale(2.2).setAlpha(0.5).setBlendMode('ADD');
+    const core = this.add.image(0, 0, 'p-soft').setTint(0xffffff).setScale(0.9).setAlpha(0.4).setBlendMode('ADD');
+    const glow = this.add.container(c.x, c.y, [halo, core]).setDepth(DEPTH.sprite - 0.5);
+    s.chargeGlow = glow;
+    this.tweens.add({ targets: halo, scale: 3, alpha: 0.75, duration: 700 / this.speed, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+  }
+
+  /** Slow ambient motes (dirt, bubbles, gathered light) so a hidden/gathering creature stays readable. */
+  private startChargeMotes(s: SlotDisplay, kind: ChargeKind) {
+    if (kind === 'air' || kind === 'ghost') return;
+    const tint = s.charge ? this.chargeTint(s.charge.move) : 0xffffff;
+    s.chargeTimer = this.time.addEvent({
+      delay: 480 / this.speed, loop: true,
+      callback: () => {
+        if (document.hidden || !s.charge || !s.sprite.active) return;
+        if (kind === 'glow' && !s.chargeGlow?.active) return;
+        if (kind !== 'glow' && s.sprite.visible) return; // only while actually below
+        const at = this.center(s);
+        const tints = kind === 'ground' ? [0xb98d5a, 0xd9d2c0] : kind === 'water' ? [0x68c8f0, 0xbfeaff] : [tint, 0xffffff];
+        const m = this.add.image(at.x + (Math.random() - 0.5) * 80, at.y + (kind === 'glow' ? 26 : 44), kind === 'water' ? 'p-dot' : 'p-soft')
+          .setTint(tints[Math.floor(Math.random() * tints.length)])
+          .setScale(kind === 'glow' ? 0.5 : 0.35)
+          .setDepth(DEPTH.fx)
+          .setBlendMode(kind === 'glow' ? 'ADD' : 'NORMAL');
+        this.tweens.add({ targets: m, y: m.y - 52, alpha: 0, duration: 720 / this.speed, onComplete: () => m.destroy() });
+      },
+    });
+  }
+
+  private stopChargeFx(s: SlotDisplay) {
+    if (s.chargeTimer) {
+      s.chargeTimer.remove();
+      s.chargeTimer = null;
+    }
+    if (s.chargeGlow) {
+      const g = s.chargeGlow;
+      s.chargeGlow = null;
+      this.tweens.killTweensOf(g);
+      if (this.instant) g.destroy();
+      else this.tweens.add({ targets: g, alpha: 0, duration: 220 / this.speed, onComplete: () => g.destroy() });
+    }
+  }
+
+  /** Everything back on its platform mark, sprite and shadow (the idle pose). */
+  private snapHome(s: SlotDisplay) {
+    s.sprite.setVisible(true).setAlpha(1).clearTint().setTintMode(TintModes.MULTIPLY);
+    s.sprite.setPosition(s.home.x, s.home.y).setScale(s.home.scale, s.home.scale);
+    s.shadow.setVisible(true).setScale(1).setAlpha(1);
+  }
+
+  /** The charged pose, set without animation (used for instant speed and after a sync reset). */
+  private snapCharge(s: SlotDisplay, kind: ChargeKind) {
+    switch (kind) {
+      case 'air':
+        s.sprite.setVisible(true).setAlpha(1).clearTint().setTintMode(TintModes.MULTIPLY);
+        s.sprite.setY(this.chargeY(s));
+        s.shadow.setVisible(true).setScale(0.55).setAlpha(0.08);
+        break;
+      case 'ground':
+      case 'water':
+        s.sprite.setVisible(false).setAlpha(0);
+        s.sprite.setPosition(s.home.x, s.home.y + (kind === 'ground' ? 20 : 24));
+        s.sprite.setScale(s.home.scale * (kind === 'ground' ? 0.6 : 0.55), s.home.scale * (kind === 'ground' ? 0.5 : 0.45));
+        s.shadow.setVisible(false).setAlpha(0);
+        break;
+      case 'ghost':
+        s.sprite.setVisible(true).setAlpha(0.38).setTint(0x7d84a8).setTintMode(TintModes.FILL);
+        break;
+      case 'glow':
+        s.sprite.setVisible(true).setAlpha(1).clearTint().setTintMode(TintModes.MULTIPLY);
+        s.sprite.setPosition(s.home.x, s.home.y).setScale(s.home.scale, s.home.scale);
+        if (!s.chargeGlow?.active) this.makeGlow(s, s.charge!.move);
+        break;
+    }
+  }
+
+  /** Paints the charge-turn pose for a move. Idempotent: a repeated call only re-asserts the pose. */
+  private async applyCharge(s: SlotDisplay, move: string) {
+    const kind = this.chargeKind(move);
+    if (s.charge && s.charge.move === move && s.charge.kind === kind) {
+      this.snapCharge(s, kind);
+      return;
+    }
+    if (s.charge) await this.clearCharge(s, true);
+    s.charge = { move, kind };
+    this.tweens.killTweensOf(s.sprite);
+    s.sprite.setVisible(true).setAlpha(1).clearTint().setTintMode(TintModes.MULTIPLY);
+    if (this.instant) {
+      this.snapCharge(s, kind);
+      this.startChargeMotes(s, kind);
+      return;
+    }
+    switch (kind) {
+      case 'air':
+        await Promise.all([
+          this.tween({ targets: s.sprite, y: this.chargeY(s), ease: 'Cubic.easeOut' }, 420),
+          this.tween({ targets: s.shadow, scaleX: 0.55, scaleY: 0.55, alpha: 0.08 }, 420),
+        ]);
+        break;
+      case 'ground':
+        this.dirtPuff(s);
+        s.shadow.setVisible(false);
+        await this.tween({ targets: s.sprite, y: s.home.y + 20, scaleX: s.home.scale * 0.6, scaleY: s.home.scale * 0.5, alpha: 0, ease: 'Quad.easeIn' }, 380);
+        s.sprite.setVisible(false);
+        break;
+      case 'water':
+        this.splashPuff(s);
+        s.shadow.setVisible(false);
+        await this.tween({ targets: s.sprite, y: s.home.y + 24, scaleX: s.home.scale * 0.55, scaleY: s.home.scale * 0.45, alpha: 0, ease: 'Quad.easeIn' }, 380);
+        s.sprite.setVisible(false);
+        break;
+      case 'ghost':
+        s.sprite.setTint(0x7d84a8).setTintMode(TintModes.FILL);
+        await this.tween({ targets: s.sprite, alpha: 0.38 }, 280);
+        break;
+      case 'glow':
+        this.makeGlow(s, move);
+        break;
+    }
+    this.startChargeMotes(s, kind);
+  }
+
+  /** The strike turn (or any reset): the creature comes back to its platform before the attack plays. */
+  private async clearCharge(s: SlotDisplay, animated: boolean) {
+    const kind = s.charge?.kind;
+    s.charge = null;
+    this.stopChargeFx(s);
+    if (!kind) return;
+    this.tweens.killTweensOf(s.sprite);
+    if (!animated || this.instant) {
+      this.snapHome(s);
+      return;
+    }
+    switch (kind) {
+      case 'air':
+        // The dive back down onto its platform.
+        await Promise.all([
+          this.tween({ targets: s.sprite, y: s.home.y, ease: 'Cubic.easeIn' }, 300),
+          this.tween({ targets: s.shadow, scaleX: 1, scaleY: 1, alpha: 1 }, 300),
+        ]);
+        this.dust(s);
+        break;
+      case 'ground':
+      case 'water':
+        await this.emerge(s, kind);
+        break;
+      case 'ghost':
+        s.sprite.clearTint().setTintMode(TintModes.MULTIPLY);
+        await this.tween({ targets: s.sprite, alpha: 1 }, 240);
+        break;
+      case 'glow':
+        break; // the glow fades out via stopChargeFx
+    }
+    this.snapHome(s);
+  }
+
+  /** Pop up out of the ground / water onto the platform. */
+  private async emerge(s: SlotDisplay, kind: 'ground' | 'water') {
+    s.sprite.setVisible(true).setAlpha(0);
+    s.sprite.setY(s.home.y + 26);
+    s.sprite.setScale(s.home.scale * 0.7, s.home.scale * 0.6);
+    s.shadow.setVisible(true);
+    if (kind === 'ground') this.dirtPuff(s);
+    else this.splashPuff(s);
+    await Promise.all([
+      this.tween({ targets: s.sprite, y: s.home.y, scaleX: s.home.scale, scaleY: s.home.scale, alpha: 1, ease: 'Quad.easeOut' }, 340),
+      this.tween({ targets: s.shadow, alpha: 1 }, 340),
+    ]);
   }
 
   // ------------------------------------------------------------------ action popups
@@ -634,9 +878,9 @@ export class BattleScene extends Scene {
   /** Plays events in order, then snaps to the final view. */
   async play(events: BattleEvent[], finalView: BattleView) {
     await this.ensureTextures(finalView, events);
-    for (const e of events) {
+    for (let i = 0; i < events.length; i++) {
       try {
-        await this.animate(e);
+        await this.animate(events[i], events[i + 1]);
       } catch (err) {
         console.warn('animation error', err);
       }
@@ -644,7 +888,7 @@ export class BattleScene extends Scene {
     this.sync(finalView);
   }
 
-  private async animate(e: BattleEvent) {
+  private async animate(e: BattleEvent, next?: BattleEvent) {
     const ctx = this.ctx();
     const lines = describe(e, ctx);
     switch (e.t) {
@@ -690,7 +934,14 @@ export class BattleScene extends Scene {
       }
       case 'move': {
         for (const l of lines) await this.say(l);
-        await this.attack(e);
+        const s = this.slot(e.pos);
+        const releasing = s.charge?.move === e.move;
+        // A charge turn announces the move but does not strike yet: the 'charge' event that
+        // immediately follows paints the pose (only when the release isn't a Power Herb/sun skip).
+        const charging = !releasing && !!DEX.moves[e.move]?.charge && next?.t === 'charge'
+          && next.pos.side === e.pos.side && next.pos.slot === e.pos.slot && next.move === e.move;
+        if (releasing) await this.clearCharge(s, true); // the creature returns to the field before striking
+        if (!charging) await this.attack(e);
         return;
       }
       case 'damage': {
@@ -724,6 +975,18 @@ export class BattleScene extends Scene {
       case 'cure':
         this.setStatus(this.slot(e.target), null);
         break;
+      case 'charge': {
+        for (const l of lines) await this.say(l);
+        await this.applyCharge(this.slot(e.pos), e.move);
+        return;
+      }
+      case 'immune': {
+        // Semi-invulnerability (Fly/Dig/Dive) or type immunity: while the target is away
+        // (charging), a puff where it used to be sells the miss.
+        const s = this.slot(e.target);
+        if (s.charge && !this.instant) this.dodgePuff(s);
+        break;
+      }
       case 'flinch': {
         // A quick knockback-then-return wince before the log line (same shorthand as a small hit).
         const s = this.slot(e.pos);
@@ -756,6 +1019,8 @@ export class BattleScene extends Scene {
       case 'faint': {
         const s = this.slot(e.pos);
         sfx.faint();
+        this.stopChargeFx(s); // any charge visual goes down with the creature
+        s.charge = null;
         for (const l of lines) await this.say(l);
         if (!this.instant) s.sprite.setTint(0x777a99);
         await this.tween({ targets: s.sprite, y: s.home.y + 60, scaleY: s.home.scale * 0.4, alpha: 0, ease: 'Quad.easeIn' }, 420);

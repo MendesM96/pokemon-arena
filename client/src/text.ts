@@ -33,8 +33,14 @@ export function describe(e: BattleEvent, ctx: NameCtx): string[] {
       return [`${who(ctx, e.pos)} used ${e.name}!`];
     case 'cant':
       return [e.reason === 'sleep' ? `${who(ctx, e.pos)} is fast asleep.` : e.reason === 'freeze' ? `${who(ctx, e.pos)} is frozen solid!` : e.reason === 'recharge' ? `${who(ctx, e.pos)} must recharge!` : e.reason === 'truant' ? `${who(ctx, e.pos)} is loafing around!` : `${who(ctx, e.pos)} is paralyzed! It can't move!`];
-    case 'charge':
-      return [`${who(ctx, e.pos)} is charging up!`];
+    case 'charge': {
+      const md = DEX.moves[e.move];
+      return [md?.type === 'Ghost' ? `${who(ctx, e.pos)} vanished into the shadows!`
+        : md?.chargeState === 'air' ? `${who(ctx, e.pos)} flew up high!`
+        : md?.chargeState === 'ground' ? `${who(ctx, e.pos)} burrowed underground!`
+        : md?.chargeState === 'water' ? `${who(ctx, e.pos)} hid underwater!`
+        : `${who(ctx, e.pos)} is charging up!`];
+    }
     case 'fail':
       return [e.reason === 'no target' ? 'But there was no target...' : e.reason === 'full HP' ? `${who(ctx, e.pos)}'s HP is already full!` : e.reason === 'immune' ? `It doesn't affect ${who(ctx, e.pos)}...` : 'But it failed!'];
     case 'miss':
