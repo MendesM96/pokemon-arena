@@ -64,6 +64,13 @@ async function battleLoop(page) {
   for (let i = 0; i < 2000; i++) {
     if (await page.$('#gauntlet-over')) return 'over';
     if (await page.$('#btn-gauntlet-next')) return 'gauntlet';
+    // feat/gauntlet-continue: the outcome plays out first; the Continue overlay stands
+    // between the KO and the run screen — press it, then judge from the run screen.
+    if (await page.$('#btn-battle-continue')) {
+      await page.click('#btn-battle-continue');
+      await page.waitForSelector('#gauntlet-team');
+      return (await page.$('#gauntlet-over')) ? 'over' : 'gauntlet';
+    }
     const forced = await page.$$('#controls .benchbtn');
     const moves = await page.$$('#controls .movebtn:not([disabled])');
     if (forced.length && !moves.length) { await forced[Math.floor(Math.random() * forced.length)].click(); continue; }
@@ -151,6 +158,8 @@ for (let attempt = 1; attempt <= 8 && hardStep < 2; attempt++) {
   await page.click('#btn-forfeit');
   await page.waitForSelector('.modal .danger', { timeout: 5000 });
   await page.click('.modal .danger');
+  await page.waitForSelector('#btn-battle-continue'); // the outcome overlay (feat/gauntlet-continue)
+  await page.click('#btn-battle-continue');
   await page.waitForSelector('#gauntlet-over');
   await shot(page, '07-hard-defeat-screen');
   hardStep = 2;

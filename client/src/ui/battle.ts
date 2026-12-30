@@ -45,6 +45,12 @@ export class BattleController {
   /** The Items picker is open (a controller field: paintControls re-renders must keep it). */
   private showItems = false;
   private result: { winner: SideId | null; reason: string } | null = null;
+  /** Set while a gauntlet state waits behind this battle's outcome: once the queued animations
+   *  drain, an overlay (Victory!/Defeat + Continue) replaces the result controls; the callback
+   *  applies the stashed state. */
+  private holdContinue: (() => void) | null = null;
+  /** Document-level keydown listener while the Continue overlay is up (Enter/Space confirm). */
+  private continueKeys: ((e: KeyboardEvent) => void) | null = null;
   private oppDeadline: number | null = null;
   /** An AI (LLM) opponent is currently thinking about its move (UI cue only). */
   private oppThinking = false;
@@ -59,6 +65,7 @@ export class BattleController {
 
   destroy() {
     this.destroyed = true;
+    this.clearContinue();
     window.clearInterval(this.tick);
     this.scene?.clearField(); // no particles left simulating behind the lobby
   }
@@ -143,6 +150,52 @@ export class BattleController {
     this.enqueue(async () => {});
   }
 
+  /** A gauntlet state is waiting behind this battle's outcome (the app stashed it): when the
+   *  queued animations drain, the Continue overlay takes the screen instead of the usual
+   *  result controls. Calling this re-paints immediately when nothing is animating. */
+  holdForContinue(onContinue: () => void) {
+    this.holdContinue = onContinue;
+    if (!this.animating) this.paintControls();
+  }
+
+  private clearContinue() {
+    this.holdContinue = null;
+    if (this.continueKeys) {
+      document.removeEventListener('keydown', this.continueKeys);
+      this.continueKeys = null;
+    }
+    document.getElementById('battle-continue')?.remove();
+  }
+
+  /** The outcome moment is done: a centered card over a dimmed backdrop — "Victory!" (orange)
+   *  or "Defeat" (red) — with a single phone-first Continue button; Enter or Space also works. */
+  private paintContinue() {
+    if (!this.holdContinue || document.getElementById('battle-continue')) return;
+    const won = !!this.result && this.result.winner !== null && this.result.winner === this.latest?.you;
+    const overlay = h('div', { class: `continue-back ${won ? 'victory' : 'defeat'}`, id: 'battle-continue' },
+      h('div', { class: 'continue-card' },
+        h('h2', { class: `continue-title ${won ? 'win' : 'lose'}` }, won ? 'Victory!' : 'Defeat'),
+        h('button', {
+          id: 'btn-battle-continue',
+          onclick: () => { sfx.click(); this.doContinue(); },
+        }, 'Continue')));
+    this.el.appendChild(overlay);
+    this.continueKeys = (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      sfx.click();
+      this.doContinue();
+    };
+    document.addEventListener('keydown', this.continueKeys);
+    (overlay.querySelector('#btn-battle-continue') as HTMLElement | null)?.focus();
+  }
+
+  private doContinue() {
+    const apply = this.holdContinue;
+    this.clearContinue();
+    apply?.();
+  }
+
   private enqueue(fn: () => Promise<void>) {
     this.animating++;
     this.paintControls();
@@ -200,6 +253,9 @@ export class BattleController {
       return;
     }
     if (this.result) {
+      // A gauntlet outcome is waiting behind this battle: the Continue overlay (painted over
+      // the canvas, once the animations above have drained) replaces the result controls.
+      if (this.holdContinue) return this.paintContinue();
       const { winner, reason } = this.result;
       const won = winner === p.you;
       mount(this.controls,

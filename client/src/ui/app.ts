@@ -54,6 +54,15 @@ export class App {
   checkoutSent = false;
   /** The finished run's outcome, kept until the player leaves the result screen. */
   gauntletOver: { won: boolean; reason: string } | null = null;
+  /**
+   * A gauntlet state held back so the battle's ending can play out (faint animation, win/lose
+   * jingle): the between-battles `challengeState` or the run-over `challengeOver` arrives while
+   * the battle screen is still showing the outcome, so it is stashed here and applied only when
+   * the player taps Continue on the outcome overlay. At most one is held (the last one wins;
+   * a challengeOver supersedes a challengeState).
+   */
+  pendingGauntletState: Extract<ServerMessage, { t: 'challengeState' }> | null = null;
+  pendingGauntletOver: Extract<ServerMessage, { t: 'challengeOver' }> | null = null;
   /** The run screen's Field bag (between battles): the stocked entry being used and, once
    *  picked, the target slot. Ether-style items then ask for the move. */
   bagItem: ShopInventoryEntry | null = null;
@@ -157,6 +166,8 @@ export class App {
     this.battle = null;
     this.gauntlet = null;
     this.gauntletOver = null;
+    this.pendingGauntletState = null;
+    this.pendingGauntletOver = null;
     this.prep = null;
     this.cart = [];
     this.checkoutSent = false;
@@ -248,6 +259,49 @@ export class App {
     this.refreshLobby?.();
   }
 
+  /** Applies the held gauntlet state (Continue on the battle outcome overlay): the stashed
+   *  between-battles screen or run-over screen takes over exactly as it would have instantly. */
+  private applyPendingGauntlet() {
+    const over = this.pendingGauntletOver;
+    const state = this.pendingGauntletState;
+    this.pendingGauntletOver = null;
+    this.pendingGauntletState = null;
+    if (over) this.applyChallengeOver(over);
+    else if (state) this.applyChallengeState(state);
+  }
+
+  /** The between-battles (or run start) gauntlet state: update the run and, with no battle
+   *  live, let the run screen take over (re-rendered in place when it is already showing). */
+  private applyChallengeState(m: Extract<ServerMessage, { t: 'challengeState' }>) {
+    this.gauntlet = m.gauntlet;
+    this.gauntletOver = null;
+    this.bagItem = null;
+    this.bagTarget = null;
+    // A confirmed checkout stocks the cart as the battle inventory: clear it.
+    if (this.checkoutSent) {
+      this.cart = [];
+      this.checkoutSent = false;
+    }
+    if (!m.gauntlet.battleId) {
+      this.battle?.destroy();
+      this.battle = null;
+      if (this.screen === 'gauntlet') this.repaint();
+      else this.show('gauntlet');
+    }
+  }
+
+  /** The run is over: its outcome panel (with Retry on a loss) replaces the battle. */
+  private applyChallengeOver(m: Extract<ServerMessage, { t: 'challengeOver' }>) {
+    this.gauntlet = m.gauntlet;
+    this.gauntletOver = { won: m.won, reason: m.reason };
+    this.bagItem = null;
+    this.bagTarget = null;
+    this.cart = []; // the run is over: its cart and stocked items are gone with it
+    this.battle?.destroy();
+    this.battle = null;
+    this.show('gauntlet');
+  }
+
   private onMessage(m: ServerMessage) {
     switch (m.t) {
       case 'authError':
@@ -281,6 +335,13 @@ export class App {
         this.incoming = this.incoming.filter((c) => c.from.toLowerCase() !== m.with.toLowerCase());
         return this.lobbyChanged();
       case 'battle': {
+        // The server's state is the truth: if a gauntlet outcome is stashed, a reconnect echo
+        // of the finished battle must not resurrect it — apply the held state right away.
+        if (this.pendingGauntletState || this.pendingGauntletOver) {
+          this.battle?.destroy();
+          this.battle = null;
+          return this.applyPendingGauntlet();
+        }
         this.queued = null;
         this.outgoing = null;
         this.incoming = [];
@@ -294,37 +355,37 @@ export class App {
         return;
       }
       case 'challengeState': {
-        this.gauntlet = m.gauntlet;
-        this.gauntletOver = null;
-        this.bagItem = null;
-        this.bagTarget = null;
-        // A confirmed checkout stocks the cart as the battle inventory: clear it.
-        if (this.checkoutSent) {
-          this.cart = [];
-          this.checkoutSent = false;
+        // The between-battles state arrives right after `battleEnd` while the battle screen is
+        // still animating the outcome: hold it behind a Continue overlay so the faint and the
+        // win/lose jingle are actually seen. Every other case applies it as before (echoes on
+        // the run screen, live-battle echoes, no battle open at all).
+        if (!m.gauntlet.battleId && this.screen === 'battle' && this.battle) {
+          this.pendingGauntletOver = null; // the last one wins
+          this.pendingGauntletState = m;
+          this.battle.holdForContinue(() => this.applyPendingGauntlet());
+          return;
         }
-        // Between battles (or at the start of a run) the run screen takes over. When it is
-        // already on screen (an echo) it re-renders in place — no scroll jump.
-        if (!m.gauntlet.battleId) {
-          this.battle?.destroy();
-          this.battle = null;
-          if (this.screen === 'gauntlet') this.repaint();
-          else this.show('gauntlet');
-        }
+        this.pendingGauntletState = null;
+        this.pendingGauntletOver = null;
+        this.applyChallengeState(m);
         return;
       }
       case 'challengeOver': {
-        this.gauntlet = m.gauntlet;
-        this.gauntletOver = { won: m.won, reason: m.reason };
-        this.bagItem = null;
-        this.bagTarget = null;
-        this.cart = []; // the run is over: its cart and stocked items are gone with it
-        this.battle?.destroy();
-        this.battle = null;
-        this.show('gauntlet');
+        if (this.screen === 'battle' && this.battle) {
+          this.pendingGauntletState = null; // the run's end supersedes a between-battles state
+          this.pendingGauntletOver = m;
+          this.battle.holdForContinue(() => this.applyPendingGauntlet());
+          return;
+        }
+        this.pendingGauntletState = null;
+        this.pendingGauntletOver = null;
+        this.applyChallengeOver(m);
         return;
       }
       case 'battleUpdate':
+        // A stashed gauntlet outcome means the battle is finished: stale turn updates for it
+        // are ignored (the held state is applied on Continue or on a reconnect echo).
+        if (this.pendingGauntletState || this.pendingGauntletOver) return;
         if (this.battle?.id === m.battleId) this.battle.onUpdate(m);
         return;
       case 'opponentStatus':

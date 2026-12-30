@@ -151,6 +151,13 @@ async function winBattle1() {
   for (let i = 0; i < 2500; i++) {
     if (await page.$('#btn-gauntlet-next')) return true;
     if (await page.$('#gauntlet-over')) return false; // lost the run
+    // feat/gauntlet-continue: the outcome plays out first; the Continue overlay stands
+    // between the KO and the run screen — press it, then judge from the run screen.
+    if (await page.$('#btn-battle-continue')) {
+      await page.click('#btn-battle-continue');
+      await page.waitForSelector('#gauntlet-team');
+      return !(await page.$('#gauntlet-over'));
+    }
     const forced = await page.$$('#controls .benchbtn');
     const moves = await page.$$('#controls .movebtn:not([disabled])');
     if (forced.length && !moves.length) { await forced[Math.floor(Math.random() * forced.length)].click(); continue; }
@@ -279,6 +286,8 @@ await page.waitForSelector('#battle-canvas canvas');
 await page.click('#btn-forfeit');
 await page.waitForSelector('.modal .danger', { timeout: 5000 });
 await page.click('.modal .danger');
+await page.waitForSelector('#btn-battle-continue'); // the outcome overlay (feat/gauntlet-continue)
+await page.click('#btn-battle-continue');
 await page.waitForSelector('#gauntlet-over');
 
 // --- 5: a dead connection + wiped memory runs (server restart) must NOT leave a stale run
