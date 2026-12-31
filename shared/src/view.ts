@@ -33,6 +33,8 @@ export interface CreatureView {
   ability?: string;
   /** Chosen nature id; undefined = neutral or hidden (the opponent's nature is never sent). */
   nature?: string;
+  /** Chosen gender; undefined = genderless. Officially public information (the ♂/♀ symbol). */
+  gender?: 'M' | 'F';
   stats?: Record<StatName, number>;
   /** Display-only: the charge move this creature is mid-way through (Solar Beam, Fly, ...).
    *  Purely presentational — the engine's charge mechanics are unchanged. */
@@ -106,7 +108,7 @@ function own(c: BattleCreature): CreatureView {
     uid: c.uid, teamIndex: c.teamIndex, species: c.species, name: c.name, types: [...c.types], level: c.level,
     hp: c.hp, maxHp: c.maxHp, status: c.status, boosts: { ...c.boosts }, fainted: c.fainted,
     moves: c.moves.map((m) => ({ id: m.id, pp: m.pp, maxPp: m.maxPp })),
-    item: c.item, ability: c.ability || undefined, nature: c.nature, stats: { ...c.stats },
+    item: c.item, ability: c.ability || undefined, nature: c.nature, gender: c.gender, stats: { ...c.stats },
     charging: chargeView(c),
   };
 }
@@ -116,6 +118,7 @@ function foe(c: BattleCreature): CreatureView {
     uid: c.uid, teamIndex: c.teamIndex, species: c.species, name: c.name, types: [...c.types], level: c.level,
     hp: c.hp, maxHp: c.maxHp, status: c.status, boosts: { ...c.boosts }, fainted: c.fainted,
     moves: c.revealed.moves.map((id) => ({ id })),
+    gender: c.gender,
     charging: chargeView(c),
   };
   if (c.revealed.item) v.item = c.item === null ? null : c.originalItem;
