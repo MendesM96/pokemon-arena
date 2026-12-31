@@ -211,11 +211,11 @@ const nameB = `gen_${stamp}_b`;
 await register(A, nameA);
 await register(B, nameB);
 
-const build = async (p, sp, gender, moves, fillers) => {
+const build = async (p, sp, gender, moves, fillers, query) => {
   await p.click('text=My teams');
   await p.click('#btn-new-team');
   await p.waitForSelector('#species-search');
-  await p.fill('#species-search', sp);
+  await p.fill('#species-search', query ?? sp);
   await p.click(`#pick-${sp}`);
   await p.waitForTimeout(300);
   await p.click(gender === 'F' ? '#gender-f' : '#gender-m');
@@ -315,6 +315,22 @@ check('battle: same-gender Attract FAILS — no love, "But it failed!"',
 await A.screenshot({ path: path.join(out, '5-battle-attract-same-gender-fails.png'), fullPage: true });
 await leaveBattle(A);
 await leaveBattle(B);
+
+// ---- 6 · A gendered forme on the battlefield: F Basculegion shows the female sprite ----
+await build(A, 'basculegion-male', 'F', ['wave-crash', 'liquidation', 'hex', 'ice-beam'], ['pikachu', 'snorlax', 'alakazam', 'gengar', 'dodrio'], 'basculegion');
+await A.click('#btn-bot');
+await A.waitForSelector('#battle-canvas canvas');
+await A.waitForTimeout(2500);
+const botScene = await A.evaluate(() => {
+  const s = window.__arenaScene;
+  if (!s) return null;
+  return [...s.slots.values()].map((x) => ({ name: x.name, chip: x.genderText.text, visible: x.genderText.visible, sprite: x.sprite.texture.key, statsHp: null }));
+});
+check('battle vs bot: F Basculegion paints the female forme sprite (own side, back view)',
+  botScene?.some((c) => c?.name === 'Basculegion' && c.sprite.includes('basculegion-female-back')), JSON.stringify(botScene));
+check('battle vs bot: F Basculegion carries the ♀ chip', botScene?.some((c) => c?.name === 'Basculegion' && c.chip === '♀' && c.visible), JSON.stringify(botScene));
+await A.screenshot({ path: path.join(out, '6-battle-basculegion-female.png'), fullPage: true });
+await leaveBattle(A);
 
 if (errors.length) { console.log('pageerrors:', errors.join(' | ')); process.exitCode = 1; }
 await browser.close();
