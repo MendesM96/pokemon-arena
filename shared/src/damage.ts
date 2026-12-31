@@ -46,6 +46,8 @@ export interface DamageCombatant {
   item: ItemData | null;
   /** Chosen ability id ('' = none); a few abilities modify damage. */
   ability?: string;
+  /** Gender (officially public): Rivalry reads both sides' genders. */
+  gender?: 'M' | 'F';
   /** Current and maximum HP — needed by the Blaze/Overgrow/Torrent/Swarm pinch abilities. */
   hp?: number;
   maxHp?: number;
@@ -148,6 +150,12 @@ export function calcDamage(input: DamageInput): DamageResult {
   if (attacker.ability === 'sheer-force' && hasExtraEffect(move)) power = Math.floor(power * 1.3);
   // Hustle: physical x1.5 (the accuracy drop is applied in the engine).
   if (attacker.ability === 'hustle' && physical) power = Math.floor(power * 1.5);
+  // Rivalry (Bulbapedia "Rivalry (Ability)"): damage x1.25 against a target of the SAME gender
+  // and x0.75 against one of the OPPOSITE gender. Either side genderless (or a genderless
+  // user) leaves the damage untouched.
+  if (attacker.ability === 'rivalry' && attacker.gender && defender.gender) {
+    power = Math.floor(power * (attacker.gender === defender.gender ? 1.25 : 0.75));
+  }
   // Steelworker / Sand Force / Flare & Toxic Boost.
   if ((attacker.ability === 'steelworker' || attacker.ability === 'steely-spirit') && move.type === 'Steel') power = Math.floor(power * 1.5);
   if (attacker.ability === 'sand-force' && weather === 'duststorm' && ['Ground', 'Rock', 'Steel'].includes(move.type)) power = Math.floor(power * 1.3);
