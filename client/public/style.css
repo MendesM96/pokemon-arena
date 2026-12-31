@@ -176,6 +176,8 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
 .tact { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; min-height: 0; padding: 0; background: transparent; border: 1px solid var(--line); border-radius: var(--radius); color: var(--muted); font-size: 15px; }
 .tact:hover { color: var(--text); border-color: var(--muted); }
 .tact.del { color: var(--bad); }
+.tact-copy { color: var(--accent); }
+.tact-copy:hover { border-color: var(--accent); }
 .team-head .chev { flex: none; width: 18px; color: var(--muted); font-size: 13px; text-align: center; transition: transform .15s; transform: rotate(-90deg); }
 .team-head .chev::before { content: '▾'; }
 .team-head.open .chev { transform: rotate(0deg); }
@@ -447,3 +449,13 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
 .gover { border-width: 2px; }
 .gover.victory { border-color: var(--good); }
 .gover.defeat { border-color: var(--bad); }
+
+/* Move picker filters (team editor): a row of type chips + a category row + a sort select.
+   Phone-first: chips wrap inside 412px, every chip is a 44px target, and toggling a chip
+   repaints only the list below (no scroll jump). Type chips use the game's type colors —
+   dimmed when off, full color + accent ring when selected. */
+.tchips, .mcats { margin-bottom: 6px; }
+.tchips .region, .mcats .region { min-height: 44px; }
+.tchips .typechip { color: #fff; text-shadow: 0 1px 1px #0006; opacity: .5; }
+.tchips .typechip.on { border-color: var(--accent); opacity: 1; color: #fff; }
+.move-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 0; }
