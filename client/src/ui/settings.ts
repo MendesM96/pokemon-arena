@@ -64,7 +64,7 @@ export function openSettings(app: App) {
       onOff(app, 'custom', 'Custom-mechanics content',
         'On: custom items appear in the editor (with a CUSTOM badge). Off: they are hidden everywhere.')),
     h('section', null,
-      h('h3', null, 'Battle notifications'),
+      h('h3', null, 'Notifications'),
       battleNotificationsRow()),
     h('p', { class: 'muted small', style: 'margin-top:10px' }, 'More settings will be added here later.'),
   ]);
