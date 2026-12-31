@@ -1,4 +1,4 @@
-import { DEX, ABILITIES, NATURES, SHOP_CATALOG, isShopItemId, natureShort, natureLabel, type TypeName } from '@arena/shared';
+import { DEX, ABILITIES, NATURES, SHOP_CATALOG, genderSpriteOf, isShopItemId, natureShort, natureLabel, type Gender, type TypeName } from '@arena/shared';
 import { SPRITE_HASHES } from './sprite-hashes';
 import { TRAINER_HASHES } from './trainer-hashes';
 import { ITEM_ICON_HASHES } from './item-icon-hashes';
@@ -22,10 +22,13 @@ export function speciesColor(species: string): string {
   return sp ? TYPE_COLORS[sp.types[0]] : '#888888';
 }
 
-/** <img> for a creature that degrades to a coloured circle if the file is missing. */
-export function spriteImg(species: string, view: 'front' | 'back' = 'front', cls = 'sprite'): HTMLElement {
+/** <img> for a creature that degrades to a coloured circle if the file is missing. `gender`
+ *  switches to the gender's sprite: the forme sprite for stat-split species (Basculegion & co),
+ *  the female variant asset for cosmetic-gender species (Frillish, Unfezant, ...). */
+export function spriteImg(species: string, view: 'front' | 'back' = 'front', cls = 'sprite', gender?: Gender): HTMLElement {
+  const art = genderSpriteOf(species, gender);
   const name = DEX.species[species]?.name ?? species;
-  const img = h('img', { class: cls, src: spriteUrl(species, view), alt: name, draggable: false, loading: 'lazy' });
+  const img = h('img', { class: cls, src: spriteUrl(art, view), alt: name, draggable: false, loading: 'lazy' });
   img.addEventListener('error', () => {
     const fb = h('span', { class: `${cls} fallback`, style: `background:${speciesColor(species)}`, title: name }, name[0] ?? '?');
     img.replaceWith(fb);
@@ -69,7 +72,7 @@ export function shopIcon(id: string, cls = 'micon'): HTMLElement {
  *  pill whose dot is colored by the nature's raised stat, plus item/ability text rows.
  *  The item's icon appears only in the badge; its text row is the name alone. The lobby
  *  preview hides that row too whenever the badge is there (CSS, .members.preview). */
-export function memberChip(m: { species: string; item: string; ability?: string; nature?: string }) {
+export function memberChip(m: { species: string; item: string; ability?: string; nature?: string; gender?: Gender }) {
   // Custom-mechanics items stay hidden while the client's settings switch is off
   // (content visibility only; battles are never affected) — the slot shows a neutral label.
   const raw = m.item ? DEX.items[m.item] : undefined;
@@ -85,12 +88,13 @@ export function memberChip(m: { species: string; item: string; ability?: string;
   held?.querySelector('img')?.addEventListener('error', () => held.remove(), { once: true });
   return h('div', {
     class: 'member',
-    title: `${name} · ${itemText} · ${ability?.name ?? 'no ability'} · ${natureLabel(nature?.id)}`,
+    title: `${name}${m.gender ? ` ${m.gender === 'F' ? '♀' : '♂'}` : ''} · ${itemText} · ${ability?.name ?? 'no ability'} · ${natureLabel(nature?.id)}`,
   },
     h('span', { class: 'msprite' },
-      spriteImg(m.species),
+      spriteImg(m.species, 'front', 'sprite', m.gender),
       held),
     h('span', { class: 'mname' }, name),
+    m.gender ? h('span', { class: `npill gender ${m.gender === 'F' ? 'f' : 'm'}`, title: m.gender === 'F' ? 'Female' : 'Male' }, m.gender === 'F' ? '♀' : '♂') : null,
     h('span', { class: 'npill', title: nature ? natureLabel(nature.id) : 'No nature: neutral stats' },
       h('i', { class: 'npdot', style: `background:${statColor}` }),
       h('span', null, natureShort(nature?.id))),

@@ -1,6 +1,7 @@
 // Creature Arena battle engine. Pure, deterministic given the seed and the choices.
 import { calcDamage, critOdds, hasExtraEffect, hasFlag, makesContact } from './damage';
 import { ABILITIES } from './data/abilities';
+import { genderFormeSpecies } from './data/genders';
 import { MEGAS, type MegaForm } from './data/megas';
 import { underdogAnnouncement, underdogBoost, underdogStats } from './data/custom';
 import { speciesStatBoost } from './data/itemRules';
@@ -118,8 +119,12 @@ function emptyBoosts(): Boosts {
 }
 
 export function buildCreature(dex: Dex, set: TeamSet['members'][number], side: SideId, index: number, carry?: CreatureCarryOver | null, customMechanics = false): BattleCreature {
-  const sp = dex.species[set.species];
-  if (!sp) throw new Error(`Unknown species ${set.species}`);
+  const base = dex.species[set.species];
+  if (!base) throw new Error(`Unknown species ${set.species}`);
+  // The member's gender may select the species' stat-split forme (Basculegion & co): the forme's
+  // base stats, types, abilities and weight apply. No gender (or a cosmetic gender difference)
+  // resolves to the species itself — old teams and cosmetic genders are unchanged.
+  const sp = genderFormeSpecies(dex, base.id, set.gender);
   let stats = calcStats(sp.baseStats, LEVEL, set.nature);
   // Custom-mechanics gate: read once, at battle creation (createBattle passes the rule flag).
   // With the flag off — the default — nothing below runs and the creature is byte-identical
@@ -128,7 +133,7 @@ export function buildCreature(dex: Dex, set: TeamSet['members'][number], side: S
   // base-forme init change: any forme change later recomputes stats from that forme's raw
   // baseStats and therefore drops it.
   if (customMechanics && set.item) {
-    const boost = underdogBoost(dex, sp.id, set.item);
+    const boost = underdogBoost(dex, base.id, set.item);
     if (boost) stats = underdogStats(sp.baseStats, LEVEL, set.nature, calcStats, boost);
   }
   // Canon species-locked items (Light Ball): NOT rule-gated — a real-game item effect, applied
@@ -139,7 +144,7 @@ export function buildCreature(dex: Dex, set: TeamSet['members'][number], side: S
   // underdog boost it belongs to the base forme: any forme change later recomputes stats from
   // that forme's baseStats and therefore drops it. A holder has ONE item, so this never
   // combines with an underdog item.
-  const locked = speciesStatBoost(dex, sp.id, set.item);
+  const locked = speciesStatBoost(dex, base.id, set.item);
   if (locked) {
     for (const stat of locked.stats) {
       if (stat !== 'hp') stats[stat] = Math.floor(stats[stat] * locked.multiplier);
@@ -148,7 +153,9 @@ export function buildCreature(dex: Dex, set: TeamSet['members'][number], side: S
   const c: BattleCreature = {
     uid: `${side}-${index}`,
     teamIndex: index,
-    species: sp.id,
+    // The species id stays the team's dex id (MEGAS/EVOS lookups keep working); the member's
+    // gender (public, shown as ♂/♀) tells both clients which forme's sprite and stats to show.
+    species: base.id,
     name: sp.name,
     types: [...sp.types],
     level: LEVEL,
@@ -164,6 +171,7 @@ export function buildCreature(dex: Dex, set: TeamSet['members'][number], side: S
     originalItem: set.item,
     ability: set.ability ?? '',
     nature: set.nature,
+    gender: set.gender,
     status: null,
     sleepTurns: 0,
     boosts: emptyBoosts(),
@@ -330,7 +338,7 @@ export function createBattle(
 }
 
 function switchEvent(pos: Pos, c: BattleCreature): BattleEvent {
-  return { t: 'switch', pos, uid: c.uid, species: c.species, name: c.name, hp: c.hp, maxHp: c.maxHp, status: c.status };
+  return { t: 'switch', pos, uid: c.uid, species: c.species, name: c.name, hp: c.hp, maxHp: c.maxHp, status: c.status, gender: c.gender };
 }
 
 // ---------------------------------------------------------------------------
@@ -2176,6 +2184,17 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
           target.revealed.ability = true;
           ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: 'Gooey' });
           applyBoosts(ctx, user, pos, { spe: -1 }, false);
+        } else if (contact && hitAbility === 'cute-charm' && !user.fainted && !user.infatuatedBy && user.ability !== 'oblivious'
+          && user.gender && target.gender && user.gender !== target.gender) {
+          // Cute Charm: 30% on a contact hit to infatuate the ATTACKER — only between two
+          // gendered creatures of opposite gender; a genderless or same-gender attacker, an
+          // Oblivious attacker or an attacker already in love is unaffected (Bulbapedia).
+          if (roll(ctx, 30, 100, opts.forceSecondary)) {
+            target.revealed.ability = true;
+            ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: ABILITY_NAME(hitAbility) });
+            user.infatuatedBy = target.uid;
+            info(ctx, pos, '{p} fell in love!');
+          }
         } else if (contact && hitAbility === 'iron-barbs') {
           target.revealed.ability = true;
           ctx.ev.push({ t: 'ability', pos: tpos, ability: hitAbility, name: 'Iron Barbs' });
@@ -3273,6 +3292,9 @@ const SPECIALS: Record<string, SpecialHandler> = {
     before: ({ ctx, user, targets }) => {
       const t = ctx.creature(targets[0]);
       if (!t || t.infatuatedBy || t.ability === 'oblivious' || t.substitute > 0) return 'fail';
+      // Official (Bulbapedia "Attract (move)"): it works only between two GENDERED creatures of
+      // OPPOSITE gender — a genderless user or target, or a same-gender pair, is unaffected.
+      if (!user.gender || !t.gender || user.gender === t.gender) return 'fail';
       t.infatuatedBy = user.uid;
       info(ctx, targets[0], '{p} fell in love!');
       return 'done';

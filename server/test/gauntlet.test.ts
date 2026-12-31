@@ -377,7 +377,7 @@ describe('gauntlet items (prep cart + Field bag)', () => {
     c.send({ t: 'challengeStart', challengeId: 'kanto-elite-four', difficulty: 'easy', teamId });
     await c.next('challengeState');
     for (const bad of [
-      [{ item: 'potion', qty: 21 }], // over the $4,000 hard budget
+      [{ item: 'potion', qty: 31 }], // over the $6,000 hard budget
       [{ item: 'potion', qty: 0 }], // not a whole number of 1..40
     ] as never[]) {
       c.send({ t: 'challengeStart', challengeId: 'kanto-elite-four', difficulty: 'hard', teamId, items: bad });

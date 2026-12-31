@@ -1,4 +1,4 @@
-import { calcStats, DEX, GENERATIONS, MEGAS, MOVES_PER_CREATURE, NATURE_LIST, TEAM_SIZE, TYPES, itemRejection, natureLabel, natureShort, speciesClass, speciesStatBoost, underdogBoost, underdogChangeSummary, underdogMultLabel, underdogStats, validateTeam, type MoveCategory, type MoveData, type MoveTarget, type SavedTeam, type StatName, type TeamMemberSet, type TeamRules, type TypeName } from '@arena/shared';
+import { calcStats, DEX, GENERATIONS, MEGAS, MOVES_PER_CREATURE, NATURE_LIST, TEAM_SIZE, TYPES, genderFormeSpecies, hasGenderChoice, itemRejection, natureLabel, natureShort, speciesClass, speciesStatBoost, underdogBoost, underdogChangeSummary, underdogMultLabel, underdogStats, validateTeam, type MoveCategory, type MoveData, type MoveTarget, type SavedTeam, type StatName, type TeamMemberSet, type TeamRules, type TypeName } from '@arena/shared';
 import { ABILITIES } from '@arena/shared';
 
 import { api, ApiError } from '../net/api';
@@ -314,7 +314,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
       } },
         h('span', { class: 'idx' }, String(i + 1)),
         sp
-          ? [spriteImg(sp.id), h('div', { class: 'slot-info' },
+          ? [spriteImg(sp.id, 'front', 'sprite', m.gender), h('div', { class: 'slot-info' },
               h('div', { class: 'name' }, sp.name, forme ? h('span', { class: 'tag' }, 'FORME') : null),
               h('div', { class: 'mini held' }, m.item ? [itemIcon(m.item), h('span', null, DEX.items[m.item]?.custom && !app.custom ? 'custom item' : DEX.items[m.item]?.name ?? '')] : h('span', { class: 'muted' }, 'no item')),
               h('div', { class: 'mini muted' }, `${m.moves.length}/4`, h('span', { class: 'word' }, ' moves')))]
@@ -369,6 +369,9 @@ export function renderEditor(app: App, existing?: SavedTeam) {
           m.species = s.id;
           m.moves = m.moves.filter((x) => s.learnset.includes(x));
           if (!s.abilities.includes(m.ability ?? '')) m.ability = s.abilities[0];
+          // Gender-forme species default to their male forme (the dex's default forme — what
+          // every existing team plays); everything else starts genderless until chosen.
+          m.gender = s.genderFormes ? 'M' : undefined;
           changing = false;
           dirty = true;
           paintAll(e.currentTarget as HTMLElement);
@@ -432,6 +435,19 @@ export function renderEditor(app: App, existing?: SavedTeam) {
       return;
     }
     const megas = Object.values(MEGAS).filter((mg) => mg.base === sp.id);
+    /**
+     * The species view the member's gender resolves to: the gender's stat forme (Basculegion
+     * ♀, Meowstic ♀ ...) or the species itself. Drives the identity card, statbox, Lv50 line
+     * and ability cards. Cosmetic gender differences (Frillish, Unfezant...) resolve to the
+     * species — only the sprite changes (genderSpriteOf in the sprite call below).
+     */
+    const spView = genderFormeSpecies(DEX, sp.id, m.gender);
+    if (m.gender && m.ability && !spView.abilities.includes(m.ability)) {
+      // The forme's ability pool differs from the species entry (Meowstic ♀ swaps Prankster
+      // for Competitive): fall back to the forme's first ability instead of an illegal set.
+      m.ability = spView.abilities[0];
+      dirty = true;
+    }
     // Already-held but species-ineligible item (the species changed, or a rule/toggle turned
     // on over a team edited while it was off): auto-clear it on this paint so the draft stays
     // valid without a chosen-then-warned state. Idempotent — the item is gone, so the next
@@ -490,7 +506,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
     /** The base forme's Lv50 stats as a battle would build them (nature + underdog boost + the
      * species-locked item's final-stat ×2, in the official order). */
     const shownStats = (() => {
-      const base = withBoost(sp.baseStats);
+      const base = withBoost(spView.baseStats);
       if (!locked) return base;
       const out = { ...base };
       for (const stat of locked.stats) out[stat] = Math.floor(out[stat] * locked.multiplier);
@@ -498,7 +514,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
     })();
 
     /** The displayed forme's base stats (megas keep the HP-from-species rule). */
-    const formeBase: typeof sp.baseStats = mega ? { ...mega.baseStats, hp: sp.baseStats.hp } : sp.baseStats;
+    const formeBase: typeof sp.baseStats = mega ? { ...mega.baseStats, hp: sp.baseStats.hp } : spView.baseStats;
 
     /**
      * One statbox row. `shown` is the Lv50 stat the battle actually uses (nature applied to
@@ -514,23 +530,27 @@ export function renderEditor(app: App, existing?: SavedTeam) {
      * of all six shown stat points (plus the displayed forme's base-stat total as a muted
      * reference).
      */
-    const statRows = (shown: typeof sp.baseStats, formeNeutral: typeof sp.baseStats, baseNeutral: typeof sp.baseStats, customD: Record<StatName, number> | null = null, customSrc: Record<StatName, string> | null = null, itemD: Record<StatName, number> | null = null) =>
+    const statRows = (shown: typeof sp.baseStats, formeNeutral: typeof sp.baseStats, baseNeutral: typeof sp.baseStats, customD: Record<StatName, number> | null = null, customSrc: Record<StatName, string> | null = null, itemD: Record<StatName, number> | null = null, genderD: Record<StatName, number> | null = null) =>
       (['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const).map((k) => {
         const custD = customD?.[k] ?? 0;
         const itemDv = itemD?.[k] ?? 0;
+        const genD = genderD?.[k] ?? 0;
         // shown − itemD − custD is the nature-applied stat without either boost, so the
         // nature chip isolates exactly the ±10% even in a boosted preview (where shown has
         // the item boost on top).
         const natD = shown[k] - itemDv - custD - formeNeutral[k];
-        const formeD = formeNeutral[k] - baseNeutral[k];
+        // The Mega chip belongs to Mega formes only; a gender-selected forme carries its own
+        // chip instead (computed against the species' baseline by the caller).
+        const formeD = mega ? formeNeutral[k] - baseNeutral[k] : 0;
         const sign = (d: number) => `${d > 0 ? '+' : ''}${d}`;
         return h('div', { class: 'stat' },
           h('span', null, { hp: 'HP', atk: 'Attack', def: 'Defense', spa: 'Sp. Atk', spd: 'Sp. Def', spe: 'Speed' }[k]),
           h('b', null, shown[k]),
           h('div', null, h('div', { class: 'bar', style: `width:${Math.min(100, shown[k] / 1.5)}%` })),
-          (natD || formeD || custD || itemDv) ? h('div', { class: 'deltas' },
+          (natD || formeD || custD || itemDv || genD) ? h('div', { class: 'deltas' },
             natD ? h('span', { class: natD > 0 ? 'ok' : 'err', title: `${natureLabel(m.nature)} — the nature's ±10% at Lv50` }, `${natureShort(m.nature)} ${sign(natD)}`) : null,
             formeD ? h('span', { class: 'mega', title: `${mega?.name ?? 'Mega forme'} — vs the normal forme's Lv50 stats` }, `Mega ${sign(formeD)}`) : null,
+            genD ? h('span', { class: genD > 0 ? 'ok' : 'err', title: `${m.gender === 'F' ? '♀ female' : '♂ male'} gender forme — vs the species' Lv50 stats` }, `${m.gender === 'F' ? '♀' : '♂'} ${sign(genD)}`) : null,
             itemDv ? h('span', { class: 'itemnote', title: `${DEX.items[m.item]?.name ?? m.item} — canon item: it ${lockedSummary}, on the final Lv50 stat, in every battle` }, `LB ${sign(itemDv)}`) : null,
             custD ? h('span', { class: 'customnote', title: 'CUSTOM mechanic preview — applies only in a battle whose lobby checkbox enables custom mechanics' }, `CUSTOM ${sign(custD)} ${customSrc?.[k] ?? `(×${underdogMultLabel(boost!.multiplier)})`}`) : null,
           ) : null,
@@ -563,15 +583,28 @@ export function renderEditor(app: App, existing?: SavedTeam) {
     const natureRow = h('div', { class: 'row', style: 'margin-top:8px' },
       h('label', { for: 'nature-select', class: 'muted small' }, 'Nature'), natureSel);
 
+    // Gender picker: a ♂/♀ segmented control, ONLY for species that have a gender choice
+    // (stat-forme species offer both; mono-gender species have nothing to choose and genderless
+    // species get no picker at all). The pick swaps the sprite, the statbox and the abilities.
+    const genderRow = !mega && hasGenderChoice(sp.id) ? h('div', { class: 'row', style: 'margin-top:8px' },
+      h('span', { class: 'muted small', id: 'gender-label' }, 'Gender'),
+      h('div', { class: 'regions', role: 'group', 'aria-label': 'Gender' },
+        h('button', { class: `region${m.gender === 'M' ? ' on' : ''}`, id: 'gender-m', title: 'Male', onclick: (e: Event) => { m.gender = 'M'; dirty = true; paintAll(e.currentTarget as HTMLElement); } }, '♂ Male'),
+        h('button', { class: `region${m.gender === 'F' ? ' on' : ''}`, id: 'gender-f', title: 'Female', onclick: (e: Event) => { m.gender = 'F'; dirty = true; paintAll(e.currentTarget as HTMLElement); } }, '♀ Female'))) : null;
+
     // ---- 1 · Creature: identity card + forme tabs + change/remove ----
     const formeToggle = megas.length ? h('div', { class: 'regions', style: 'margin:10px 0 0' },
       h('button', { class: `region${view ? '' : ' on'}`, id: 'forme-normal', onclick: (e: Event) => { megaView = 'normal'; paintAll(e.currentTarget as HTMLElement); } }, 'Normal'),
       megas.map((mg) => h('button', { class: `region${view === mg.id ? ' on' : ''}`, id: `forme-${mg.id}`, onclick: (e: Event) => { megaView = mg.id; paintAll(e.currentTarget as HTMLElement); } }, mg.name))) : null;
 
     const identity = h('div', { class: 'idcard row' },
-      spriteImg(mega ? mega.id : sp.id, 'front', 'sprite big'),
+      spriteImg(mega ? mega.id : sp.id, 'front', 'sprite big', mega ? undefined : m.gender),
       h('div', { class: 'grow' },
-        h('h2', null, (mega ? mega.name : sp.name), ' ', (mega ? mega.types : sp.types).map(typeBadge)),
+        h('h2', null,
+          (mega ? mega.name : sp.name),
+          !mega && m.gender ? h('span', { class: `npill gender ${m.gender === 'F' ? 'f' : 'm'}`, title: m.gender === 'F' ? 'Female' : 'Male' }, m.gender === 'F' ? '♀' : '♂') : null,
+          ' ',
+          (mega ? mega.types : spView.types).map(typeBadge)),
         h('div', { class: 'muted small' }, mega ? (DEX.items[mega.stone]?.description ?? '') : (sp.description ?? '')),
         !mega && heldMega
           ? h('p', { class: 'ok small' }, `Holding ${DEX.items[heldMega.stone]?.name ?? heldMega.stone} — this creature can Mega Evolve into ${heldMega.name} in battle (once per battle, you choose when). Its ability and stats then change: check the ${heldMega.name} tab.`)
@@ -581,7 +614,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
           : `Lv50 stats: ${shownStats.hp} HP · ${shownStats.atk} Atk · ${shownStats.def} Def · ${shownStats.spa} SpA · ${shownStats.spd} SpD · ${shownStats.spe} Spe${locked ? ` · Light Ball ${lockedSummary}` : ''}${boost ? ` · CUSTOM ${boostSummary}` : ''}`),
         locked ? h('p', { class: 'ok small' }, `Holding Light Ball — it ${lockedSummary} (canon item effect, applies in every battle).`) : null,
         boost ? h('p', { class: 'customnote small' }, `CUSTOM mechanic preview: holding ${DEX.items[m.item]?.name} ${boostSummary} — only in a battle whose lobby checkbox enables custom mechanics; elsewhere the item is inert.`) : null,
-        natureRow),
+        natureRow, genderRow),
       // The statbox shows the forme's Lv50 effective stats (nature applied; megas keep
       // the HP-from-species rule). Deltas are split by source against NATURE-FREE
       // baselines: the nature chip is shown − this forme's neutral (isolating the ±10%),
@@ -614,7 +647,15 @@ export function renderEditor(app: App, existing?: SavedTeam) {
           for (const st of locked.stats) itemD[st] = Math.floor(boosted[st] * locked.multiplier) - boosted[st];
         }
         const shown = locked ? (() => { const s = { ...boosted }; for (const st of locked.stats) s[st] = Math.floor(s[st] * locked.multiplier); return s; })() : boosted;
-        return statRows(shown, neutral, calcStats(sp.baseStats, 50), boost ? customD : null, boost ? customSrc : null, locked ? itemD : null);
+        // Gender-selected stat forme: its neutral Lv50 stats vs the species entry's — the ♀/♂
+        // chip, so the gender pick visibly moves the statbox (Basculegion ♀ Atk −20 ...).
+        const baseNeutral = calcStats(sp.baseStats, 50);
+        const genderD = spView !== sp ? (() => {
+          const g: Record<StatName, number> = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
+          for (const st of ['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const) g[st] = neutral[st] - baseNeutral[st];
+          return Object.values(g).some((v) => v) ? g : null;
+        })() : null;
+        return statRows(shown, neutral, baseNeutral, boost ? customD : null, boost ? customSrc : null, locked ? itemD : null, genderD);
       })()));
 
     const changeHost = h('div', { id: 'change-host' });
@@ -651,7 +692,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
 
     // ---- 2 · Ability: base abilities + forme abilities as pickable cards ----
     const stoneTaken = (stone: string) => usedI.has(stone) && m.item !== stone;
-    const baseCards = sp.abilities.map((a) => h('button', {
+    const baseCards = spView.abilities.map((a) => h('button', {
       class: `move${mega ? '' : m.ability === a ? ' on' : ''}`, id: `ability-${a}`,
       onclick: (e: Event) => { m.ability = a; dirty = true; paintAll(e.currentTarget as HTMLElement); },
     },

@@ -70,7 +70,7 @@ await page.waitForSelector('#team-select');
 
 /** The cart as rendered: one row per item id, with its counter chip and the header total. */
 const cart = () => page.evaluate(() => ({
-  header: document.querySelector('#gauntlet-cart .row b')?.textContent ?? '',
+  header: document.querySelector('#gauntlet-cart .carthead b')?.textContent ?? '',
   committed: document.querySelector('#gauntlet-cart .shopwallet')?.textContent ?? '',
   rows: [...document.querySelectorAll('#gauntlet-cart .cartitem')].map((r) => ({
     item: r.dataset.item,
@@ -101,7 +101,7 @@ record('1. two picks of the same item merge into one cart line', c.rows.length =
   JSON.stringify(c.rows));
 record('1. the line shows a ×2 counter and the doubled price', c.rows[0].qty === '×2' && c.rows[0].price === '$400',
   `${c.rows[0].qty} ${c.rows[0].price}`);
-record('1. the header counts units and the committed total', c.header.includes('Cart (2)') && c.committed.includes('$400 of $4,000'),
+record('1. the header counts units and the committed total', c.header.includes('Cart (2)') && c.committed.includes('$400 of $6,000'),
   `${c.header} · ${c.committed}`);
 await addToCart('ether');
 c = await cart();
@@ -143,6 +143,32 @@ record('2. removing from the cart does NOT scroll the page either',
   scrollAfterRemove > 100, `scrollY ${scrollAfterRemove}`);
 c = await cart(); // the scroll-test add + remove net out: the cart is back to ×2
 record('2. the cart is back to ×2 for battle 1', c.rows.length === 1 && c.rows[0].qty === '×2', JSON.stringify(c.rows));
+
+// 2b. the cart folds away so the user can focus on the shelves (and unfolds again).
+await page.click('#gauntlet-cart .carthead');
+await page.waitForTimeout(200);
+const collapsed = await page.evaluate(() => ({
+  rows: document.querySelectorAll('#gauntlet-cart .cartitem').length,
+  apply: !!document.querySelector('#btn-cart-apply'),
+  head: document.querySelector('#gauntlet-cart .carthead')?.textContent ?? '',
+  expanded: document.querySelector('#gauntlet-cart .carthead')?.getAttribute('aria-expanded') ?? '',
+}));
+record('2b. the cart collapses to its header (rows and buttons hidden, counts kept)',
+  collapsed.rows === 0 && !collapsed.apply && /Cart \(2\)/.test(collapsed.head) && collapsed.expanded === 'false',
+  JSON.stringify(collapsed));
+await shot(page, '05-cart-collapsed');
+await addToCart('ether'); // adding while collapsed: the header updates, nothing forces it open
+await page.waitForTimeout(250);
+const stillCollapsed = await cart();
+record('2b. adding while collapsed updates the header count only', stillCollapsed.rows.length === 0
+  && stillCollapsed.header.includes('Cart (3)'), JSON.stringify(stillCollapsed));
+await page.click('#gauntlet-cart .carthead');
+await page.waitForTimeout(200);
+const reopened = await cart();
+record('2b. reopening shows the lines again (ether merged in while folded)',
+  reopened.rows.length === 2 && reopened.header.includes('Cart (3)'), JSON.stringify(reopened));
+await removeOne('ether'); // back to just the ×2 potions for the rest of the proof
+await page.waitForTimeout(400);
 await shot(page, '02-prep-cart-after-removals');
 
 // --- 3: the run starts with the cart stocked for battle 1; after battle 1 the mart cart is add-only

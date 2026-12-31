@@ -22,6 +22,7 @@
     "fetch-sprites": "tsx tools/fetch-sprites.ts",
     "fetch-trainers": "tsx tools/fetch-trainers.ts",
     "kanto-data": "tsx tools/make-kanto-data.ts",
+    "gender-data": "tsx tools/gen-genders.ts",
     "evolution-data": "tsx tools/make-evolution.ts",
     "flags-data": "tsx tools/make-move-flags.ts",
     "e2e": "node e2e/play.mjs",

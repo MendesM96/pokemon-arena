@@ -1120,5 +1120,13 @@ export const SPRITE_HASHES: Record<string, string> = {
   "zeraora-mega": "3d0a02f700",
   "scovillain-mega": "d28bbd6911",
   "glimmora-mega": "ac2f750493",
-  "baxcalibur-mega": "b825f50136"
+  "baxcalibur-mega": "b825f50136",
+  "meowstic-female": "3575697331",
+  "indeedee-female": "5101160fd2",
+  "basculegion-female": "f12df88a7f",
+  "oinkologne-female": "6e52aab645",
+  "frillish-female": "4d5b05d01e",
+  "jellicent-female": "fedef3e418",
+  "unfezant-female": "5f0382724f",
+  "pyroar-female": "07d5f40862"
 };

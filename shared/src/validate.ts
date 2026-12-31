@@ -2,7 +2,8 @@ import { blockedClass, type TeamRules } from './data/rarity';
 import { blockedRegion } from './data/regions';
 import { itemRejection } from './data/itemRules';
 import { NATURES } from './data/natures';
-import type { Dex, TeamMemberSet, TeamSet } from './types';
+import { genderFormeOf, GENDER_FORMES, GENDER_FORME_SPECIES, genderRejection } from './data/genders';
+import type { Dex, Gender, TeamMemberSet, TeamSet } from './types';
 
 export const TEAM_SIZE = 6;
 export const MOVES_PER_CREATURE = 4;
@@ -34,7 +35,7 @@ export function validateTeam(dex: Dex, input: unknown, rules?: TeamRules): TeamV
       errors.push(`${label}: invalid entry`);
       return;
     }
-    const mm = m as { species?: unknown; moves?: unknown; item?: unknown; ability?: unknown; nature?: unknown };
+    const mm = m as { species?: unknown; moves?: unknown; item?: unknown; ability?: unknown; nature?: unknown; gender?: unknown };
     const species = typeof mm.species === 'string' ? dex.species[mm.species] : undefined;
     if (!species || !Object.prototype.hasOwnProperty.call(dex.species, mm.species as string)) {
       errors.push(`${label}: unknown creature`);
@@ -78,12 +79,25 @@ export function validateTeam(dex: Dex, input: unknown, rules?: TeamRules): TeamV
     }
 
     const abilityId = typeof mm.ability === 'string' ? mm.ability : '';
-    if (abilityId && !(species.abilities ?? []).includes(abilityId)) errors.push(`${label}: ${species.name} cannot have that ability`);
+
+    // Gender: allowed only when the species actually has it (PokeAPI gender rate) and it is the
+    // species' own gender. Missing/undefined = genderless — old teams keep playing unchanged.
+    // For the stat-split species (GENDER_FORMES) the gender SELECTS the forme, so both genders
+    // are legal and the chosen ability must belong to the SELECTED forme (Meowstic ♀ swaps
+    // Prankster for Competitive).
+    const gender: Gender | undefined = mm.gender === 'M' || mm.gender === 'F' ? mm.gender : undefined;
+    const gForme = gender ? GENDER_FORMES[species.id] : undefined;
+    const rejection = gender ? genderRejection(species.id, gender) : null;
+    if (gender && rejection) errors.push(`${label}: ${species.name} ${rejection}`);
+    const abilityPool = gForme && gender
+      ? GENDER_FORME_SPECIES[genderFormeOf(species.id, gender)]?.abilities ?? species.abilities
+      : species.abilities;
+    if (abilityId && !(abilityPool ?? []).includes(abilityId)) errors.push(`${label}: ${species.name} cannot have that ability`);
 
     // Unknown / missing natures fall back to neutral (undefined): old teams keep playing unchanged.
     const natureId = typeof mm.nature === 'string' && NATURES[mm.nature] ? mm.nature : undefined;
 
-    members.push({ species: species.id, moves: moves.filter((x): x is string => typeof x === 'string'), item: itemId, ability: abilityId || undefined, nature: natureId });
+    members.push({ species: species.id, moves: moves.filter((x): x is string => typeof x === 'string'), item: itemId, ability: abilityId || undefined, nature: natureId, gender });
   });
 
   if (errors.length) return { ok: false, errors };

@@ -228,11 +228,14 @@ function removeFromCart(app: App, entry: ShopCartEntry, row: HTMLElement, repain
 /** The shopping-cart box: one line per item with its unit counter, plus the running total.
  *  `removable` (the pre-run prep shop only) shows per-line remove buttons — between battles
  *  the cart is add-only: what's in it can simply be left unstocked by not checking out.
+ *  `collapsible` lets the player fold the cart away to focus on the shelves (the header keeps
+ *  the unit count and the committed total; the state lives on the app, so repaints keep it).
  *  Changes repaint through `repaint` (the surrounding panel, in place — no scroll jump). */
-function cartBox(app: App, opts: { cap: number; spent?: number; apply?: { label: (total: number) => string; title: string }; removable?: boolean }, repaint?: () => void) {
+function cartBox(app: App, opts: { cap: number; spent?: number; apply?: { label: (total: number) => string; title: string }; removable?: boolean; collapsible?: boolean }, repaint?: () => void) {
   const spent = opts.spent ?? 0;
   const total = cartTotal(app);
   const committed = spent + total;
+  const open = !opts.collapsible || app.cartOpen;
   const rows = app.cart.map((entry, i) => {
     const item = SHOP_CATALOG[entry.item];
     const qty = entry.qty ?? 1;
@@ -248,18 +251,26 @@ function cartBox(app: App, opts: { cap: number; spent?: number; apply?: { label:
       }, '✕') : null);
   });
   if (app.cartFlash !== null) app.cartFlash = null; // the animation class is on the row now
+  const head = h('button', {
+    class: `carthead${opts.collapsible ? '' : ' static'}`,
+    'aria-expanded': String(open),
+    title: opts.collapsible ? (open ? 'Hide the cart — the shelves stay put' : 'Show the cart') : undefined,
+    ...(opts.collapsible ? { onclick: () => { app.cartOpen = !app.cartOpen; repaint?.(); } } : {}),
+  },
+    h('b', { class: 'grow' }, `🛒 Cart (${cartUnits(app)})`),
+    h('span', { class: 'shopwallet' }, `${money(committed)} of ${money(opts.cap)} committed`),
+    opts.collapsible ? h('span', { class: 'cartchev', 'aria-hidden': 'true' }, open ? '▾' : '▸') : null);
   return h('div', { class: 'cartbox', id: 'gauntlet-cart' },
-    h('div', { class: 'row' },
-      h('b', { class: 'grow' }, `🛒 Cart (${cartUnits(app)})`),
-      h('span', { class: 'shopwallet' }, `${money(committed)} of ${money(opts.cap)} committed`)),
-    app.cart.length ? h('div', { class: 'cartlist' }, rows)
-      : h('p', { class: 'muted tiny' }, 'The cart is empty — add items from the shelves below.'),
-    opts.removable ? null
-      : h('p', { class: 'muted tiny' }, 'The cart is add-only between battles — items can be removed only before the run starts (in the prep shop).'),
-    opts.apply
-      ? h('button', { id: 'btn-cart-apply', disabled: !app.cart.length, title: opts.apply.title, onclick: () => app.checkoutCart() },
-          app.cart.length ? opts.apply.label(total) : opts.apply.label(0))
-      : h('p', { class: 'muted tiny' }, 'The cart is stocked for battle 1 when you begin the challenge.'));
+    head,
+    open ? h('div', { class: 'cartbody' },
+      app.cart.length ? h('div', { class: 'cartlist' }, rows)
+        : h('p', { class: 'muted tiny' }, 'The cart is empty — add items from the shelves below.'),
+      opts.removable ? null
+        : h('p', { class: 'muted tiny' }, 'The cart is add-only between battles — items can be removed only before the run starts (in the prep shop).'),
+      opts.apply
+        ? h('button', { id: 'btn-cart-apply', disabled: !app.cart.length, title: opts.apply.title, onclick: () => app.checkoutCart() },
+            app.cart.length ? opts.apply.label(total) : opts.apply.label(0))
+        : h('p', { class: 'muted tiny' }, 'The cart is stocked for battle 1 when you begin the challenge.')) : null);
 }
 
 /** One mart shelf: a section header and its item cards. */
@@ -313,7 +324,7 @@ function shopPanel(app: App, g: GauntletView): HTMLElement {
       h('div', { class: 'muted small', id: 'shop-budget' }, `${money(committed())} of ${money(s.cap)} committed this run · ${money(Math.max(0, left))} left`),
       meter,
       cartBox(app, {
-        cap: s.cap, spent: s.spent,
+        cap: s.cap, spent: s.spent, collapsible: true,
         apply: { label: (t) => `Stock for battle — ${money(t)}`, title: 'Stock the whole cart for your next battle (they are used as turn actions)' },
       }, paint),
       stocked,
@@ -360,7 +371,7 @@ export function renderGauntletPrep(app: App) {
         h('span', { class: 'shopwallet', id: 'prep-budget' }, `${money(RUN_BUDGET[p.difficulty])} for this run`)),
       h('div', { class: 'muted small', id: 'prep-budget-line' }, `You will have ${money(RUN_BUDGET[p.difficulty])} to spend on this run · ${info.name}`),
       h('div', { class: 'shopmeter' }, h('i', { style: `width:${Math.min(100, Math.round((100 * cartTotal(app)) / RUN_BUDGET[p.difficulty]))}%` })),
-      cartBox(app, { cap: RUN_BUDGET[p.difficulty], removable: true }, paint),
+      cartBox(app, { cap: RUN_BUDGET[p.difficulty], removable: true, collapsible: true }, paint),
       SHOP_SECTIONS.map((sec) => shelf(sec.id, card)),
       h('button', {
         id: 'btn-prep-begin', style: 'margin-top:10px', disabled: !app.selectedTeam,

@@ -61,7 +61,19 @@ export interface Species {
   /** Weight in kilograms (real data; Heavy/Light Metal modify it). */
   weight?: number;
   description?: string;
+  /**
+   * PokeAPI gender_rate, attached at dex build time from shared/src/data/genders.ts:
+   * -1 genderless, 0 male-only, 8 female-only, 1..7 both genders (the female chance in eighths).
+   */
+  genderRate?: number;
+  /** The stat-split gender formes ({m,f} dex ids; see GENDER_FORMES). A member's gender SELECTS
+   *  the forme — stats, abilities and sprite follow. Cosmetic gender differences are not formes. */
+  genderFormes?: { m: string; f: string };
 }
+
+/** A creature's gender as shown by the official ♂/♀ symbol. A member without one plays as
+ *  genderless (old teams and genderless species — gender-dependent mechanics never apply). */
+export type Gender = 'M' | 'F';
 
 export interface MoveData {
   id: string;
@@ -284,6 +296,9 @@ export interface TeamMemberSet {
   ability?: string;
   /** Chosen nature id; missing = neutral (older teams). */
   nature?: string;
+  /** Chosen gender ('M' | 'F'); missing = genderless (older teams, or genderless species).
+   *  For stat-split species (Basculegion & co) the gender selects the forme. */
+  gender?: Gender;
 }
 export interface TeamSet {
   name: string;
@@ -336,6 +351,8 @@ export interface BattleCreature {
   ability: string;
   /** Chosen nature id (undefined = neutral). Own-side information only. */
   nature?: string;
+  /** Chosen gender (undefined = genderless). Officially public: both players may see it. */
+  gender?: Gender;
   status: StatusName | null;
   sleepTurns: number;
   boosts: Boosts;
@@ -502,7 +519,7 @@ export type DamageSource = 'move' | 'recoil' | 'burn' | 'poison' | 'weather' | '
 export type BattleEvent =
   | { t: 'start'; format: Format }
   | { t: 'turn'; turn: number }
-  | { t: 'switch'; pos: Pos; uid: string; species: string; name: string; hp: number; maxHp: number; status: StatusName | null }
+  | { t: 'switch'; pos: Pos; uid: string; species: string; name: string; hp: number; maxHp: number; status: StatusName | null; gender?: Gender }
   | { t: 'move'; pos: Pos; uid: string; move: string; name: string; targets: Pos[] }
   | { t: 'cant'; pos: Pos; reason: 'sleep' | 'freeze' | 'paralysis' | 'recharge' | 'truant' }
   | { t: 'charge'; pos: Pos; move: string; name: string }

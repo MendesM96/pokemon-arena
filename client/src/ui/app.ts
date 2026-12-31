@@ -52,6 +52,8 @@ export class App {
   cartFlash: number | null = null;
   /** Set while a checkout is in flight; the next challengeState confirms it and clears the cart. */
   checkoutSent = false;
+  /** The mart cart's panel is collapsible (so the shelves get the focus); open by default. */
+  cartOpen = true;
   /** The finished run's outcome, kept until the player leaves the result screen. */
   gauntletOver: { won: boolean; reason: string } | null = null;
   /** Which elite challenges this user completed at which difficulty (the lobby's medal badges).
@@ -175,6 +177,7 @@ export class App {
     this.prep = null;
     this.cart = [];
     this.checkoutSent = false;
+    this.cartOpen = true;
     this.bagItem = null;
     this.bagTarget = null;
     session.clear();
