@@ -278,6 +278,7 @@ export function createBattle(
   const sides = ([0, 1] as SideId[]).map((id) => ({
     id,
     name: names[id],
+    totalFainted: 0,
     team: teams[id].members.map((m, i) => buildCreature(dex, m, id, i, initial?.[id]?.[i], customMechanics)),
     active: leadSlots(teams[id].members.length, initial?.[id], activeCount),
   })) as BattleState['sides'];
@@ -2558,6 +2559,10 @@ function checkFaint(ctx: Ctx, c: BattleCreature, pos: Pos): boolean {
   c.hp = 0;
   c.fainted = true;
   c.status = null;
+  // Side-scoped faint tally (Showdown's side.totalFainted): Last Respects reads it, and the
+  // count is the side's own, so a doubles side composes naturally. A member carried over
+  // from a previous gauntlet battle was never fainted THIS battle and does not count.
+  ctx.s.sides[pos.side].totalFainted++;
   ctx.ev.push({ t: 'faint', pos, uid: c.uid });
   checkWin(ctx);
   return true;
@@ -2854,6 +2859,16 @@ function onKnockedOut(ctx: Ctx, target: BattleCreature, tpos: Pos, user: BattleC
 /** Power of the move for this particular hit (Flail, Facade, Hex, Heavy Slam, Rollout, ...). */
 const weightOf = (c: BattleCreature) => c.weight * (c.ability === 'heavy-metal' ? 2 : c.ability === 'light-metal' ? 0.5 : 1);
 
+/** Last Respects' effective base power (Bulbapedia "Last Respects (move)"): it starts at 50 and
+ *  gains 50 for each fainted party member on the user's side this battle — a faint tally, so a
+ *  revived member that faints again counts again — capped at 5050, the highest base power any
+ *  move can reach (Bulbapedia Trivia). Pure so the cap branch is unit-testable; movePower feeds
+ *  the side's tally into it. Showdown computes the same thing in basePowerCallback:
+ *  `50 + 50 * pokemon.side.totalFainted`. */
+export function lastRespectsPower(totalFainted: number): number {
+  return Math.min(5050, 50 + 50 * totalFainted);
+}
+
 function movePower(ctx: Ctx, user: BattleCreature, target: BattleCreature, move: MoveData, hitNo: number, streak: number): { power: number; type: TypeName } {
   let power = move.power;
   let type = move.type;
@@ -2882,6 +2897,15 @@ function movePower(ctx: Ctx, user: BattleCreature, target: BattleCreature, move:
     case 'crushGrip': power = Math.max(1, Math.floor(120 * target.hp / target.maxHp)); break;
     case 'wakeUpSlap': if (target.status === 'sleep') power *= 2; break;
     case 'smellingSalts': if (target.status === 'paralysis') power *= 2; break;
+    // Last Respects: 50 + 50 per faint on the USER's side this battle (see lastRespectsPower).
+    // It is a move property, so it sits in the engine's move-BP layer (like Flail/Hex), NOT in
+    // the ability layer of damage.ts — and because movePower's result becomes the hit's MoveData,
+    // the BP-dependent downstream modifiers (Technician's <=60 window, ... ) see the effective BP.
+    case 'lastRespects': {
+      const upos = ctx.posOf(user);
+      if (upos) power = lastRespectsPower(ctx.s.sides[upos.side].totalFainted);
+      break;
+    }
     case 'weatherBall': {
       const w = ctx.s.weather?.type;
       if (w) {

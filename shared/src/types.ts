@@ -188,7 +188,7 @@ export interface MoveData {
   /** Power that depends on the battle state (Flail, Facade, Hex, Knock Off, ...). */
   powerRule?: 'flail' | 'return' | 'frustration' | 'eruption' | 'facade' | 'hex' | 'venoshock' | 'acrobatics' | 'knockOff'
     | 'payback' | 'revenge' | 'avalanche' | 'brine' | 'storedPower' | 'assurance' | 'punishment' | 'crushGrip' | 'trumpCard'
-    | 'electroBall' | 'gyroBall' | 'lowKick' | 'heavySlam' | 'wakeUpSlap' | 'smellingSalts' | 'doubleOnStatus' | 'terrainPulse' | 'weatherBall' | 'fusion';
+    | 'electroBall' | 'gyroBall' | 'lowKick' | 'heavySlam' | 'wakeUpSlap' | 'smellingSalts' | 'doubleOnStatus' | 'terrainPulse' | 'weatherBall' | 'fusion' | 'lastRespects';
   /** Switches the user out after the move (U-turn family), or passes its state on (Baton Pass). */
   pivot?: 'uTurn' | 'partingShot' | 'batonPass';
   /** Creates this field effect (screens, terrain, rooms, Tailwind). */
@@ -462,6 +462,9 @@ export interface SideState {
   team: BattleCreature[];
   /** Team index per active slot; null when the slot is empty. */
   active: (number | null)[];
+  /** Faints on this side during the current battle (Showdown's `side.totalFainted`) — Last
+   *  Respects reads it; a faint carried over from a previous battle does not count. */
+  totalFainted: number;
 }
 
 export interface BattleState {
