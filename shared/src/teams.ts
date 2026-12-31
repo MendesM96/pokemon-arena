@@ -3,7 +3,7 @@ import { blockedRegion } from './data/regions';
 import { NATURE_LIST } from './data/natures';
 import { Rng } from './rng';
 import type { Dex, TeamSet } from './types';
-import { TEAM_SIZE } from './validate';
+import { TEAM_NAME_MAX, TEAM_SIZE } from './validate';
 
 function shuffle<T>(arr: T[], rng: Rng): T[] {
   const a = [...arr];
@@ -43,4 +43,20 @@ export function randomTeam(dex: Dex, seed: number, name = 'Random Team', rules?:
 function pickAbility(dex: Dex, id: string, rng: Rng): string | undefined {
   const list = dex.species[id]?.abilities ?? [];
   return list.length ? list[rng.int(list.length)]! : undefined;
+}
+
+/**
+ * The name for a copy of a team: "Copy of <name>", deduped against names already in use
+ * ("Copy of <name> 2", " 3", ...) and always within the team-name length limit.
+ */
+export function copyTeamName(name: string, existing: readonly string[] = []): string {
+  const taken = new Set(existing);
+  let base = `Copy of ${name}`;
+  if (base.length > TEAM_NAME_MAX) base = base.slice(0, TEAM_NAME_MAX);
+  let candidate = base;
+  for (let n = 2; taken.has(candidate); n++) {
+    const suffix = ` ${n}`;
+    candidate = base.slice(0, TEAM_NAME_MAX - suffix.length) + suffix;
+  }
+  return candidate;
 }

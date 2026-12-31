@@ -9,6 +9,7 @@ export * from './validate';
 export * from './data';
 export * from './data/challenges';
 export * from './teams';
+export * from './movesearch';
 export * from './view';
 export * from './protocol';
 export * from './shop';
