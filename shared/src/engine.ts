@@ -290,6 +290,7 @@ export function createBattle(
     healingWish: [false, false],
     pivots: [],
     lastMove: null,
+    pendingTurn: null,
   };
   const events: BattleEvent[] = [{ t: 'start', format }];
   const entryCtx = {
@@ -704,13 +705,17 @@ export function forfeit(state: BattleState, side: SideId): TurnResult {
   return { state: s, events };
 }
 
-// Intentional simplification (pivot audit D3): officially the pivot user is replaced IMMEDIATELY —
-// the incoming creature is on the field for the rest of the turn, so a slower foe acting after the
-// U-turn hits the INCOMING creature (an Electric attack would miss a Ground-type reserve that came
-// in). Here the replacement is deferred to the end-of-turn replace phase, so later-acting foes hit
-// the OUTGOING creature this turn and the reserve takes no action until next turn. The timing is
-// left as-is on purpose: changing it would interleave pivots with the whole move/end-of-turn
-// pipeline instead of resolving them in one clean phase.
+// Pivot timing (official rules — Bulbapedia "U-turn (move)" / "Volt Switch (move)" / "Baton Pass
+// (move)", Showdown battle-timer behavior): the pivot user is replaced IMMEDIATELY after the pivot
+// move resolves — the incoming creature is on the field for the rest of the turn, so a slower foe
+// acting after the U-turn hits the INCOMING creature (an Electric attack would miss a Ground-type
+// reserve that came in), and end-of-turn residuals (weather, status chip, Leftovers-class items)
+// apply to the replacement, not to the departed pivot user. The turn is therefore PAUSED right
+// after a pivot move resolves: `pendingTurn` parks the remaining move actions, the replace phase
+// gathers the replacement choice (the same player-facing flow as a faint replacement), and
+// `resolveReplace` resumes the turn — remaining moves first, then end-of-turn — against the
+// newcomer. Nobody left to send in (or the user fainted to Rough Skin/recoil before the pivot
+// point) means no pivot at all, exactly as before.
 function resolveReplace(ctx: Ctx, choices: [SideChoice, SideChoice]) {
   const s = ctx.s;
   for (const side of [0, 1] as SideId[]) {
@@ -728,6 +733,20 @@ function resolveReplace(ctx: Ctx, choices: [SideChoice, SideChoice]) {
   s.pivots = [];
   s.needsReplace = [[], []];
   if (ctx.ended) return;
+  // A mid-turn pivot pause (U-turn family): the replacements are on the field now — resume the
+  // paused turn. The remaining move actions run against them, then the normal end-of-turn.
+  if (s.pendingTurn) {
+    const cont = s.pendingTurn;
+    s.pendingTurn = null;
+    s.phase = 'choose';
+    const rest: Action[] = cont.moves.map((m) => ({ kind: 'move', priority: 0, speed: 0, tie: 0, ...m }));
+    ctx.queue = { actions: rest, index: 0 };
+    runMoveActions(ctx, rest, cont.sideChoices);
+    ctx.queue = null;
+    if (ctx.ended) return;
+    finishTurn(ctx);
+    return;
+  }
   s.phase = 'choose';
   s.turn++;
   ctx.ev.push({ t: 'turn', turn: s.turn });
@@ -839,25 +858,52 @@ function resolveTurn(ctx: Ctx, choices: [SideChoice, SideChoice]) {
   }
   moves.sort((a, b) => b.priority - a.priority || (tr ? a.speed - b.speed : b.speed - a.speed) || a.tie - b.tie);
   ctx.queue = { actions: moves, index: 0 };
+  runMoveActions(ctx, moves, choices);
+  ctx.queue = null;
+  if (ctx.ended) return;
+  finishTurn(ctx);
+}
+
+/** Runs the turn's move actions in their resolved order. A pivot move (U-turn family) pauses the
+ *  turn right after it resolves — see the pivot-timing comment above `resolveReplace`. */
+function runMoveActions(ctx: Ctx, moves: Action[], sideChoices: [SideChoice, SideChoice]) {
+  const queue = ctx.queue;
+  if (!queue) return;
   for (let ai = 0; ai < moves.length; ai++) {
-    ctx.queue.index = ai;
+    queue.index = ai;
     const a = moves[ai];
     if (ctx.ended) return;
     // Look the creature up by identity: Ally Switch may have moved it to another slot.
-    const c = s.sides[a.pos.side].team.find((x) => x.uid === a.uid);
+    const c = ctx.s.sides[a.pos.side].team.find((x) => x.uid === a.uid);
     const cpos = c ? ctx.posOf(c) : null;
     if (!c || !cpos || c.fainted) continue;
     a.pos = cpos;
-    runMove(ctx, cpos, c, a.choice as Extract<SlotChoice, { type: 'move' }>, choices[foeOf(cpos.side)], ai);
+    runMove(ctx, cpos, c, a.choice as Extract<SlotChoice, { type: 'move' }>, sideChoices[foeOf(cpos.side)], ai);
+    // The pivot user leaves the field NOW, not at end of turn (official U-turn / Volt Switch /
+    // Flip Turn / Parting Shot / Baton Pass / Teleport behavior): pause here, gather the
+    // replacement through the replace phase, then run the rest of the turn against it.
+    if (ctx.s.pivots.some((p) => p.side === a.pos.side && p.uid === a.uid)) {
+      pauseForReplace(ctx, moves.slice(ai + 1), sideChoices);
+      return;
+    }
   }
-  ctx.queue = null;
-  if (ctx.ended) return;
+}
 
-  endOfTurn(ctx);
-  if (ctx.ended) return;
-  tickCounters(ctx);
+/** Parks the rest of a paused turn and computes the replacement needs (the pivot slot itself,
+ *  plus any slot fainted by the pivot move) so the replace phase can gather the choices. */
+function pauseForReplace(ctx: Ctx, rest: Action[], sideChoices: [SideChoice, SideChoice]) {
+  const s = ctx.s;
+  s.pendingTurn = {
+    moves: rest.map((a) => ({ pos: a.pos, uid: a.uid, choice: a.choice })),
+    sideChoices,
+  };
+  computeNeedsReplace(s);
+  s.phase = 'replace';
+}
 
-  // Forced replacements (fainted creatures, and U-turn / Baton Pass users).
+/** Collects the slots that need a replacement right now: fainted actives with reserves, and
+ *  pivoted-out actives (U-turn family) with reserves. Returns true when a replace is pending. */
+function computeNeedsReplace(s: BattleState): boolean {
   let anyReplace = false;
   for (const side of [0, 1] as SideId[]) {
     const sd = s.sides[side];
@@ -882,11 +928,20 @@ function resolveTurn(ctx: Ctx, choices: [SideChoice, SideChoice]) {
     if (needs.length) anyReplace = true;
   }
   if (!anyReplace) s.pivots = [];
-  if (anyReplace) {
-    s.phase = 'replace';
+  return anyReplace;
+}
+
+/** End of a fully-resolved turn: residuals, counters, then either the replace phase (faints and
+ *  pivots that still need a body in a slot) or the next turn marker. */
+function finishTurn(ctx: Ctx) {
+  endOfTurn(ctx);
+  if (ctx.ended) return;
+  tickCounters(ctx);
+  if (computeNeedsReplace(ctx.s)) {
+    ctx.s.phase = 'replace';
   } else {
-    s.turn++;
-    ctx.ev.push({ t: 'turn', turn: s.turn });
+    ctx.s.turn++;
+    ctx.ev.push({ t: 'turn', turn: ctx.s.turn });
   }
 }
 
@@ -2367,7 +2422,9 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
   if (move.recharge && !user.fainted) user.recharge = true;
   if (move.special) runSpecial(ctx, 'after', pos, user, targets, move, { total: totalDamage });
   if (move.damageRule === 'finalGambit' && !user.fainted) hurt(ctx, user, pos, user.hp, 'move', true);
-  // U-turn / Volt Switch / Parting Shot / Baton Pass: the user leaves at the end of the turn (the player picks who comes in).
+  // U-turn / Volt Switch / Flip Turn / Parting Shot / Baton Pass / Teleport: the user leaves the
+  // field immediately after the move resolves (the player picks who comes in through the replace
+  // phase, which pauses the turn mid-flight — see the pivot-timing comment above resolveReplace).
   if (move.pivot && !user.fainted && !ctx.ended && (move.pivot === 'batonPass' || hitAny)) queuePivot(ctx, pos, user, move.pivot === 'batonPass');
   if (user.lockOnUid && move.category !== 'status' && hitAny) { /* Lock-On lasts for one move */ user.lockOnUid = null; }
   if (user.laserFocus && damaging) user.laserFocus = false;

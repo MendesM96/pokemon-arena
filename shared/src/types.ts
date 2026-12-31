@@ -497,10 +497,16 @@ export interface BattleState {
   futureHits: { side: SideId; slot: number; turns: number; attackerUid: string; moveId: string; attackerSide: SideId }[];
   /** Healing Wish / Lunar Dance: the next creature sent in is fully restored. */
   healingWish: boolean[];
-  /** Creatures that switch out at the end of the turn after a U-turn / Baton Pass (the player picks the replacement). */
+  /** Creatures that switch out immediately after their pivot move resolves (U-turn family; the
+   *  player picks the replacement through the replace phase, which pauses the turn mid-flight). */
   pivots: { side: SideId; slot: number; uid: string; baton: boolean }[];
   /** The last move used by anyone (Copycat). */
   lastMove: string | null;
+  /** Mid-turn continuation for an immediate pivot switch: a U-turn-class move paused the turn
+   *  right after it resolved, waiting for its replacement choice. The still-unexecuted move
+   *  actions (in their resolved order) and the original side choices park here until the
+   *  replace phase hands back control; then the rest of the turn runs against the replacement. */
+  pendingTurn?: { moves: { pos: Pos; uid: string; choice: SlotChoice }[]; sideChoices: [SideChoice, SideChoice] } | null;
 }
 
 // ---------- Choices ----------
