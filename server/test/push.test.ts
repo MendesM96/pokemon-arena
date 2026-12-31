@@ -45,8 +45,6 @@ async function player(name: string) {
 
 describe('push subscription store (memory)', () => {
   it('inserts, dedupes (update), lists per user and unsubscribes only that endpoint', async () => {
-    const users = new Map((await srv.store.listPushSubscriptions('nope')).map(() => []));
-    void users;
     const { token } = await registerWithTeam(srv, 'pushstore_a');
     const me = await srv.api('GET', '/me', undefined, token);
     const user = await srv.store.getUserByName(me.body.username);
