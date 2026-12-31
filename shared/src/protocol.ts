@@ -126,7 +126,8 @@ export interface GauntletOpponentView {
 /** The shop's state for the current between-battles phase (null when there is no shop:
  *  Easy runs, a finished run, or while a battle is live). The cart itself lives on the client. */
 export interface ShopView {
-  /** Total money this run can spend (Medium $4000, Hard $6000), fixed per challenge. */
+  /** Total money this run can spend, budgeted by the ladder length ($800 per opponent on
+   *  Medium, $1200 per opponent on Hard), fixed when the run starts. */
   cap: number;
   /** Already stocked in this run. */
   spent: number;

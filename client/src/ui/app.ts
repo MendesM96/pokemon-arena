@@ -52,8 +52,9 @@ export class App {
   cartFlash: number | null = null;
   /** Set while a checkout is in flight; the next challengeState confirms it and clears the cart. */
   checkoutSent = false;
-  /** The mart cart's panel is collapsible (so the shelves get the focus); open by default. */
-  cartOpen = true;
+  /** The mart cart's panel is collapsible (so the shelves get the focus); it starts FOLDED —
+   *  open it when you want to review or stock what you picked. */
+  cartOpen = false;
   /** The finished run's outcome, kept until the player leaves the result screen. */
   gauntletOver: { won: boolean; reason: string } | null = null;
   /** Which elite challenges this user completed at which difficulty (the lobby's medal badges).
@@ -177,7 +178,7 @@ export class App {
     this.prep = null;
     this.cart = [];
     this.checkoutSent = false;
-    this.cartOpen = true;
+    this.cartOpen = false;
     this.bagItem = null;
     this.bagTarget = null;
     session.clear();
@@ -296,9 +297,11 @@ export class App {
     this.gauntletOver = null;
     this.bagItem = null;
     this.bagTarget = null;
-    // A confirmed checkout stocks the cart as the battle inventory: clear it.
+    // A confirmed checkout stocks the cart as the battle inventory: clear it and fold the
+    // cart — the next shopping round starts closed again.
     if (this.checkoutSent) {
       this.cart = [];
+      this.cartOpen = false;
       this.checkoutSent = false;
     }
     if (!m.gauntlet.battleId) {

@@ -140,7 +140,14 @@ const teamPills = () => page.$$eval('#gauntlet-team .gmember', (ms) => ms.map((m
 await openPrep();
 const prepLine = await page.$eval('#prep-budget-line', (el) => el.textContent.trim());
 log('prep budget line:', prepLine);
-if (prepLine !== 'You will have $6,000 to spend on this run · Hard') throw new Error(`prep budget line wrong: ${prepLine}`);
+if (prepLine !== 'You will have $6,000 to spend on this run ($1,200 per opponent) · Hard') throw new Error(`prep budget line wrong: ${prepLine}`);
+// The cart starts folded (shelves get the focus); open it to work with the lines.
+if ((await page.$eval('#gauntlet-cart .carthead', (el) => el.getAttribute('aria-expanded'))) !== 'false') {
+  throw new Error('the prep cart should start folded');
+}
+log('prep cart starts folded — opening it for the demo');
+await page.click('#gauntlet-cart .carthead');
+await page.waitForTimeout(200);
 // The cart works before the run: revive + potion, with a removal in between, then cleared.
 await page.click('.shopitem[data-item="revive"] .sibuy button:not([disabled])');
 if ((await cartSize()) !== 1) throw new Error('the prep cart did not take the revive');
@@ -199,6 +206,13 @@ for (let attempt = 1; attempt <= 8; attempt++) {
   log(`demo attempt ${attempt} battle 1: ${r}`);
   if (r !== 'gauntlet') { await page.waitForSelector('#gauntlet-over'); continue; }
   await page.waitForSelector('#gauntlet-shop');
+  // The mart cart starts folded too (a confirmed stocking begins the next round closed).
+  if ((await page.$eval('#gauntlet-cart .carthead', (el) => el.getAttribute('aria-expanded'))) !== 'false') {
+    throw new Error('the mart cart should start folded between battles');
+  }
+  log('mart cart starts folded — opening it to stock the cart');
+  await page.click('#gauntlet-cart .carthead');
+  await page.waitForTimeout(200);
   const pills = await teamPills();
   log('team after battle 1:', JSON.stringify(pills));
   if (!pills.some((m) => m.fainted) || !pills.some((m) => !m.fainted && m.hp < m.maxHp)) {

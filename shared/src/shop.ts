@@ -4,13 +4,20 @@
 import type { GauntletDifficulty } from './carry';
 import type { StatusName } from './types';
 
-/** How much money a run gets, per difficulty. Fixed per challenge — not a persistent wallet:
- *  every run grants this budget fresh, and unspent money is simply left behind. Easy has none. */
-export const RUN_BUDGET: Record<GauntletDifficulty, number> = {
-  easy: 0,
-  medium: 4000,
-  hard: 6000,
+/** How much money a run gets: $800 per opponent on Medium, $1200 per opponent on Hard — the
+ *  longer the ladder, the more money to survive it. Easy restores for free and has no shop.
+ *  Not a persistent wallet: every run grants this budget fresh, and unspent money is simply
+ *  left behind. */
+export const RUN_MONEY_PER_OPPONENT: Record<Exclude<GauntletDifficulty, 'easy'>, number> = {
+  medium: 800,
+  hard: 1200,
 };
+
+/** The fixed shopping budget for one run of `opponents` opponents at `difficulty`. */
+export function runBudget(difficulty: GauntletDifficulty, opponents: number): number {
+  if (difficulty === 'easy') return 0;
+  return RUN_MONEY_PER_OPPONENT[difficulty] * Math.max(0, Math.floor(opponents));
+}
 
 export type ShopItemId =
   | 'potion' | 'super-potion' | 'hyper-potion' | 'max-potion' | 'full-restore'
