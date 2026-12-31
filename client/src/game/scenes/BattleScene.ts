@@ -930,11 +930,11 @@ export class BattleScene extends Scene {
 
   /** Popups currently showing per slot, so several in a row stack instead of overlapping. */
   private popupCount = new Map<string, number>();
-  /** Ability toasts live right now per (pos, ability): a repeat activation while the same
-   *  toast is still on screen shows nothing extra — one toast per (pos, ability) cooldown.
-   *  The engine already emits one event per activation streak; this is the client-side guard
-   *  against a same-moment double trigger. The entry clears when the toast's own tweens end,
-   *  so per-turn repeaters (Speed Boost, weather speed) toast again on their next turn. */
+  /** Ability toast cooldown per (pos, ability): a repeat activation within the cooldown shows
+   *  nothing extra — one toast per (pos, ability) cooldown. The engine already emits one event
+   *  per activation streak; this is the client-side guard against a same-moment double trigger.
+   *  The 900ms window is short enough that per-turn repeaters (Speed Boost, weather speed)
+   *  toast again on their next turn, but long enough to swallow true duplicates. */
   private abilityToastLive = new Map<string, number>();
   /** Ring buffer of recent toasts (test/observability hook: `window.__arenaScene.toastLog`). */
   toastLog: { pos: string; kind: string; title: string; at: number }[] = [];
@@ -952,11 +952,12 @@ export class BattleScene extends Scene {
       consumed: { color: 0xd9531e, tag: 'ITEM CONSUMED', icon: 'I' },
     }[kind];
     const key = this.key(pos);
-    // Ability dedupe: one toast per (pos, ability) while the previous one is still on screen.
+    // Ability dedupe: one toast per (pos, ability) cooldown window.
     const toastKey = `${key}:${title}`;
     if (kind === 'ability') {
-      if ((this.abilityToastLive.get(toastKey) ?? 0) > 0) return;
-      this.abilityToastLive.set(toastKey, 1);
+      const last = this.abilityToastLive.get(toastKey) ?? -Infinity;
+      if (Date.now() - last < 900) return;
+      this.abilityToastLive.set(toastKey, Date.now());
     }
     this.toastLog.push({ pos: key, kind, title, at: Date.now() });
     if (this.toastLog.length > 40) this.toastLog.splice(0, this.toastLog.length - 40);
@@ -985,7 +986,6 @@ export class BattleScene extends Scene {
     const done = () => {
       box.destroy();
       this.popupCount.set(key, Math.max(0, (this.popupCount.get(key) ?? 1) - 1));
-      if (kind === 'ability') this.abilityToastLive.delete(toastKey);
     };
     const sp = this.speed;
     this.tweens.add({

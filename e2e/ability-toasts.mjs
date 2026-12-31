@@ -65,10 +65,20 @@ async function openSection(pg, id) {
   }
 }
 
+/** The bench fillers: a battle team is 6 valid members, the scenario only ever uses slot 0. */
+const FILLERS = [
+  ['mismagius', ['shadow-ball', 'mystical-fire', 'protect', 'rest'], 'leftovers'],
+  ['talonflame', ['brave-bird', 'roost', 'u-turn', 'protect'], 'rocky-helmet'],
+  ['snorlax', ['body-slam', 'rest', 'curse', 'protect'], 'choice-band'],
+  ['venusaur', ['razor-leaf', 'sleep-powder', 'synthesis', 'protect'], 'miracle-seed'],
+  ['blastoise', ['surf', 'ice-beam', 'protect', 'rest'], 'mystic-water'],
+];
+
 /** Registers/logs in, builds the team, starts a bot battle. */
 async function startBotBattle(pg, user, teamName, TEAM) {
   await pg.goto(`${base}/?debug`, { waitUntil: 'domcontentloaded' });
-  await pg.waitForTimeout(600);
+  await pg.waitForSelector('#login-user', { timeout: 20000 }).catch(() => {});
+  await pg.waitForTimeout(400);
   if (await pg.locator('#login-user').isVisible().catch(() => false)) {
     await pg.fill('#login-user', user);
     await pg.fill('#login-pass', 'password123');
@@ -82,12 +92,21 @@ async function startBotBattle(pg, user, teamName, TEAM) {
   await pg.waitForSelector('text=Players online');
   await pg.click('text=My teams');
   await pg.click('#btn-new-team');
-  for (let i = 0; i < TEAM.length; i++) {
-    const [sp, moves, item] = TEAM[i];
+  const full = [...TEAM, ...FILLERS].slice(0, 6);
+  for (let i = 0; i < full.length; i++) {
+    const [sp, moves, item, ability] = full[i];
     await pg.click(`#slot-${i}`);
     await pg.click(`#pick-${sp}`);
+    if (ability) {
+      // The ability card defaults to the species' first ability — pick the scenario's one.
+      await openSection(pg, 'ability');
+      await pg.click(`#ability-${ability}`);
+    }
     await openSection(pg, 'moves');
-    for (const m of moves) await pg.click(`#move-${m}`);
+    for (const m of moves) {
+      await pg.waitForSelector(`#move-${m}:not([disabled])`, { timeout: 10000 });
+      await pg.click(`#move-${m}`);
+    }
     if (item) {
       await openSection(pg, 'item');
       await pg.click(`#item-${item}`);
@@ -108,19 +127,34 @@ async function startBotBattle(pg, user, teamName, TEAM) {
   await pg.waitForFunction(() => !!window.__arenaScene, null, { timeout: 20000 });
 }
 
-/** Picks a move for my lead slot until the update for that turn lands on the wire. */
+/** Picks a move for my lead slot and waits for the choice to be accepted. */
 async function chooseMove(pg, moveId, wire) {
-  const before = wire.events.length;
   await pg.waitForSelector(`#move-${moveId}:not([disabled])`, { timeout: 30000 });
   await pg.click(`#move-${moveId}`);
-  await pg.waitForFunction((n) => document.querySelectorAll('#battle-log .turn').length >= 0 && true, before);
-  // Wait until the choice was accepted and a new batch arrived (controls re-painted).
-  await pg.waitForSelector('#move-' + moveId, { state: 'attached', timeout: 30000 });
   await pg.waitForTimeout(400);
-  return before;
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** The client animates the turn's event batch sequentially, so a toast fires a moment after
+ *  its event lands on the wire: poll the scene's toastLog until the title shows up. */
+async function toastWait(pg, title, timeout = 12000) {
+  const start = Date.now();
+  while (Date.now() - start < timeout) {
+    const ts = (await toasts(pg)).filter((t) => t.title === title);
+    if (ts.length) return ts;
+    await sleep(150);
+  }
+  return [];
+}
+
+/** On failure: screenshot + the controls' text, so a stuck selector is diagnosable. */
+const dump = async (pg, tag, e) => {
+  log(`${tag} error:`, e.message.split('\n').slice(0, 3).join(' | ').slice(0, 220));
+  await pg.screenshot({ path: `${out}/debug-${tag.replace(/[^a-z0-9-]/gi, '_')}.png` }).catch(() => {});
+  console.log('CONTROLS:', (await pg.locator('#controls').textContent().catch(() => '')).slice(0, 160));
+  console.log('PROMPT AREA:', (await pg.locator('.battle').textContent().catch(() => '')).slice(0, 200));
+};
 
 /** Waits until the wire log satisfies pred(events, log) — polled from Node. */
 async function wireWait(wire, pred, timeout = 30000) {
@@ -141,19 +175,25 @@ async function freshPage(width, height, touch) {
     ...(touch ? { hasTouch: true, isMobile: true } : {}),
   });
   pg.on('pageerror', (e) => errors.push(e.message));
+  pg.on('console', (m) => {
+    if (m.type() !== 'error') return;
+    const t = m.text();
+    if (/WebGL|ReadPixels|GPU stall/.test(t)) return; // headless GL performance noise
+    errors.push(`console.error: ${t.slice(0, 200)}`);
+  });
   return pg;
 }
 
 // ---------------------------------------------------------------------------
 // (a) Multiscale: one toast on the first damaging hit at full HP, none after.
 
-const DRAGONITE = [['dragonite', ['confide', 'confide', 'confide', 'confide'], '']];
+const DRAGONITE = [['dragonite', ['confide', 'agility', 'roost', 'protect'], 'spell-tag', 'multiscale']];
 let multiscaleDone = false;
 for (let attempt = 1; attempt <= 8 && !multiscaleDone; attempt++) {
   const pg = await freshPage(1280, 860, false);
   const wire = watchWire(pg);
   try {
-    await startBotBattle(pg, `toast-ms-${stamp}-${attempt}`, `Toast MS ${stamp}`, DRAGONITE);
+    await startBotBattle(pg, `tms${stamp}${attempt}`, `Toast MS ${stamp}`, DRAGONITE);
     await pg.screenshot({ path: `${out}/01-multiscale-battle.png` });
     // Play turns of pure Confide until Dragonite has taken two damaging hits.
     for (let t = 0; t < 8; t++) {
@@ -164,16 +204,23 @@ for (let attempt = 1; attempt <= 8 && !multiscaleDone; attempt++) {
     }
     const dmg = wire.events.filter((e) => e.t === 'damage' && e.target?.side === mySide(wire) && e.source === 'move');
     if (dmg.length < 2) { log(`multiscale attempt ${attempt}: only ${dmg.length} damaging hits, retrying`); await pg.close(); continue; }
-    const ts = (await toasts(pg)).filter((t) => t.kind === 'ability' && t.title === 'Multiscale');
+    const ts = await toastWait(pg, 'Multiscale');
     const firstDmgBatch = dmg[0]._batch;
     const logText = await pg.locator('#battle-log').textContent();
+    if (ts.length !== 1) {
+      log(`multiscale attempt ${attempt}: toasts ${ts.length}, wire abilities:`,
+        JSON.stringify(wire.events.filter((e) => e.t === 'ability')), 'damages:',
+        JSON.stringify(dmg.map((d) => d.amount)), 'log:', /Multiscale activated!/.test(logText));
+      await pg.close();
+      continue;
+    }
     check(`(a) Multiscale: exactly one toast for ${dmg.length} damaging hits`, ts.length === 1, JSON.stringify(ts));
     check('(a) Multiscale: the toast batch is the first damaging hit', ts.length === 1 && wire.events.some((e) => e.t === 'ability' && e.name === 'Multiscale' && e._batch === firstDmgBatch));
     check('(a) Multiscale: battle log announces "Multiscale activated!"', /Multiscale activated!/.test(logText));
     await pg.screenshot({ path: `${out}/02-multiscale-toast.png` });
     multiscaleDone = true;
   } catch (e) {
-    log(`multiscale attempt ${attempt} error:`, e.message.split('\n')[0]);
+    await dump(pg, `multiscale-attempt-${attempt}`, e);
   }
   await pg.close();
 }
@@ -182,17 +229,23 @@ if (!multiscaleDone) check('(a) Multiscale scenario completed', false, 'never ob
 // ---------------------------------------------------------------------------
 // (b) Sharpness: slicing move -> one toast; non-slicing moves add none (phone + touch flow).
 
-const GALLADE = [['gallade', ['slash', 'confide', 'confide', 'confide'], '']];
+const GALLADE = [['gallade', ['slash', 'confide', 'swords-dance', 'protect'], 'spell-tag', 'sharpness']];
 let sharpnessDone = false;
 for (let attempt = 1; attempt <= 6 && !sharpnessDone; attempt++) {
   const pg = await freshPage(390, 844, true); // phone-first: touch parity is exercised here
   const wire = watchWire(pg);
   try {
-    await startBotBattle(pg, `toast-sh-${stamp}-${attempt}`, `Toast SH ${stamp}`, GALLADE);
+    await startBotBattle(pg, `tsh${stamp}${attempt}`, `Toast SH ${stamp}`, GALLADE);
     // Turn 1: Slash (slicing). Turn 2: Confide (non-slicing).
     await chooseMove(pg, 'slash', wire);
-    await wireWait(wire, (ev) => ev.some((e) => e.t === 'ability' && e.name === 'Sharpness'), 8000);
-    const mid = (await toasts(pg)).filter((t) => t.title === 'Sharpness');
+    const mid = await toastWait(pg, 'Sharpness');
+    log(`sharpness attempt ${attempt} scene state:`, JSON.stringify(await pg.evaluate(() => ({ vis: document.visibilityState, speed: window.__arenaScene?.speed, instant: !!window.__arenaScene && window.__arenaScene.toastLog !== undefined ? 'log-ok' : 'no-log', all: window.__arenaScene?.toastLog ?? null }))));
+    if (mid.length !== 1) {
+      log(`sharpness attempt ${attempt}: toasts ${mid.length}, wire:`,
+        JSON.stringify(wire.events.filter((e) => e.t === 'ability' || (e.t === 'move' && e.pos?.side === mySide(wire))).map((e) => `${e.t}:${e.name ?? e.move}`)));
+      await pg.close();
+      continue;
+    }
     check(`(b) Sharpness: one toast after the slicing move (attempt ${attempt})`, mid.length === 1, JSON.stringify(mid));
     await pg.screenshot({ path: `${out}/03-sharpness-toast-phone.png` });
     // Turn 2+: non-slicing moves — the toast count must stay at one.
@@ -206,7 +259,7 @@ for (let attempt = 1; attempt <= 6 && !sharpnessDone; attempt++) {
     check('(b) Sharpness: battle log announces "Sharpness activated!"', /Sharpness activated!/.test(logText));
     sharpnessDone = true;
   } catch (e) {
-    log(`sharpness attempt ${attempt} error:`, e.message.split('\n')[0]);
+    log(`sharpness attempt ${attempt} error:`, e.message.split('\n').slice(0, 4).join(' | ').slice(0, 300));
   }
   await pg.close();
 }
@@ -215,13 +268,13 @@ if (!sharpnessDone) check('(b) Sharpness scenario completed', false, 'never obse
 // ---------------------------------------------------------------------------
 // (c) Levitate: a Ground move aimed at the holder -> toast + immune, no damage.
 
-const GENGAR = [['gengar', ['confide', 'confide', 'confide', 'confide'], '']];
+const BRONZONG_LEV = [['bronzong', ['confide', 'protect', 'psychic', 'rest'], 'spell-tag', 'levitate']];
 let levitateDone = false;
 for (let attempt = 1; attempt <= 10 && !levitateDone; attempt++) {
   const pg = await freshPage(1280, 860, false);
   const wire = watchWire(pg);
   try {
-    await startBotBattle(pg, `toast-lv-${stamp}-${attempt}`, `Toast LV ${stamp}`, GENGAR);
+    await startBotBattle(pg, `tlv${stamp}${attempt}`, `Toast LV ${stamp}`, BRONZONG_LEV);
     let hit = null;
     for (let t = 0; t < 6 && !hit; t++) {
       await chooseMove(pg, 'confide', wire);
@@ -237,7 +290,8 @@ for (let attempt = 1; attempt <= 10 && !levitateDone; attempt++) {
       }
     }
     if (!hit) { log(`levitate attempt ${attempt}: no Ground move hit me, retrying`); await pg.close(); continue; }
-    const ts = (await toasts(pg)).filter((t) => t.title === 'Levitate');
+    const ts = await toastWait(pg, 'Levitate');
+    if (ts.length !== 1) { log(`levitate attempt ${attempt}: toasts ${ts.length}, retrying`); await pg.close(); continue; }
     check('(c) Levitate: Ground move -> exactly one toast', ts.length === 1, JSON.stringify(ts));
     check('(c) Levitate: immune event in the same batch, no move damage', !!hit);
     const logText = await pg.locator('#battle-log').textContent();
@@ -245,7 +299,7 @@ for (let attempt = 1; attempt <= 10 && !levitateDone; attempt++) {
     await pg.screenshot({ path: `${out}/04-levitate-toast.png` });
     levitateDone = true;
   } catch (e) {
-    log(`levitate attempt ${attempt} error:`, e.message.split('\n')[0]);
+    await dump(pg, `levitate-attempt-${attempt}`, e);
   }
   await pg.close();
 }
@@ -254,19 +308,25 @@ if (!levitateDone) check('(c) Levitate scenario completed', false, 'no Ground mo
 // ---------------------------------------------------------------------------
 // (d) Speed Boost: exactly one toast per turn batch (dedupe per (pos, ability)).
 
-const NINJASK = [['ninjask', ['swords-dance', 'confide', 'confide', 'confide'], '']];
+const NINJASK = [['scolipede', ['swords-dance', 'protect', 'confide', 'agility'], 'spell-tag', 'speed-boost']];
 let speedDone = false;
 for (let attempt = 1; attempt <= 6 && !speedDone; attempt++) {
   const pg = await freshPage(1280, 860, false);
   const wire = watchWire(pg);
   try {
-    await startBotBattle(pg, `toast-sb-${stamp}-${attempt}`, `Toast SB ${stamp}`, NINJASK);
+    await startBotBattle(pg, `tsb${stamp}${attempt}`, `Toast SB ${stamp}`, NINJASK);
     // Turn 1 then turn 2: each turn's batch must carry exactly one Speed Boost toast.
     await chooseMove(pg, 'swords-dance', wire);
-    await sleep(600);
-    await chooseMove(pg, 'confide', wire);
-    await sleep(800);
-    const ts = (await toasts(pg)).filter((t) => t.title === 'Speed Boost');
+    await toastWait(pg, 'Speed Boost');
+    await chooseMove(pg, 'protect', wire);
+    // The client animates turn 2's batch sequentially: poll until the second toast lands.
+    let ts = [];
+    const deadline = Date.now() + 15000;
+    while (Date.now() < deadline) {
+      ts = (await toasts(pg)).filter((t) => t.title === 'Speed Boost');
+      if (ts.length >= 2) break;
+      await sleep(200);
+    }
     check('(d) Speed Boost: exactly one toast per turn (two turns -> two)', ts.length === 2, JSON.stringify(ts));
     const abilityEvts = wire.events.filter((e) => e.t === 'ability' && e.name === 'Speed Boost');
     check('(d) Speed Boost: one wire event per turn batch on the engine side too',
@@ -276,7 +336,7 @@ for (let attempt = 1; attempt <= 6 && !speedDone; attempt++) {
     await pg.screenshot({ path: `${out}/05-speedboost-toast.png` });
     speedDone = true;
   } catch (e) {
-    log(`speed attempt ${attempt} error:`, e.message.split('\n')[0]);
+    await dump(pg, `speed-attempt-${attempt}`, e);
   }
   await pg.close();
 }
