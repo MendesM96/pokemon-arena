@@ -4,7 +4,7 @@
 // Style follows the existing suite: real dex, seeded battles, fixed rolls.
 import { describe, expect, it } from 'vitest';
 import { DEX } from '../src/data';
-import { GENDER_FORMES, GENDER_FORME_SPECIES, GENDER_RATES, genderFormeSpecies, genderRejection, hasGenderChoice } from '../src/data/genders';
+import { GENDER_FORMES, GENDER_FORME_SPECIES, GENDER_RATES, genderFormeSpecies, genderRejection, hasGender, hasGenderChoice, impliedGender } from '../src/data/genders';
 import { MEGAS } from '../src/data/megas';
 import { calcDamage, type DamageCombatant } from '../src/damage';
 import { applyTurn, buildCreature, createBattle, type EngineOptions } from '../src/engine';
@@ -97,6 +97,27 @@ describe('gender data (PokeAPI csv + female formes)', () => {
     expect(hasGenderChoice('porygon')).toBe(false); // genderless
     expect(hasGenderChoice('tauros')).toBe(false); // male-only: nothing to choose
     expect(hasGenderChoice('miltank')).toBe(false); // female-only
+  });
+
+  it('mono-gender species imply their only gender; both-gender and genderless species do not', () => {
+    expect(impliedGender('gallade')).toBe('M');
+    expect(impliedGender('tauros')).toBe('M');
+    expect(impliedGender('volbeat')).toBe('M');
+    expect(impliedGender('miltank')).toBe('F');
+    expect(impliedGender('cresselia')).toBe('F');
+    expect(impliedGender('froslass')).toBe('F');
+    expect(impliedGender('pikachu')).toBeUndefined();
+    expect(impliedGender('porygon')).toBeUndefined();
+    // Stat-forme species always offer both (Oinkologne's CSV rate is 0 despite the ♀ forme).
+    expect(impliedGender('oinkologne-male')).toBeUndefined();
+    expect(impliedGender('basculegion-male')).toBeUndefined();
+  });
+
+  it('hasGender covers every species the editor shows a picker for', () => {
+    expect(hasGender('gallade')).toBe(true);
+    expect(hasGender('miltank')).toBe(true);
+    expect(hasGender('pikachu')).toBe(true);
+    expect(hasGender('porygon')).toBe(false);
   });
 });
 

@@ -54,6 +54,8 @@ const readEditor = () => page.evaluate(() => {
     pickerF: !!document.getElementById('gender-f'),
     mOn: document.getElementById('gender-m')?.classList.contains('on') ?? false,
     fOn: document.getElementById('gender-f')?.classList.contains('on') ?? false,
+    mDisabled: document.getElementById('gender-m')?.disabled ?? null,
+    fDisabled: document.getElementById('gender-f')?.disabled ?? null,
   };
 });
 const pick = async (query, id) => {
@@ -111,6 +113,25 @@ await pick('porygon', 'porygon');
 await page.waitForTimeout(200);
 const pory = await readEditor();
 check('Porygon: NO gender picker (genderless species)', !pory.pickerM && !pory.pickerF && !/[♀♂]/.test(pory.h2), JSON.stringify({ m: pory.pickerM, f: pory.pickerF }));
+
+// ---- Mono-gender species: the single gender is auto-selected and LOCKED ----
+await page.click('text=Change creature');
+await page.waitForTimeout(200);
+await pick('gallade', 'gallade');
+await page.waitForTimeout(200);
+const gal = await readEditor();
+check('Gallade: gender picker shown with ♂ auto-selected', gal.pickerM && gal.pickerF && gal.mOn && !gal.fOn, JSON.stringify({ m: gal.mOn, f: gal.fOn }));
+check('Gallade: the gender is LOCKED (both buttons disabled, nothing to change)', gal.mDisabled && gal.fDisabled, JSON.stringify({ m: gal.mDisabled, f: gal.fDisabled }));
+check('Gallade: ♂ chip on the identity card', /♂/.test(gal.h2) && !/♀/.test(gal.h2), gal.h2);
+await page.locator('.idcard').screenshot({ path: path.join(out, '3a-gallade-locked-male.png') });
+await page.click('text=Change creature');
+await page.waitForTimeout(200);
+await pick('miltank', 'miltank');
+await page.waitForTimeout(200);
+const milk = await readEditor();
+check('Miltank: ♀ auto-selected and locked (both buttons disabled)', milk.fOn && !milk.mOn && milk.mDisabled && milk.fDisabled, JSON.stringify({ m: milk.mOn, f: milk.fOn, md: milk.mDisabled, fd: milk.fDisabled }));
+check('Miltank: ♀ chip on the identity card', /♀/.test(milk.h2) && !/♂/.test(milk.h2), milk.h2);
+await page.locator('.idcard').screenshot({ path: path.join(out, '3b-miltank-locked-female.png') });
 
 // ---- 3 · Frillish: cosmetic gender difference — same stats, female sprite asset ----
 await page.click('text=Change creature');

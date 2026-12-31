@@ -1,4 +1,4 @@
-import { calcStats, DEX, filterMoveIds, GENERATIONS, MEGAS, MOVES_PER_CREATURE, NATURE_LIST, TEAM_SIZE, TYPES, genderFormeSpecies, hasGenderChoice, itemRejection, natureLabel, natureShort, speciesClass, speciesStatBoost, underdogBoost, underdogChangeSummary, underdogMultLabel, underdogStats, validateTeam, type MoveCategory, type MoveData, type MoveSort, type MoveTarget, type SavedTeam, type StatName, type TeamMemberSet, type TeamRules, type TypeName } from '@arena/shared';
+import { calcStats, DEX, filterMoveIds, GENERATIONS, MEGAS, MOVES_PER_CREATURE, NATURE_LIST, TEAM_SIZE, TYPES, genderFormeSpecies, hasGender, impliedGender, itemRejection, natureLabel, natureShort, speciesClass, speciesStatBoost, underdogBoost, underdogChangeSummary, underdogMultLabel, underdogStats, validateTeam, type MoveCategory, type MoveData, type MoveSort, type MoveTarget, type SavedTeam, type StatName, type TeamMemberSet, type TeamRules, type TypeName } from '@arena/shared';
 import { ABILITIES } from '@arena/shared';
 
 import { api, ApiError } from '../net/api';
@@ -376,8 +376,9 @@ export function renderEditor(app: App, existing?: SavedTeam) {
           m.moves = m.moves.filter((x) => s.learnset.includes(x));
           if (!s.abilities.includes(m.ability ?? '')) m.ability = s.abilities[0];
           // Gender-forme species default to their male forme (the dex's default forme — what
-          // every existing team plays); everything else starts genderless until chosen.
-          m.gender = s.genderFormes ? 'M' : undefined;
+          // every existing team plays); mono-gender species auto-select their only gender;
+          // everything else starts genderless until chosen.
+          m.gender = s.genderFormes ? 'M' : (impliedGender(s.id) ?? undefined);
           changing = false;
           dirty = true;
           paintAll(e.currentTarget as HTMLElement);
@@ -452,6 +453,14 @@ export function renderEditor(app: App, existing?: SavedTeam) {
       // The forme's ability pool differs from the species entry (Meowstic ♀ swaps Prankster
       // for Competitive): fall back to the forme's first ability instead of an illegal set.
       m.ability = spView.abilities[0];
+      dirty = true;
+    }
+    // Mono-gender species (Gallade ♂, Miltank ♀, ...): their single gender is auto-selected
+    // and locked — an old team member edited here gains it on this paint (idempotent), and
+    // the picker below renders the one option locked so it cannot be changed.
+    const implied = impliedGender(sp.id);
+    if (implied && m.gender !== implied) {
+      m.gender = implied;
       dirty = true;
     }
     // Already-held but species-ineligible item (the species changed, or a rule/toggle turned
@@ -589,14 +598,26 @@ export function renderEditor(app: App, existing?: SavedTeam) {
     const natureRow = h('div', { class: 'row', style: 'margin-top:8px' },
       h('label', { for: 'nature-select', class: 'muted small' }, 'Nature'), natureSel);
 
-    // Gender picker: a ♂/♀ segmented control, ONLY for species that have a gender choice
-    // (stat-forme species offer both; mono-gender species have nothing to choose and genderless
-    // species get no picker at all). The pick swaps the sprite, the statbox and the abilities.
-    const genderRow = !mega && hasGenderChoice(sp.id) ? h('div', { class: 'row', style: 'margin-top:8px' },
+    // Gender picker: a ♂/♀ segmented control for species that have a gender, and ONLY for those
+    // (genderless species get no picker at all). Stat-forme species offer both genders (the pick
+    // swaps the sprite, the statbox and the abilities); MONO-GENDER species render their single
+    // option selected and LOCKED — both buttons are disabled, so the gender cannot be changed.
+    const genderLocked = !!implied;
+    const genderRow = !mega && hasGender(sp.id) ? h('div', { class: 'row', style: 'margin-top:8px' },
       h('span', { class: 'muted small', id: 'gender-label' }, 'Gender'),
       h('div', { class: 'regions', role: 'group', 'aria-label': 'Gender' },
-        h('button', { class: `region${m.gender === 'M' ? ' on' : ''}`, id: 'gender-m', title: 'Male', onclick: (e: Event) => { m.gender = 'M'; dirty = true; paintAll(e.currentTarget as HTMLElement); } }, '♂ Male'),
-        h('button', { class: `region${m.gender === 'F' ? ' on' : ''}`, id: 'gender-f', title: 'Female', onclick: (e: Event) => { m.gender = 'F'; dirty = true; paintAll(e.currentTarget as HTMLElement); } }, '♀ Female'))) : null;
+        h('button', {
+          class: `region${m.gender === 'M' ? ' on' : ''}`, id: 'gender-m',
+          disabled: genderLocked || undefined,
+          title: genderLocked ? `${sp.name} is always male — the gender is fixed` : 'Male',
+          onclick: (e: Event) => { m.gender = 'M'; dirty = true; paintAll(e.currentTarget as HTMLElement); },
+        }, '♂ Male'),
+        h('button', {
+          class: `region${m.gender === 'F' ? ' on' : ''}`, id: 'gender-f',
+          disabled: genderLocked || undefined,
+          title: genderLocked ? `${sp.name} is always female — the gender is fixed` : 'Female',
+          onclick: (e: Event) => { m.gender = 'F'; dirty = true; paintAll(e.currentTarget as HTMLElement); },
+        }, '♀ Female'))) : null;
 
     // ---- 1 · Creature: identity card + forme tabs + change/remove ----
     const formeToggle = megas.length ? h('div', { class: 'regions', style: 'margin:10px 0 0' },

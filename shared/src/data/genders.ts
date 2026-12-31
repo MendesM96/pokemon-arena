@@ -1475,6 +1475,23 @@ export function hasGenderChoice(id: string): boolean {
   return !!GENDER_FORMES[id] || ((GENDER_RATES[id] ?? -1) >= 1 && GENDER_RATES[id]! <= 7);
 }
 
+/** The species' only possible gender for mono-gender species (PokeAPI rate 0 = male-only,
+ * 8 = female-only); undefined for both-gender and genderless species. Stat-forme species
+ * always offer both, so they never imply one (Oinkologne's CSV rate 0 included). */
+export function impliedGender(id: string): Gender | undefined {
+  if (GENDER_FORMES[id]) return undefined;
+  const rate = GENDER_RATES[id];
+  if (rate === 0) return 'M';
+  if (rate === 8) return 'F';
+  return undefined;
+}
+
+/** True when the species has a gender at all (any non-genderless rate, or a stat-forme species):
+ * the editor shows the gender picker (locked to the single option for mono-gender species). */
+export function hasGender(id: string): boolean {
+  return hasGenderChoice(id) || !!impliedGender(id);
+}
+
 /** The dex id of the species' forme for this gender: a stat-forme species maps to its forme's
  * id; everything else stays the species id (sprite variant aside — see genderSpriteOf). */
 export function genderFormeOf(id: string, gender: Gender): string {
