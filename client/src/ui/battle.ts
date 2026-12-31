@@ -268,13 +268,31 @@ export class BattleController {
     const req = p.request;
     const turnKey = `${req.turn}:${req.phase}`;
     if (req.wait || p.chosen || this.sentTurn === turnKey) {
-      mount(this.controls, h('div', { class: 'prompt muted', id: 'waiting' }, h('span', null, this.oppThinking ? 'Opponent is thinking…' : req.wait ? 'Waiting for your opponent...' : 'Choice sent. Waiting for your opponent...'), this.timer));
+      const partner = req.slots.some((s, i) => s.needed && !this.owns(i));
+      const text = this.oppThinking ? 'Opponent is thinking…'
+        : req.wait ? 'Waiting for your opponent...'
+        : partner ? (p.chosen ? 'Choice sent — waiting for your partner & the other side...' : 'Waiting for your partner to choose...')
+        : 'Choice sent. Waiting for your opponent...';
+      mount(this.controls, h('div', { class: 'prompt muted', id: 'waiting' }, h('span', null, text), this.timer));
       return;
     }
-    // Next slot that still needs a choice.
-    const slotIdx = req.slots.findIndex((s, i) => s.needed && !this.picks[i]);
-    if (slotIdx < 0) return this.submit();
+    // Next slot that still needs a choice — only the slots THIS user owns.
+    const slotIdx = req.slots.findIndex((s, i) => s.needed && !this.picks[i] && this.owns(i));
+    if (slotIdx < 0) {
+      // Everything this user owns is picked (or nothing to pick): send the submission. When a
+      // partner still has to choose for their slot, the side just waits for them.
+      if (!req.slots.some((s, i) => s.needed && !this.owns(i))) return this.submit();
+      mount(this.controls, h('div', { class: 'prompt muted', id: 'waiting' }, h('span', null, 'Waiting for your partner to choose...'), this.timer));
+      return;
+    }
     this.paintSlot(slotIdx);
+  }
+
+  /** True when this user controls the slot at index `i` of their side's request. */
+  private owns(i: number): boolean {
+    const p = this.latest;
+    if (!p || !p.mine) return true; // plain battles: every slot of the side is yours
+    return p.mine.includes(p.request.slots[i].slot);
   }
 
   private paintSlot(slotIdx: number) {
@@ -370,6 +388,11 @@ export class BattleController {
     };
 
     const megaBtn = this.megaButton(slotIdx);
+    // Team-battle rooms: show who controls each slot of the side (the partner's is view-only).
+    const ownersStrip = p.owners && p.owners.length > 1
+      ? h('div', { class: 'muted small', id: 'slot-owners' },
+          p.owners.map((o, i) => `${i === 0 ? 'Left' : 'Right'} slot: ${p.mine?.includes(i) ? 'you' : `${o ?? '?'} (view-only — controlled by ${o ?? '?'})`}`).join(' · '))
+      : null;
     const switchBtn = h('button', {
       class: 'ghost', id: 'btn-switch', disabled: !bench.length || slot.trapped, title: slot.trapped ? 'This creature is trapped and cannot switch out' : '',
       onclick: () => {
@@ -392,6 +415,7 @@ export class BattleController {
       },
     }, `Items (${this.items.length})`);
     mount(this.controls,
+      ownersStrip,
       h('div', { class: 'prompt' }, h('span', { id: 'prompt' }, `What will ${c?.name ?? 'your creature'} do?${req.slots.length > 1 ? (slotIdx === 0 ? ' (left)' : ' (right)') : ''}`),
         c?.nature ? h('span', { class: 'badge naturebadge', id: 'nature-tag', title: `Nature: ${natureLabel(c.nature)} — one stat is raised 10%, one lowered 10% at Lv50` }, natureShort(c.nature)) : null,
         h('span', { class: 'row' }, back, this.timer)),
@@ -459,7 +483,9 @@ export class BattleController {
 
   private submit() {
     const p = this.latest!;
-    const choice: SideChoice = p.request.slots.map((s, i) => (s.needed ? this.picks[i] : { type: 'pass' }));
+    // A partner-controlled slot is always a pass in this user's side array — the server
+    // rejects anything else, and the partner's own client submits their pick.
+    const choice: SideChoice = p.request.slots.map((s, i) => (s.needed ? (this.owns(i) ? this.picks[i] : { type: 'pass' }) : { type: 'pass' }));
     this.app.socket?.send({ t: 'choose', battleId: this.id, turn: p.request.turn, choice });
     this.sentTurn = `${p.request.turn}:${p.request.phase}`;
     this.picks = [];

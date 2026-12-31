@@ -1,4 +1,4 @@
-import { calcStats, DEX, filterMoveIds, GENERATIONS, MEGAS, MOVES_PER_CREATURE, NATURE_LIST, TEAM_SIZE, TYPES, genderFormeSpecies, hasGenderChoice, itemRejection, natureLabel, natureShort, speciesClass, speciesStatBoost, underdogBoost, underdogChangeSummary, underdogMultLabel, underdogStats, validateTeam, type MoveCategory, type MoveData, type MoveSort, type MoveTarget, type SavedTeam, type StatName, type TeamMemberSet, type TeamRules, type TypeName } from '@arena/shared';
+import { calcStats, DEX, filterMoveIds, GENERATIONS, MEGAS, MOVES_PER_CREATURE, NATURE_LIST, TYPES, genderFormeSpecies, hasGenderChoice, itemRejection, natureLabel, natureShort, speciesClass, speciesStatBoost, underdogBoost, underdogChangeSummary, underdogMultLabel, underdogStats, validateTeam, type MoveCategory, type MoveData, type MoveSort, type MoveTarget, type SavedTeam, type StatName, type TeamMemberSet, type TeamRules, type TypeName } from '@arena/shared';
 import { ABILITIES } from '@arena/shared';
 
 import { api, ApiError } from '../net/api';
@@ -109,7 +109,10 @@ export function renderEditor(app: App, existing?: SavedTeam) {
   const draft: Draft = existing
     ? structuredClone({ name: existing.name, members: existing.members })
     : { name: `Team ${app.teams.length + 1}`, members: [] };
-  while (draft.members.length < TEAM_SIZE) draft.members.push(empty());
+  /** Team size: 6 = a normal battle team, 3 = one duo seat of a team-battle room. */
+  let size: 3 | 6 = existing ? (existing.members.length === 3 ? 3 : 6) : 6;
+  draft.members = draft.members.slice(0, size);
+  while (draft.members.length < size) draft.members.push(empty());
   let active = draft.members.findIndex((m) => !m.species);
   if (active < 0) active = 0;
   let search = '';
@@ -332,7 +335,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
     // Client hint: while custom content is visible, underdog eligibility is checked too — the
     // same check the lobby runs against the battle rules and the server re-runs as the authority.
     const rules: TeamRules = { blockLegendary: false, blockMythical: false, customMechanics: app.custom };
-    const v = validateTeam(DEX, { name: draft.name, members: draft.members }, rules);
+    const v = validateTeam(DEX, { name: draft.name, members: draft.members }, rules, size);
     mount(issuesEl, v.ok
       ? h('p', { class: 'ok' }, 'Team is ready to battle.')
       : h('ul', { class: 'err', style: 'margin:4px 0;padding-left:18px' }, v.errors.slice(0, 6).map((e) => {
@@ -875,6 +878,21 @@ export function renderEditor(app: App, existing?: SavedTeam) {
     restore?.();
   };
 
+  /** Team size toggle: switching trims or pads the draft (an unsaved, reversible edit). */
+  const sizeSeg = h('div', { class: 'seg', id: 'size-seg' }, ([6, 3] as const).map((n) => h('button', {
+    class: n === size ? 'on' : '', id: `size-${n}`,
+    title: n === 6 ? 'A normal battle team (queue, challenges, bots, solo rooms)' : 'One duo seat of a team-battle room: exactly 3 creatures, one active slot',
+    onclick: () => {
+      if (n === size) return;
+      size = n;
+      draft.members = draft.members.slice(0, n);
+      while (draft.members.length < n) draft.members.push(empty());
+      if (active >= n) active = n - 1;
+      dirty = true;
+      paintAll();
+    },
+  }, n === 6 ? 'Team (6)' : 'Squad (3)')));
+
   const saveBtn = h('button', {
     id: 'btn-save-team',
     onclick: async () => {
@@ -908,7 +926,8 @@ export function renderEditor(app: App, existing?: SavedTeam) {
       h('button', { class: 'ghost small', onclick: back }, '← Teams'),
       h('h2', { class: 'grow' }, existing ? 'Edit team' : 'New team')),
     h('div', { class: 'panel ed-name' },
-      h('label', { for: 'team-name' }, 'Team name'), nameInput),
+      h('label', { for: 'team-name' }, 'Team name'), nameInput,
+      h('div', { class: 'row', style: 'margin-top:8px' }, h('span', { class: 'muted small' }, 'Size:'), sizeSeg)),
     slotsWrap,
     detailEl,
     h('div', { class: 'panel' }, issuesEl, h('div', { class: 'row', style: 'margin-top:8px' }, saveBtn,

@@ -27,6 +27,12 @@ function toSaved(t: TeamRecord): SavedTeam {
 
 const isId = (s: unknown): s is string => typeof s === 'string' && /^[0-9a-f-]{36}$/.test(s);
 
+/** A saved roster's member count: exactly 3 = one duo seat of a team-battle room, anything else 6. */
+function memberSize(body: unknown): 3 | 6 {
+  const n = Array.isArray((body as { members?: unknown[] })?.members) ? (body as { members: unknown[] }).members.length : 0;
+  return n === 3 ? 3 : 6;
+}
+
 export function createApi(deps: ApiDeps) {
   const { store, users, secret } = deps;
   const rules = deps.rules ?? NO_RULES;
@@ -82,10 +88,8 @@ export function createApi(deps: ApiDeps) {
 
   router.get('/teams', requireAuth, wrap(async (req, res) => {
     res.json((await store.listTeams(req.userId!)).map(toSaved));
-  }));
-
-  router.post('/teams', requireAuth, wrap(async (req, res) => {
-    const v = validateTeam(DEX, req.body);
+  }));  router.post('/teams', requireAuth, wrap(async (req, res) => {
+    const v = validateTeam(DEX, req.body, undefined, memberSize(req.body));
     if (!v.ok) return res.status(400).json({ error: 'Invalid team', details: v.errors });
     const existing = await store.listTeams(req.userId!);
     if (existing.length >= MAX_TEAMS) return res.status(400).json({ error: `You can save up to ${MAX_TEAMS} teams` });
@@ -100,7 +104,7 @@ export function createApi(deps: ApiDeps) {
     if (!isId(id)) return res.status(404).json({ error: 'Team not found' });
     const old = await store.getTeam(req.userId!, id);
     if (!old) return res.status(404).json({ error: 'Team not found' });
-    const v = validateTeam(DEX, req.body);
+    const v = validateTeam(DEX, req.body, undefined, memberSize(req.body));
     if (!v.ok) return res.status(400).json({ error: 'Invalid team', details: v.errors });
     const rec: TeamRecord = { ...old, name: v.team.name, members: v.team.members, updatedAt: Math.max(Date.now(), old.updatedAt + 1) };
     await store.putTeam(rec);
