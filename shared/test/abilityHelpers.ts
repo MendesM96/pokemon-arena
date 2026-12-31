@@ -71,7 +71,7 @@ export const boost = (events: BattleEvent[], side: SideId, stat: string, amount?
     const d = DEX.moves[x]!;
     return d.category === 'status' && !d.protect && !d.protectKind && !d.heal && !d.hazard && !d.weather && !d.field
       && !d.special && !d.status && !d.confuseChance && !d.taunt && !d.encore && !d.disable && !d.torment
-      && !d.trap && !d.forceSwitch && !d.leechSeed && !d.destinyBond && !d.grudge && !d.perishSong;
+      && !d.trap && !d.forceSwitch && !d.leechSeed && !d.destinyBond && !d.grudge && !d.perishSong && !d.pivot;
   });
   if (!m) throw new Error(`${id} has no busy status move`);
   return m;
