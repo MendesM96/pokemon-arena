@@ -1,9 +1,22 @@
 import {
-  applyTurn, autoChoice, NO_RULES, createBattle, DEX, forfeit as engineForfeit, getRequest, RECONNECT_SECONDS, TURN_SECONDS,
-  validateChoice, viewFor, type BattleEvent, type BattlePayload, type BattleState, type CarrySquad, type Dex, type Format,
+  applyTurn, autoChoice, NO_RULES, createBattle, DEX, forfeit as engineForfeit, getRequest, isAdmin, RECONNECT_SECONDS, TURN_SECONDS,
+  validateChoice, viewFor, type BattleEvent, type BattlePayload, type BattleState, type CarrySquad, type DamageTrace, type Dex, type Format,
   type ServerMessage, type ShopInventoryEntry, type SideChoice, type SideId, type SlotChoice, type TeamRules, type TeamSet,
 } from '@arena/shared';
 import type { TurnLogRecord } from './store/types';
+
+/** One traced hit in the session's admin log (the damage-detail ring buffer). */
+export interface DamageTraceLogEntry {
+  turn: number;
+  trace: DamageTrace;
+}
+
+/** Clones an event without its trace field — the non-admin wire filter. */
+function stripTrace(e: BattleEvent): BattleEvent {
+  const { trace, ...rest } = e as BattleEvent & { trace?: DamageTrace };
+  void trace;
+  return rest as BattleEvent;
+}
 
 export interface SessionPlayer {
   userId: string;
@@ -86,6 +99,11 @@ export class BattleSession {
   /** Gauntlet consumables (the side + the not-yet-used stock). */
   private itemsSide: SideId | null = null;
   private itemsRemaining: ShopInventoryEntry[] = [];
+  /** Admin damage-detail ring buffer: the last 50 traced hits of this battle. */
+  private traceLog: DamageTraceLogEntry[] = [];
+  /** Tracing runs only when an admin is in the battle: it reveals hidden information
+   *  (exact stats/rolls) that must never be simulated for pure gameplay. */
+  readonly traceEnabled: boolean;
 
   constructor(private opts: SessionOptions) {
     this.id = opts.id;
@@ -100,6 +118,7 @@ export class BattleSession {
       this.itemsSide = opts.items.side;
       this.itemsRemaining = opts.items.entries.map((e) => ({ ...e }));
     }
+    this.traceEnabled = isAdmin(opts.players[0].username) || isAdmin(opts.players[1].username);
   }
 
   get ended() {
@@ -287,11 +306,20 @@ export class BattleSession {
     const choices = this.pending as [SideChoice, SideChoice];
     const phase = this.state.phase as 'choose' | 'replace';
     const turn = this.state.turn;
-    const r = applyTurn(this.state, this.dex, choices);
+    const r = applyTurn(this.state, this.dex, choices, this.traceEnabled ? { traceDamage: true } : {});
     this.state = r.state;
     // The turn's outcome is now known — notify before anything else (an ending battle never
     // resolves again, so this is the last chance to book-keep against the applied choices).
     this.opts.onTurnEnd?.(this.state);
+    // Admin log: capture the turn's traces BEFORE any per-player filtering below.
+    if (this.traceEnabled) {
+      for (const e of r.events) {
+        if (e.t === 'damage' && e.trace) {
+          this.traceLog.push({ turn, trace: e.trace });
+          if (this.traceLog.length > 50) this.traceLog.shift();
+        }
+      }
+    }
     this.log(phase, choices, r.events, turn);
     // Consume every stocked item that was actually used this turn (the engine resolved them).
     const used = [...choices[0], ...choices[1]].filter((c) => c.type === 'item');
@@ -332,6 +360,20 @@ export class BattleSession {
 
   // ------------------------------------------------------------------ output
 
+  /** The admin damage-detail log (last ~50 traced hits). Admin surface: served through the
+   *  auth-gated `GET /api/admin/damage/:battleId` endpoint only. */
+  damageTraces(): DamageTraceLogEntry[] {
+    return this.traceLog.map((t) => ({ turn: t.turn, trace: t.trace }));
+  }
+
+  /** Per-player event filter: the shared trace rides on damage events but is hidden
+   *  information — it reaches the wire ONLY for admin recipients (shared/src/admin.ts). */
+  private eventsFor(side: SideId, events: BattleEvent[]): BattleEvent[] {
+    const out = events.filter((e) => e.t !== 'info' || e.side === undefined || e.side === side);
+    if (isAdmin(this.players[side].username)) return out;
+    return out.map((e) => ('trace' in e ? stripTrace(e) : e));
+  }
+
   payload(side: SideId, events: BattleEvent[]): BattlePayload {
     const foe = side === 0 ? 1 : 0;
     return {
@@ -344,7 +386,7 @@ export class BattleSession {
       request: getRequest(this.state, this.dex, side),
       // Side-scoped info events (custom-mechanics start announcements) only reach their own
       // side: the opponent must not learn the holder's unrevealed item through the log.
-      events: events.filter((e) => e.t !== 'info' || e.side === undefined || e.side === side),
+      events: this.eventsFor(side, events),
       deadline: this.deadlines[side] ?? (this.remaining[side] !== null ? Date.now() + this.remaining[side]! : null),
       chosen: !!this.pending[side] && !getRequest(this.state, this.dex, side).wait,
       items: side === this.itemsSide ? this.itemsRemaining.map((e) => ({ ...e })) : undefined,

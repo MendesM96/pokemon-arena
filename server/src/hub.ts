@@ -79,6 +79,11 @@ export class Hub {
     return id ? this.battles.get(id) ?? null : null;
   }
 
+  /** Live battle by id (admin damage-trace endpoint; null for unknown/finished battles). */
+  battleById(battleId: string): BattleSession | null {
+    return this.battles.get(battleId) ?? null;
+  }
+
   // ---------------------------------------------------------------- connections
 
   attach(ws: WebSocket) {

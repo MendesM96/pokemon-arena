@@ -30,7 +30,13 @@ export function createAppServer(opts: AppOptions) {
     res.setHeader('Referrer-Policy', 'same-origin');
     next();
   });
-  app.use('/api', createApi({ store: opts.store, users, secret: opts.secret, authLimit: opts.authLimit, rules: opts.rules }));
+  app.use('/api', createApi({
+    store: opts.store, users, secret: opts.secret, authLimit: opts.authLimit, rules: opts.rules,
+    adminTraces: (battleId) => {
+      const session = hub.battleById(battleId);
+      return session ? session.damageTraces() : null;
+    },
+  }));
 
   if (opts.clientDist && fs.existsSync(path.join(opts.clientDist, 'index.html'))) {
     app.use(express.static(opts.clientDist, { index: false, maxAge: '1h' }));
