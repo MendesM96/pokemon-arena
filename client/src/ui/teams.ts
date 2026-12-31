@@ -1,4 +1,4 @@
-import { DEX, randomSeed, randomTeam } from '@arena/shared';
+import { DEX, copyTeamName, randomSeed, randomTeam } from '@arena/shared';
 import { api } from '../net/api';
 import { sfx } from '../sound';
 import { memberChip, memberMini } from '../sprites';
@@ -26,6 +26,26 @@ export function renderTeams(app: App) {
             class: 'tact tact-edit', 'aria-label': 'Edit team', title: 'Edit team',
             onclick: (e: Event) => { e.stopPropagation(); app.show('editor', t); },
           }, '✎'),
+          h('button', {
+            class: 'tact tact-copy', 'aria-label': 'Copy team', title: 'Create a copy of this team',
+            onclick: async (e: Event) => {
+              e.stopPropagation();
+              // Client-side compose (read team → POST as a new one): the copy was already a
+              // valid team, so it passes the same server-side validation, gets a fresh id,
+              // and counts against the teams limit exactly like a hand-built team.
+              try {
+                const name = copyTeamName(t.name, app.teams.map((x) => x.name));
+                const copy = await api.createTeam({ name, members: structuredClone(t.members) });
+                app.teams.unshift(copy);
+                app.setTeam(copy.id);
+                paint();
+                sfx.saved();
+                toast(`Team copied as "${copy.name}"`);
+              } catch (err) {
+                toast(err instanceof Error ? err.message : 'Copy failed', true);
+              }
+            },
+          }, '⧉'),
           h('button', {
             class: 'tact tact-del', 'aria-label': 'Delete team', title: 'Delete team',
             onclick: async (e: Event) => {

@@ -1,9 +1,9 @@
-import { calcStats, DEX, GENERATIONS, MEGAS, MOVES_PER_CREATURE, NATURE_LIST, TEAM_SIZE, TYPES, genderFormeSpecies, hasGenderChoice, itemRejection, natureLabel, natureShort, speciesClass, speciesStatBoost, underdogBoost, underdogChangeSummary, underdogMultLabel, underdogStats, validateTeam, type MoveCategory, type MoveData, type MoveTarget, type SavedTeam, type StatName, type TeamMemberSet, type TeamRules, type TypeName } from '@arena/shared';
+import { calcStats, DEX, filterMoveIds, GENERATIONS, MEGAS, MOVES_PER_CREATURE, NATURE_LIST, TEAM_SIZE, TYPES, genderFormeSpecies, hasGenderChoice, itemRejection, natureLabel, natureShort, speciesClass, speciesStatBoost, underdogBoost, underdogChangeSummary, underdogMultLabel, underdogStats, validateTeam, type MoveCategory, type MoveData, type MoveSort, type MoveTarget, type SavedTeam, type StatName, type TeamMemberSet, type TeamRules, type TypeName } from '@arena/shared';
 import { ABILITIES } from '@arena/shared';
 
 import { api, ApiError } from '../net/api';
 import { sfx } from '../sound';
-import { spriteImg, itemIcon, typeBadge } from '../sprites';
+import { spriteImg, itemIcon, typeBadge, TYPE_COLORS } from '../sprites';
 import type { App } from './app';
 import { confirmBox, h, mount, toast } from './h';
 
@@ -122,8 +122,14 @@ export function renderEditor(app: App, existing?: SavedTeam) {
   let itemSearch = '';
   /** Editor preview: '' = auto (the held stone's forme), 'normal' = base forme, otherwise a MEGAS id. */
   let megaView: '' | 'normal' | string = '';
-  /** Filter for the move list of the active creature. */
+  /** Filter for the move list of the active creature (text + type + category compose AND). */
   let moveSearch = '';
+  /** Move-picker type chip ('' = all types). Session-level: it lives with the editor. */
+  let moveType: TypeName | '' = '';
+  /** Move-picker category chip ('' = all categories). */
+  let moveCat: MoveCategory | '' = '';
+  /** Move-picker sort ('' = the learnset order). */
+  let moveSort: MoveSort = '';
   /** Whether the inline "change creature" picker is open. */
   let changing = false;
   let dirty = false;
@@ -717,11 +723,37 @@ export function renderEditor(app: App, existing?: SavedTeam) {
       mega ? h('p', { class: 'muted small', style: 'margin:8px 0 0' }, 'The ✓ marks the ability the creature will have in its current forme: the base abilities apply until it Mega Evolves, the tagged card applies while transformed.') : null,
     ];
 
-    // ---- 3 · Moves: filter + card list (repaints only the list while typing) ----
+    // ---- 3 · Moves: type/category chips + sort + search + card list (repaints only the list) ----
     const moveListEl = h('div', { class: 'cards ed-list', id: 'move-list' });
+    /** The 18 type chips ('All' + one per type, in the game's standard order), single-select. */
+    const moveTypeChips = h('div', { class: 'regions tchips', id: 'move-type-chips', role: 'group', 'aria-label': 'Filter moves by type' });
+    /** Physical / Special / Status chips ('All' + the three categories), combinable with the type. */
+    const moveCatChips = h('div', { class: 'regions mcats', id: 'move-cat-chips', role: 'group', 'aria-label': 'Filter moves by category' });
+    const paintMoveChips = () => {
+      mount(moveTypeChips, [
+        h('button', { class: `region${moveType === '' ? ' on' : ''}`, id: 'mvtype-all', title: 'Every type', onclick: () => { moveType = ''; paintMoveChips(); paintMoveList(); } }, 'All'),
+        ...TYPES.map((t) => h('button', {
+          class: `region typechip${moveType === t ? ' on' : ''}`, id: `mvtype-${t.toLowerCase()}`,
+          style: `background:${TYPE_COLORS[t]}`, title: `${t} moves`,
+          onclick: () => { moveType = moveType === t ? '' : t; paintMoveChips(); paintMoveList(); },
+        }, t)),
+      ]);
+      mount(moveCatChips, ([
+        { id: '', name: 'All', title: 'Every category' },
+        { id: 'physical' as const, name: 'Physical', title: 'Physical moves' },
+        { id: 'special' as const, name: 'Special', title: 'Special moves' },
+        { id: 'status' as const, name: 'Status', title: 'Status moves' },
+      ]).map((c) => h('button', {
+        class: `region${moveCat === c.id ? ' on' : ''}`, id: `mvcat-${c.id || 'all'}`, title: c.title,
+        onclick: () => { moveCat = moveCat === c.id ? '' : (c.id as MoveCategory); paintMoveChips(); paintMoveList(); },
+      }, c.name)));
+    };
+    /**
+     * The pick-driven repaints must not move the page: chips and the sort select repaint only
+     * the list below them (the recent scroll-fix — no scroll jump when a filter toggles).
+     */
     const paintMoveList = () => {
-      const q = moveSearch.toLowerCase();
-      const list = sp.learnset.filter((id) => !q || DEX.moves[id].name.toLowerCase().includes(q));
+      const list = filterMoveIds(sp.learnset, (id) => DEX.moves[id], { text: moveSearch, type: moveType, category: moveCat, sort: moveSort });
       mount(moveListEl, list.length ? list.map((id) => {
         const mv = DEX.moves[id];
         const on = m.moves.includes(id);
@@ -739,9 +771,31 @@ export function renderEditor(app: App, existing?: SavedTeam) {
           h('span', { class: 'meta' }, moveStats(mv)),
           moveFlags(mv)),
         h('span', { class: 'meta card-desc' }, mv.description ?? ''));
-      }) : h('p', { class: 'muted' }, 'No move matches.'));
+      }) : h('div', { class: 'muted move-empty' },
+        'No moves match your filters.',
+        h('button', {
+          class: 'ghost small', id: 'move-clear-filters', title: 'Reset type, category and search text',
+          onclick: () => {
+            moveSearch = '';
+            moveType = '';
+            moveCat = '';
+            moveSearchInput.value = '';
+            paintMoveChips();
+            paintMoveList();
+          },
+        }, 'Clear filters')));
     };
     const moveSearchInput = h('input', { id: 'move-search', placeholder: `Filter ${sp.learnset.length} moves…`, value: moveSearch, oninput: () => ((moveSearch = moveSearchInput.value), paintMoveList()) });
+    /** Sort control: learnset order (default), by type (standard order), name, or power. */
+    const moveSortSel = h('select', {
+      id: 'move-sort', 'aria-label': 'Sort moves', title: 'Sort the move list',
+      onchange: () => { moveSort = moveSortSel.value as MoveSort; paintMoveList(); },
+    },
+      h('option', { value: '', selected: moveSort === '' }, 'Learnset order'),
+      h('option', { value: 'type', selected: moveSort === 'type' }, 'Type'),
+      h('option', { value: 'name', selected: moveSort === 'name' }, 'Name'),
+      h('option', { value: 'power', selected: moveSort === 'power' }, 'Base power'));
+    paintMoveChips();
     paintMoveList();
 
     // ---- 4 · Held item: search + category tabs + card list (repaints only the list) ----
@@ -794,7 +848,9 @@ export function renderEditor(app: App, existing?: SavedTeam) {
       section('creature', 1, 'Creature', sp.name, false, creatureBody),
       section('ability', 2, 'Ability', ABILITIES[m.ability ?? '']?.name ?? '—', false, abilityBody),
       section('moves', 3, 'Moves', `${m.moves.length}/${MOVES_PER_CREATURE} picked`, false, [
-        h('div', { class: 'row', style: 'margin-bottom:8px' }, h('div', { class: 'grow' }, moveSearchInput)),
+        h('div', { class: 'row', style: 'margin-bottom:8px' }, h('div', { class: 'grow' }, moveSearchInput), moveSortSel),
+        moveTypeChips,
+        moveCatChips,
         moveListEl,
       ]),
       section('item', 4, 'Held item', m.item ? (DEX.items[m.item]?.name ?? m.item) : 'none', false, [
