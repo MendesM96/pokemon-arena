@@ -318,12 +318,15 @@ export class BattleController {
     const benchHost = h('div');
     const itemHost = h('div');
 
-    /** Battle validity mirror of the engine's checks, so useless item picks are disabled. */
+    /** Battle validity mirror of the engine's checks, so useless item picks are disabled.
+     *  Confusion (a volatile, from the view's confusedTurns) counts as a status a
+     *  cure-any item (Full Heal, Full Restore) may target. */
     const itemValidTarget = (item: ShopItem, c: BattleView['sides'][number]['team'][number]): boolean => {
+      const confused = (c.confusedTurns ?? 0) > 0;
       switch (item.kind) {
-        case 'hp': return !c.fainted && (c.hp < c.maxHp || (item.cures !== undefined && c.status !== null));
+        case 'hp': return !c.fainted && (c.hp < c.maxHp || (item.cures !== undefined && (c.status !== null || (item.cures === null && confused))));
         case 'pp': return !c.fainted && c.moves.some((m) => (m.pp ?? 0) < DEX.moves[m.id].pp);
-        case 'status': return !c.fainted && c.status !== null && (!item.cures || item.cures === c.status);
+        case 'status': return !c.fainted && ((c.status !== null && (!item.cures || item.cures === c.status)) || (item.cures === null && confused));
         case 'revive': return c.fainted;
       }
     };
