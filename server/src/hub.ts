@@ -560,7 +560,12 @@ export class Hub {
     const players = ([0, 1] as SideId[]).map((side) => {
       const seats = room.sides[side];
       const name = seats.map((s) => s.username).join(' & ');
-      const team: TeamSet = { name, members: seats.flatMap((s) => room.teams.get(s.userId)!.members) };
+      // Duo sides merge the two squads INTERLEAVED (seat0 m0, seat1 m0, seat0 m1, ...): the
+      // engine opens a doubles battle with the first healthy members of the team, so member k
+      // must be each seat's LEAD for the slot layout (seat k controls slot k) to hold.
+      const squads = seats.map((s) => room.teams.get(s.userId)!.members);
+      const members = this.sideCapacity(room, side) === 1 ? squads[0] : [0, 1, 2].flatMap((i) => squads.map((sq) => sq[i]));
+      const team: TeamSet = { name, members };
       return { userId: seats[0].userId, username: name, team };
     }) as [SessionPlayer, SessionPlayer];
     const seats = ([0, 1] as SideId[]).map((side) => {
@@ -568,7 +573,8 @@ export class Hub {
       const users = room.sides[side];
       return cap === 1
         ? [{ userId: users[0].userId, username: users[0].username, slots: [0, 1] }]
-        : users.map((u, slot) => ({ userId: u.userId, username: u.username, slots: [slot] }));
+        // Duo seats: slot order = join order; squad = the interleaved team indices of that user's creatures.
+        : users.map((u, k) => ({ userId: u.userId, username: u.username, slots: [k], squad: [k, k + 2, k + 4] }));
     }) as [SessionSeat[], SessionSeat[]];
     const id = crypto.randomUUID();
     const session = new BattleSession({

@@ -16,11 +16,16 @@ export interface SessionPlayer {
  * 3 creatures and owns one active slot. A plain battle has one implicit seat per side that
  * owns every slot, so the legacy paths never see a difference.
  * `slots` lists the active slots this user picks for (undefined = all of them).
+ * `squad` lists the TEAM INDICES of this seat's own creatures within the side team (a duo
+ * side merges both squads interleaved so the engine's first-N-healthy lead pick puts each
+ * seat's lead in its own slot). Switching may only pull from it — the partner's reserves
+ * are otherwise legal engine switch targets.
  */
 export interface SessionSeat {
   userId: string;
   username: string;
   slots?: number[];
+  squad?: number[];
 }
 
 export interface SessionResult {
@@ -170,11 +175,15 @@ export class BattleSession {
     if (choice.length !== req.slots.length) return `Expected ${req.slots.length} slot choices`;
     // Slot ownership (server-side, cannot be bypassed by the client): a user may only pick
     // for the slots their seat owns; every other entry of the side array must be a pass.
+    // Switching is squad-scoped: a duo seat can only bring in its own half of the side team.
     const mine = new Set(seat.slots ?? req.slots.map((_, i) => i));
     for (let i = 0; i < req.slots.length; i++) {
       const c = choice[i] as SlotChoice | undefined;
       if (!c || typeof c !== 'object' || typeof c.type !== 'string') return `Slot ${i}: invalid choice`;
       if (!mine.has(i) && c.type !== 'pass') return `Slot ${i}: your partner controls that slot`;
+      if (mine.has(i) && c.type === 'switch' && seat.squad && !seat.squad.includes(c.to)) {
+        return `Slot ${i}: that creature is on your partner's squad`;
+      }
     }
     // Item uses must be backed by the side's stocked inventory (the engine is inventory-agnostic);
     // this check comes first so the meaningful "nothing stocked" error wins over state details.
@@ -367,14 +376,30 @@ export class BattleSession {
     this.maybeResolve();
   }
 
-  /** Stores a whole side's choice per slot. `fill` keeps entries that seats already picked. */
+  /** Stores a whole side's choice per slot. `fill` keeps entries that seats already picked.
+   *  Auto-fills are squad-constrained per seat: a duo seat's switch defaults stay in its own half. */
   private storeSideChoice(side: SideId, choice: SideChoice, fill = false) {
-    const req = getRequest(this.state, this.dex, side);
+    const req = this.sideRequest(side);
     req.slots.forEach((slot, i) => {
       if (!slot.needed) return;
       if (fill && this.pendingSlots[side].has(i)) return;
-      this.pendingSlots[side].set(i, choice[i]);
+      const seat = this.seats[side].find((s) => (s.slots ?? req.slots.map((_, j) => j)).includes(i));
+      let c = choice[i];
+      if (seat?.squad && c.type === 'switch' && !seat.squad.includes(c.to)) {
+        const used = this.usedSwitchTargets(side, i);
+        const own = new Set(seat.squad);
+        const inSquad = req.switchTargets.filter((t) => own.has(t) && !used.includes(t));
+        if (inSquad.length) c = { type: 'switch', to: inSquad[0] };
+      }
+      this.pendingSlots[side].set(i, c);
     });
+  }
+
+  /** Switch targets already claimed by stored picks of the same side (excluding `skip`). */
+  private usedSwitchTargets(side: SideId, skip: number): number[] {
+    return [...this.pendingSlots[side].entries()]
+      .filter(([slot, c]) => slot !== skip && c.type === 'switch')
+      .map(([slot, c]) => (c as Extract<SlotChoice, { type: 'switch' }>).to);
   }
 
   /** The side's merged choice for the current decision: each slot's own pick, auto defaults elsewhere. */
@@ -450,12 +475,23 @@ export class BattleSession {
 
   // ------------------------------------------------------------------ output
 
+  /** The side's request as this user may act on it: their squad's switch targets only. */
+  private displayRequest(req: ReturnType<BattleSession['sideRequest']>, seat: SessionSeat) {
+    if (!seat.squad) return req;
+    const own = new Set(seat.squad);
+    return { ...req, switchTargets: req.switchTargets.filter((t) => own.has(t)) };
+  }
+
+  private sideRequest(side: SideId) {
+    return getRequest(this.state, this.dex, side);
+  }
+
   payload(userId: string, events: BattleEvent[]): BattlePayload {
     const seated = this.seatOf(userId);
     if (!seated) throw new Error(`user ${userId} is not in battle ${this.id}`);
     const { side, seat } = seated;
     const foe = side === 0 ? 1 : 0;
-    const req = getRequest(this.state, this.dex, side);
+    const req = this.displayRequest(this.sideRequest(side), seat);
     return {
       battleId: this.id,
       format: this.format,

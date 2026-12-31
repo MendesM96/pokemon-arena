@@ -8,7 +8,9 @@ import { registerWithTeam, startServer, TestClient, type TestServer } from './he
 let srv: TestServer;
 let clients: TestClient[] = [];
 beforeEach(async () => {
-  srv = await startServer();
+  // Short timers: a seat that cannot legally answer (its whole squad is gone) must not stall
+  // the room battle for the full 60s — the server auto-picks quickly instead.
+  srv = await startServer({ hub: { session: { turnMs: 2500, reconnectMs: 9000 } } });
   clients = [];
 });
 afterEach(async () => {
@@ -51,14 +53,24 @@ async function player(username: string, seed: number) {
   return { c, token, teamId };
 }
 
-/** Drives a full room battle: every client picks a legal action for its own slots until it ends. */
+/** Drives a full room battle: every client picks a legal action for its own slots until it ends.
+ *  Server rejections (the enforced ones) are tolerated — the driver re-reads the latest state. */
 async function playOutRoom(payloadOf: (c: TestClient) => BattlePayload | undefined, cs: TestClient[]) {
   const latest = new Map<TestClient, BattlePayload>();
+  const rejectLog: string[] = [];
   for (const c of cs) {
     const p = payloadOf(c);
     if (p) latest.set(c, p);
   }
   for (let i = 0; i < 900; i++) {
+    // Refresh from the inbox first: updates and (tolerated) rejections may have arrived.
+    for (const c of cs) {
+      const errs = c.inbox.filter((m) => m.t === 'error') as { message: string }[];
+      for (const e of errs) if (!/already over|Nothing to choose/.test(e.message)) rejectLog.push(e.message);
+      const ups = c.inbox.filter((m) => m.t === 'battleUpdate') as BattlePayload[];
+      if (ups.length) latest.set(c, ups[ups.length - 1]);
+      c.inbox.length = 0;
+    }
     for (const c of cs) {
       const p = latest.get(c);
       if (!p || p.request.wait || p.chosen || p.view.phase === 'ended') continue;
@@ -68,21 +80,22 @@ async function playOutRoom(payloadOf: (c: TestClient) => BattlePayload | undefin
         const mine = p.mine ?? p.request.slots.map((_, j) => j);
         if (!mine.includes(slotIdx)) return { type: 'pass' };
         if (slot.forceSwitch) {
-          const to = p.request.switchTargets.find((x) => !used.has(x))!;
+          const to = p.request.switchTargets.find((x) => !used.has(x));
+          if (to === undefined) return { type: 'pass' }; // no legal reserve of our own: the server auto-picks
           used.add(to);
           return { type: 'switch', to };
         }
         return { type: 'move', move: Math.max(0, slot.moves.findIndex((x) => !x.disabled)) };
       });
-      c.send({ t: 'choose', battleId: p.battleId, turn: p.request.turn, choice });
+      if (choice.some((x) => x.type !== 'pass')) c.send({ t: 'choose', battleId: p.battleId, turn: p.request.turn, choice });
     }
     for (const c of cs) {
-      const p = await c.next('battleUpdate', (m) => !m.chosen || m.view.phase === 'ended');
+      const p = await c.next('battleUpdate', (m) => !m.chosen || m.view.phase === 'ended', 12_000);
       latest.set(c, p);
     }
     if (latest.get(cs[0])!.view.phase === 'ended') {
       const ends = await Promise.all(cs.map((c) => c.next('battleEnd')));
-      return ends;
+      return { ends, rejectLog };
     }
   }
   throw new Error('room battle did not finish');
@@ -128,7 +141,8 @@ describe('team-battle rooms', () => {
     expect(payloads[1].owners).toEqual(['duoA', 'duoB']);
     expect(payloads[2].owners).toEqual(['duoA', 'duoB']);
     const payloadOf = (c: TestClient) => payloads[[solo.c, d1.c, d2.c].indexOf(c)] as BattlePayload;
-    const ends = await playOutRoom(payloadOf, [solo.c, d1.c, d2.c]);
+    const { ends, rejectLog } = await playOutRoom(payloadOf, [solo.c, d1.c, d2.c]);
+    expect(rejectLog).toEqual([]); // nobody was wrongly rejected
     expect(ends.some((e) => e.winner !== null)).toBe(true);
     await srv.hub.flush();
     expect(srv.store.matches).toHaveLength(1);
@@ -162,11 +176,12 @@ describe('team-battle rooms', () => {
     const err = await b.c.next('error');
     expect(err.message).toMatch(/partner controls/);
     const payloadOf = (cl: TestClient) => payloads[[a.c, b.c, c.c, d.c].indexOf(cl)] as BattlePayload;
-    const ends = await playOutRoom(payloadOf, [a.c, b.c, c.c, d.c]);
+    const { ends, rejectLog } = await playOutRoom(payloadOf, [a.c, b.c, c.c, d.c]);
+    expect(rejectLog).toEqual([]); // the only expected rejection was the deliberate one above
     expect(ends.every((e) => e.t === 'battleEnd')).toBe(true);
     await srv.hub.flush();
     expect(srv.store.matches[0].participants).toHaveLength(4);
-  }, 30_000);
+  }, 90_000);
 
   it('hidden info in rooms: each user sees their own squad + the partner\u2019s side bench, not the foe bench', async () => {
     const a = await registerSquad('h2a', ['rattata', 'spearow', 'nidoran-f']);

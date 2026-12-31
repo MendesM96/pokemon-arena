@@ -278,13 +278,9 @@ export class BattleController {
     }
     // Next slot that still needs a choice — only the slots THIS user owns.
     const slotIdx = req.slots.findIndex((s, i) => s.needed && !this.picks[i] && this.owns(i));
-    if (slotIdx < 0) {
-      // Everything this user owns is picked (or nothing to pick): send the submission. When a
-      // partner still has to choose for their slot, the side just waits for them.
-      if (!req.slots.some((s, i) => s.needed && !this.owns(i))) return this.submit();
-      mount(this.controls, h('div', { class: 'prompt muted', id: 'waiting' }, h('span', null, 'Waiting for your partner to choose...'), this.timer));
-      return;
-    }
+    // Everything this user owns is picked: submit right away (partner slots go out as
+    // passes — their client submits their own pick; the side resolves when all seats are in).
+    if (slotIdx < 0) return this.submit();
     this.paintSlot(slotIdx);
   }
 
