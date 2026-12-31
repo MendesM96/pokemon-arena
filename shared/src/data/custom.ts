@@ -21,7 +21,7 @@
 // mechanics that gate content by holder) only run when the rule is on — validateTeam takes
 // the rules, the client passes them as a hint, the server as the authority.
 
-import type { ItemData, StatName } from '../types';
+import type { Dex, ItemData, MoveData, Species, StatName } from '../types';
 import { type TeamRules } from './rarity';
 import { EVOS, notFullyEvolved } from './evolution';
 
@@ -36,6 +36,10 @@ export interface CustomMechanic {
   flag: keyof TeamRules;
   /** Item ids this mechanic ships (shown with a CUSTOM badge in the editor while the client toggle is on). */
   itemIds: string[];
+  /** Species, move and ability ids this mechanic ships (they exist only in the extended dex, see dexFor). */
+  speciesIds?: string[];
+  moveIds?: string[];
+  abilityIds?: string[];
 }
 
 /** Every custom mechanic in the game. Order = display order. */
@@ -50,6 +54,19 @@ export const CUSTOM_MECHANICS: CustomMechanic[] = [
       'underdog-surge', 'underdog-rush', 'underdog-shell', 'underdog-veil',
       'underdog-anchor', 'underdog-brute', 'underdog-sage', 'underdog-aegis',
     ],
+  },
+  {
+    id: 'originals',
+    name: 'Arena Originals',
+    description: 'Original creatures, moves and abilities built on Relay, Echo, Oath and Tether. Some existing species also learn the new moves and abilities.',
+    flag: 'arenaOriginals',
+    itemIds: [],
+    speciesIds: ['bellwarden', 'silkmarten', 'parrotide', 'oathound'],
+    moveIds: [
+      'handoff-kick', 'slipstream', 'canyon-call', 'afterchime', 'death-knell', 'sworn-strike', 'vowfire', 'blood-vow',
+      'lifeline', 'live-wire', 'snare-line', 'tag-wave',
+    ],
+    abilityIds: ['resonance', 'true-to-word', 'knotmaker', 'good-hands'],
   },
 ];
 
@@ -418,4 +435,130 @@ export function underdogAnnouncement(name: string, itemId: string, boost: Underd
     ? ` and its ${STAT_LABEL[boost.add.stat]} (base +${boost.add.amount})`
     : '';
   return `CUSTOM: ${name}'s ${item?.name ?? itemId} ${mult}${add}`;
+}
+
+// ---------------------------------------------------------------------------
+// Mechanic 2: Arena Originals (rule flag `arenaOriginals`)
+//
+// Unlike items, species / learnsets / abilities cannot be "carried but inert", so this content
+// never enters the base DEX (that would also change the RNG draws of bot and random teams, see
+// ./index.ts). Instead `dexFor(dex, rules)` returns the base dex itself when the rule is off and
+// an extended copy when it is on; validation, team builders and battles all resolve through it.
+// Engine behavior keys on the MoveData flags (relay / echo / oath / tether) and ability ids, so
+// it is unreachable without the extended dex.
+
+/** Relay: power multiplier on the first turn after entering through an ally's pivot. */
+export const RELAY_MULTIPLIER = 1.5;
+/** Echo: the second hit's strength, and the stronger one for Resonance holders. */
+export const ECHO_FRACTION = 0.4;
+export const RESONANCE_FRACTION = 0.7;
+/** True to Word: oath strikes of the holder are this much stronger. */
+export const TRUE_TO_WORD_MULTIPLIER = 1.3;
+/** Tether duration in end-of-turn ticks, and Knotmaker's. */
+export const TETHER_TURNS = 3;
+export const KNOTMAKER_TURNS = 5;
+/** Lifeline / Live Wire: fraction of the linked foe's max HP lost per tick. */
+export const TETHER_CHIP = 1 / 10;
+
+export const CUSTOM_ABILITIES: Record<string, { id: string; name: string; description: string }> = {
+  resonance: { id: 'resonance', name: 'Resonance', description: 'CUSTOM: the echo of this creature\'s echo moves hits at 70% instead of 40%.' },
+  'true-to-word': { id: 'true-to-word', name: 'True to Word', description: 'CUSTOM: this creature\'s oath strikes deal 1.3x damage.' },
+  knotmaker: { id: 'knotmaker', name: 'Knotmaker', description: 'CUSTOM: this creature\'s tethers last 5 turns and pass to the replacement when the linked foe leaves.' },
+  'good-hands': { id: 'good-hands', name: 'Good Hands', description: 'CUSTOM: when this creature pivots out, the ally that comes in gains +1 Speed.' },
+};
+
+type CustomMove = Omit<MoveData, 'priority' | 'target' | 'custom'>;
+const move = (m: CustomMove): MoveData => ({ priority: 0, target: 'opponent', custom: true, ...m });
+const relayText = 'CUSTOM Relay: 1.5x power on the first turn after entering through an ally\'s pivot.';
+const echoText = 'CUSTOM Echo: hits again at 40% at the end of the next turn, on whoever stands in that slot.';
+const oathText = 'CUSTOM Oath: declared now, strikes at the end of the turn 1 or 2 turns later. Switching out cancels it; one oath per side.';
+const tetherText = 'CUSTOM Tether: links the target for 3 turns; the link snaps if either side switches.';
+
+export const CUSTOM_MOVES: Record<string, MoveData> = Object.fromEntries([
+  move({ id: 'handoff-kick', name: 'Handoff Kick', type: 'Fighting', category: 'physical', power: 60, accuracy: 100, pp: 15, relay: true, flags: ['contact'], description: relayText }),
+  move({ id: 'slipstream', name: 'Slipstream', type: 'Flying', category: 'special', power: 60, accuracy: 100, pp: 15, relay: true, description: relayText }),
+  move({ id: 'canyon-call', name: 'Canyon Call', type: 'Rock', category: 'special', power: 70, accuracy: 100, pp: 10, echo: true, flags: ['sound'], description: echoText }),
+  move({ id: 'afterchime', name: 'Afterchime', type: 'Steel', category: 'special', power: 65, accuracy: 100, pp: 15, echo: true, flags: ['sound'], description: echoText }),
+  move({ id: 'death-knell', name: 'Death Knell', type: 'Ghost', category: 'special', power: 75, accuracy: 100, pp: 10, echo: true, flags: ['sound'], description: echoText }),
+  move({ id: 'sworn-strike', name: 'Sworn Strike', type: 'Dark', category: 'physical', power: 120, accuracy: true, pp: 5, oath: true, description: oathText }),
+  move({ id: 'vowfire', name: 'Vowfire', type: 'Fire', category: 'physical', power: 120, accuracy: true, pp: 5, oath: true, description: oathText }),
+  move({ id: 'blood-vow', name: 'Blood Vow', type: 'Dark', category: 'physical', power: 130, accuracy: true, pp: 5, oath: true, oathCost: 1 / 8, description: `${oathText} Declaring it costs 1/8 of max HP.` }),
+  move({ id: 'lifeline', name: 'Lifeline', type: 'Grass', category: 'special', power: 50, accuracy: 100, pp: 15, tether: 'lifeline', description: `${tetherText} Drains 1/10 of its max HP each turn.` }),
+  move({ id: 'live-wire', name: 'Live Wire', type: 'Electric', category: 'special', power: 50, accuracy: 100, pp: 15, tether: 'livewire', description: `${tetherText} The target loses 1/10 of its max HP each turn and the user takes half as much.` }),
+  move({ id: 'snare-line', name: 'Snare Line', type: 'Bug', category: 'physical', power: 55, accuracy: 95, pp: 15, tether: 'snare', description: `${tetherText} The target's Speed falls one stage each turn.` }),
+  move({ id: 'tag-wave', name: 'Tag Wave', type: 'Water', category: 'special', power: 60, accuracy: 100, pp: 20, pivot: 'uTurn', description: 'CUSTOM: after attacking, the user switches out.' }),
+].map((m) => [m.id, m]));
+
+const stats = (hp: number, atk: number, def: number, spa: number, spd: number, spe: number) => ({ hp, atk, def, spa, spd, spe });
+
+export const CUSTOM_SPECIES: Record<string, Species> = {
+  bellwarden: {
+    id: 'bellwarden', name: 'Bellwarden', types: ['Steel', 'Ghost'], baseStats: stats(80, 60, 110, 95, 100, 40), weight: 120,
+    abilities: ['resonance'], description: 'CUSTOM: a patient bell that tolls twice for every blow.',
+    learnset: ['death-knell', 'afterchime', 'canyon-call', 'shadow-ball', 'flash-cannon', 'iron-defense', 'body-press', 'will-o-wisp', 'toxic', 'stealth-rock', 'protect', 'rest'],
+  },
+  silkmarten: {
+    id: 'silkmarten', name: 'Silkmarten', types: ['Bug', 'Normal'], baseStats: stats(60, 85, 55, 50, 60, 110), weight: 14,
+    abilities: ['knotmaker'], description: 'CUSTOM: a quick weasel that never lets go of its thread.',
+    learnset: ['snare-line', 'lifeline', 'live-wire', 'u-turn', 'x-scissor', 'leech-life', 'quick-attack', 'double-edge', 'knock-off', 'swords-dance', 'thunder-wave', 'protect'],
+  },
+  parrotide: {
+    id: 'parrotide', name: 'Parrotide', types: ['Water', 'Flying'], baseStats: stats(70, 55, 65, 90, 75, 100), weight: 23,
+    abilities: ['good-hands'], description: 'CUSTOM: a surf-riding parrot that always sets its partner up.',
+    learnset: ['tag-wave', 'slipstream', 'surf', 'hydro-pump', 'air-slash', 'hurricane', 'ice-beam', 'u-turn', 'roost', 'tailwind', 'taunt', 'protect'],
+  },
+  oathound: {
+    id: 'oathound', name: 'Oathound', types: ['Dark', 'Fighting'], baseStats: stats(85, 120, 80, 45, 70, 80), weight: 52,
+    abilities: ['true-to-word'], description: 'CUSTOM: a hound that always keeps its word, sooner or later.',
+    learnset: ['sworn-strike', 'vowfire', 'blood-vow', 'crunch', 'drain-punch', 'sucker-punch', 'close-combat', 'mach-punch', 'play-rough', 'extreme-speed', 'swords-dance', 'protect'],
+  },
+};
+
+/** What existing species gain while the rule is on: appended to their own lists, never replacing. */
+export const CUSTOM_ADDITIONS: Record<string, { abilities?: string[]; moves?: string[] }> = {
+  exploud: { abilities: ['resonance'], moves: ['afterchime'] },
+  chimecho: { abilities: ['resonance'], moves: ['afterchime'] },
+  bronzong: { abilities: ['resonance'], moves: ['afterchime', 'canyon-call'] },
+  golem: { moves: ['canyon-call'] },
+  gigalith: { moves: ['canyon-call'] },
+  ariados: { abilities: ['knotmaker'], moves: ['lifeline'] },
+  galvantula: { abilities: ['knotmaker'], moves: ['live-wire'] },
+  tangrowth: { moves: ['lifeline'] },
+  ambipom: { abilities: ['good-hands'], moves: ['handoff-kick'] },
+  pelipper: { abilities: ['good-hands'], moves: ['slipstream'] },
+  hitmontop: { moves: ['handoff-kick'] },
+  mienshao: { moves: ['handoff-kick'] },
+  crobat: { moves: ['slipstream'] },
+  noivern: { moves: ['slipstream'] },
+  bisharp: { abilities: ['true-to-word'], moves: ['sworn-strike'] },
+  ceruledge: { abilities: ['true-to-word'], moves: ['vowfire'] },
+  absol: { moves: ['sworn-strike'] },
+};
+
+const extended = new WeakMap<Dex, Dex>();
+
+/** The dex with all Arena Originals content added (memoized per base dex; idempotent). */
+export function withOriginals(dex: Dex): Dex {
+  let out = extended.get(dex);
+  if (out) return out;
+  const species: Record<string, Species> = { ...dex.species };
+  for (const [id, add] of Object.entries(CUSTOM_ADDITIONS)) {
+    const s = species[id];
+    if (!s) continue;
+    species[id] = {
+      ...s,
+      abilities: [...new Set([...s.abilities, ...(add.abilities ?? [])])],
+      learnset: [...new Set([...s.learnset, ...(add.moves ?? [])])],
+    };
+  }
+  Object.assign(species, CUSTOM_SPECIES);
+  out = { species, moves: { ...dex.moves, ...CUSTOM_MOVES }, items: dex.items };
+  extended.set(dex, out);
+  extended.set(out, out);
+  return out;
+}
+
+/** The dex a battle or team under these rules plays with: the base dex itself when the rule is off. */
+export function dexFor(dex: Dex, rules: TeamRules | undefined): Dex {
+  return rules?.arenaOriginals ? withOriginals(dex) : dex;
 }

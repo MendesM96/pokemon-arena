@@ -3,7 +3,7 @@ import { CREATURES } from './creatures';
 import { ITEMS } from './items';
 import { MOVES } from './moves';
 import { MEGA_STONES } from './megas';
-import { CUSTOM_ITEMS } from './custom';
+import { CUSTOM_ITEMS, withOriginals } from './custom';
 import { GENDER_FORMES, GENDER_RATES } from './genders';
 
 export { CREATURE_LIST, CREATURES } from './creatures';
@@ -29,6 +29,10 @@ for (const sp of Object.values(CREATURES) as Species[]) {
   if (GENDER_RATES[sp.id] !== undefined) sp.genderRate = GENDER_RATES[sp.id];
   if (GENDER_FORMES[sp.id]) sp.genderFormes = GENDER_FORMES[sp.id];
 }
+
+/** DEX plus all Arena Originals content, for display lookups and for saving teams. Battles and team
+ * rules go through dexFor(DEX, rules) instead. */
+export const FULL_DEX: Dex = withOriginals(DEX);
 
 export const WEATHER_NAMES: Record<string, string> = {
   heatwave: 'Heatwave',

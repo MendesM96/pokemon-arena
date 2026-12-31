@@ -7,7 +7,7 @@
 // Scoring uses the engine's own damage formula (stats, natures, items, abilities) plus the
 // ability immunities the engine applies.
 import {
-  blockedClass, blockedRegion, buildBotTeam, buildCreature, calcDamage, classifyRole, CONDITIONAL, giveItems,
+  blockedClass, blockedRegion, buildBotTeam, buildCreature, calcDamage, classifyRole, CONDITIONAL, dexFor, giveItems,
   HAMPERED, pickNature, Rng, typeEffectiveness, utilityValue, validateTeam,
   type BattleCreature, type Dex, type MoveData, type Species, type TeamMemberSet, type TeamRules, type TeamSet, type TypeName,
 } from '@arena/shared';
@@ -154,6 +154,7 @@ function counterMoves(dex: Dex, rng: Rng, c: Candidate, player: BattleCreature[]
  * Members are ordered so that the opener(s) answer the player's opener(s).
  */
 export function buildCounterTeam(dex: Dex, playerTeam: TeamSet, seed: number, name = 'Arena AI', rules?: TeamRules): TeamSet {
+  dex = dexFor(dex, rules);
   const rng = new Rng({ rng: (seed ^ 0x5eed1e55) | 0 });
   const player = playerTeam.members.map((m, i) => buildCreature(dex, m, 0, i));
   const threats = player.map((p) => threatsOf(dex, p));

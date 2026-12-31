@@ -1,5 +1,5 @@
 import type { Game } from 'phaser';
-import { DEX, SHOP_CATALOG, describeRules, natureLabel, natureShort, type BattlePayload, type BattleView, type ShopInventoryEntry, type ShopItem, type SideChoice, type SlotChoice, type SideId } from '@arena/shared';
+import { FULL_DEX as DEX, SHOP_CATALOG, describeRules, natureLabel, natureShort, type BattlePayload, type BattleView, type ShopInventoryEntry, type ShopItem, type SideChoice, type SlotChoice, type SideId } from '@arena/shared';
 import StartGame, { battleScene } from '../game/main';
 import type { BattleScene } from '../game/scenes/BattleScene';
 import { sfx } from '../sound';
@@ -213,7 +213,7 @@ export class BattleController {
   private paintHeader() {
     const p = this.latest!;
     mount(this.header,
-      h('h2', { class: 'grow' }, `${p.names[p.you]} vs ${p.names[1 - p.you]}`, h('span', { class: 'muted small' }, ` · ${p.format === 'doubles' ? 'Doubles' : 'Singles'}`), (p.rules.blockLegendary || p.rules.blockMythical || !!p.rules.regions?.length || p.rules.customMechanics) ? h('span', { class: 'rulesbadge', id: 'rules-badge' }, ` · ${describeRules(p.rules)}`) : null),
+      h('h2', { class: 'grow' }, `${p.names[p.you]} vs ${p.names[1 - p.you]}`, h('span', { class: 'muted small' }, ` · ${p.format === 'doubles' ? 'Doubles' : 'Singles'}`), (p.rules.blockLegendary || p.rules.blockMythical || !!p.rules.regions?.length || p.rules.customMechanics || p.rules.arenaOriginals) ? h('span', { class: 'rulesbadge', id: 'rules-badge' }, ` · ${describeRules(p.rules)}`) : null),
       h('button', {
         class: 'ghost small', id: 'btn-speed', title: 'Animation speed',
         onclick: (e: Event) => {
@@ -316,7 +316,7 @@ export class BattleController {
             style: `background:${TYPE_COLORS[md.type]}`,
             title: md.description,
             onclick: () => this.chooseMove(slotIdx, m.index),
-          }, h('span', null, m.name), h('span', { class: 'meta' }, `${md.type} · ${m.pp}/${m.maxPp} PP${md.power ? ` · ${md.power}` : ''} · ${TARGET_LABEL[md.target]}`));
+          }, h('span', null, m.name), h('span', { class: 'meta' }, `${md.type} · ${m.pp}/${m.maxPp} PP${md.power ? ` · ${md.power}` : ''} · ${TARGET_LABEL[md.target]}${md.relay && c?.relay ? ' · RELAY +50%' : ''}`));
         }));
     const benchHost = h('div');
     const itemHost = h('div');

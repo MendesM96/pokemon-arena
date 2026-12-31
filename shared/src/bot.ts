@@ -5,6 +5,7 @@ import { calcDamage } from './damage';
 import { typeEffectiveness } from './typechart';
 import { NATURE_LIST } from './data/natures';
 import { MEGAS } from './data/megas';
+import { dexFor, RELAY_MULTIPLIER } from './data/custom';
 import { effectiveSpeed, foeOf, getRequest, statusImmune, usableMoves } from './engine';
 import { Rng } from './rng';
 import type {
@@ -51,6 +52,8 @@ export const CONDITIONAL: Record<string, number> = {
   'dream-eater': 0.15, snore: 0.1, 'last-resort': 0.1, belch: 0.1, synchronoise: 0.2, 'steel-roller': 0.1,
   'focus-punch': 0.3, 'future-sight': 0.4, 'doom-desire': 0.4, 'sucker-punch': 0.75, 'fake-out': 0.6, poltergeist: 0.8,
   'foul-play': 0.6,
+  // Arena Originals: oath moves land late and are lost on a switch.
+  'sworn-strike': 0.5, vowfire: 0.5, 'blood-vow': 0.45,
 };
 
 function attackValue(dex: Dex, speciesId: string, moveId: string): number {
@@ -273,6 +276,7 @@ export function giveItems(dex: Dex, rng: Rng, members: TeamMemberSet[], roles: B
  * Hard draws from the strongest candidates of each role; normal from everyone who fits it.
  */
 export function buildBotTeam(dex: Dex, seed: number, name = 'Bot Team', level: BotLevel = 'hard', rules?: TeamRules): TeamSet {
+  dex = dexFor(dex, rules);
   const rng = new Rng({ rng: seed | 0 });
   const pool = Object.values(dex.species)
     .filter((s) => !blockedClass(s.id, rules) && !blockedRegion(s.id, rules))
@@ -395,7 +399,8 @@ function dmgFraction(state: BattleState, dex: Dex, att: BattleCreature, def: Bat
   });
   const acc = move.accuracy === true ? 1 : move.accuracy / 100;
   const hits = move.multiHit ? (move.multiHit[0] === move.multiHit[1] ? move.multiHit[0] : 3.1) : 1;
-  return (r.damage * acc * hits) / def.hp;
+  const relay = move.relay && att.relayTurn === state.turn ? RELAY_MULTIPLIER : 1;
+  return (r.damage * acc * hits * relay) / def.hp;
 }
 
 /** How much damage (fraction of my current HP) the foes are expected to do to me per turn. */
@@ -443,6 +448,8 @@ export class Bot {
     const planned = new Map<number, number>(); // foe slot -> HP already planned to be dealt this turn
     let protectUsed = false;
     let weatherSet = false;
+    // One oath per side. The bot only reads whether one is pending, never when it lands.
+    let oathPending = !!state.oaths?.some((o) => o.side === side);
     let megaUsed = false;
 
     const bench = () => req.switchTargets.filter((t) => !used.has(t));
@@ -508,6 +515,14 @@ export class Bot {
           for (const t of targetsFor()) {
             if (move.category !== 'status') {
               if (!t.foes.length) continue;
+              if (move.oath) {
+                // A late hit: worth less than an immediate one, nothing while another oath is pending,
+                // and risky when the user may be forced to leave.
+                const f = t.foes[0];
+                const frac = Math.min(1, dmgFraction(state, dex, me, f.c, move, false));
+                consider(oathPending ? -1 : frac * style.damage * (threat >= 1 ? 0.2 : 0.55), { type: 'move', move: sm.index, target: f.pos.slot });
+                continue;
+              }
               const spread = t.foes.length + (t.ally ? 1 : 0) > 1;
               let score = 0;
               const plan: [number, number][] = [];
@@ -680,6 +695,7 @@ export class Bot {
       } else if (best.choice.type === 'move' && !slot.struggle) {
         const md = dex.moves[slot.moves[best.choice.move].id];
         if (md.protect) protectUsed = true;
+        if (md.oath) oathPending = true;
         if (md.weather) weatherSet = true;
         for (const [fs, hp] of best.plan ?? []) planned.set(fs, (planned.get(fs) ?? 0) + hp);
       }
