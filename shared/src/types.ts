@@ -464,7 +464,7 @@ export interface SideState {
   active: (number | null)[];
   /** Faints on this side during the current battle (Showdown's `side.totalFainted`) — Last
    *  Respects reads it; a faint carried over from a previous battle does not count. */
-  totalFainted?: number;
+  totalFainted: number;
 }
 
 export interface BattleState {

@@ -24,7 +24,7 @@
 // Hidden-info note: a side's faint count is public information (every faint is announced
 // with a `faint` event), so no view changes are needed for either client to agree.
 import { describe, expect, it } from 'vitest';
-import { applyTurn, createBattle, type EngineOptions } from '../src/engine';
+import { applyTurn, createBattle, lastRespectsPower, type EngineOptions } from '../src/engine';
 import { calcDamage } from '../src/damage';
 import { DEX } from '../src/data';
 import { GENDER_FORME_SPECIES } from '../src/data/genders';
@@ -44,7 +44,9 @@ const turn = (s: BattleState, c0: SideChoice, c1: SideChoice, opts: EngineOption
   applyTurn(s, dex, [c0, c1], opts);
 
 const USER_MOVES = ['lastrespects', 'hit', 'hit', 'hit'];
-const SAC_MOVES = ['snarl', 'hit', 'hit', 'hit']; // Snarl: a harmless status move (no damage)
+// Rest: truly harmless to the FOE (a self-heal) — a foe-targeting status move like Snarl would
+// stack Attack drops and eventually weaken the Nuke below its one-round KO.
+const SAC_MOVES = ['rest', 'hit', 'hit', 'hit'];
 // Sacrifical leads take NEUTRAL damage from the foe's Normal-type Nuke: no Steel/Rock
 // (0.5x resist) and no Ghost (immunity) — so every sweep faint is a one-round real KO.
 const SAC = ['blazer', 'tidal', 'frosty', 'swift', 'sprout'];
@@ -85,16 +87,19 @@ function hitOnFoe(r: { events: BattleEvent[] }): number {
 
 /** Mirrors the engine's own damage call at the hit site (engine.ts): the same creature
  *  snapshots, resolved items (none here), effective types, no crit, roll 100 — with the
- *  expected base power, so a mismatch means the engine used a different power. */
+ *  expected base power, so a mismatch means the engine used a different power. The engine
+ *  clamps the applied damage to the target's remaining HP, so the observable amount is the
+ *  smaller of the two (that is what a damage event reports). */
 function mirror(st: BattleState, bp: number): number {
   const me = act(st, 0);
   const foe = act(st, 1);
-  return calcDamage({
+  const calc = calcDamage({
     attacker: { ...me, item: null, types: me.types, hp: me.hp, maxHp: me.maxHp },
     defender: { ...foe, item: null, types: foe.types, hp: foe.hp, maxHp: foe.maxHp },
     move: { ...dex.moves['lastrespects']!, power: bp },
     crit: false, roll: 100, spread: false, weather: null,
   }).damage;
+  return Math.min(calc, foe.hp);
 }
 
 describe('Last Respects — engine probes (synthetic dex)', () => {
@@ -113,11 +118,11 @@ describe('Last Respects — engine probes (synthetic dex)', () => {
     const r1 = turn(st, [M(0)], [M(0)]);
     expect(st.sides[0].totalFainted).toBe(0);
     expect(r1.state.sides[1].totalFainted).toBe(1);
-    const first = hitOnFoe(r1);
+    hitOnFoe(r1); // the KO lands (its amount is clamped to the KO'd target's 5 HP)
     const st2 = turn(r1.state, [P], [S(1)]).state; // the foe's replacement steps in
+    // (Turn 1's amount is clamped to the KO'd target's 5 HP, so compare the intact turn 2.)
     const second = hitOnFoe(turn(st2, [M(0)], [M(0)]));
-    expect(second).toBe(first); // unchanged: the foe's faint did not power the user up
-    expect(second).toBe(mirror(st2, 50));
+    expect(second).toBe(mirror(st2, 50)); // unchanged: the foe's faint did not power the user up
   });
 
   it('composes with Technician on the EFFECTIVE power (fires at 50 BP, not past 60)', () => {
@@ -137,19 +142,50 @@ describe('Last Respects — engine probes (synthetic dex)', () => {
     expect(hitOnFoe(r1)).toBe(mirror(st1, 100)); // 100 > 60: no boost on either side
     expect(of(r1.events, 'ability').some((e) => e.ability === 'technician')).toBe(false);
   });
+
+  it('the 5050 cap branch (Bulbapedia Trivia: the highest base power a move can reach)', () => {
+    expect(lastRespectsPower(0)).toBe(50);
+    expect(lastRespectsPower(5)).toBe(300); // the 6-member singles practical maximum
+    expect(lastRespectsPower(99)).toBe(5000);
+    expect(lastRespectsPower(100)).toBe(5050);
+    expect(lastRespectsPower(150)).toBe(5050); // capped
+  });
+
+  it('scales past a 6-member side (a synthetic 11-member side: 10 faints → 550 BP)', () => {
+    const members = [
+      ...Array.from({ length: 10 }, (_, i) => mk(SAC[i % SAC.length], SAC_MOVES)),
+      mk('wisp', USER_MOVES),
+    ];
+    let st = setup({ name: 'big', members }, FOE);
+    for (let i = 0; i < 10; i++) {
+      st = turn(st, [M(0)], [M(0)]).state;
+      expect(st.phase).toBe('replace');
+      st = turn(st, [S(i + 1)], [P]).state;
+    }
+    expect(st.sides[0].totalFainted).toBe(10);
+    // The foe burned its 10 Nuke PP on the sweep; its final answer is a plain hit. The foe
+    // is also widened so the 550-BP hit lands unclamped (mutations are suite-idiomatic).
+    const wide = act(st, 1);
+    wide.maxHp = 500;
+    wide.hp = 500;
+    expect(hitOnFoe(turn(st, [M(0)], [M(1)]))).toBe(mirror(st, 550));
+  });
 });
 
 // ---- real dex: data + seeded battle probes ----------------------------------------------------
 const realFixed: EngineOptions = { forceCrit: false, forceRoll: 100, forceHit: true, forceSecondary: true };
 const realTurn = (s: BattleState, c0: SideChoice, c1: SideChoice) => applyTurn(s, DEX, [c0, c1], realFixed);
 const rm = (species: string, moves: string[]): TeamMemberSet => ({ species, moves, item: '', nature: 'hardy' });
-const LR_SET = ['last-respects', 'surf', 'shadow-ball', 'rest'];
+const LR_SET = ['last-respects', 'growl', 'shadow-ball', 'rest'];
 const HARM = ['growl', 'rest', 'defense-curl', 'tackle'];
 /** Small helper so the battle constructions read cleanly. */
 const mine = (members: TeamMemberSet[]): TeamSet => ({ name: 'Mine', members });
 /** The KO engine: Ember hits the hp-1 sacrificial Snorlax at 1x and the hp-1 (or revived)
- *  Water/Ghost Basculegion at 0.5x — every hit lands for >=1, and 1 HP faints to any of it. */
-const realFoe = (): TeamSet => ({ name: 'Foe', members: [rm('charmander', ['ember', 'growl', 'rest', 'defense-curl'])] });
+ *  Water/Ghost Basculegion at 0.5x — every hit lands for >=1, and 1 HP faints to any of it.
+ *  The body is Steelix (NOT a Normal — Normal targets are immune to the Ghost move itself)
+ *  so the Ghost Last Respects connects, and its huge Defense keeps every probe damage
+ *  observable unclamped, up to the BP-300 maximum. (The engine does not validate learnsets.) */
+const realFoe = (): TeamSet => ({ name: 'Foe', members: [rm('steelix', ['ember', 'growl', 'rest', 'defense-curl'])] });
 
 /** A real 6-member side: k hp-1 sacrificial Snorlax leads, Basculegion waits at index k. */
 function realSide(k: number): [TeamSet, CarrySquad] {
@@ -164,12 +200,13 @@ function realSide(k: number): [TeamSet, CarrySquad] {
 function realMirror(st: BattleState, bp: number): number {
   const me = act(st, 0);
   const foe = act(st, 1);
-  return calcDamage({
+  const calc = calcDamage({
     attacker: { ...me, item: null, types: me.types, hp: me.hp, maxHp: me.maxHp },
     defender: { ...foe, item: null, types: foe.types, hp: foe.hp, maxHp: foe.maxHp },
     move: { ...DEX.moves['last-respects']!, power: bp },
     crit: false, roll: 100, spread: false, weather: null,
   }).damage;
+  return Math.min(calc, foe.hp); // the engine clamps the applied damage to the target's HP
 }
 
 describe('Last Respects — real dex data (Basculegion)', () => {
@@ -209,16 +246,17 @@ describe('Last Respects — seeded real-data battle probe (Basculegion)', () => 
       expect(act(st, 0).species).toBe('basculegion-male');
       const r = realTurn(st, [M(0)], [M(0)]);
       const hits = of(r.events, 'damage').filter((e) => e.source === 'move' && e.target.side === 1);
-      expect(hits.length).toBe(1);
-      expect(hits[0].amount).toBe(realMirror(st, 50 + 50 * k));
+      expect(hits.length, `k=${k}`).toBe(1);
+      expect(hits[0].amount, `k=${k}`).toBe(realMirror(st, 50 + 50 * k));
     }
   });
 
   it("the user's own faint counts too (Showdown's side.totalFainted): faint, revive, +50", () => {
     const members = [rm('basculegion-male', LR_SET), rm('snorlax', HARM)];
     let st = createBattle(DEX, 'singles', [mine(members), realFoe()], ['A', 'B'], 13, [[{ hp: 1 }, null], undefined]).state;
-    // Turn 1: the hp-1 Basculegion is KO'd by Tackle — its OWN faint enters the side tally.
-    st = realTurn(st, [M(0)], [M(0)]).state;
+    // Turn 1: the hp-1 Basculegion Growls (harmless), then Ember KOs it — its OWN faint
+    // enters the side tally.
+    st = realTurn(st, [M(1)], [M(0)]).state;
     expect(st.sides[0].team[0].fainted).toBe(true);
     expect(st.sides[0].totalFainted).toBe(1);
     expect(st.phase).toBe('replace');
@@ -227,7 +265,7 @@ describe('Last Respects — seeded real-data battle probe (Basculegion)', () => 
     st = realTurn(st, [{ type: 'item', item: 'revive', target: 0 }], [M(0)]).state;
     expect(st.sides[0].team[0].fainted).toBe(false);
     expect(st.sides[0].totalFainted).toBe(1); // the tally survives the Revive (official rule)
-    st = realTurn(st, [S(0)], [P]).state; // Basculegion returns
+    st = realTurn(st, [S(0)], [M(0)]).state; // Basculegion returns (the foe Embers it)
     const r = realTurn(st, [M(0)], [M(0)]);
     const hits = of(r.events, 'damage').filter((e) => e.source === 'move' && e.target.side === 1);
     expect(hits.length).toBe(1);
