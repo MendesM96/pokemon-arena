@@ -1,5 +1,7 @@
 // Core data and battle types for Creature Arena. Pure TypeScript, no runtime deps.
 
+import type { DamageTrace } from './damage';
+
 export const TYPES = [
   'Normal', 'Fire', 'Water', 'Electric', 'Grass', 'Ice', 'Fighting', 'Poison', 'Ground',
   'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel', 'Fairy',
@@ -537,7 +539,11 @@ export type BattleEvent =
   | { t: 'protect'; pos: Pos }
   | { t: 'protected'; target: Pos }
   | { t: 'immune'; target: Pos }
-  | { t: 'damage'; target: Pos; amount: number; hp: number; maxHp: number; source: DamageSource; crit?: boolean; effectiveness?: number; spread?: boolean }
+  | { t: 'damage'; target: Pos; amount: number; hp: number; maxHp: number; source: DamageSource; crit?: boolean; effectiveness?: number; spread?: boolean;
+      /** Admin-only debug info: how this hit's damage was computed (DamageTrace). The SERVER
+       *  strips this field from every stream sent to non-admin users (server/src/session.ts);
+       *  absent from old transcripts and from untraced paths (weather/field damage). */
+      trace?: DamageTrace }
   | { t: 'heal'; target: Pos; amount: number; hp: number; maxHp: number; source: 'move' | 'drain' | 'item' }
   | { t: 'status'; target: Pos; status: StatusName; toxic?: boolean }
   | { t: 'cure'; target: Pos; status: StatusName }

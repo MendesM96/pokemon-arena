@@ -3,6 +3,7 @@ export * from './typechart';
 export * from './rng';
 export * from './stats';
 export * from './damage';
+export * from './admin';
 export * from './engine';
 export * from './carry';
 export * from './validate';
