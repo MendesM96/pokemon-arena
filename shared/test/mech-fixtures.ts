@@ -109,7 +109,7 @@ export const dex: Dex = {
   },
 };
 
-export const M = (move: number, target?: number): SlotChoice => ({ type: 'move', move, target });
+export const M = (move: number, target?: number | 'ally'): SlotChoice => ({ type: 'move', move, target });
 export const S = (to: number): SlotChoice => ({ type: 'switch', to });
 export const P: SlotChoice = { type: 'pass' };
 export const fixed: EngineOptions = { forceCrit: false, forceRoll: 100, forceHit: true, forceSecondary: true };

@@ -400,7 +400,8 @@ export class BattleController {
       h('div', null, benchHost, itemHost));
   }
 
-  /** Doubles: a single-target move asks which opponent to aim at (when both are standing). */
+  /** Doubles: a single-target move asks what to aim at — either foe, or the user's own ally
+   *  (official rule: any adjacent creature; e.g. Soak / Simple Beam on the partner). */
   private chooseMove(slotIdx: number, move: number) {
     const p = this.latest!;
     const m = p.request.slots[slotIdx].moves[move];
@@ -408,20 +409,27 @@ export class BattleController {
     const foes = foeSide.active
       .map((idx, slot) => ({ slot, c: idx === null ? undefined : foeSide.team.find((x) => x.teamIndex === idx) }))
       .filter((f) => f.c && !f.c.fainted);
-    if (p.format !== 'doubles' || m.target !== 'opponent' || foes.length < 2) {
+    // The partner on this slot's own side (view-only control; the slot still belongs to the side).
+    const mySide = p.view.sides[p.you];
+    const mySlot = p.request.slots[slotIdx].slot;
+    const ally = mySlot === 1 ? mySide.active[0] : mySide.active[1];
+    const allyC = ally === null ? undefined : mySide.team.find((x) => x.teamIndex === ally);
+    if (p.format !== 'doubles' || m.target !== 'opponent' || (foes.length < 2 && !allyC)) {
       this.pick(slotIdx, { type: 'move', move, target: foes[0]?.slot });
       return;
     }
     sfx.click();
     const md = DEX.moves[m.id];
+    const options = [...foes.map((f) => ({ slot: f.slot as number | 'ally', c: f.c!, label: f.slot === 0 ? 'Left' : 'Right' }))];
+    if (allyC) options.push({ slot: 'ally', c: allyC, label: 'Your ally' });
     mount(this.controls,
       h('div', { class: 'prompt' }, h('span', { id: 'prompt' }, `${md.name}: choose a target`), h('span', { class: 'row' },
         h('button', { class: 'ghost small', onclick: () => this.paintControls() }, 'Back'), this.timer)),
-      h('div', { class: 'benchgrid' }, foes.map((f) => h('button', {
-        class: 'benchbtn targetbtn', id: `target-${f.slot}`,
-        onclick: () => this.pick(slotIdx, { type: 'move', move, target: f.slot }),
-      }, spriteImg(f.c!.species, 'front', 'sprite', f.c!.gender),
-      h('span', null, h('b', null, f.c!.name), h('br'), h('span', { class: 'small' }, `${f.slot === 0 ? 'Left' : 'Right'} · ${Math.round((100 * f.c!.hp) / f.c!.maxHp)}% HP`))))));
+      h('div', { class: 'benchgrid' }, options.map((o) => h('button', {
+        class: 'benchbtn targetbtn', id: `target-${o.slot}`,
+        onclick: () => this.pick(slotIdx, { type: 'move', move, target: o.slot }),
+      }, spriteImg(o.c.species, 'front', 'sprite', o.c.gender),
+      h('span', null, h('b', null, o.c.name), h('br'), h('span', { class: 'small' }, `${o.label} · ${Math.round((100 * o.c.hp) / o.c.maxHp)}% HP`))))));
   }
 
   private pick(slotIdx: number, choice: SlotChoice) {
