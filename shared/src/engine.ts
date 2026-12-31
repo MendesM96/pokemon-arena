@@ -2082,15 +2082,6 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
           dmg = Math.floor(dmg / 2);
         }
       };
-      const traceFrac = (kind: DamageTraceKind, label: string, num: number, den: number) => {
-        if (tr) {
-          const before = dmg;
-          dmg = Math.floor(dmg * num / den);
-          tr.steps.push({ kind, label, from: before, to: dmg, multiplier: num / den });
-        } else {
-          dmg = Math.floor(dmg * num / den);
-        }
-      };
       let dmg = result.damage;
       // The abilities that modified this hit announce themselves (damage-modifier class:
       // Sharpness, Technician, Multiscale-adjacent stat blockers, auras, ...), one toast per

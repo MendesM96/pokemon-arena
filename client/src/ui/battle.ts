@@ -1,5 +1,6 @@
 import type { Game } from 'phaser';
-import { DEX, SHOP_CATALOG, describeRules, natureLabel, natureShort, type BattlePayload, type BattleView, type ShopInventoryEntry, type ShopItem, type SideChoice, type SlotChoice, type SideId } from '@arena/shared';
+import { DEX, isAdmin, SHOP_CATALOG, describeRules, natureLabel, natureShort, type BattleEvent, type BattlePayload, type BattleView, type DamageTrace, type ShopInventoryEntry, type ShopItem, type SideChoice, type SlotChoice, type SideId } from '@arena/shared';
+import { api } from '../net/api';
 import StartGame, { battleScene } from '../game/main';
 import type { BattleScene } from '../game/scenes/BattleScene';
 import { sfx } from '../sound';
@@ -9,6 +10,29 @@ import { TARGET_LABEL } from './editor';
 import { confirmBox, h, mount } from './h';
 
 const animSpeed = () => Math.max(0.5, Math.min(10, Number(localStorage.getItem('arena.speed')) || 1));
+
+/** Admin damage-detail rows: how each hit's damage was computed. Client-side gate mirrors the
+ *  server's (the server remains the authoritative gate — it strips traces from non-admin
+ *  streams, so a non-admin never receives any trace data at all). */
+const fmtMult = (m: number): string => {
+  const s = (Math.round(m * 1000) / 1000).toString();
+  return s;
+};
+
+function traceRows(trace: DamageTrace): HTMLElement {
+  return h('div', { class: 'trace-steps' }, trace.steps.map((s) => h('div', { class: 'trace-step' },
+    h('span', { class: 'trace-label' }, s.label),
+    h('span', { class: 'trace-nums' }, `${s.from} → ${s.to}${s.multiplier !== undefined ? ` (×${fmtMult(s.multiplier)})` : ''}${s.detail ? ` — ${s.detail}` : ''}`))));
+}
+
+function traceEntry(turn: number, trace: DamageTrace): HTMLElement {
+  return h('details', { class: 'trace-entry' },
+    h('summary', null,
+      h('b', null, trace.move ? (DEX.moves[trace.move]?.name ?? trace.move) : 'Hit'),
+      h('span', { class: 'small muted' }, ` ${turn >= 0 ? `· turn ${turn} ` : ''}· ${trace.attacker} → ${trace.defender} · `),
+      h('b', null, `${trace.total} dmg`)),
+    traceRows(trace));
+}
 
 // One Phaser game is created lazily and reused across battles (its parent div moves between screens).
 let game: Game | null = null;
@@ -54,13 +78,36 @@ export class BattleController {
   private oppDeadline: number | null = null;
   /** An AI (LLM) opponent is currently thinking about its move (UI cue only). */
   private oppThinking = false;
+  /** Admin-only damage-detail panel (hidden information; never rendered for other users). */
+  private adminPanel: HTMLElement | null = null;
+  private traceLog: HTMLElement | null = null;
   private sentTurn: string | null = null;
   /** True once the controller left the screen: queued animations must not touch the scene anymore. */
   private destroyed = false;
 
   constructor(private app: App, public id: string) {
-    this.el = h('div', { class: 'battle' }, this.header, this.banner, canvasHost, this.controls, h('details', null, h('summary', { class: 'muted small' }, 'Battle log'), this.log));
+    // Admin affordance: the damage-detail log. Non-admins get NOTHING (no element at all).
+    if (isAdmin(app.username)) {
+      this.traceLog = h('div', { class: 'trace-log', id: 'trace-log' });
+      this.adminPanel = h('details', { class: 'trace-panel', id: 'admin-trace' },
+        h('summary', { class: 'muted small' }, 'Damage detail (admin)'), this.traceLog);
+    }
+    this.el = h('div', { class: 'battle' }, this.header, this.banner, canvasHost, this.controls, this.adminPanel, h('details', null, h('summary', { class: 'muted small' }, 'Battle log'), this.log));
     this.tick = window.setInterval(() => this.paintTimer(), 250);
+  }
+
+  /** Renders the traces carried by a payload's events (admin panel only). */
+  private paintTraces(events: BattleEvent[]) {
+    if (!this.adminPanel || !this.traceLog) return;
+    let added = false;
+    for (const e of events) {
+      if (e.t !== 'damage' || !e.trace) continue;
+      // Inline entries have no per-event turn (the payload's turn already advanced); the
+      // server backfill at battle start provides the real turn numbers.
+      this.traceLog.appendChild(traceEntry(-1, e.trace));
+      added = true;
+    }
+    if (added) this.traceLog.scrollTop = this.traceLog.scrollHeight;
   }
 
   destroy() {
@@ -92,6 +139,14 @@ export class BattleController {
     this.items = p.items ?? [];
     this.result = null;
     this.oppDeadline = p.opponentReconnectDeadline;
+    // Admin: backfill the panel from the server's trace log (covers a resumed battle too).
+    if (this.traceLog) {
+      this.traceLog.replaceChildren();
+      api.adminDamage(this.id).then((r) => {
+        if (this.destroyed || !this.traceLog) return;
+        for (const t of r.traces) this.traceLog.appendChild(traceEntry(t.turn, t.trace));
+      }).catch(() => { /* admin-only endpoint; no backfill is fine */ });
+    }
     this.paintHeader();
     this.paintBanner();
     this.enqueue(async () => {
@@ -124,6 +179,7 @@ export class BattleController {
       const scene = await this.ensureScene();
       await scene.play(p.events, p.view);
     });
+    this.paintTraces(p.events);
   }
 
   onOpponentStatus(connected: boolean, deadline: number | null) {

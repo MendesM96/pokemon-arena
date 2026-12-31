@@ -1,4 +1,4 @@
-import type { ChallengeCompletions, PublicConfig, SavedTeam, TeamSet } from '@arena/shared';
+import type { ChallengeCompletions, DamageTrace, PublicConfig, SavedTeam, TeamSet } from '@arena/shared';
 
 const TOKEN_KEY = 'arena.token';
 const USER_KEY = 'arena.user';
@@ -52,4 +52,6 @@ export const api = {
   deleteTeam: (id: string) => call<void>('DELETE', `/teams/${id}`),
   matches: () => call<{ id: string; format: string; players: string[]; winner: number | null; reason: string; turns: number; endedAt: number; you: number }[]>('GET', '/matches'),
   completions: () => call<ChallengeCompletions>('GET', '/challenges-completed'),
+  /** Admin only: the server's damage-trace log for a live battle (403 for everyone else). */
+  adminDamage: (battleId: string) => call<{ battleId: string; traces: { turn: number; trace: DamageTrace }[] }>('GET', `/admin/damage/${battleId}`),
 };
