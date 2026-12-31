@@ -2620,7 +2620,10 @@ function hurt(ctx: Ctx, c: BattleCreature, pos: Pos, amount: number, source: Dam
   if (c.ability === 'magic-guard' && source !== 'move' && !bypassGuard) return false;
   const dmg = Math.min(c.hp, amount);
   c.hp -= dmg;
-  if (trace) trace.total = dmg;
+  if (trace) {
+    if (amount !== dmg) trace.steps.push({ kind: 'cap', label: 'Capped by remaining HP', from: amount, to: dmg, detail: `${c.name} had ${c.hp + dmg} HP` });
+    trace.total = dmg;
+  }
   ctx.ev.push({ t: 'damage', target: pos, amount: dmg, hp: c.hp, maxHp: c.maxHp, source, ...(trace ? { trace } : {}) });
   if (checkFaint(ctx, c, pos)) return true;
   pinchCheck(ctx, c, pos);

@@ -243,6 +243,9 @@ export function calcDamage(input: DamageInput): DamageResult {
   const effectiveness = input.effectiveness ?? (move.typeless ? 1 : typeEffectiveness(move.type, defender.types));
 
   let power = move.power;
+  // The trace's power-line anchor: the BP as it entered calcDamage → the effective BP after
+  // item/ability scaling (the engine's move-power rules are recorded before this step).
+  rec('basePower', 'Base power', move.power, power);
   const itemEff = attacker.item?.effect;
   if (itemEff?.kind === 'typeBoost' && itemEff.type === move.type && !move.typeless) {
     power = mul('item', `${attacker.item!.name} (${itemEff.type} boost ×${itemEff.multiplier})`, power, itemEff.multiplier);
@@ -394,6 +397,9 @@ export function calcDamage(input: DamageInput): DamageResult {
       fired.defender = 'dry-skin';
     }
   }
+
+  // The engine's move-power rules already scaled `hitMove.power`; the scaling done inside
+  // calcDamage is recorded right after the anchor step, so nothing more to record here.
 
   const levelFactor = Math.floor((2 * attacker.level) / 5) + 2;
   let damage = Math.floor(Math.floor((levelFactor * power * A) / D) / 50) + 2;
