@@ -17,6 +17,24 @@ import { BOOST_STATS, TYPES } from './types';
 
 const ABILITY_NAME = (idf: string) => ABILITIES[idf]?.name ?? idf;
 
+/**
+ * Announces one ability activation with the public `{t:'ability'}` event, deduped within
+ * `streak` (the set lives for one activation streak — usually one move execution, incl. all
+ * its multi-hits; end-of-turn repeaters get a fresh set each turn), so a multi-hit sequence
+ * or a same-turn double trigger shows exactly ONE toast. Ability identity is PUBLIC
+ * information in the official games (activations are announced to both players), and in this
+ * game abilities are chosen openly at team build, so emitting it on the shared event stream
+ * leaks no hidden information. Only call this when the ability actually fired — an ability
+ * whose condition was not met gets no event at all (the client asserts the absence).
+ */
+function announceAbility(ctx: Ctx, streak: Set<string>, pos: Pos, ability: string) {
+  if (!ability) return;
+  const key = `${pos.side}:${pos.slot}:${ability}`;
+  if (streak.has(key)) return;
+  streak.add(key);
+  ctx.ev.push({ t: 'ability', pos, ability, name: ABILITY_NAME(ability) });
+}
+
 /** Plain-English status words for the item-use rejection messages. */
 const ITEM_STATUS_WORD: Record<string, string> = {
   burn: 'burned', poison: 'poisoned', paralysis: 'paralyzed', sleep: 'sleeping', freeze: 'frozen',
@@ -774,6 +792,19 @@ function resolveTurn(ctx: Ctx, choices: [SideChoice, SideChoice]) {
       c.redirect = false;
     }
   }
+  // Weather-speed abilities (Swift Swim, Chlorophyll, Sand Rush, Slush Rush) are per-turn
+  // repeaters: one toast per (pos, ability) per turn while their weather is up (Speed Boost
+  // announces from endOfTurn the same way).
+  const weatherSpeed: Record<string, WeatherName> = {
+    'swift-swim': 'downpour', chlorophyll: 'heatwave', 'sand-rush': 'duststorm', 'slush-rush': 'frostfall',
+  };
+  if (s.weather) {
+    const perTurn = new Set<string>();
+    for (const q of ctx.activePositions()) {
+      const c = ctx.creature(q);
+      if (c && !c.fainted && weatherSpeed[c.ability] === s.weather.type) announceAbility(ctx, perTurn, q, c.ability);
+    }
+  }
 
   const actions: Action[] = [];
   for (const side of [0, 1] as SideId[]) {
@@ -1110,7 +1141,7 @@ function applyReflected(ctx: Ctx, bouncerPos: Pos, move: MoveData, user: BattleC
     setHazard(ctx, userPos.side, move.hazard);
     return;
   }
-  applyNonDamageEffects(ctx, bouncer, bouncerPos, user, userPos, move);
+  applyNonDamageEffects(ctx, bouncer, bouncerPos, user, userPos, move, new Set());
 }
 
 /** Applies the opposing side's entry hazards to an incoming creature. */
@@ -1631,6 +1662,9 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
 /** Everything that happens once a move is actually being used (targets, hits, secondary effects). */
 function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, choice: Extract<SlotChoice, { type: 'move' }>, foeChoice: SideChoice | undefined, streak: number, struggling: boolean, nested = false): void {
   const { opts } = ctx;
+  // One activation streak per move execution: every (pos, ability) pair announces at most once
+  // across all targets and all hits of this use (the announceAbility dedupe set).
+  const announced = new Set<string>();
   if (user.electrified && !move.typeless && move.type !== 'Electric') move = { ...move, type: 'Electric' };
   const targets = resolveTargets(ctx, pos, move, choice);
   ctx.ev.push({ t: 'move', pos, uid: user.uid, move: move.id, name: move.name, targets: targets ?? [] });
@@ -1899,6 +1933,18 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
     if (damaging) {
       const hitInfo = movePower(ctx, user, target, move, hitNo, streak);
       const hitMove: MoveData = hitInfo.power !== move.power || hitInfo.type !== move.type ? { ...move, power: hitInfo.power, type: hitInfo.type } : move;
+      // Type-converting abilities announce when a move actually changes type (Normalize, the
+      // -ate family, Dragonize, Liquid Voice) — one toast per move use via `announced`.
+      if (!move.typeless && hitInfo.type !== move.type
+        && ['normalize', 'refrigerate', 'pixilate', 'aerilate', 'galvanize', 'dragonize', 'liquid-voice'].includes(user.ability)) {
+        announceAbility(ctx, announced, pos, user.ability);
+      }
+      // Mega Sol acts as if the sun were up: Fire moves 1.5x, Water moves 0.5x, and its
+      // Weather Ball behaves as Fire (a type change) — announce when any of that applied.
+      if (!move.typeless && user.ability === 'mega-sol'
+        && (hitInfo.type !== move.type || move.type === 'Fire' || move.type === 'Water')) {
+        announceAbility(ctx, announced, pos, user.ability);
+      }
       // Contact status for the contact-gated abilities below (Flame Body, Gooey, Rough Skin, ...).
       const contact = makesContact({ ability: user.ability, item: ctx.item(user) }, hitMove);
       let eff = moveEffectiveness(ctx, move, hitMove.type, target, user);
@@ -1991,6 +2037,8 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
         consumeItem(ctx, target, tpos, 'resist');
         berryHalved = true;
       }
+      // Screens/terrain/aura multipliers, plus the field-ability activations among them.
+      const fieldMult = fieldMultiplier(ctx, user, target, tpos, move, hitMove.type, crit);
       const result = calcDamage({
         attacker: { ...user, item: ctx.item(user), types: effTypes(user) },
         defender: { ...target, item: ctx.item(target), types: effTypes(target), ability: tAb },
@@ -1999,11 +2047,17 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
         roll: dmgRoll,
         spread,
         weather: ctx.s.weather?.type ?? null,
-        multiplier: fieldMultiplier(ctx, user, target, tpos, move, hitMove.type, crit),
+        multiplier: fieldMult.m,
         effectiveness: eff,
         wonderRoom: ctx.s.rooms.wonderRoom > 0,
       });
       let dmg = result.damage;
+      // The abilities that modified this hit announce themselves (damage-modifier class:
+      // Sharpness, Technician, Multiscale-adjacent stat blockers, auras, ...), one toast per
+      // activation streak. Defender-side abilities belong to the target, attacker-side to the user.
+      if (result.fired.attacker) announceAbility(ctx, announced, pos, result.fired.attacker);
+      if (result.fired.defender) announceAbility(ctx, announced, tpos, result.fired.defender);
+      for (const f of fieldMult.fired) announceAbility(ctx, announced, f.pos, f.ability);
       if (move.damageRule === 'ohko' && (tAb === 'sturdy' || (move.id === 'sheer-cold' && target.types.includes('Ice')))) {
         ctx.ev.push({ t: 'immune', target: tpos });
         return false;
@@ -2024,18 +2078,22 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
       if ((tAb === 'multiscale' || tAb === 'shadow-shield') && target.hp === target.maxHp) {
         dmg = Math.floor(dmg / 2);
         target.revealed.ability = true;
+        announceAbility(ctx, announced, tpos, tAb);
       }
       if (tAb === 'ice-scales' && move.category === 'special') {
         dmg = Math.floor(dmg / 2);
         target.revealed.ability = true;
+        announceAbility(ctx, announced, tpos, tAb);
       }
       if (tAb === 'purifying-salt' && move.type === 'Ghost') {
         dmg = Math.floor(dmg / 2);
         target.revealed.ability = true;
+        announceAbility(ctx, announced, tpos, tAb);
       }
       if (tAb === 'water-bubble' && move.type === 'Water') {
         dmg = Math.floor(dmg / 2);
         target.revealed.ability = true;
+        announceAbility(ctx, announced, tpos, tAb);
       }
       const tItem = ctx.item(target);
       let survived = false;
@@ -2357,10 +2415,10 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
         if (grace) ch = Math.min(100, ch * 2);
         if (roll(ctx, ch, 100, ch >= 100 ? true : opts.forceSecondary)) applyBoosts(ctx, target, tpos, move.boosts, false, { c: user, pos });
       }
-      applyDamagingSecondaries(ctx, user, pos, target, tpos, move, cloak || sheer);
+      applyDamagingSecondaries(ctx, user, pos, target, tpos, move, cloak || sheer, announced);
     } else {
       hitAny = true;
-      applyNonDamageEffects(ctx, user, pos, target, tpos, move);
+      applyNonDamageEffects(ctx, user, pos, target, tpos, move, announced);
     }
     return !ctx.ended && !target.fainted;
   };
@@ -2761,9 +2819,12 @@ function tryConfuse(ctx: Ctx, c: BattleCreature, pos: Pos, announce: boolean, ow
 }
 
 /** Sends a random bench creature in place of the one at `pos` (Roar, Whirlwind, Dragon Tail). */
-function forceOut(ctx: Ctx, pos: Pos, target: BattleCreature): boolean {
+function forceOut(ctx: Ctx, pos: Pos, target: BattleCreature, streak?: Set<string>): boolean {
   if (target.ability === 'suction-cups' || target.ingrain) {
-    target.revealed.ability = target.revealed.ability || target.ability === 'suction-cups';
+    if (target.ability === 'suction-cups') {
+      target.revealed.ability = true;
+      announceAbility(ctx, streak ?? new Set(), pos, 'suction-cups');
+    }
     ctx.ev.push({ t: 'info', pos, msg: '{p} anchors itself in place!' });
     return false;
   }
@@ -2919,8 +2980,15 @@ function moveEffectiveness(ctx: Ctx, move: MoveData, type: TypeName, target: Bat
   return eff;
 }
 
-/** Damage multiplier from screens and terrain for one hit. */
-function fieldMultiplier(ctx: Ctx, user: BattleCreature, target: BattleCreature, tpos: Pos, move: MoveData, type: TypeName, crit: boolean): number {
+/** Damage multiplier from screens and terrain for one hit, plus the field-ability activations
+ *  among them (auras, the Ruin abilities, Analytic): each is reported as { pos, ability } so the
+ *  hit's resolution can announce it — only when the clause actually changed the multiplier. */
+function fieldMultiplier(ctx: Ctx, user: BattleCreature, target: BattleCreature, tpos: Pos, move: MoveData, type: TypeName, crit: boolean): { m: number; fired: { pos: Pos; ability: string }[] } {
+  const fired: { pos: Pos; ability: string }[] = [];
+  const holder = (ability: string): Pos | null => {
+    const p2 = ctx.activePositions().find((q) => ctx.creature(q)?.ability === ability);
+    return p2 ?? null;
+  };
   let m = 1;
   const c = ctx.s.conditions[tpos.side];
   if (!crit && user.ability !== 'infiltrator') {
@@ -2940,19 +3008,59 @@ function fieldMultiplier(ctx: Ctx, user: BattleCreature, target: BattleCreature,
   // Aura and Ruin abilities affect everyone on the field.
   const field = ctx.activePositions().map((p2) => ctx.creature(p2)!);
   const breaker = field.some((c) => c.ability === 'aura-break');
-  if ((type === 'Fairy' && field.some((c) => c.ability === 'fairy-aura')) || (type === 'Dark' && field.some((c) => c.ability === 'dark-aura'))) m *= breaker ? 0.75 : 4 / 3;
+  const fairyAura = field.some((c) => c.ability === 'fairy-aura');
+  const darkAura = field.some((c) => c.ability === 'dark-aura');
+  if (type === 'Fairy' && fairyAura) {
+    const h = holder('aura-break');
+    if (breaker) {
+      if (h) fired.push({ pos: h, ability: 'aura-break' });
+      m *= 0.75;
+    } else {
+      if (h) fired.push({ pos: h, ability: 'fairy-aura' });
+      m *= 4 / 3;
+    }
+  } else if (type === 'Dark' && darkAura) {
+    const h = holder('aura-break');
+    if (breaker) {
+      if (h) fired.push({ pos: h, ability: 'aura-break' });
+      m *= 0.75;
+    } else {
+      if (h) fired.push({ pos: h, ability: 'dark-aura' });
+      m *= 4 / 3;
+    }
+  }
   const ruin = (ability: string, holderIsTarget: boolean) => field.some((c) => c.ability === ability && c.uid !== (holderIsTarget ? target.uid : user.uid));
   if (move.category === 'physical') {
-    if (ruin('tablets-of-ruin', false)) m *= 0.75;
-    if (ruin('sword-of-ruin', true)) m *= 1.33;
+    if (ruin('tablets-of-ruin', false)) {
+      m *= 0.75;
+      const h = holder('tablets-of-ruin');
+      if (h) fired.push({ pos: h, ability: 'tablets-of-ruin' });
+    }
+    if (ruin('sword-of-ruin', true)) {
+      m *= 1.33;
+      const h = holder('sword-of-ruin');
+      if (h) fired.push({ pos: h, ability: 'sword-of-ruin' });
+    }
   } else if (move.category === 'special') {
-    if (ruin('vessel-of-ruin', false)) m *= 0.75;
-    if (ruin('beads-of-ruin', true)) m *= 1.33;
+    if (ruin('vessel-of-ruin', false)) {
+      m *= 0.75;
+      const h = holder('vessel-of-ruin');
+      if (h) fired.push({ pos: h, ability: 'vessel-of-ruin' });
+    }
+    if (ruin('beads-of-ruin', true)) {
+      m *= 1.33;
+      const h = holder('beads-of-ruin');
+      if (h) fired.push({ pos: h, ability: 'beads-of-ruin' });
+    }
   }
-  if (user.ability === 'analytic' && target.movedThisTurn) m *= 1.3;
+  if (user.ability === 'analytic' && target.movedThisTurn) {
+    m *= 1.3;
+    const h = ctx.posOf(user);
+    if (h) fired.push({ pos: h, ability: 'analytic' });
+  }
   if (type === 'Electric' && ctx.s.sports.mudSport > 0) m *= 1 / 3;
   if (type === 'Fire' && ctx.s.sports.waterSport > 0) m *= 1 / 3;
-  return m;
+  return { m, fired };
 }
 
 /** Damage for the move's `damageRule`, or null for normal damage. */
@@ -3007,7 +3115,7 @@ function applyVolatileStatus(ctx: Ctx, user: BattleCreature, pos: Pos, target: B
 }
 
 /** Non-damaging effects of a move on one target: status, confusion, stat changes, healing, volatile conditions. */
-function applyNonDamageEffects(ctx: Ctx, user: BattleCreature, pos: Pos, target: BattleCreature, tpos: Pos, move: MoveData): void {
+function applyNonDamageEffects(ctx: Ctx, user: BattleCreature, pos: Pos, target: BattleCreature, tpos: Pos, move: MoveData, streak: Set<string>): void {
   // Flag immunities for status moves: Soundproof (sound), Bulletproof (ball/bomb), Overcoat and
   // Safety Goggles (powder), plus the real Grass-type immunity to powder moves.
   const flagImmune = (target.ability === 'soundproof' && hasFlag(move, 'sound'))
@@ -3034,7 +3142,7 @@ function applyNonDamageEffects(ctx: Ctx, user: BattleCreature, pos: Pos, target:
   if (move.confuseChance) tryConfuse(ctx, target, tpos, true);
   if (move.boosts) applyBoosts(ctx, target, tpos, move.boosts, false, { c: user, pos });
   applyVolatileStatus(ctx, user, pos, target, tpos, move);
-  if (move.forceSwitch) forceOut(ctx, tpos, target);
+  if (move.forceSwitch) forceOut(ctx, tpos, target, streak);
   if (move.heal) {
     if (target.healBlock > 0) {
       ctx.ev.push({ t: 'info', pos: tpos, msg: '{p} is prevented from healing!' });
@@ -3052,7 +3160,7 @@ function applyNonDamageEffects(ctx: Ctx, user: BattleCreature, pos: Pos, target:
 }
 
 /** Secondary effects that follow a damaging hit: flinch, confusion, item removal... */
-function applyDamagingSecondaries(ctx: Ctx, user: BattleCreature, pos: Pos, target: BattleCreature, tpos: Pos, move: MoveData, blocked: boolean): void {
+function applyDamagingSecondaries(ctx: Ctx, user: BattleCreature, pos: Pos, target: BattleCreature, tpos: Pos, move: MoveData, blocked: boolean, streak: Set<string>): void {
   if (target.fainted) return;
   const grace = user.ability === 'serene-grace' ? 2 : 1;
   const chance = (pct: number) => roll(ctx, Math.min(100, pct * grace), 100, pct >= 100 ? true : ctx.opts.forceSecondary);
@@ -3063,12 +3171,17 @@ function applyDamagingSecondaries(ctx: Ctx, user: BattleCreature, pos: Pos, targ
     if (flinchPct && !target.movedThisTurn && !target.fainted) {
       if (target.ability === 'inner-focus') {
         if (move.fakeOut) { target.revealed.ability = true; ctx.ev.push({ t: 'ability', pos: tpos, ability: 'inner-focus', name: 'Inner Focus' }); }
-      } else if (chance(flinchPct)) target.flinched = true;
+      } else if (chance(flinchPct)) {
+        target.flinched = true;
+        // Stench: the 10% flinch chance came from the ability itself — announce it (a move with
+        // its own flinch chance does not, the ability did not add anything).
+        if (user.ability === 'stench' && !move.flinchChance) announceAbility(ctx, streak, pos, 'stench');
+      }
     }
     if (move.confuseChance && chance(move.confuseChance)) tryConfuse(ctx, target, tpos, false);
     if (move.confuseIfBoosted && target.boostedThisTurn) tryConfuse(ctx, target, tpos, false);
     if (move.trap) applyVolatileStatus(ctx, user, pos, target, tpos, { ...move, taunt: false, leechSeed: false, encore: false, disable: false, torment: false });
-    if (move.forceSwitch) forceOut(ctx, tpos, target);
+    if (move.forceSwitch) forceOut(ctx, tpos, target, streak);
   }
   if (move.powerRule === 'knockOff' && target.item && !target.fainted && target.ability !== 'sticky-hold') {
     ctx.ev.push({ t: 'info', pos: tpos, msg: `{p}'s ${ctx.item(target)?.name ?? 'item'} was knocked off!` });
@@ -4108,6 +4221,7 @@ function endOfTurn(ctx: Ctx) {
           return o.uid !== c.uid && o.ability === 'bad-dreams' && !o.fainted;
         });
         ctx.creature(src!)!.revealed.ability = true;
+        ctx.ev.push({ t: 'ability', pos: src!, ability: 'bad-dreams', name: 'Bad Dreams' });
         hurt(ctx, c, pos, Math.max(1, Math.floor(c.maxHp / 8)), 'poison');
       }
     }

@@ -292,6 +292,8 @@ export class BattleScene extends Scene {
       this.destroyChip(s);
     }
     this.banners.clear();
+    this.popupCount.clear(); // toast stack counts do not outlive the battle
+    this.abilityToastLive.clear(); // nor do ability-toast cooldown keys
     this.weather.set(null, true);
     this.terrain.set(null, true);
     this.platforms.setStyle('clear');
@@ -384,6 +386,9 @@ export class BattleScene extends Scene {
       // ...and so does any confusion (a re-entered creature is fresh — official behavior).
       this.stopConfuseFx(s);
       this.destroyChip(s);
+      // ...and its popup stack: toasts belong to the creature, not the slot. In-flight toast
+      // boxes still fade themselves out (their done() decrements at most to 0).
+      this.popupCount.delete(this.key(s.pos));
       s.shadow.setScale(1).setAlpha(1);
     }
     s.uid = uid;
@@ -926,6 +931,14 @@ export class BattleScene extends Scene {
 
   /** Popups currently showing per slot, so several in a row stack instead of overlapping. */
   private popupCount = new Map<string, number>();
+  /** Ability toast cooldown per (pos, ability): a repeat activation within the cooldown shows
+   *  nothing extra — one toast per (pos, ability) cooldown. The engine already emits one event
+   *  per activation streak; this is the client-side guard against a same-moment double trigger.
+   *  The 900ms window is short enough that per-turn repeaters (Speed Boost, weather speed)
+   *  toast again on their next turn, but long enough to swallow true duplicates. */
+  private abilityToastLive = new Map<string, number>();
+  /** Ring buffer of recent toasts (test/observability hook: `window.__arenaScene.toastLog`). */
+  toastLog: { pos: string; kind: string; title: string; at: number }[] = [];
 
   /**
    * A small animated banner above a creature: "ABILITY" when an ability triggers, "ITEM USED" or
@@ -940,6 +953,15 @@ export class BattleScene extends Scene {
       consumed: { color: 0xd9531e, tag: 'ITEM CONSUMED', icon: 'I' },
     }[kind];
     const key = this.key(pos);
+    // Ability dedupe: one toast per (pos, ability) cooldown window.
+    const toastKey = `${key}:${title}`;
+    if (kind === 'ability') {
+      const last = this.abilityToastLive.get(toastKey) ?? -Infinity;
+      if (Date.now() - last < 900) return;
+      this.abilityToastLive.set(toastKey, Date.now());
+    }
+    this.toastLog.push({ pos: key, kind, title, at: Date.now() });
+    if (this.toastLog.length > 40) this.toastLog.splice(0, this.toastLog.length - 40);
     const stack = this.popupCount.get(key) ?? 0;
     this.popupCount.set(key, stack + 1);
 
