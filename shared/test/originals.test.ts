@@ -54,6 +54,11 @@ describe('content and gate', () => {
     for (const id of Object.keys(CUSTOM_MOVES)) expect(Object.values(FULL_DEX.species).some((s) => s.learnset.includes(id)), id).toBe(true);
   });
 
+  it('Oathound is Dark/Fighting and its signature Blood Vow is a Dark move', () => {
+    expect(FULL_DEX.species.oathound!.types).toEqual(['Dark', 'Fighting']);
+    expect(FULL_DEX.moves['blood-vow']!.type).toBe('Dark');
+  });
+
   it('the base dex is untouched and dexFor returns it unchanged with the rule off', () => {
     expect(dexFor(DEX, NO_RULES)).toBe(DEX);
     expect(dexFor(DEX, undefined)).toBe(DEX);

@@ -482,7 +482,7 @@ export const CUSTOM_MOVES: Record<string, MoveData> = Object.fromEntries([
   move({ id: 'death-knell', name: 'Death Knell', type: 'Ghost', category: 'special', power: 75, accuracy: 100, pp: 10, echo: true, flags: ['sound'], description: echoText }),
   move({ id: 'sworn-strike', name: 'Sworn Strike', type: 'Dark', category: 'physical', power: 120, accuracy: true, pp: 5, oath: true, description: oathText }),
   move({ id: 'vowfire', name: 'Vowfire', type: 'Fire', category: 'physical', power: 120, accuracy: true, pp: 5, oath: true, description: oathText }),
-  move({ id: 'blood-vow', name: 'Blood Vow', type: 'Fighting', category: 'physical', power: 130, accuracy: true, pp: 5, oath: true, oathCost: 1 / 8, description: `${oathText} Declaring it costs 1/8 of max HP.` }),
+  move({ id: 'blood-vow', name: 'Blood Vow', type: 'Dark', category: 'physical', power: 130, accuracy: true, pp: 5, oath: true, oathCost: 1 / 8, description: `${oathText} Declaring it costs 1/8 of max HP.` }),
   move({ id: 'lifeline', name: 'Lifeline', type: 'Grass', category: 'special', power: 50, accuracy: 100, pp: 15, tether: 'lifeline', description: `${tetherText} Drains 1/10 of its max HP each turn.` }),
   move({ id: 'live-wire', name: 'Live Wire', type: 'Electric', category: 'special', power: 50, accuracy: 100, pp: 15, tether: 'livewire', description: `${tetherText} The target loses 1/10 of its max HP each turn and the user takes half as much.` }),
   move({ id: 'snare-line', name: 'Snare Line', type: 'Bug', category: 'physical', power: 55, accuracy: 95, pp: 15, tether: 'snare', description: `${tetherText} The target's Speed falls one stage each turn.` }),
@@ -508,9 +508,9 @@ export const CUSTOM_SPECIES: Record<string, Species> = {
     learnset: ['tag-wave', 'slipstream', 'surf', 'hydro-pump', 'air-slash', 'hurricane', 'ice-beam', 'u-turn', 'roost', 'tailwind', 'taunt', 'protect'],
   },
   oathound: {
-    id: 'oathound', name: 'Oathound', types: ['Dark', 'Fire'], baseStats: stats(85, 120, 80, 45, 70, 80), weight: 52,
+    id: 'oathound', name: 'Oathound', types: ['Dark', 'Fighting'], baseStats: stats(85, 120, 80, 45, 70, 80), weight: 52,
     abilities: ['true-to-word'], description: 'CUSTOM: a hound that always keeps its word, sooner or later.',
-    learnset: ['sworn-strike', 'vowfire', 'blood-vow', 'crunch', 'flare-blitz', 'sucker-punch', 'close-combat', 'fire-fang', 'play-rough', 'extreme-speed', 'swords-dance', 'protect'],
+    learnset: ['sworn-strike', 'vowfire', 'blood-vow', 'crunch', 'drain-punch', 'sucker-punch', 'close-combat', 'mach-punch', 'play-rough', 'extreme-speed', 'swords-dance', 'protect'],
   },
 };
 

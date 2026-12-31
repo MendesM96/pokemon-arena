@@ -1030,7 +1030,7 @@ export const SPRITE_HASHES: Record<string, string> = {
   "bellwarden": "6f6fc80ffd",
   "silkmarten": "9f740ddcde",
   "parrotide": "f4bb194077",
-  "oathound": "02a53f8805",
+  "oathound": "23e1fb02f6",
   "venusaur-mega": "996b1dda50",
   "charizard-mega-x": "5013128a8f",
   "charizard-mega-y": "ba24371026",
