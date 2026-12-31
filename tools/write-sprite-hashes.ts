@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { FEMALE_SPRITES, GENDER_FORME_IDS } from '../shared/src/data/genders';
-import { CUSTOM_SPECIES, MEGAS, type Species } from '../shared/src/index';
+import { ARCANA_SPECIES, CUSTOM_SPECIES, MEGAS, type Species } from '../shared/src/index';
 
 const ICON_DIR = path.resolve(import.meta.dirname, '../client/public/assets/items');
 
@@ -69,6 +69,10 @@ export function writeSpriteHashes(outDir: string, list: readonly Species[]): voi
   for (const sp of list) hashFile(sp.id);
   // Arena Originals creatures (tools/make-custom-sprites.ts).
   for (const id of Object.keys(CUSTOM_SPECIES)) {
+    try { hashFile(id); } catch { /* sprite not generated yet */ }
+  }
+  // Custom Arcana creatures (tools/make-arcana-sprites.ts).
+  for (const id of Object.keys(ARCANA_SPECIES)) {
     try { hashFile(id); } catch { /* sprite not generated yet */ }
   }
   // Mega / Primal / Crowned formes are not DEX species but have sprites of their own.

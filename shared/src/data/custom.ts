@@ -24,6 +24,7 @@
 import type { Dex, ItemData, MoveData, Species, StatName } from '../types';
 import { type TeamRules } from './rarity';
 import { EVOS, notFullyEvolved } from './evolution';
+import { withArcana } from './arcana';
 
 // ---------------------------------------------------------------------------
 // The registry
@@ -67,6 +68,13 @@ export const CUSTOM_MECHANICS: CustomMechanic[] = [
       'lifeline', 'live-wire', 'snare-line', 'tag-wave',
     ],
     abilityIds: ['resonance', 'true-to-word', 'knotmaker', 'good-hands'],
+  },
+  {
+    id: 'arcana',
+    name: 'Arcana mechanics',
+    description: 'Debt, Imprint and Duet moves, the Kintsugi ability and the creature Moltara. The content lives in ./arcana.ts.',
+    flag: 'arcanaMechanics',
+    itemIds: [],
   },
 ];
 
@@ -539,6 +547,8 @@ const extended = new WeakMap<Dex, Dex>();
 
 /** The dex with all Arena Originals content added (memoized per base dex; idempotent). */
 export function withOriginals(dex: Dex): Dex {
+  // Already carries the content (also after another mechanic has layered on top).
+  if (dex.species.bellwarden === CUSTOM_SPECIES.bellwarden) return dex;
   let out = extended.get(dex);
   if (out) return out;
   const species: Record<string, Species> = { ...dex.species };
@@ -560,5 +570,6 @@ export function withOriginals(dex: Dex): Dex {
 
 /** The dex a battle or team under these rules plays with: the base dex itself when the rule is off. */
 export function dexFor(dex: Dex, rules: TeamRules | undefined): Dex {
-  return rules?.arenaOriginals ? withOriginals(dex) : dex;
+  const originals = rules?.arenaOriginals ? withOriginals(dex) : dex;
+  return rules?.arcanaMechanics ? withArcana(originals) : originals;
 }

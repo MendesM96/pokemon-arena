@@ -77,6 +77,7 @@ export function renderLobby(app: App) {
       box('blockMythical', 'rule-mythical', 'Block mythical', '(e.g. Mew, Mewtwo, Arceus)'),
       box('customMechanics', 'rule-custom', 'Enable custom mechanics in battle', '(not from the real Pokémon games — custom items only work when this is on)'),
       box('arenaOriginals', 'rule-originals', 'Enable Arena Originals', '(new original creatures, moves and abilities: Relay, Echo, Oath, Tether)'),
+      box('arcanaMechanics', 'rule-arcana', 'Enable Arcana mechanics', '(custom: debt, imprint and duet moves, Kintsugi, Moltara)'),
       h('div', { class: 'muted small', style: 'margin-top:6px' }, 'Allowed regions — a creature belongs to the generation it was introduced in:'),
       regionChips());
   };

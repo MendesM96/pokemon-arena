@@ -1,4 +1,4 @@
-import { DEX, WEATHER_NAMES, type BattleEvent, type BoostStat, type Pos, type SideId } from '@arena/shared';
+import { FULL_DEX, DEX, WEATHER_NAMES, type BattleEvent, type BoostStat, type Pos, type SideId } from '@arena/shared';
 
 const STAT_NAMES: Record<BoostStat, string> = {
   atk: 'Attack', def: 'Defense', spa: 'Sp. Atk', spd: 'Sp. Def', spe: 'Speed', accuracy: 'accuracy', evasion: 'evasiveness',
@@ -34,7 +34,7 @@ export function describe(e: BattleEvent, ctx: NameCtx): string[] {
     case 'cant':
       return [e.reason === 'sleep' ? `${who(ctx, e.pos)} is fast asleep.` : e.reason === 'freeze' ? `${who(ctx, e.pos)} is frozen solid!` : e.reason === 'recharge' ? `${who(ctx, e.pos)} must recharge!` : e.reason === 'truant' ? `${who(ctx, e.pos)} is loafing around!` : `${who(ctx, e.pos)} is paralyzed! It can't move!`];
     case 'charge': {
-      const md = DEX.moves[e.move];
+      const md = FULL_DEX.moves[e.move];
       return [md?.type === 'Ghost' ? `${who(ctx, e.pos)} vanished into the shadows!`
         : md?.chargeState === 'air' ? `${who(ctx, e.pos)} flew up high!`
         : md?.chargeState === 'ground' ? `${who(ctx, e.pos)} burrowed underground!`
@@ -69,6 +69,7 @@ export function describe(e: BattleEvent, ctx: NameCtx): string[] {
       else if (e.source === 'trap') out.push(`${who(ctx, e.target)} is hurt by the trap!`);
       else if (e.source === 'nightmare') out.push(`${who(ctx, e.target)} is locked in a nightmare!`);
       else if (e.source === 'curse') out.push(`${who(ctx, e.target)} is afflicted by the curse!`);
+      else if (e.source === 'debt') out.push(`${who(ctx, e.target)} lost HP to its debt!`);
       else if (e.source === 'futureSight') out.push(`${who(ctx, e.target)} took the delayed attack!`);
       else if (e.source === 'tether') out.push(`${who(ctx, e.target)} is hurt by the tether!`);
       else if (e.source === 'echo' || e.source === 'oath') {

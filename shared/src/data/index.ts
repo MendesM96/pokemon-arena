@@ -4,6 +4,7 @@ import { ITEMS } from './items';
 import { MOVES } from './moves';
 import { MEGA_STONES } from './megas';
 import { CUSTOM_ITEMS, withOriginals } from './custom';
+import { withArcana } from './arcana';
 import { GENDER_FORMES, GENDER_RATES } from './genders';
 
 export { CREATURE_LIST, CREATURES } from './creatures';
@@ -30,9 +31,9 @@ for (const sp of Object.values(CREATURES) as Species[]) {
   if (GENDER_FORMES[sp.id]) sp.genderFormes = GENDER_FORMES[sp.id];
 }
 
-/** DEX plus all Arena Originals content, for display lookups and for saving teams. Battles and team
- * rules go through dexFor(DEX, rules) instead. */
-export const FULL_DEX: Dex = withOriginals(DEX);
+/** DEX plus all custom content (Arena Originals and Arcana), for display lookups. Battles, team
+ * builders and validation go through dexFor(DEX, rules) instead. */
+export const FULL_DEX: Dex = withArcana(withOriginals(DEX));
 
 export const WEATHER_NAMES: Record<string, string> = {
   heatwave: 'Heatwave',
@@ -41,6 +42,7 @@ export const WEATHER_NAMES: Record<string, string> = {
   frostfall: 'Frostfall',
 };
 export * from './custom';
+export * from './arcana';
 export * from './itemRules';
 export * from './evolution';
 export * from './rarity';

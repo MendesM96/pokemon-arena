@@ -1,5 +1,5 @@
 import type { Game } from 'phaser';
-import { FULL_DEX as DEX, SHOP_CATALOG, describeRules, natureLabel, natureShort, type BattlePayload, type BattleView, type ShopInventoryEntry, type ShopItem, type SideChoice, type SlotChoice, type SideId } from '@arena/shared';
+import { FULL_DEX, SHOP_CATALOG, describeRules, natureLabel, natureShort, type BattlePayload, type BattleView, type ShopInventoryEntry, type ShopItem, type SideChoice, type SlotChoice, type SideId, type TypeName } from '@arena/shared';
 import StartGame, { battleScene } from '../game/main';
 import type { BattleScene } from '../game/scenes/BattleScene';
 import { sfx } from '../sound';
@@ -213,7 +213,7 @@ export class BattleController {
   private paintHeader() {
     const p = this.latest!;
     mount(this.header,
-      h('h2', { class: 'grow' }, `${p.names[p.you]} vs ${p.names[1 - p.you]}`, h('span', { class: 'muted small' }, ` · ${p.format === 'doubles' ? 'Doubles' : 'Singles'}`), (p.rules.blockLegendary || p.rules.blockMythical || !!p.rules.regions?.length || p.rules.customMechanics || p.rules.arenaOriginals) ? h('span', { class: 'rulesbadge', id: 'rules-badge' }, ` · ${describeRules(p.rules)}`) : null),
+      h('h2', { class: 'grow' }, `${p.names[p.you]} vs ${p.names[1 - p.you]}`, h('span', { class: 'muted small' }, ` · ${p.format === 'doubles' ? 'Doubles' : 'Singles'}`), (p.rules.blockLegendary || p.rules.blockMythical || !!p.rules.regions?.length || p.rules.customMechanics || p.rules.arenaOriginals || p.rules.arcanaMechanics) ? h('span', { class: 'rulesbadge', id: 'rules-badge' }, ` · ${describeRules(p.rules)}`) : null),
       h('button', {
         class: 'ghost small', id: 'btn-speed', title: 'Animation speed',
         onclick: (e: Event) => {
@@ -310,13 +310,13 @@ export class BattleController {
     const moveGrid = slot.struggle
       ? h('div', { class: 'movegrid' }, h('button', { class: 'movebtn', style: `background:${TYPE_COLORS.Normal}`, id: 'move-struggle', onclick: () => this.pick(slotIdx, { type: 'move', move: 0 }) }, 'Struggle', h('span', { class: 'meta' }, 'No PP left')))
       : h('div', { class: `movegrid${this.megaArmed ? ' armed' : ''}` }, slot.moves.map((m) => {
-          const md = DEX.moves[m.id];
+          const md = FULL_DEX.moves[m.id];
           return h('button', {
             class: 'movebtn', id: `move-${m.id}`, disabled: m.disabled,
-            style: `background:${TYPE_COLORS[md.type]}`,
+            style: `background:${TYPE_COLORS[m.type as TypeName]}`,
             title: md.description,
             onclick: () => this.chooseMove(slotIdx, m.index),
-          }, h('span', null, m.name), h('span', { class: 'meta' }, `${md.type} · ${m.pp}/${m.maxPp} PP${md.power ? ` · ${md.power}` : ''} · ${TARGET_LABEL[md.target]}${md.relay && c?.relay ? ' · RELAY +50%' : ''}`));
+          }, h('span', null, m.name), h('span', { class: 'meta' }, `${m.type} · ${m.pp}/${m.maxPp} PP${md.power ? ` · ${md.power}` : ''} · ${TARGET_LABEL[md.target]}${md.relay && c?.relay ? ' · RELAY +50%' : ''}`));
         }));
     const benchHost = h('div');
     const itemHost = h('div');
@@ -328,7 +328,7 @@ export class BattleController {
       const confused = (c.confusedTurns ?? 0) > 0;
       switch (item.kind) {
         case 'hp': return !c.fainted && (c.hp < c.maxHp || (item.cures !== undefined && (c.status !== null || (item.cures === null && confused))));
-        case 'pp': return !c.fainted && c.moves.some((m) => (m.pp ?? 0) < DEX.moves[m.id].pp);
+        case 'pp': return !c.fainted && c.moves.some((m) => (m.pp ?? 0) < FULL_DEX.moves[m.id].pp);
         case 'status': return !c.fainted && ((c.status !== null && (!item.cures || item.cures === c.status)) || (item.cures === null && confused));
         case 'revive': return c.fainted;
       }
@@ -364,9 +364,9 @@ export class BattleController {
       }
       const target = mine.team.find((x) => x.teamIndex === this.itemTarget)!;
       const moves = target.moves.map((m, j) => h('button', {
-        class: 'movebtn', id: `itemmove-${j}`, disabled: (m.pp ?? 0) >= DEX.moves[m.id].pp,
+        class: 'movebtn', id: `itemmove-${j}`, disabled: (m.pp ?? 0) >= FULL_DEX.moves[m.id].pp,
         onclick: () => this.pick(slotIdx, { type: 'item', item: this.itemFor!.item, target: this.itemTarget!, move: j }),
-      }, h('span', null, DEX.moves[m.id].name), h('span', { class: 'meta' }, `${m.pp}/${DEX.moves[m.id].pp} PP`)));
+      }, h('span', null, FULL_DEX.moves[m.id].name), h('span', { class: 'meta' }, `${m.pp}/${FULL_DEX.moves[m.id].pp} PP`)));
       return h('div', null,
         h('div', { class: 'muted small', style: 'margin:6px 0' }, `${item.name} on ${target.name}: refill which move?`),
         h('div', { class: 'movegrid' }, moves));
@@ -416,7 +416,7 @@ export class BattleController {
       return;
     }
     sfx.click();
-    const md = DEX.moves[m.id];
+    const md = FULL_DEX.moves[m.id];
     mount(this.controls,
       h('div', { class: 'prompt' }, h('span', { id: 'prompt' }, `${md.name}: choose a target`), h('span', { class: 'row' },
         h('button', { class: 'ghost small', onclick: () => this.paintControls() }, 'Back'), this.timer)),
