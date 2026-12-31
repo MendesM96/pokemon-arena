@@ -21,6 +21,8 @@ export interface ApiDeps {
   online?: () => string[];
   /** Register/login attempts per minute per client (default 10). */
   authLimit?: number;
+  /** VAPID public key handed to browsers for battle-notification subscriptions (null = push off). */
+  vapidPublicKey?: string | null;
 }
 
 type AuthedRequest = Request & { userId?: string };
@@ -136,6 +138,43 @@ export function createApi(deps: ApiDeps) {
     const order = GAUNTLET_DIFFICULTY_LIST;
     for (const list of Object.values(byChallenge)) list.sort((a, b) => order.indexOf(a) - order.indexOf(b));
     res.json(byChallenge);
+  }));
+
+  // ---------------------------------------------------------------- battle notifications
+
+  /** The VAPID public key the browser needs to subscribe (null = notifications disabled). */
+  router.get('/push/vapid-public-key', (_req, res) => {
+    res.json({ publicKey: deps.vapidPublicKey ?? null });
+  });
+
+  const parseSubscription = (body: unknown): { endpoint: string; p256dh: string; auth: string } | string => {
+    const b = body as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } } | undefined;
+    const endpoint = typeof b?.endpoint === 'string' ? b.endpoint : '';
+    const p256dh = typeof b?.keys?.p256dh === 'string' ? b.keys.p256dh : '';
+    const auth = typeof b?.keys?.auth === 'string' ? b.keys.auth : '';
+    if (!endpoint.startsWith('https://') || endpoint.length > 2048
+      || !p256dh.length || p256dh.length > 256
+      || !auth.length || auth.length > 256) {
+      return 'Invalid subscription';
+    }
+    return { endpoint, p256dh, auth };
+  };
+
+  /** Stores the device's subscription — the server-side opt-in for battle invites. */
+  router.post('/push/subscribe', requireAuth, wrap(async (req, res) => {
+    const sub = parseSubscription(req.body);
+    if (typeof sub === 'string') return res.status(400).json({ error: sub });
+    const now = Date.now();
+    await store.savePushSubscription({ userId: req.userId!, ...sub, createdAt: now, updatedAt: now });
+    res.status(201).json({ ok: true });
+  }));
+
+  /** Removes exactly this device's subscription (the user's other devices stay on). */
+  router.delete('/push/unsubscribe', requireAuth, wrap(async (req, res) => {
+    const sub = parseSubscription(req.body);
+    if (typeof sub === 'string') return res.status(400).json({ error: sub });
+    await store.deletePushSubscription(req.userId!, sub.endpoint);
+    res.status(204).end();
   }));
 
   router.use((_req, res) => {

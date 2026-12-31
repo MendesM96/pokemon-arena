@@ -145,6 +145,11 @@ async function enter(page, mode) {
   const editedName = await page.inputValue('#team-name').catch(() => null);
   record('phone: Edit opens the team editor', true, `team="${teamName}" editorName=${JSON.stringify(editedName)}`);
   await page.click('button:has-text("← Teams")');
+  // Since mono-gender locking (48380cc) merely OPENING an old team's editor can mark the
+  // draft dirty (the locked gender is auto-applied on paint): the back navigation then asks
+  // "Discard unsaved changes?" — confirm it (this proof never edits the draft).
+  const confirmYes = page.locator('.modal button:has-text("Discard")');
+  if (await confirmYes.isVisible().catch(() => false)) await confirmYes.click();
   await page.waitForSelector('.team-card');
   // the detail view is still reachable after coming back
   const backHome = await page.locator('.team-card').count();

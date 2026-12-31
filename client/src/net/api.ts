@@ -52,4 +52,7 @@ export const api = {
   deleteTeam: (id: string) => call<void>('DELETE', `/teams/${id}`),
   matches: () => call<{ id: string; format: string; players: string[]; winner: number | null; reason: string; turns: number; endedAt: number; you: number }[]>('GET', '/matches'),
   completions: () => call<ChallengeCompletions>('GET', '/challenges-completed'),
+  vapidPublicKey: () => call<{ publicKey: string | null }>('GET', '/push/vapid-public-key'),
+  pushSubscribe: (sub: unknown) => call<{ ok: true }>('POST', '/push/subscribe', sub),
+  pushUnsubscribe: (sub: unknown) => call<void>('DELETE', '/push/unsubscribe', sub),
 };

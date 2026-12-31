@@ -48,6 +48,18 @@ export interface ChallengeCompletion {
   completedAt: number;
 }
 
+/** One device's Web Push subscription for battle invites. A row exists only while the user's
+ *  "Battle notifications" toggle is on for that device: subscribing IS opting in. */
+export interface PushSubscriptionRecord {
+  userId: string;
+  /** The push service URL (unique per device+browser); upsert key together with the user. */
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
 /**
  * Persistence. Live battle state never goes here, only users, teams, finished matches
  * and the turn-by-turn log. Username uniqueness is enforced by UserService, not the store.
@@ -70,4 +82,10 @@ export interface Store {
   saveCompletion(c: ChallengeCompletion): Promise<void>;
   /** One row per completed (challenge, difficulty) of the user, earliest completion date kept. */
   listCompletions(userId: string): Promise<ChallengeCompletion[]>;
+  /** Upserts the device's battle-invite subscription (same endpoint = update). */
+  savePushSubscription(rec: PushSubscriptionRecord): Promise<void>;
+  /** Every stored subscription of the user (one row per device). */
+  listPushSubscriptions(userId: string): Promise<PushSubscriptionRecord[]>;
+  /** Removes exactly that endpoint (the user's other devices keep theirs). */
+  deletePushSubscription(userId: string, endpoint: string): Promise<void>;
 }

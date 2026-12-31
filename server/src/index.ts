@@ -2,6 +2,7 @@ import { config } from './config';
 import { createAppServer } from './app';
 import { MemoryStore } from './store/memory';
 import { KnowledgeBase } from './knowledge';
+import { PushSender, resolvePushConfig } from './push';
 import type { Store } from './store/types';
 
 async function makeStore(): Promise<Store> {
@@ -18,7 +19,8 @@ async function main() {
   await store.init();
   const knowledge = new KnowledgeBase(config.aiKnowledgeFile);
   console.log(`[knowledge] ${knowledge.size} lessons loaded from ${config.aiKnowledgeFile}`);
-  const { server, hub } = createAppServer({ store, secret: config.authSecret, clientDist: config.clientDist, rules: config.rules, hub: { knowledge } });
+  const push = new PushSender(store, resolvePushConfig());
+  const { server, hub } = createAppServer({ store, secret: config.authSecret, clientDist: config.clientDist, rules: config.rules, hub: { knowledge, push }, vapidPublicKey: push.publicKey });
   console.log(`[arena] team rules: legendary ${config.rules.blockLegendary ? 'BLOCKED' : 'allowed'}, mythical ${config.rules.blockMythical ? 'BLOCKED' : 'allowed'}`);
   server.listen(config.port, config.host, () => {
     console.log(`[arena] listening on http://${config.host}:${config.port} (store: ${config.store})`);
