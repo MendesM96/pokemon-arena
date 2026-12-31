@@ -46,7 +46,7 @@ export function renderLobby(app: App) {
     const locked = !!app.queued || !!app.outgoing;
     const box = (key: keyof TeamRules, id: string, label: string, names: string) => {
       const input = h('input', {
-        type: 'checkbox', id, checked: app.rules[key] as boolean, disabled: locked,
+        type: 'checkbox', id, checked: !!app.rules[key], disabled: locked,
         onchange: () => { app.setRules({ ...app.rules, [key]: input.checked }); refresh(); },
       });
       return h('label', { class: 'check', for: id }, input, h('span', null, h('b', null, label), ' ', h('span', { class: 'muted small' }, names)));
@@ -76,6 +76,7 @@ export function renderLobby(app: App) {
       box('blockLegendary', 'rule-legendary', 'Block legendary', '(e.g. Articuno, Reshiram, Kyurem)'),
       box('blockMythical', 'rule-mythical', 'Block mythical', '(e.g. Mew, Mewtwo, Arceus)'),
       box('customMechanics', 'rule-custom', 'Enable custom mechanics in battle', '(not from the real Pokémon games — custom items only work when this is on)'),
+      box('arcanaMechanics', 'rule-arcana', 'Enable Arcana mechanics', '(custom: debt, imprint and duet moves, Kintsugi, Moltara)'),
       h('div', { class: 'muted small', style: 'margin-top:6px' }, 'Allowed regions — a creature belongs to the generation it was introduced in:'),
       regionChips());
   };

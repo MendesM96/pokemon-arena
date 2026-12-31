@@ -51,6 +51,13 @@ export const CUSTOM_MECHANICS: CustomMechanic[] = [
       'underdog-anchor', 'underdog-brute', 'underdog-sage', 'underdog-aegis',
     ],
   },
+  {
+    id: 'arcana',
+    name: 'Arcana mechanics',
+    description: 'Debt, Imprint and Duet moves, the Kintsugi ability and the creature Moltara. The content lives in ./arcana.ts.',
+    flag: 'arcanaMechanics',
+    itemIds: [],
+  },
 ];
 
 /** The mechanic an item belongs to, or null for a real (official) item. */

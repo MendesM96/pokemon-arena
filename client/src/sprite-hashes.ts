@@ -1128,5 +1128,6 @@ export const SPRITE_HASHES: Record<string, string> = {
   "frillish-female": "4d5b05d01e",
   "jellicent-female": "fedef3e418",
   "unfezant-female": "5f0382724f",
-  "pyroar-female": "07d5f40862"
+  "pyroar-female": "07d5f40862",
+  "moltara": "89509aa57f"
 };

@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { FEMALE_SPRITES, GENDER_FORME_IDS } from '../shared/src/data/genders';
-import { MEGAS, type Species } from '../shared/src/index';
+import { ARCANA_SPECIES, MEGAS, type Species } from '../shared/src/index';
 
 const ICON_DIR = path.resolve(import.meta.dirname, '../client/public/assets/items');
 
@@ -67,6 +67,10 @@ export function writeSpriteHashes(outDir: string, list: readonly Species[]): voi
     hashes[id] = h.digest('hex').slice(0, 10);
   };
   for (const sp of list) hashFile(sp.id);
+  // Custom Arcana creatures (tools/make-arcana-sprites.ts).
+  for (const id of Object.keys(ARCANA_SPECIES)) {
+    try { hashFile(id); } catch { /* sprite not generated yet */ }
+  }
   // Mega / Primal / Crowned formes are not DEX species but have sprites of their own.
   for (const mega of Object.values(MEGAS)) {
     try { hashFile(mega.id); } catch { /* sprite not generated yet */ }

@@ -4,6 +4,8 @@ import { ITEMS } from './items';
 import { MOVES } from './moves';
 import { MEGA_STONES } from './megas';
 import { CUSTOM_ITEMS } from './custom';
+import { withArcana } from './arcana';
+import type { TeamRules } from './rarity';
 import { GENDER_FORMES, GENDER_RATES } from './genders';
 
 export { CREATURE_LIST, CREATURES } from './creatures';
@@ -30,6 +32,13 @@ for (const sp of Object.values(CREATURES) as Species[]) {
   if (GENDER_FORMES[sp.id]) sp.genderFormes = GENDER_FORMES[sp.id];
 }
 
+/** Every species and move in the game, custom content included — for DISPLAY lookups (names,
+ * sprites, editor). Battles and draws use dexForRules. */
+export const ALL_CONTENT_DEX: Dex = withArcana(DEX);
+
+/** The dex a battle under these rules uses: the base dex unless a content mechanic is on. */
+export const dexForRules = (rules: TeamRules | undefined, dex: Dex = DEX): Dex => (rules?.arcanaMechanics ? withArcana(dex) : dex);
+
 export const WEATHER_NAMES: Record<string, string> = {
   heatwave: 'Heatwave',
   downpour: 'Downpour',
@@ -37,6 +46,7 @@ export const WEATHER_NAMES: Record<string, string> = {
   frostfall: 'Frostfall',
 };
 export * from './custom';
+export * from './arcana';
 export * from './itemRules';
 export * from './evolution';
 export * from './rarity';

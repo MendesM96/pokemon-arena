@@ -2,6 +2,7 @@
 // items or bench creatures.
 import type { BattleCreature, BattleState, Boosts, Format, SideId, StatName, StatusName, TerrainName, TypeName, WeatherName } from './types';
 import { MOVES } from './data/moves';
+import { SHELLS, nextShell } from './data/arcana';
 
 /** The charging move is public information in the official games: both players watch the move
  *  being announced and the creature leave the field, so it is exposed for BOTH sides. Matches
@@ -46,6 +47,12 @@ export interface CreatureView {
    *  engine's confusion mechanics (chance, duration) are unchanged. The view is per-turn, so
    *  the chip reflects the remaining state naturally and clears on snap-out or switch. */
   confusedTurns?: number;
+  // ---- Arcana (custom), public to both players ----
+  /** HP owed; `turns` = 0 means it is paid at the end of this turn. */
+  debt?: { amount: number; turns: number };
+  /** Current type of imprint moves that have changed. */
+  imprint?: Record<string, TypeName>;
+  shell?: { current: string; next: string };
 }
 
 export interface SideView {
@@ -110,8 +117,17 @@ const chargeView = (c: BattleCreature): ChargeView | null => {
   return state ? { move: c.charging, state } : { move: c.charging };
 };
 
-function own(c: BattleCreature): CreatureView {
+function arcanaView(c: BattleCreature, turn: number): Pick<CreatureView, 'debt' | 'imprint' | 'shell'> {
+  const out: Pick<CreatureView, 'debt' | 'imprint' | 'shell'> = {};
+  if (c.debt) out.debt = { amount: c.debt.amount, turns: Math.max(0, c.debt.dueTurn - turn) };
+  if (c.imprint) out.imprint = { ...c.imprint };
+  if (c.shell !== undefined) out.shell = { current: SHELLS[c.shell]!.name, next: SHELLS[nextShell(c.shell)]!.name };
+  return out;
+}
+
+function own(c: BattleCreature, turn: number): CreatureView {
   return {
+    ...arcanaView(c, turn),
     uid: c.uid, teamIndex: c.teamIndex, species: c.species, name: c.name, types: [...c.types], level: c.level,
     hp: c.hp, maxHp: c.maxHp, status: c.status, boosts: { ...c.boosts }, fainted: c.fainted,
     moves: c.moves.map((m) => ({ id: m.id, pp: m.pp, maxPp: m.maxPp })),
@@ -121,8 +137,9 @@ function own(c: BattleCreature): CreatureView {
   };
 }
 
-function foe(c: BattleCreature): CreatureView {
+function foe(c: BattleCreature, turn: number): CreatureView {
   const v: CreatureView = {
+    ...arcanaView(c, turn),
     uid: c.uid, teamIndex: c.teamIndex, species: c.species, name: c.name, types: [...c.types], level: c.level,
     hp: c.hp, maxHp: c.maxHp, status: c.status, boosts: { ...c.boosts }, fainted: c.fainted,
     moves: c.revealed.moves.map((id) => ({ id })),
@@ -142,7 +159,7 @@ export function viewFor(state: BattleState, you: SideId): BattleView {
       id: s.id,
       name: s.name,
       active: [...s.active],
-      team: mine ? s.team.map(own) : s.team.filter((c) => c.revealed.seen).map(foe),
+      team: mine ? s.team.map((c) => own(c, state.turn)) : s.team.filter((c) => c.revealed.seen).map((c) => foe(c, state.turn)),
       teamSize: s.team.length,
       remaining: s.team.filter((c) => !c.fainted).length,
     };

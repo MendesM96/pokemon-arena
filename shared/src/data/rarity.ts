@@ -70,6 +70,8 @@ export interface TeamRules {
    * it once at battle creation.
    */
   customMechanics?: boolean;
+  /** Arcana custom mechanics (see ./arcana). Default off; only ever present when true. */
+  arcanaMechanics?: boolean;
 }
 
 export const NO_RULES: TeamRules = { blockLegendary: false, blockMythical: false, customMechanics: false };
@@ -87,6 +89,7 @@ export function parseRules(input: unknown, fallback: TeamRules = NO_RULES): Team
   if (!input || typeof input !== 'object') return { ...fallback, ...(fallback.regions ? { regions: [...fallback.regions] } : {}) };
   const r = input as Record<string, unknown>;
   const out: TeamRules = { blockLegendary: r.blockLegendary === true, blockMythical: r.blockMythical === true, customMechanics: r.customMechanics === true };
+  if (r.arcanaMechanics === true) out.arcanaMechanics = true;
   const regions = sanitizeRegions(r.regions);
   if (regions) out.regions = regions;
   return out;
@@ -95,6 +98,7 @@ export function parseRules(input: unknown, fallback: TeamRules = NO_RULES): Team
 export const sameRules = (a: TeamRules, b: TeamRules) =>
   a.blockLegendary === b.blockLegendary && a.blockMythical === b.blockMythical
   && a.customMechanics === b.customMechanics
+  && !!a.arcanaMechanics === !!b.arcanaMechanics
   && (sanitizeRegions(a.regions)?.join(',') ?? '') === (sanitizeRegions(b.regions)?.join(',') ?? '');
 
 export function describeRules(r: TeamRules): string {
@@ -104,7 +108,8 @@ export function describeRules(r: TeamRules): string {
     : null;
   const regions = describeRegions(r.regions);
   const custom = r.customMechanics ? 'Custom mechanics' : null;
-  const parts = [classes, regions, custom].filter(Boolean) as string[];
+  const arcana = r.arcanaMechanics ? 'Arcana mechanics' : null;
+  const parts = [classes, regions, custom, arcana].filter(Boolean) as string[];
   if (parts.length) return parts.join(' · ');
   return 'All creatures allowed';
 }

@@ -1,5 +1,5 @@
 import { GameObjects, Scene, Textures, TintModes } from 'phaser';
-import { DEX, MEGAS, genderSpriteOf, type BattleEvent, type BattlePayload, type BattleView, type Gender, type Pos, type SideId, type StatusName, type TerrainName, type TypeName, type WeatherName } from '@arena/shared';
+import { ALL_CONTENT_DEX, DEX, MEGAS, genderSpriteOf, type BattleEvent, type BattlePayload, type BattleView, type Gender, type Pos, type SideId, type StatusName, type TerrainName, type TypeName, type WeatherName } from '@arena/shared';
 import { ambience, cutSfx, sfx, setBattleMusic, setLowHp, stopBattleLoops } from '../../sound';
 import { speciesColor, spriteUrl, TYPE_COLORS } from '../../sprites';
 import { describe, type NameCtx } from '../../text';
@@ -189,7 +189,7 @@ export class BattleScene extends Scene {
       c.font = 'bold 40px sans-serif';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.fillText((DEX.species[species]?.name ?? species)[0]?.toUpperCase() ?? '?', 48, 54);
+      c.fillText((ALL_CONTENT_DEX.species[species]?.name ?? species)[0]?.toUpperCase() ?? '?', 48, 54);
       t.refresh();
     }
     return fb;
@@ -341,6 +341,9 @@ export class BattleScene extends Scene {
         }
         this.setCreature(s, c.uid, c.species, c.name, c.hp, c.maxHp, c.status, c.types, c.gender);
         const b = Object.entries(c.boosts).filter(([, v]) => v !== 0).map(([k, v]) => `${k === 'accuracy' ? 'Acc' : k === 'evasion' ? 'Eva' : k[0].toUpperCase() + k.slice(1)} ${v > 0 ? '+' : ''}${v}`);
+        // Arcana: the owed debt and the shell coming next, public for both sides.
+        if (c.debt) b.push(`Debt ${c.debt.amount}`);
+        if (c.shell) b.push(`Next: ${c.shell.next}`);
         s.boostText.setText(b.join(' '));
         // The confusion chip mirrors the view's public confusedTurns (both sides; the view is
         // per-turn, so the chip reflects the remaining state and clears on snap-out/switch).
@@ -577,8 +580,8 @@ export class BattleScene extends Scene {
   /** Physical moves lunge, special moves fire a projectile, status moves glow around the user. */
   private async attack(e: Extract<BattleEvent, { t: 'move' }>) {
     const s = this.slot(e.pos);
-    const md = DEX.moves[e.move];
-    this.moveType = md?.type ?? 'Normal';
+    const md = ALL_CONTENT_DEX.moves[e.move];
+    this.moveType = e.moveType ?? md?.type ?? 'Normal';
     this.moveCategory = md?.category ?? 'physical';
     if (this.instant) return;
     const foes = e.targets.filter((t) => this.key(t) !== this.key(e.pos)).map((t) => this.slot(t)).filter((t) => t.sprite.visible);
@@ -630,7 +633,7 @@ export class BattleScene extends Scene {
   /** How a charging move reads on the field: a semi-invulnerable pose, a ghost silhouette,
    *  or a generic gathering glow (Solar Beam, Meteor Beam...). */
   private chargeKind(move: string): ChargeKind {
-    const md = DEX.moves[move];
+    const md = ALL_CONTENT_DEX.moves[move];
     if (md?.chargeState) return md.chargeState;
     if (md?.type === 'Ghost') return 'ghost';
     return 'glow';
@@ -639,7 +642,7 @@ export class BattleScene extends Scene {
   /** Element tint of the gathering glow: gold for the Solar pair, otherwise the move's type. */
   private chargeTint(move: string): number {
     if (move === 'solar-beam' || move === 'solar-blade') return 0xffd75a;
-    const t = DEX.moves[move]?.type;
+    const t = ALL_CONTENT_DEX.moves[move]?.type;
     return t ? typeColor(t) : 0xffffff;
   }
 
@@ -1045,7 +1048,7 @@ export class BattleScene extends Scene {
         if (s.uid && s.sprite.visible) {
           await this.tween({ targets: s.sprite, alpha: 0, scale: s.home.scale * 0.3, y: s.home.y + 30, ease: 'Back.easeIn' }, 260);
         }
-        this.setCreature(s, e.uid, e.species, e.name, e.hp, e.maxHp, e.status, DEX.species[e.species]?.types ?? [], e.gender);
+        this.setCreature(s, e.uid, e.species, e.name, e.hp, e.maxHp, e.status, e.types ?? ALL_CONTENT_DEX.species[e.species]?.types ?? [], e.gender);
         sfx.sendOut();
         if (!this.instant) {
           s.sprite.setAlpha(0).setY(s.home.y - 130);
@@ -1071,7 +1074,7 @@ export class BattleScene extends Scene {
           s.sprite.setTint(0xffffff).setTintMode(TintModes.FILL);
           await this.tween({ targets: s.sprite, scale: s.home.scale * 1.3, alpha: 0.4, yoyo: true, repeat: 1 }, 170);
         }
-        if (s.uid) this.setCreature(s, s.uid, e.species, e.name, s.hp, s.maxHp, s.status, MEGAS[e.species]?.types ?? DEX.species[e.species]?.types ?? [], s.gender);
+        if (s.uid) this.setCreature(s, s.uid, e.species, e.name, s.hp, s.maxHp, s.status, MEGAS[e.species]?.types ?? ALL_CONTENT_DEX.species[e.species]?.types ?? [], s.gender);
         if (!this.instant) burst(this, this.center(s), 'p-star', [0xff7ad9, 0x7a8bff, 0xffffff], 28, 1.3, this.speed);
         for (const l of lines) await this.say(l);
         return;
@@ -1082,7 +1085,7 @@ export class BattleScene extends Scene {
         const releasing = s.charge?.move === e.move;
         // A charge turn announces the move but does not strike yet: the 'charge' event that
         // immediately follows paints the pose (only when the release isn't a Power Herb/sun skip).
-        const charging = !releasing && !!DEX.moves[e.move]?.charge && next?.t === 'charge'
+        const charging = !releasing && !!ALL_CONTENT_DEX.moves[e.move]?.charge && next?.t === 'charge'
           && next.pos.side === e.pos.side && next.pos.slot === e.pos.slot && next.move === e.move;
         if (releasing) await this.clearCharge(s, true); // the creature returns to the field before striking
         if (!charging) await this.attack(e);

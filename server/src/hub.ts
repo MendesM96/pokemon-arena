@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type { WebSocket } from 'ws';
 import {
-  Bot, buildBotTeam, DEX, extractCarry, getChallenge, isAiLevel, isGauntletDifficulty, NO_RULES, parseRules, randomSeed, runBudget, useCarryItem, validateTeam,
+  Bot, buildBotTeam, DEX, dexForRules, extractCarry, getChallenge, isAiLevel, isGauntletDifficulty, NO_RULES, parseRules, randomSeed, runBudget, useCarryItem, validateTeam,
   type AiLevel, type BotLevel, type ClientMessage, type Format, type OnlineUser, type ServerMessage, type ShopItemId, type TeamRules, type TeamSet,
 } from '@arena/shared';
 import { verifyToken } from './auth';
@@ -463,6 +463,7 @@ export class Hub {
       this.sendUser(other, { t: 'challengeClosed', with: this.names.get(userId) ?? '?', reason: 'busy' });
     }
     const seed = randomSeed();
+    const dex = dexForRules(rules);
     const humanSide = (seed & 1) as 0 | 1;
     const botSide = humanSide === 0 ? 1 : 0;
     const id = crypto.randomUUID();
@@ -475,20 +476,20 @@ export class Hub {
       // endpoint is down, times out, or answers illegally. Team build and seed are identical
       // to the heuristic path, but LLM choices are inherently non-reproducible — stored
       // transcripts remain a record of what happened.
-      const fallbackBot = new Bot(DEX, seed ^ 0x9e3779b9, level);
+      const fallbackBot = new Bot(dex, seed ^ 0x9e3779b9, level);
       const alive = await probeBrain(brain);
       const name = `${opponentName(brain, aiLevel)}${alive ? '' : ' (offline tactics)'}`;
       const llm = createLlmOpponent({
-        brain, dex: DEX, side: botSide, level, aiLevel, memory, fallback: fallbackBot,
+        brain, dex: dex, side: botSide, level, aiLevel, memory, fallback: fallbackBot,
         onDecision: ({ brain: b, ms, choiceId, fallback, error }) =>
           console.log(`[llm] ${new Date().toISOString()} battle=${id} brain=${b} ms=${ms} choice=${choiceId} fallback=${fallback}${error ? ` error="${error}"` : ''}`),
       });
       // Only the Rival looks at the player's team, and only here, before the battle starts.
       const aiTeam = aiLevel === 'rival'
-        ? buildCounterTeam(DEX, team, seed, 'Arena AI', rules)
-        : buildBotTeam(DEX, seed, 'Arena AI', level, rules);
+        ? buildCounterTeam(dex, team, seed, 'Arena AI', rules)
+        : buildBotTeam(dex, seed, 'Arena AI', level, rules);
       if (aiLevel) {
-        const r = matchupReport(DEX, team, aiTeam);
+        const r = matchupReport(dex, team, aiTeam);
         console.log(`[ai] ${new Date().toISOString()} battle=${id} level=${aiLevel} seed=${seed} team=${aiTeam.members.map((m) => m.species).join(',')} playerWeak=${r.weakCount}/6 sePairs=${r.superEffectivePairs}/36 playerEff=${r.playerMeanEffectiveness.toFixed(2)}`);
         if (aiLevel === 'rival') {
           for (const row of r.rows) console.log(`[ai]   ${row.species}: hit super effectively by [${row.weakTo.join(', ')}]; STAB resisted by [${row.resistedBy.join(', ')}]`);
@@ -503,8 +504,8 @@ export class Hub {
         onThinking: (thinking) => this.sendUser(userId, { t: 'opponentThinking', battleId: id, thinking }),
       };
     } else {
-      const botTeam = buildBotTeam(DEX, seed, 'Arena Bot', level, rules);
-      const bot = new Bot(DEX, seed ^ 0x9e3779b9, level);
+      const botTeam = buildBotTeam(dex, seed, 'Arena Bot', level, rules);
+      const bot = new Bot(dex, seed ^ 0x9e3779b9, level);
       them = { userId: BOT_USER_ID, username: level === 'hard' ? `Arena Bot (Hard · ${bot.personality.name})` : 'Arena Bot', team: botTeam };
       botOpt = { side: botSide, act: (state) => bot.choose(state, botSide) };
     }

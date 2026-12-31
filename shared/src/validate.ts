@@ -2,6 +2,7 @@ import { blockedClass, type TeamRules } from './data/rarity';
 import { blockedRegion } from './data/regions';
 import { itemRejection } from './data/itemRules';
 import { NATURES } from './data/natures';
+import { withArcana } from './data/arcana';
 import { genderFormeOf, GENDER_FORMES, GENDER_FORME_SPECIES, genderRejection } from './data/genders';
 import type { Dex, Gender, TeamMemberSet, TeamSet } from './types';
 
@@ -17,6 +18,8 @@ export type TeamValidation = { ok: true; team: TeamSet } | { ok: false; errors: 
  * an existing held item, no repeated item, and a name of 1..30 characters.
  */
 export function validateTeam(dex: Dex, input: unknown, rules?: TeamRules): TeamValidation {
+  // Arcana content (new creature, appended moves/abilities) exists only under its rule.
+  if (rules?.arcanaMechanics) dex = withArcana(dex);
   const errors: string[] = [];
   if (!input || typeof input !== 'object') return { ok: false, errors: ['Team must be an object'] };
   const raw = input as { name?: unknown; members?: unknown };

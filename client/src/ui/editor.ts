@@ -1,11 +1,12 @@
-import { calcStats, DEX, filterMoveIds, GENERATIONS, MEGAS, MOVES_PER_CREATURE, NATURE_LIST, TEAM_SIZE, TYPES, genderFormeSpecies, hasGender, impliedGender, itemRejection, natureLabel, natureShort, speciesClass, speciesStatBoost, underdogBoost, underdogChangeSummary, underdogMultLabel, underdogStats, validateTeam, type MoveCategory, type MoveData, type MoveSort, type MoveTarget, type SavedTeam, type StatName, type TeamMemberSet, type TeamRules, type TypeName } from '@arena/shared';
-import { ABILITIES } from '@arena/shared';
+import { ALL_CONTENT_DEX, ARCANA_ABILITIES, calcStats, DEX, filterMoveIds, GENERATIONS, MEGAS, MOVES_PER_CREATURE, NATURE_LIST, TEAM_SIZE, TYPES, genderFormeSpecies, hasGender, impliedGender, itemRejection, natureLabel, natureShort, speciesClass, speciesStatBoost, underdogBoost, underdogChangeSummary, underdogMultLabel, underdogStats, validateTeam, type MoveCategory, type MoveData, type MoveSort, type MoveTarget, type SavedTeam, type StatName, type TeamMemberSet, type TeamRules, type TypeName } from '@arena/shared';
+import { ABILITIES as BASE_ABILITIES } from '@arena/shared';
 
 import { api, ApiError } from '../net/api';
 import { sfx } from '../sound';
 import { spriteImg, itemIcon, typeBadge, TYPE_COLORS } from '../sprites';
 import type { App } from './app';
 import { confirmBox, h, mount, toast } from './h';
+const ABILITIES = { ...BASE_ABILITIES, ...ARCANA_ABILITIES };
 
 export const TARGET_LABEL: Record<MoveTarget, string> = {
   opponent: 'one foe', allOpponents: 'all foes', allAdjacent: 'all others', self: 'self', ally: 'ally', field: 'field', userSide: 'your side', foeSide: 'foe side', userAndAllies: 'you + ally',
@@ -61,8 +62,8 @@ const empty = (): TeamMemberSet => ({ species: '', moves: [], item: '' });
 function megaStoneRejection(speciesId: string, itemId: string): string | null {
   const form = Object.values(MEGAS).find((mg) => mg.stone === itemId);
   if (!form || form.base === speciesId) return null;
-  const holder = DEX.species[speciesId];
-  return `Only ${DEX.species[form.base]?.name ?? form.base} can transform with ${DEX.items[itemId]?.name ?? itemId} — ${holder?.name ?? speciesId} gains nothing from it`;
+  const holder = ALL_CONTENT_DEX.species[speciesId];
+  return `Only ${ALL_CONTENT_DEX.species[form.base]?.name ?? form.base} can transform with ${DEX.items[itemId]?.name ?? itemId} — ${holder?.name ?? speciesId} gains nothing from it`;
 }
 /** Item picker tabs: '' = all. 'custom' lists the custom-mechanics items (visible while the client's custom toggle is on). */
 const ITEM_TABS: { id: '' | 'berries' | 'choice' | 'offense' | 'defense' | 'recovery' | 'utility' | 'mega' | 'custom'; name: string }[] = [
@@ -306,7 +307,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
 
   const paintSlots = () => {
     mount(slotsEl, draft.members.map((m, i) => {
-      const sp = DEX.species[m.species];
+      const sp = ALL_CONTENT_DEX.species[m.species];
       const forme = Object.values(MEGAS).find((mg) => mg.base === m.species && mg.stone && mg.stone === m.item);
       const title = sp ? `${sp.name} · ${m.item ? (DEX.items[m.item]?.custom && !app.custom ? 'custom item' : DEX.items[m.item]?.name ?? m.item) : 'no item'} · ${m.moves.length}/4 moves` : `Empty slot ${i + 1}`;
       return h('div', { class: `slot${i === active ? ' active' : ''}${sp ? '' : ' empty'}`, id: `slot-${i}`, title, onclick: () => {
@@ -331,7 +332,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
   const paintIssues = () => {
     // Client hint: while custom content is visible, underdog eligibility is checked too — the
     // same check the lobby runs against the battle rules and the server re-runs as the authority.
-    const rules: TeamRules = { blockLegendary: false, blockMythical: false, customMechanics: app.custom };
+    const rules: TeamRules = { blockLegendary: false, blockMythical: false, customMechanics: app.custom, arcanaMechanics: app.custom };
     const v = validateTeam(DEX, { name: draft.name, members: draft.members }, rules);
     mount(issuesEl, v.ok
       ? h('p', { class: 'ok' }, 'Team is ready to battle.')
@@ -362,7 +363,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
       const used = usedSpecies(active);
       const q = search.toLowerCase();
       const gen = GENERATIONS.find((g) => g.id === region);
-      const list = Object.values(DEX.species)
+      const list = Object.values((app.custom ? ALL_CONTENT_DEX : DEX).species)
         .map((s, i) => ({ s, i }))
         .filter(({ s, i }) => (!q || s.name.toLowerCase().includes(q))
           && (!typeFilter || s.types.includes(typeFilter))
@@ -385,7 +386,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
           // The picker collapsed into the creature's detail view: land the player on it.
           landOn('sec-creature');
         },
-      }, spriteImg(s.id), h('div', null, s.name, speciesClass(s.id) ? h('span', { class: 'tag' }, speciesClass(s.id) === 'legendary' ? ' L' : ' M') : null), h('div', null, s.types.map(typeBadge)))) : h('p', { class: 'muted' }, 'No match.'));
+      }, spriteImg(s.id), h('div', null, s.name, s.custom ? h('span', { class: 'custombadge' }, 'CUSTOM') : null, speciesClass(s.id) ? h('span', { class: 'tag' }, speciesClass(s.id) === 'legendary' ? ' L' : ' M') : null), h('div', null, s.types.map(typeBadge)))) : h('p', { class: 'muted' }, 'No match.'));
     };
     const searchInput = h('input', { placeholder: 'Search creatures', value: search, id: 'species-search', oninput: () => ((search = searchInput.value), paintGrid()) });
     const typeSel = h('select', { onchange: () => ((typeFilter = typeSel.value as TypeName | ''), paintGrid()) },
@@ -432,7 +433,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
 
   const paintDetail = () => {
     const m = draft.members[active];
-    const sp = DEX.species[m.species];
+    const sp = ALL_CONTENT_DEX.species[m.species];
     if (!sp) {
       mount(detailEl,
         section('creature', 1, 'Creature', `slot ${active + 1} — empty`, false, [speciesPicker(m)]),
@@ -448,7 +449,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
      * and ability cards. Cosmetic gender differences (Frillish, Unfezant...) resolve to the
      * species — only the sprite changes (genderSpriteOf in the sprite call below).
      */
-    const spView = genderFormeSpecies(DEX, sp.id, m.gender);
+    const spView = genderFormeSpecies(ALL_CONTENT_DEX, sp.id, m.gender);
     if (m.gender && m.ability && !spView.abilities.includes(m.ability)) {
       // The forme's ability pool differs from the species entry (Meowstic ♀ swaps Prankster
       // for Competitive): fall back to the forme's first ability instead of an illegal set.
@@ -472,7 +473,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
     // inert and legal, and it is not even shown in the picker); Mega stones apply always
     // (base-game content shown in every picker).
     if (m.item) {
-      const rejection = itemRejection(DEX, sp.id, m.item, { customMechanics: app.custom, blockLegendary: false, blockMythical: false }) ?? megaStoneRejection(sp.id, m.item);
+      const rejection = itemRejection(ALL_CONTENT_DEX, sp.id, m.item, { customMechanics: app.custom, blockLegendary: false, blockMythical: false }) ?? megaStoneRejection(sp.id, m.item);
       if (rejection) {
         const name = DEX.items[m.item]?.name ?? 'Held item';
         m.item = '';
@@ -493,7 +494,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
      * would apply in a battle whose rules enable custom mechanics. Never shown for a Mega
      * forme view: the boost belongs to the base forme and does not apply while transformed.
      */
-    const boost = !mega && app.custom && m.item ? underdogBoost(DEX, sp.id, m.item) : null;
+    const boost = !mega && app.custom && m.item ? underdogBoost(ALL_CONTENT_DEX, sp.id, m.item) : null;
     /**
      * Canon species-locked item boost (Light Ball): resolved through the SAME shared helper
      * the engine's buildCreature uses, so the preview is mathematically identical (the ×2
@@ -501,7 +502,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
      * shown in every editor, never gated on the custom toggle, and never shown for a Mega
      * forme view (the boost belongs to the base forme and does not apply while transformed).
      */
-    const locked = !mega ? speciesStatBoost(DEX, sp.id, m.item) : null;
+    const locked = !mega ? speciesStatBoost(ALL_CONTENT_DEX, sp.id, m.item) : null;
     /**
      * calcStats plus the underdog boost — through the shared underdogStats helper so the
      * preview is mathematically identical to what the engine builds (multiplier on the BASE
@@ -719,11 +720,12 @@ export function renderEditor(app: App, existing?: SavedTeam) {
 
     // ---- 2 · Ability: base abilities + forme abilities as pickable cards ----
     const stoneTaken = (stone: string) => usedI.has(stone) && m.item !== stone;
-    const baseCards = spView.abilities.map((a) => h('button', {
+    const offeredAbility = (a: string) => app.custom || !ARCANA_ABILITIES[a] || m.ability === a;
+    const baseCards = spView.abilities.filter(offeredAbility).map((a) => h('button', {
       class: `move${mega ? '' : m.ability === a ? ' on' : ''}`, id: `ability-${a}`,
       onclick: (e: Event) => { m.ability = a; dirty = true; paintAll(e.currentTarget as HTMLElement); },
     },
-      h('span', { class: 'card-title' }, ABILITIES[a]?.name ?? a, tick(!mega && m.ability === a)),
+      h('span', { class: 'card-title' }, ABILITIES[a]?.name ?? a, ARCANA_ABILITIES[a] ? h('span', { class: 'custombadge' }, 'CUSTOM') : null, tick(!mega && m.ability === a)),
       h('span', { class: 'meta' }, ABILITIES[a]?.description ?? '')));
     // The forme's fixed ability as a pickable card: choosing it equips the stone and previews the forme.
     const formeCards = megas.map((mg) => {
@@ -774,9 +776,11 @@ export function renderEditor(app: App, existing?: SavedTeam) {
      * the list below them (the recent scroll-fix — no scroll jump when a filter toggles).
      */
     const paintMoveList = () => {
-      const list = filterMoveIds(sp.learnset, (id) => DEX.moves[id], { text: moveSearch, type: moveType, category: moveCat, sort: moveSort });
+      // Custom moves are offered only with the client toggle on (picked ones stay visible).
+      const offered = sp.learnset.filter((id) => app.custom || !ALL_CONTENT_DEX.moves[id]?.custom || m.moves.includes(id));
+      const list = filterMoveIds(offered, (id) => ALL_CONTENT_DEX.moves[id], { text: moveSearch, type: moveType, category: moveCat, sort: moveSort });
       mount(moveListEl, list.length ? list.map((id) => {
-        const mv = DEX.moves[id];
+        const mv = ALL_CONTENT_DEX.moves[id];
         const on = m.moves.includes(id);
         return h('button', {
           class: `move mv${on ? ' on' : ''}`, id: `move-${id}`, title: mv.description ?? '',
@@ -787,7 +791,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
             paintAll(e.currentTarget as HTMLElement);
           },
         },
-        h('span', { class: 'card-title' }, typeBadge(mv.type), categoryBadge(mv), h('span', { class: 'mv-name' }, mv.name), tick(on)),
+        h('span', { class: 'card-title' }, typeBadge(mv.type), categoryBadge(mv), h('span', { class: 'mv-name' }, mv.name), mv.custom ? h('span', { class: 'custombadge' }, 'CUSTOM') : null, tick(on)),
         h('span', { class: 'mv-facts' },
           h('span', { class: 'meta' }, moveStats(mv)),
           moveFlags(mv)),
@@ -806,7 +810,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
           },
         }, 'Clear filters')));
     };
-    const moveSearchInput = h('input', { id: 'move-search', placeholder: `Filter ${sp.learnset.length} moves…`, value: moveSearch, oninput: () => ((moveSearch = moveSearchInput.value), paintMoveList()) });
+    const moveSearchInput = h('input', { id: 'move-search', placeholder: `Filter ${sp.learnset.filter((id) => app.custom || !ALL_CONTENT_DEX.moves[id]?.custom).length} moves…`, value: moveSearch, oninput: () => ((moveSearch = moveSearchInput.value), paintMoveList()) });
     /** Sort control: learnset order (default), by type (standard order), name, or power. */
     const moveSortSel = h('select', {
       id: 'move-sort', 'aria-label': 'Sort moves', title: 'Sort the move list',
@@ -839,7 +843,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
         // canon tooltip ("Only Pikachu can hold Light Ball"); underdog items only while
         // app.custom is on (they are filtered out below); Mega stones apply always, since a
         // stone transforms only the species whose forme it triggers.
-        const rejection = itemRejection(DEX, sp.id, it.id, { customMechanics: app.custom, blockLegendary: false, blockMythical: false }) ?? megaStoneRejection(sp.id, it.id);
+        const rejection = itemRejection(ALL_CONTENT_DEX, sp.id, it.id, { customMechanics: app.custom, blockLegendary: false, blockMythical: false }) ?? megaStoneRejection(sp.id, it.id);
         const taken = usedI.has(it.id);
         return h('button', {
           class: `move it${it.custom ? ' it-custom' : ''}${m.item === it.id ? ' on' : ''}`, id: `item-${it.id}`,
