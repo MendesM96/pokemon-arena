@@ -514,9 +514,9 @@ export class BattleSession {
 
   /** Per-USER event filter: the shared trace rides on damage events but is hidden
    *  information — it reaches the wire ONLY for admin recipients (shared/src/admin.ts). */
-  private eventsFor(seat: SessionSeat, events: BattleEvent[]): BattleEvent[] {
-    const out = events.filter((e) => e.t !== 'info' || e.side === undefined || e.side === seat.side);
-    if (isAdmin(seat.username)) return out;
+  private eventsFor(seated: { side: SideId; seat: SessionSeat }, events: BattleEvent[]): BattleEvent[] {
+    const out = events.filter((e) => e.t !== 'info' || e.side === undefined || e.side === seated.side);
+    if (isAdmin(seated.seat.username)) return out;
     return out.map((e) => ('trace' in e ? stripTrace(e) : e));
   }
 
@@ -547,8 +547,11 @@ export class BattleSession {
       request: req,
       // Side-scoped info events (custom-mechanics start announcements) only reach their own
       // side, and the damage trace only reaches admins — per user, not per side.
-      events: this.eventsFor(seat, events),
+      events: this.eventsFor(seated, events),
       deadline: this.submitted.has(userId) || this.sideReady(side)
+        ? null
+        : this.deadlines[side] ?? (this.remaining[side] !== null ? Date.now() + this.remaining[side]! : null),
+      chosen: this.submitted.has(userId) && !req.wait,
       items: side === this.itemsSide ? this.itemsRemaining.map((e) => ({ ...e })) : undefined,
       opponentConnected: this.connected[foe],
       opponentReconnectDeadline: this.reconnectDeadlines[foe],
