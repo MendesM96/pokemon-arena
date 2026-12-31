@@ -1,4 +1,4 @@
-import { DEX, ABILITIES, NATURES, SHOP_CATALOG, genderSpriteOf, isShopItemId, natureShort, natureLabel, type Gender, type TypeName } from '@arena/shared';
+import { FULL_DEX as DEX, ABILITIES, NATURES, SHOP_CATALOG, genderSpriteOf, isShopItemId, natureShort, natureLabel, type Gender, type TypeName } from '@arena/shared';
 import { SPRITE_HASHES } from './sprite-hashes';
 import { TRAINER_HASHES } from './trainer-hashes';
 import { ITEM_ICON_HASHES } from './item-icon-hashes';

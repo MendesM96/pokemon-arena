@@ -70,6 +70,11 @@ export interface TeamRules {
    * it once at battle creation.
    */
   customMechanics?: boolean;
+  /**
+   * Arena Originals (see ./custom): original creatures, moves and abilities. Off (missing) by
+   * default; when off none of that content exists for validation, team builders or battles.
+   */
+  arenaOriginals?: boolean;
 }
 
 export const NO_RULES: TeamRules = { blockLegendary: false, blockMythical: false, customMechanics: false };
@@ -89,12 +94,14 @@ export function parseRules(input: unknown, fallback: TeamRules = NO_RULES): Team
   const out: TeamRules = { blockLegendary: r.blockLegendary === true, blockMythical: r.blockMythical === true, customMechanics: r.customMechanics === true };
   const regions = sanitizeRegions(r.regions);
   if (regions) out.regions = regions;
+  if (r.arenaOriginals === true) out.arenaOriginals = true;
   return out;
 }
 
 export const sameRules = (a: TeamRules, b: TeamRules) =>
   a.blockLegendary === b.blockLegendary && a.blockMythical === b.blockMythical
   && a.customMechanics === b.customMechanics
+  && !!a.arenaOriginals === !!b.arenaOriginals
   && (sanitizeRegions(a.regions)?.join(',') ?? '') === (sanitizeRegions(b.regions)?.join(',') ?? '');
 
 export function describeRules(r: TeamRules): string {
@@ -104,7 +111,8 @@ export function describeRules(r: TeamRules): string {
     : null;
   const regions = describeRegions(r.regions);
   const custom = r.customMechanics ? 'Custom mechanics' : null;
-  const parts = [classes, regions, custom].filter(Boolean) as string[];
+  const originals = r.arenaOriginals ? 'Arena Originals' : null;
+  const parts = [classes, regions, custom, originals].filter(Boolean) as string[];
   if (parts.length) return parts.join(' · ');
   return 'All creatures allowed';
 }

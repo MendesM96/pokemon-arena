@@ -49,6 +49,8 @@ export type RoomName = 'trickRoom' | 'gravity' | 'wonderRoom' | 'magicRoom';
 export type FieldEffect = SideCondition | `${TerrainName}Terrain` | RoomName | 'mudSport' | 'waterSport';
 export type Format = 'singles' | 'doubles';
 
+export type TetherKind = 'lifeline' | 'livewire' | 'snare';
+
 export interface Species {
   id: string;
   name: string;
@@ -195,6 +197,18 @@ export interface MoveData {
   field?: FieldEffect;
   /** The attack lands this many turns later (Future Sight, Doom Desire). */
   delayed?: number;
+  /** Arena Originals content (custom.ts). */
+  custom?: boolean;
+  /** Relay: stronger on the first turn after entering through an ally's pivot. */
+  relay?: boolean;
+  /** Echo: a weaker second hit lands at the end of the next turn. */
+  echo?: boolean;
+  /** Oath: declared now, strikes at the end of the turn 1 or 2 turns later. */
+  oath?: boolean;
+  /** Fraction of max HP the user pays to declare an oath. */
+  oathCost?: number;
+  /** Tether: links the target to the user. */
+  tether?: TetherKind;
   /** Fraction of the target's max HP restored to the whole party (Heal Bell: status instead). */
   /** Makes the user's next turn a protection variant: spiky/king/baneful or team guards. */
   protectKind?: 'normal' | 'spiky' | 'king' | 'baneful' | 'silk' | 'burning' | 'quick' | 'wide' | 'crafty' | 'mat' | 'obstruct' | 'endure';
@@ -454,6 +468,8 @@ export interface BattleCreature {
   recharge: boolean;
   fainted: boolean;
   revealed: { moves: string[]; item: boolean; seen: boolean; ability: boolean };
+  /** Relay (Arena Originals): the turn on which this creature's relay moves are boosted. */
+  relayTurn?: number;
 }
 
 export interface SideState {
@@ -507,6 +523,13 @@ export interface BattleState {
    *  actions (in their resolved order) and the original side choices park here until the
    *  replace phase hands back control; then the rest of the turn runs against the replacement. */
   pendingTurn?: { moves: { pos: Pos; uid: string; choice: SlotChoice }[]; sideChoices: [SideChoice, SideChoice] } | null;
+  // Arena Originals state. All optional and only created when used.
+  /** Echoes waiting to land on a slot at the end of turn `turn`. */
+  echoes?: { side: SideId; slot: number; attackerUid: string; moveId: string; turn: number; fraction: number }[];
+  /** Pending oaths, at most one per side. `due` is HIDDEN information: it must never reach a view or event. */
+  oaths?: { side: SideId; uid: string; moveId: string; slot: number; due: number }[];
+  /** Active links: `uid` is the user, `targetUid` the linked foe. */
+  tethers?: { uid: string; targetUid: string; kind: TetherKind; moveId: string; turns: number; knot: boolean }[];
 }
 
 // ---------- Choices ----------
@@ -521,7 +544,7 @@ export type SlotChoice =
 export type SideChoice = SlotChoice[];
 
 // ---------- Events ----------
-export type DamageSource = 'move' | 'recoil' | 'burn' | 'poison' | 'weather' | 'item' | 'struggle' | 'confusion' | 'hazard' | 'leechSeed' | 'counter' | 'trap' | 'nightmare' | 'curse' | 'perish' | 'bide' | 'futureSight' | 'substitute' | 'terrain' | 'toxic';
+export type DamageSource = 'move' | 'recoil' | 'burn' | 'poison' | 'weather' | 'item' | 'struggle' | 'confusion' | 'hazard' | 'leechSeed' | 'counter' | 'trap' | 'nightmare' | 'curse' | 'perish' | 'bide' | 'futureSight' | 'substitute' | 'terrain' | 'toxic' | 'echo' | 'oath' | 'tether';
 export type BattleEvent =
   | { t: 'start'; format: Format }
   | { t: 'turn'; turn: number }

@@ -1,6 +1,7 @@
 // Per-player redacted views. A player never receives the opponent's unrevealed moves,
 // items or bench creatures.
 import type { BattleCreature, BattleState, Boosts, Format, SideId, StatName, StatusName, TerrainName, TypeName, WeatherName } from './types';
+import { CUSTOM_MOVES } from './data/custom';
 import { MOVES } from './data/moves';
 
 /** The charging move is public information in the official games: both players watch the move
@@ -36,6 +37,8 @@ export interface CreatureView {
   /** Chosen gender; undefined = genderless. Officially public information (the ♂/♀ symbol). */
   gender?: 'M' | 'F';
   stats?: Record<StatName, number>;
+  /** Own side only: relay moves are boosted this turn. */
+  relay?: boolean;
   /** Display-only: the charge move this creature is mid-way through (Solar Beam, Fly, ...).
    *  Purely presentational — the engine's charge mechanics are unchanged. */
   charging: ChargeView | null;
@@ -84,6 +87,11 @@ function fieldView(state: BattleState): FieldView {
     if (hz.spikes) out.push(`Spikes x${hz.spikes}`);
     if (hz.toxicSpikes) out.push(`Toxic Spikes x${hz.toxicSpikes}`);
     if (hz.stickyWeb) out.push('Sticky Web');
+    // Arena Originals. All of it is announced in battle; an oath's strike turn is NOT and stays out.
+    const named = (id: string) => CUSTOM_MOVES[id]?.name ?? id;
+    for (const o of state.oaths ?? []) if (o.side === i) out.push(`Oath: ${named(o.moveId)}`);
+    for (const e of state.echoes ?? []) if (e.side === i) out.push(`Echo: ${named(e.moveId)}`);
+    for (const t of state.tethers ?? []) if (t.targetUid.startsWith(`${i}-`)) out.push(`Tethered: ${named(t.moveId)} (${t.turns})`);
     return out;
   };
   return { global, sides: [side(0), side(1)] };
@@ -110,8 +118,9 @@ const chargeView = (c: BattleCreature): ChargeView | null => {
   return state ? { move: c.charging, state } : { move: c.charging };
 };
 
-function own(c: BattleCreature): CreatureView {
+function own(c: BattleCreature, turn: number): CreatureView {
   return {
+    ...(c.relayTurn === turn ? { relay: true } : {}),
     uid: c.uid, teamIndex: c.teamIndex, species: c.species, name: c.name, types: [...c.types], level: c.level,
     hp: c.hp, maxHp: c.maxHp, status: c.status, boosts: { ...c.boosts }, fainted: c.fainted,
     moves: c.moves.map((m) => ({ id: m.id, pp: m.pp, maxPp: m.maxPp })),
@@ -142,7 +151,7 @@ export function viewFor(state: BattleState, you: SideId): BattleView {
       id: s.id,
       name: s.name,
       active: [...s.active],
-      team: mine ? s.team.map(own) : s.team.filter((c) => c.revealed.seen).map(foe),
+      team: mine ? s.team.map((c) => own(c, state.turn)) : s.team.filter((c) => c.revealed.seen).map(foe),
       teamSize: s.team.length,
       remaining: s.team.filter((c) => !c.fainted).length,
     };

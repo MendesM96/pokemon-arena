@@ -70,6 +70,11 @@ export function describe(e: BattleEvent, ctx: NameCtx): string[] {
       else if (e.source === 'nightmare') out.push(`${who(ctx, e.target)} is locked in a nightmare!`);
       else if (e.source === 'curse') out.push(`${who(ctx, e.target)} is afflicted by the curse!`);
       else if (e.source === 'futureSight') out.push(`${who(ctx, e.target)} took the delayed attack!`);
+      else if (e.source === 'tether') out.push(`${who(ctx, e.target)} is hurt by the tether!`);
+      else if (e.source === 'echo' || e.source === 'oath') {
+        if ((e.effectiveness ?? 1) > 1) out.push(`It's super effective on ${who(ctx, e.target)}!`);
+        else if ((e.effectiveness ?? 1) < 1) out.push(`It's not very effective on ${who(ctx, e.target)}...`);
+      }
       return out;
     }
     case 'heal':

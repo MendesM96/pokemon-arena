@@ -1,5 +1,5 @@
 import {
-  applyTurn, autoChoice, NO_RULES, createBattle, DEX, forfeit as engineForfeit, getRequest, RECONNECT_SECONDS, TURN_SECONDS,
+  applyTurn, autoChoice, NO_RULES, createBattle, DEX, dexFor, forfeit as engineForfeit, getRequest, RECONNECT_SECONDS, TURN_SECONDS,
   validateChoice, viewFor, type BattleEvent, type BattlePayload, type BattleState, type CarrySquad, type Dex, type Format,
   type ServerMessage, type ShopInventoryEntry, type SideChoice, type SideId, type SlotChoice, type TeamRules, type TeamSet,
 } from '@arena/shared';
@@ -92,7 +92,7 @@ export class BattleSession {
     this.format = opts.format;
     this.players = opts.players;
     this.seed = opts.seed;
-    this.dex = opts.dex ?? DEX;
+    this.dex = dexFor(opts.dex ?? DEX, opts.rules);
     this.turnMs = opts.turnMs ?? TURN_SECONDS * 1000;
     this.reconnectMs = opts.reconnectMs ?? RECONNECT_SECONDS * 1000;
     this.resumeMinMs = opts.resumeMinMs ?? 15_000;

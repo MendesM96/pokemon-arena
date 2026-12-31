@@ -1,5 +1,6 @@
 import { blockedClass, type TeamRules } from './data/rarity';
 import { blockedRegion } from './data/regions';
+import { dexFor } from './data/custom';
 import { NATURE_LIST } from './data/natures';
 import { Rng } from './rng';
 import type { Dex, TeamSet } from './types';
@@ -16,6 +17,7 @@ function shuffle<T>(arr: T[], rng: Rng): T[] {
 
 /** A random legal team (6 different creatures, 4 moves each, 6 different items). */
 export function randomTeam(dex: Dex, seed: number, name = 'Random Team', rules?: TeamRules): TeamSet {
+  dex = dexFor(dex, rules);
   const rng = new Rng({ rng: seed | 0 });
   const species = shuffle(Object.keys(dex.species).filter((id) => !blockedClass(id, rules) && !blockedRegion(id, rules)), rng).slice(0, TEAM_SIZE);
   const itemIds = shuffle(Object.keys(dex.items), rng);
