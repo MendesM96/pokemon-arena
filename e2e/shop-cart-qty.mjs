@@ -94,6 +94,16 @@ async function openPrep() {
 }
 
 await openPrep();
+// The cart starts FOLDED: one header line, the shelves get the focus. Open it to work with it.
+const folded = await page.evaluate(() => ({
+  rows: document.querySelectorAll('#gauntlet-cart .cartitem').length,
+  expanded: document.querySelector('#gauntlet-cart .carthead')?.getAttribute('aria-expanded') ?? '',
+  apply: !!document.querySelector('#btn-cart-apply'),
+}));
+record('1. the prep cart starts folded (counts on the header, body hidden)',
+  folded.rows === 0 && folded.expanded === 'false' && !folded.apply, JSON.stringify(folded));
+await page.click('#gauntlet-cart .carthead');
+await page.waitForTimeout(200);
 await addToCart('potion');
 await addToCart('potion'); // a repeated pick: merges into the same line
 let c = await cart();
@@ -242,6 +252,15 @@ for (let proofAttempt = 1; proofAttempt <= 8 && !bagDone; proofAttempt++) {
     }
     if (!won) throw new Error('no hard run won battle 1 within 8 attempts (replay)');
   }  await page.waitForSelector('#gauntlet-shop');
+  // The mart cart starts folded too (every confirmed stocking begins a closed round).
+  const martFolded = await page.evaluate(() => ({
+    rows: document.querySelectorAll('#gauntlet-cart .cartitem').length,
+    expanded: document.querySelector('#gauntlet-cart .carthead')?.getAttribute('aria-expanded') ?? '',
+  }));
+  record('3. the mart cart starts folded as well', martFolded.rows === 0 && martFolded.expanded === 'false',
+    JSON.stringify(martFolded));
+  await page.click('#gauntlet-cart .carthead');
+  await page.waitForTimeout(200);
   // The prep cart was stocked at run start: the Field bag lists it for battle 1.
   const bag = () => page.evaluate(() => ({
     panel: !!document.querySelector('#gauntlet-bag .gbag'),

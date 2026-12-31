@@ -2,53 +2,65 @@
 // item use over a real run (the Items button's server side).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-  buildBotTeam, calcDamage, calcStats, DEX, type BattlePayload, type GauntletMemberView,
+  buildBotTeam, calcDamage, calcStats, DEX, runBudget, type BattlePayload, type GauntletMemberView,
   type ShopCartEntry, type SideChoice, type SlotChoice,
 } from '@arena/shared';
 import { startServer, TestClient, type TestServer } from './helpers';
 import { validateCart } from '../src/shop';
 
+describe('run money (per-opponent budget)', () => {
+  it('scales with the ladder: $800 per opponent on Medium, $1200 on Hard, Easy is free', () => {
+    expect(runBudget('easy', 5)).toBe(0);
+    expect(runBudget('easy', 9)).toBe(0);
+    expect(runBudget('medium', 5)).toBe(4000);
+    expect(runBudget('medium', 9)).toBe(7200);
+    expect(runBudget('hard', 5)).toBe(6000);
+    expect(runBudget('hard', 9)).toBe(10800);
+    expect(runBudget('hard', 0)).toBe(0);
+  });
+});
+
 describe('cart validation (pure)', () => {
   it('totals a cart and enforces the fixed per-run budget', () => {
-    const ok = validateCart('hard', 0, [{ item: 'revive' }, { item: 'potion' }, { item: 'ether' }]);
+    const ok = validateCart(6000, 0, [{ item: 'revive' }, { item: 'potion' }, { item: 'ether' }]);
     expect(ok.error).toBeUndefined();
     expect(ok.total).toBe(2000); // $1,500 + $200 + $300
     // the cap: 2 revives (3000) + a potion (200) fits; a third revive is $4,500 of $6,000
-    expect(validateCart('hard', 0, [{ item: 'revive' }, { item: 'revive' }, { item: 'potion' }]).total).toBe(3200);
-    expect(validateCart('hard', 0, [{ item: 'revive' }, { item: 'revive' }, { item: 'revive' }]).total).toBe(4500);
-    const over = validateCart('hard', 0, [{ item: 'revive' }, { item: 'revive' }, { item: 'revive' }, { item: 'revive' }, { item: 'potion' }]);
+    expect(validateCart(6000, 0, [{ item: 'revive' }, { item: 'revive' }, { item: 'potion' }]).total).toBe(3200);
+    expect(validateCart(6000, 0, [{ item: 'revive' }, { item: 'revive' }, { item: 'revive' }]).total).toBe(4500);
+    const over = validateCart(6000, 0, [{ item: 'revive' }, { item: 'revive' }, { item: 'revive' }, { item: 'revive' }, { item: 'potion' }]);
     expect(over.error).toMatch(/Cart item 5.*Run budget: only \$0 of \$6,000 left this run/);
-    // Medium: $4000 cap — two Max Revives are exactly the whole budget
-    expect(validateCart('medium', 0, [{ item: 'max-revive' }]).total).toBe(2000);
-    expect(validateCart('medium', 0, [{ item: 'max-revive' }, { item: 'max-revive' }]).total).toBe(4000);
-    expect(validateCart('medium', 0, [{ item: 'max-revive' }, { item: 'max-revive' }, { item: 'potion' }]).error).toMatch(/Run budget/);
+    // Medium (5-opponent ladder: $4,000) — two Max Revives are exactly the whole budget
+    expect(validateCart(4000, 0, [{ item: 'max-revive' }]).total).toBe(2000);
+    expect(validateCart(4000, 0, [{ item: 'max-revive' }, { item: 'max-revive' }]).total).toBe(4000);
+    expect(validateCart(4000, 0, [{ item: 'max-revive' }, { item: 'max-revive' }, { item: 'potion' }]).error).toMatch(/Run budget/);
   });
 
   it('rejects an empty cart, garbage entries and Easy runs', () => {
-    expect(validateCart('hard', 0, []).error).toMatch(/cart is empty/i);
-    expect(validateCart('hard', 0, [{ item: 'master-ball' }]).error).toMatch(/unknown shop item/);
-    expect(validateCart('hard', 0, 'potion').error).toMatch(/cart is empty/i);
-    expect(validateCart('easy', 0, [{ item: 'potion' }])).toEqual({ error: 'Easy has no shop: your team is restored for free between battles.' });
+    expect(validateCart(6000, 0, []).error).toMatch(/cart is empty/i);
+    expect(validateCart(6000, 0, [{ item: 'master-ball' }]).error).toMatch(/unknown shop item/);
+    expect(validateCart(6000, 0, 'potion').error).toMatch(/cart is empty/i);
+    expect(validateCart(0, 0, [{ item: 'potion' }])).toEqual({ error: 'Easy has no shop: your team is restored for free between battles.' });
     // already-spent money counts against the remaining budget
-    expect(validateCart('hard', 5900, [{ item: 'potion' }]).error).toMatch(/only \$100 of \$6,000/);
+    expect(validateCart(6000, 5900, [{ item: 'potion' }]).error).toMatch(/only \$100 of \$6,000/);
   });
 
   it('a line\'s qty multiplies the price and expands to one entry per unit', () => {
-    const ok = validateCart('hard', 0, [{ item: 'potion', qty: 3 }, { item: 'ether' }]);
+    const ok = validateCart(6000, 0, [{ item: 'potion', qty: 3 }, { item: 'ether' }]);
     expect(ok.error).toBeUndefined();
     expect(ok.total).toBe(900); // 3 × $200 + $300
     expect(ok.entries).toHaveLength(4);
     expect(ok.entries!.map((e) => e.item)).toEqual(['potion', 'potion', 'potion', 'ether']);
     // the budget counts the whole quantity: 30 potions are exactly the $6,000 cap, 31 do not
-    expect(validateCart('hard', 0, [{ item: 'potion', qty: 30 }]).total).toBe(6000);
-    expect(validateCart('hard', 0, [{ item: 'potion', qty: 31 }]).error).toMatch(/Run budget/);
+    expect(validateCart(6000, 0, [{ item: 'potion', qty: 30 }]).total).toBe(6000);
+    expect(validateCart(6000, 0, [{ item: 'potion', qty: 31 }]).error).toMatch(/Run budget/);
     // a qty on the checkout must be a whole number of 1..40 units
     for (const bad of [0, -1, 2.5, 41, '3', null]) {
-      expect(validateCart('hard', 0, [{ item: 'potion', qty: bad } as never]).error)
+      expect(validateCart(6000, 0, [{ item: 'potion', qty: bad } as never]).error)
         .toMatch(/quantity must be a whole number from 1 to 40/);
     }
     // an omitted qty is one unit (old clients keep working)
-    expect(validateCart('hard', 0, [{ item: 'potion' }])).toEqual({ total: 200, entries: [{ item: 'potion', move: undefined }] });
+    expect(validateCart(6000, 0, [{ item: 'potion' }])).toEqual({ total: 200, entries: [{ item: 'potion', move: undefined }] });
   });
 });
 

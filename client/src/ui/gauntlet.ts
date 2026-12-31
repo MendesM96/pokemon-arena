@@ -1,4 +1,4 @@
-import { CHALLENGES, DEX, GAUNTLET_DIFFICULTIES, GAUNTLET_DIFFICULTY_LIST, RUN_BUDGET, SHOP_CATALOG, SHOP_CATALOG_LIST, SHOP_SECTIONS, type GauntletMemberView, type GauntletView, type ShopCartEntry, type ShopInventoryEntry, type ShopItem } from '@arena/shared';
+import { CHALLENGES, DEX, GAUNTLET_DIFFICULTIES, GAUNTLET_DIFFICULTY_LIST, SHOP_CATALOG, SHOP_CATALOG_LIST, SHOP_SECTIONS, runBudget, type GauntletMemberView, type GauntletView, type ShopCartEntry, type ShopInventoryEntry, type ShopItem } from '@arena/shared';
 import { shopIcon, spriteImg, trainerImg } from '../sprites';
 import { backButton, type App } from './app';
 import { h, mount } from './h';
@@ -347,11 +347,13 @@ export function renderGauntletPrep(app: App) {
   }
   const ch = CHALLENGES.find((c) => c.id === p.challengeId);
   const info = GAUNTLET_DIFFICULTIES[p.difficulty];
+  // The run's money scales with the ladder (the same rule the server applies at run start).
+  const budget = runBudget(p.difficulty, ch?.opponents.length ?? 0);
   const host = h('div', { id: 'gauntlet-prep' });
   const paint = () => mount(host, panel());
   const panel = () => {
     const card = (item: ShopItem, icon: HTMLElement) => {
-      const overBudget = cartTotal(app) + item.price > RUN_BUDGET[p.difficulty];
+      const overBudget = cartTotal(app) + item.price > budget;
       return h('div', { class: 'shopitem', 'data-item': item.id },
         h('div', { class: 'sihead' },
           icon,
@@ -360,7 +362,7 @@ export function renderGauntletPrep(app: App) {
         h('p', { class: 'muted tiny' }, item.effect),
         h('div', { class: 'sibuy' }, h('button', {
           class: 'buy', disabled: overBudget,
-          title: overBudget ? `Over the ${money(RUN_BUDGET[p.difficulty])} run budget` : `${item.effect} — used in battle, it takes the user's turn`,
+          title: overBudget ? `Over the ${money(budget)} run budget` : `${item.effect} — used in battle, it takes the user's turn`,
           onclick: () => addToCart(app, { item: item.id }, icon, paint),
         }, '+ Add to cart')));
     };
@@ -368,10 +370,10 @@ export function renderGauntletPrep(app: App) {
       h('div', { class: 'phead' },
         h('span', { class: 'picon', 'aria-hidden': 'true' }, '🏪'),
         h('h3', { class: 'grow' }, 'Field Mart'),
-        h('span', { class: 'shopwallet', id: 'prep-budget' }, `${money(RUN_BUDGET[p.difficulty])} for this run`)),
-      h('div', { class: 'muted small', id: 'prep-budget-line' }, `You will have ${money(RUN_BUDGET[p.difficulty])} to spend on this run · ${info.name}`),
-      h('div', { class: 'shopmeter' }, h('i', { style: `width:${Math.min(100, Math.round((100 * cartTotal(app)) / RUN_BUDGET[p.difficulty]))}%` })),
-      cartBox(app, { cap: RUN_BUDGET[p.difficulty], removable: true, collapsible: true }, paint),
+        h('span', { class: 'shopwallet', id: 'prep-budget' }, `${money(budget)} for this run`)),
+      h('div', { class: 'muted small', id: 'prep-budget-line' }, `You will have ${money(budget)} to spend on this run (${money(budget / Math.max(1, ch?.opponents.length ?? 0))} per opponent) · ${info.name}`),
+      h('div', { class: 'shopmeter' }, h('i', { style: `width:${Math.min(100, Math.round((100 * cartTotal(app)) / budget))}%` })),
+      cartBox(app, { cap: budget, removable: true, collapsible: true }, paint),
       SHOP_SECTIONS.map((sec) => shelf(sec.id, card)),
       h('button', {
         id: 'btn-prep-begin', style: 'margin-top:10px', disabled: !app.selectedTeam,

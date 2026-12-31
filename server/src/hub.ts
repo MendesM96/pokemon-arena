@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type { WebSocket } from 'ws';
 import {
-  Bot, buildBotTeam, DEX, NO_RULES, extractCarry, getChallenge, isAiLevel, isGauntletDifficulty, parseRules, randomSeed, useCarryItem, validateTeam,
+  Bot, buildBotTeam, DEX, extractCarry, getChallenge, isAiLevel, isGauntletDifficulty, NO_RULES, parseRules, randomSeed, runBudget, useCarryItem, validateTeam,
   type AiLevel, type BotLevel, type ClientMessage, type Format, type OnlineUser, type ServerMessage, type ShopItemId, type TeamRules, type TeamSet,
 } from '@arena/shared';
 import { verifyToken } from './auth';
@@ -281,7 +281,8 @@ export class Hub {
         let stock: { item: ShopItemId; move?: number }[] = [];
         let stockTotal = 0;
         if (Array.isArray(msg.items) && msg.items.length) {
-          const out = validateCart(msg.difficulty, 0, msg.items);
+          const cap = runBudget(msg.difficulty, getChallenge(msg.challengeId)!.opponents.length);
+          const out = validateCart(cap, 0, msg.items);
           if (out.error || !out.entries) return this.err(conn, out.error ?? 'Cannot stock that cart');
           stock = out.entries;
           stockTotal = out.total!;
@@ -307,7 +308,7 @@ export class Hub {
         const run = this.gauntlets.get(userId);
         if (!run) return this.err(conn, 'You have no gauntlet running');
         if (run.battleId) return this.err(conn, 'A gauntlet battle is already running');
-        const out = validateCart(run.difficulty, run.shopSpent, msg.items);
+        const out = validateCart(run.budget, run.shopSpent, msg.items);
         if (out.error || !out.entries) return this.err(conn, out.error ?? 'Cannot check out that cart');
         // A checkout stocks the run's battle inventory: the items are used during battle as
         // turn actions, not applied to the carried state directly.
