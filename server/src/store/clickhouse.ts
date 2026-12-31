@@ -24,7 +24,7 @@ const ts = (ms: number) => new Date(ms).toISOString().replace('T', ' ').replace(
  */
 export class ClickHouseStore implements Store {
   private ch: ClickHouseClient;
-  private t: { users: string; teams: string; matches: string; turns: string; completions: string };
+  private t: { users: string; teams: string; matches: string; turns: string; completions: string; participants: string };
   private lastVersion = 0;
 
   constructor(cfg: ClickHouseConfig) {
@@ -38,7 +38,7 @@ export class ClickHouseStore implements Store {
       clickhouse_settings: { wait_end_of_query: 1, prefer_column_name_to_alias: 1 },
     });
     const p = cfg.prefix ?? '';
-    this.t = { users: `${p}users`, teams: `${p}teams`, matches: `${p}matches`, turns: `${p}match_turns`, completions: `${p}challenge_completions` };
+    this.t = { users: `${p}users`, teams: `${p}teams`, matches: `${p}matches`, turns: `${p}match_turns`, completions: `${p}challenge_completions`, participants: `${p}match_participants` };
   }
 
   /** Monotonic version numbers for ReplacingMergeTree. */
@@ -66,6 +66,10 @@ export class ClickHouseStore implements Store {
       `CREATE TABLE IF NOT EXISTS ${this.t.completions} (user_id UUID, challenge_id LowCardinality(String),
         difficulty LowCardinality(String), completed_at DateTime64(3, 'UTC'))
         ENGINE = ReplacingMergeTree ORDER BY (user_id, challenge_id, difficulty)`,
+      // Team-battle rooms: one row per seated user of a finished match (the matches table's
+      // two player columns only hold the two SIDES). Purely additive — nothing existing changes.
+      `CREATE TABLE IF NOT EXISTS ${this.t.participants} (match_id UUID, user_id UUID, username String,
+        side Int8) ENGINE = MergeTree ORDER BY (match_id, user_id)`,
     ];
     for (const q of ddl) await this.ch.command({ query: q });
   }
@@ -170,6 +174,11 @@ export class ClickHouseStore implements Store {
       seed: m.seed >>> 0, winner: m.winner === null ? -1 : m.winner, reason: m.reason, turns: m.turns,
       started_at: ts(m.startedAt), ended_at: ts(m.endedAt),
     }]);
+    if (m.participants?.length) {
+      await this.insert(this.t.participants, m.participants.map((p) => ({
+        match_id: m.id, user_id: p.userId, username: p.username, side: p.side,
+      })));
+    }
   }
 
   async appendTurns(rows: TurnLogRecord[]) {
@@ -185,7 +194,10 @@ export class ClickHouseStore implements Store {
     const r = await this.rows<Record<string, unknown>>(
       `SELECT toString(id) AS id, format, toString(p1_id) AS p1_id, p1_name, toString(p2_id) AS p2_id, p2_name, team1, team2,
         seed, winner, reason, turns, toUnixTimestamp64Milli(started_at) AS started_at, toUnixTimestamp64Milli(ended_at) AS ended_at
-       FROM ${this.t.matches} WHERE p1_id = {u:UUID} OR p2_id = {u:UUID} ORDER BY ended_at DESC LIMIT {n:UInt32}`,
+       FROM ${this.t.matches}
+       WHERE p1_id = {u:UUID} OR p2_id = {u:UUID}
+          OR id IN (SELECT match_id FROM ${this.t.participants} WHERE user_id = {u:UUID})
+       ORDER BY ended_at DESC LIMIT {n:UInt32}`,
       { u: userId, n: Math.max(1, Math.min(100, limit)) },
     );
     return r.map((x): MatchRecord => ({

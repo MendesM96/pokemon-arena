@@ -118,7 +118,9 @@ export function createApi(deps: ApiDeps) {
     const list = await store.listMatches(req.userId!, 20);
     res.json(list.map((m) => ({
       id: m.id, format: m.format, players: m.players.map((p) => p.username), winner: m.winner, reason: m.reason,
-      turns: m.turns, endedAt: m.endedAt, you: m.players.findIndex((p) => p.userId === req.userId),
+      turns: m.turns, endedAt: m.endedAt,
+      // Room battles: the user's SIDE (they may not be the side's first member).
+      you: m.participants?.find((p) => p.userId === req.userId)?.side ?? m.players.findIndex((p) => p.userId === req.userId),
     })));
   }));
 

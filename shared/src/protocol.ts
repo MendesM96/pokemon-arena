@@ -15,6 +15,37 @@ export interface OnlineUser {
   status: UserStatus;
 }
 
+// ---------- Team battle rooms (multi-user sides) ----------
+
+/**
+ * Online team-battle compositions. 1v1 stays on the matchmaking / challenge flow and is
+ * not a room mode: a room exists to gather MORE than one user per side.
+ * - '1v2': the creator's side fights SOLO — 6 creatures across both active slots; the other
+ *   side is a DUO — two users, 3 creatures each, one active slot each.
+ * - '2v2': two users per side, 3 creatures each, one active slot each.
+ */
+export type RoomMode = '1v2' | '2v2';
+/** Which compositions each room mode gives the two sides (slot counts per side). */
+export const ROOM_SIDES: Record<RoomMode, [1, 2] | [2, 2]> = { '1v2': [1, 2], '2v2': [2, 2] };
+export const isRoomMode = (v: unknown): v is RoomMode => v === '1v2' || v === '2v2';
+
+/** One side of an open room, as the lobby sees it. */
+export interface RoomSideView {
+  /** Active slots this side will have (1 = one user brings 6, 2 = two users bring 3 each). */
+  capacity: 1 | 2;
+  /** Usernames of the users already seated, in join order (slot order: slot i is the i-th user's). */
+  users: string[];
+}
+/** An open team-battle room, broadcast to every connected player. */
+export interface RoomView {
+  id: string;
+  mode: RoomMode;
+  rules: TeamRules;
+  sides: [RoomSideView, RoomSideView];
+  /** Username of the player who created the room. */
+  owner: string;
+}
+
 /** Difficulty of the "AI challenge" (LLM opponent).
  *  rookie: random team, plain prompt. trainer: strong role-based team, reasoning prompt.
  *  rival: team built to counter the player's team, reasoning prompt. */
@@ -31,6 +62,12 @@ export type ClientMessage =
   | { t: 'respond'; from: string; accept: boolean; teamId?: string }
   | { t: 'choose'; battleId: string; turn: number; choice: SideChoice }
   | { t: 'forfeit'; battleId: string }
+  /** Team-battle rooms (multi-user sides). The creator is seated on side 0; `soloSide` says
+   *  which side fights SOLO in a '1v2' (a 6-creature team on both slots) — side 1 makes the
+   *  creator a duo member waiting for a partner. '2v2' ignores it: everyone brings 3. */
+  | { t: 'createRoom'; mode: RoomMode; soloSide?: SideId; teamId: string; rules?: TeamRules }
+  | { t: 'joinRoom'; roomId: string; side: SideId; teamId: string }
+  | { t: 'leaveRoom'; roomId: string }
   /** `brain` (optional) picks an LLM opponent for the "AI challenge": 'glm' | 'qwen'.
    *  Omitted or unknown values keep the classic heuristic bot. Protocol extension is
    *  backward compatible: older clients never send it, the server ignores it for the
@@ -76,6 +113,10 @@ export interface BattlePayload {
   opponentConnected: boolean;
   /** Epoch ms when the disconnected opponent forfeits. */
   opponentReconnectDeadline: number | null;
+  /** Team-battle rooms only: the slots THIS user owns (its picks fill exactly these). */
+  mine?: number[];
+  /** Team-battle rooms only: per slot of YOUR side, the username controlling it (null = empty). */
+  owners?: (string | null)[];
 }
 
 export type ServerMessage =
@@ -87,6 +128,8 @@ export type ServerMessage =
   | { t: 'challengeReceived'; from: string; format: Format; rules: TeamRules }
   | { t: 'challengeSent'; to: string; format: Format; rules: TeamRules }
   | { t: 'challengeClosed'; with: string; reason: 'declined' | 'cancelled' | 'offline' | 'accepted' | 'busy' }
+  | { t: 'rooms'; rooms: RoomView[] }
+  | { t: 'roomClosed'; roomId: string; reason: 'started' | 'cancelled' | 'offline' }
   | ({ t: 'battle'; resumed?: boolean } & BattlePayload)
   | ({ t: 'battleUpdate' } & BattlePayload)
   | { t: 'opponentStatus'; battleId: string; connected: boolean; reconnectDeadline: number | null }

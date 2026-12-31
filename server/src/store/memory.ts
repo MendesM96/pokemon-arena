@@ -45,7 +45,8 @@ export class MemoryStore implements Store {
     this.turns.push(...structuredClone(rows));
   }
   async listMatches(userId: string, limit: number) {
-    return this.matches.filter((m) => m.players.some((p) => p.userId === userId)).sort((a, b) => b.endedAt - a.endedAt).slice(0, limit);
+    const mine = this.matches.filter((m) => m.players.some((p) => p.userId === userId) || m.participants?.some((p) => p.userId === userId));
+    return mine.sort((a, b) => b.endedAt - a.endedAt).slice(0, limit);
   }
   async getTurns(matchId: string) {
     return this.turns.filter((t) => t.matchId === matchId).sort((a, b) => a.seq - b.seq);
