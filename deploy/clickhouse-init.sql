@@ -82,6 +82,23 @@ CREATE TABLE IF NOT EXISTS arena.challenge_completions
 ENGINE = ReplacingMergeTree
 ORDER BY (user_id, challenge_id, difficulty);
 
+-- Battle-invite Web Push subscriptions: one row per (user, device endpoint). Re-subscribing
+-- inserts a newer version (upsert at merge time, argMax on read); toggle-off inserts a
+-- tombstone (is_deleted = 1). The subscription IS the user's per-device opt-in.
+CREATE TABLE IF NOT EXISTS arena.push_subscriptions
+(
+    user_id    UUID,
+    endpoint   String,                 -- push service URL, unique per device + browser
+    p256dh     String,                 -- client ECDH public key (base64url)
+    auth       String,                 -- auth secret (base64url)
+    created_at DateTime64(3, 'UTC'),
+    updated_at DateTime64(3, 'UTC'),
+    version    UInt64,
+    is_deleted UInt8
+)
+ENGINE = ReplacingMergeTree(version, is_deleted)
+ORDER BY (user_id, endpoint);
+
 -- Application user, limited to the arena database.
 CREATE USER IF NOT EXISTS arena IDENTIFIED WITH sha256_password BY '{{ARENA_PASSWORD}}' DEFAULT DATABASE arena;
 GRANT SELECT, INSERT, CREATE TABLE, DROP TABLE, SHOW TABLES ON arena.* TO arena;

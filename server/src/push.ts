@@ -1,7 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import webpush from 'web-push';
+import * as webpushModule from 'web-push';
 import type { PushSubscriptionRecord } from './store/types';
+
+// web-push is CommonJS: pick the namespace object itself or its default interop.
+const webpush = ((webpushModule as { default?: typeof webpushModule }).default ?? webpushModule) as typeof webpushModule;
 
 export interface PushConfig {
   publicKey: string;
