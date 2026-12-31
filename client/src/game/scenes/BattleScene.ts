@@ -821,9 +821,10 @@ export class BattleScene extends Scene {
   /** The confusion chip color (the scene's dizzy purple, distinct from status tag colors). */
   private static readonly CONFUSE_COLOR = 0xb08aff;
 
-  /** The chip position: just above the creature's head, clear of the info box and popups. */
+  /** The chip position: diagonally up-left of the creature's head — clear of the info box,
+   *  the info-box status tags and the transient action popups (which stack above the head). */
   private chipPos(s: SlotDisplay): { x: number; y: number } {
-    return { x: s.home.x, y: s.home.y - 58 * s.home.scale };
+    return { x: s.home.x - 44 * s.home.scale, y: s.home.y - 44 * s.home.scale };
   }
 
   /** Paints (or clears) the persistent confusion chip for a slot. Idempotent: repeated calls
@@ -870,7 +871,7 @@ export class BattleScene extends Scene {
       s.sprite.angle = 0;
     }
     if (this.instant) return;
-    const at = { x: s.home.x, y: s.home.y - 44 * s.home.scale };
+    const at = { x: s.home.x - 30 * s.home.scale, y: s.home.y - 40 * s.home.scale };
     const stars = [0, 1, 2].map((i) => {
       const a = (i / 3) * Math.PI * 2;
       return this.add.image(Math.cos(a) * 20, Math.sin(a) * 9, 'p-star').setTint(BattleScene.CONFUSE_COLOR).setScale(0.7);

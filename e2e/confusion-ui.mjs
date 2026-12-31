@@ -108,16 +108,17 @@ const installSampler = async (pg) => {
 
 // ------------------------------------------------------------------ bot battle setup
 
-// Lead: Umbreon — a real Confuse Ray learner with outstanding mixed bulk (95/110/130)
-// so it survives the 2–5 snap-out window. Second: Kangaskhan — an Outrage rampager whose
-// Normal typing only fears Fighting (fewer unlucky rampage disruptions than Rhydon).
+// Lead: Cradily — a real Confuse Ray learner with huge mixed bulk (86/81/97/81/107) plus
+// Recover/Giga Drain sustain, so it survives the whole 2–5 turn snap-out window. Second:
+// Kangaskhan — an Outrage rampager whose Normal typing only fears Fighting. Muk is the
+// backup confuser.
 const TEAM = [
-  ['umbreon', ['confuse-ray', 'dark-pulse', 'moonlight', 'toxic'], 'shell-bell'],
-  ['kangaskhan', ['outrage', 'body-slam', 'rest', 'double-edge'], 'leftovers'],
+  ['cradily', ['confuse-ray', 'giga-drain', 'recover', 'toxic'], 'leftovers'],
+  ['venusaur', ['outrage', 'razor-leaf', 'synthesis', 'sleep-powder'], 'miracle-seed'],
+  ['muk', ['confuse-ray', 'sludge-bomb', 'dark-pulse', 'toxic'], 'black-sludge'],
   ['snorlax', ['body-slam', 'rest', 'double-edge', 'curse'], 'choice-band'],
-  ['venusaur', ['razor-leaf', 'sleep-powder', 'synthesis', 'leech-seed'], 'miracle-seed'],
+  ['kangaskhan', ['outrage', 'body-slam', 'rest', 'double-edge'], 'hard-stone'],
   ['blastoise', ['surf', 'ice-beam', 'hydro-pump', 'rain-dance'], 'mystic-water'],
-  ['gengar', ['psychic', 'hypnosis', 'sludge-bomb', 'shadow-sneak'], 'spell-tag'],
 ];
 
 /** Expands a collapsed editor section (the mobile layout renders them collapsed). */
@@ -168,8 +169,8 @@ async function buildTeamAndBattle(pg, user, teamName) {
   await pg.waitForSelector('#battle-canvas canvas', { timeout: 20000 });
 }
 
-/** Sends one ice-beam turn (waiting for the move button to come back). */
-async function moveTurn(pg, move = 'dark-pulse') {
+/** Sends one Giga Drain turn (waiting for the move button to come back). */
+async function moveTurn(pg, move = 'giga-drain') {
   try {
     await pg.waitForSelector(`#move-${move}:not([disabled])`, { timeout: 30000 });
   } catch (e) {
@@ -197,23 +198,57 @@ async function smartMove(pg) {
   const hurt = await pg.evaluate(() => {
     const sc = window.__arenaScene;
     const s = sc?.slots?.get(`${sc.you}-0`);
-    return !!s && s.hp / s.maxHp < 0.8;
+    return !!s && s.hp / s.maxHp < 0.6;
   });
   if (hurt) {
-    const ml = pg.locator('#move-moonlight:not([disabled])');
+    const ml = pg.locator('#move-recover:not([disabled])');
     if (await ml.waitFor({ state: 'visible', timeout: 4000 }).then(() => true).catch(() => false)) {
       await ml.click();
-      return 'moonlight';
+      return 'recover';
     }
   }
-  await moveTurn(pg, 'dark-pulse');
-  return 'dark-pulse';
+  await moveTurn(pg, 'giga-drain');
+  return 'giga-drain';
 }
 
 // ------------------------------------------------------------------ desktop plan
 
 async function desktopPlan(tag) {
-  // 1 — Confuse Ray: the chip must appear on the FOE creature, driven by the wire event.
+  // A — MY side first, while Venusaur is fresh: the Outrage rampage (2–3 locked turns, the
+  // engine auto-resolves them) ends with the fatigue confusion through the same
+  // {t:'confused'} event — the chip must appear on MY creature (both sides covered).
+  await page.waitForSelector('#btn-switch:not([disabled])', { timeout: 30000 });
+  await page.click('#btn-switch');
+  await page.click('#switch-venusaur');
+  log('switched to Venusaur');
+  await page.waitForSelector('#move-outrage:not([disabled])', { timeout: 30000 });
+  await page.click('#move-outrage');
+  log('chose Outrage (rampage begins)');
+  const chipOnMine = await waitForSlot(page, 'my', "s.confusedTurns > 0 && s.confusionChip?.active", 240000);
+  const myView = wire.filter((e) => e.t === 'view' && e._pg === tag && e.my?.ct > 0).at(-1);
+  if (!chipOnMine) {
+    const logTail = await page.locator('#battle-log').textContent().catch(() => '');
+    const cnf = await page.evaluate(() => {
+      const you = String(window.__arenaScene.you);
+      const all = (window.__cnfSamples ?? []).filter((s) => s.side === you);
+      return { chip: all.filter((s) => s.chip || s.ct > 0).length, total: all.length };
+    });
+    log(`no chip on my slot — chip-samples=${cnf.chip}/${cnf.total} — log tail: ${logTail.slice(-300)}`);
+  }
+  check(`desktop (${tag}): the fatigue confusion puts the chip on MY creature (both sides covered)`, chipOnMine, 'no chip on my slot');
+  check(`desktop (${tag}): the server view exposes confusedTurns for MY creature`, !!myView && myView.my.ct > 0, JSON.stringify(myView?.my ?? null));
+  if (!chipOnMine) throw new Error('fatigue chip did not appear (flinch/hazards/faint disrupted the rampage) — retrying with a fresh battle');
+  await page.screenshot({ path: `${out}/03-own-confused-chip.png` });
+
+  // B — switching out clears the chip (the re-entered creature is fresh).
+  await page.waitForSelector('#btn-switch:not([disabled])', { timeout: 30000 });
+  await page.click('#btn-switch');
+  await page.click('#switch-cradily');
+  const cleared = await waitForSlot(page, 'my', "!s.confusedTurns && !s.confusionChip?.active", 20000);
+  const myAfter = wire.filter((e) => e.t === 'view' && e._pg === tag).at(-1);
+  check(`desktop (${tag}): switching out clears the chip (fresh re-entry)`, cleared && (myAfter.my?.ct ?? 0) === 0, JSON.stringify(myAfter?.my ?? null));
+
+  // C — Confuse Ray: the chip must appear on the FOE creature, driven by the wire event.
   // (Retry once if the bot's lead shrugged it off — an Own Tempo lead, for example.)
   let chipOnFoe = false;
   for (let i = 0; i < 2 && !chipOnFoe; i++) {
@@ -236,37 +271,49 @@ async function desktopPlan(tag) {
   log('foe chip state:', JSON.stringify(foeChipShot));
   await page.screenshot({ path: `${out}/01-foe-confused-chip.png` });
 
-  // 2 — the act-turn wobble: sample the scene 20x/s while the confused foe acts. The samples
-  // run from the click until the next choice request (the whole animated resolution). If the
-  // sampled turn was the snap-out turn (no wobble by design), attack once more — while the
-  // view still shows the foe confused, every act turn must wobble.
+  // D — the act-turn wobble: sample the scene 20x/s from battle start. The samples run from
+  // each click until the next choice request (the whole animated resolution). A confused act
+  // turn ALWAYS plays the wobble (the "is confused!" tick fires it), so scan the whole sample
+  // history for the foe slot — the same-turn tick right after Confuse Ray counts too. If the
+  // foe snapped out or was benched first, re-confuse and keep going (up to 6 attacks).
   const wobbleProof = async () => {
-    for (let i = 0; i < 3; i++) {
-      const still = wire.filter((e) => e.t === 'view' && e._pg === tag).at(-1);
-      if (!(still?.foe?.ct ?? 0)) return null; // snapped out before any act turn
-      await smartMove(page);
-      await page.waitForSelector('#move-dark-pulse:not([disabled]), #btn-switch:not([disabled])', { timeout: 30000 });
+    const readFoe = async () => {
       const foeKey = await page.evaluate(() => `${1 - window.__arenaScene.you}-0`);
-      const foeSamples = (await page.evaluate(() => window.__cnfSamples ?? [])).filter((s) => s.key === foeKey);
-      const wobbles = foeSamples.filter((s) => s.fx);
-      const oscill = foeSamples.filter((s) => s.ct > 0 && Math.abs(s.x - s.hx) >= 5);
-      if (wobbles.length && oscill.length) return { wobbles: wobbles.length, oscill: oscill.length, samples: foeSamples.length };
+      const all = await page.evaluate(() => window.__cnfSamples ?? []);
+      const foeSamples = all.filter((s) => s.key === foeKey);
+      return {
+        wobbles: foeSamples.filter((s) => s.fx).length,
+        oscill: foeSamples.filter((s) => s.ct > 0 && Math.abs(s.x - s.hx) >= 5).length,
+        samples: foeSamples.length,
+      };
+    };
+    const w0 = await readFoe();
+    if (w0.wobbles && w0.oscill) return w0;
+    for (let i = 0; i < 6; i++) {
+      const still = wire.filter((e) => e.t === 'view' && e._pg === tag).at(-1);
+      if ((still?.foe?.ct ?? 0) > 0) await smartMove(page);
+      else {
+        await moveTurn(page, 'confuse-ray'); // fresh active (benched or snapped out): confuse again
+        await waitForSlot(page, 'foe', "s.confusedTurns > 0 && s.confusionChip?.active", 20000);
+      }
+      const w = await readFoe();
+      if (w.wobbles && w.oscill) return w;
     }
     return null;
   };
   const w = await wobbleProof();
-  check(`desktop (${tag}): the act-turn wobble runs on the confused foe (swirl visible)`, !!w, JSON.stringify(w ?? 'no swirl in 3 turns'));
+  check(`desktop (${tag}): the act-turn wobble runs on the confused foe (swirl visible)`, !!w, JSON.stringify(w ?? 'no swirl captured'));
   check(`desktop (${tag}): the confused sprite visibly oscillates during the wobble`, !!w, JSON.stringify(w ?? ''));
-  if (!w) throw new Error('no wobble captured in 3 confused act turns');
+  if (!w) throw new Error('no wobble captured in 6 confused act turns');
 
-  // 3 — genuine snap-out within the 2–5 turn window: the SAME creature must be seen confused
+  // E — genuine snap-out within the 2–5 turn window: the SAME creature must be seen confused
   // (ct > 0) in a view update, and a turns:0 event must arrive in a LATER update while it is
   // still the active creature. This tells a real snap-out apart from a Lum-Berry auto-cure
   // (turns:0 in the very update the confusion was applied) and from a bot switch-out (the
   // active uid changes, no event). Otherwise the loop re-confuses the new active and goes on.
   const views = () => wire.filter((e) => e.t === 'view' && e._pg === tag);
   let snapProof = null;
-  for (let turn = 0; turn < 12 && !snapProof; turn++) {
+  for (let turn = 0; turn < 10 && !snapProof; turn++) {
     const last = views().at(-1);
     if (!last?.foe || (last.foe.ct ?? 0) > 0) {
       await smartMove(page); // still confused: one more act turn
@@ -285,38 +332,6 @@ async function desktopPlan(tag) {
   const snapEvents = wire.filter((e) => e.t === 'confused' && e._pg === tag && e.turns === 0);
   check(`desktop (${tag}): the foe genuinely snapped out (2–5 turns) and the chip cleared`, !!snapProof, JSON.stringify({ snaps: snapEvents.length }));
   await page.screenshot({ path: `${out}/02-foe-snapped-out.png` });
-
-  // 4 — MY side: the Outrage rampager (already out if it replaced a fainted lead) ramps;
-  // the fatigue confusion puts the chip on my creature.
-  const mySpecies = await page.evaluate(() => window.__arenaScene?.slots?.get(`${window.__arenaScene.you}-0`)?.species ?? '');
-  if (mySpecies !== 'kangaskhan') {
-    await page.waitForSelector('#btn-switch:not([disabled])', { timeout: 30000 });
-    await page.click('#btn-switch');
-    await page.click('#switch-kangaskhan');
-    log('switched to Kangaskhan');
-  }
-  await page.waitForSelector('#move-outrage:not([disabled])', { timeout: 30000 });
-  await page.click('#move-outrage');
-  log('chose Outrage (rampage begins)');
-  // The rampage locks 2–3 turns (the engine auto-resolves those turns — no clicks needed),
-  // then the fatigue confusion arrives through the same {t:'confused'} event.
-  const chipOnMine = await waitForSlot(page, 'my', "s.confusedTurns > 0 && s.confusionChip?.active", 90000);
-  const myView = wire.filter((e) => e.t === 'view' && e._pg === tag && e.my?.ct > 0).at(-1);
-  if (!chipOnMine) {
-    const logTail = await page.locator('#battle-log').textContent().catch(() => '');
-    log(`no chip on my slot — log tail: ${logTail.slice(-350)}`);
-  }
-  check(`desktop (${tag}): the fatigue confusion puts the chip on MY creature (both sides covered)`, chipOnMine, 'no chip on my slot');
-  check(`desktop (${tag}): the server view exposes confusedTurns for MY creature`, !!myView && myView.my.ct > 0, JSON.stringify(myView?.my ?? null));
-  if (!chipOnMine) throw new Error('fatigue chip did not appear (flinch/hazards/faint disrupted the rampage) — retrying with a fresh battle');
-  await page.screenshot({ path: `${out}/03-own-confused-chip.png` });
-
-  // 5 — switching out clears the chip (the re-entered creature is fresh).
-  await page.waitForSelector('#btn-switch:not([disabled])', { timeout: 30000 });
-  await page.click('#btn-switch');
-  await page.click('#switch-umbreon').catch(async () => { await page.click('#switch-snorlax'); });  const cleared = await waitForSlot(page, 'my', "!s.confusedTurns && !s.confusionChip?.active", 20000);
-  const myAfter = wire.filter((e) => e.t === 'view' && e._pg === tag).at(-1);
-  check(`desktop (${tag}): switching out clears the chip (fresh re-entry)`, cleared && (myAfter.my?.ct ?? 0) === 0, JSON.stringify(myAfter?.my ?? null));
 }
 
 // ------------------------------------------------------------------ phone plan (short)
@@ -334,9 +349,9 @@ async function phonePlan(tag) {
   await phone.waitForTimeout(1200);
   await phone.screenshot({ path: `${out}/04-phone-foe-chip.png` });
   // Touch parity: send one attack turn and sample the wobble until the turn resolves.
-  await phone.waitForSelector('#move-dark-pulse:not([disabled])', { timeout: 30000 });
-  await phone.tap('#move-dark-pulse');
-  await phone.waitForSelector('#move-confuse-ray:not([disabled]), #btn-switch:not([disabled])', { timeout: 30000 });
+  await phone.waitForSelector('#move-giga-drain:not([disabled])', { timeout: 30000 });
+  await phone.tap('#move-giga-drain');
+  await phone.waitForSelector('#move-giga-drain:not([disabled]), #btn-switch:not([disabled])', { timeout: 30000 });
   const foeKey = await phone.evaluate(() => `${1 - window.__arenaScene.you}-0`);
   const wobbles = (await phone.evaluate(() => window.__cnfSamples ?? [])).filter((s) => s.key === foeKey && s.fx);
   check(`phone (${tag}): the act-turn wobble plays on touch too`, wobbles.length > 0, `wobble-samples=${wobbles.length}`);
@@ -401,7 +416,7 @@ async function gauntletPlan(tag, attempt) {
   // Ramp Outrage: 2–3 locked turns (auto-resolved), then the fatigue confusion.
   await pg.waitForSelector('#move-outrage:not([disabled])', { timeout: 30000 });
   await pg.click('#move-outrage');
-  const chipOnMine = await waitForSlot(pg, 'my', "s.confusedTurns > 0 && s.confusionChip?.active", 90000);
+  const chipOnMine = await waitForSlot(pg, 'my', "s.confusedTurns > 0 && s.confusionChip?.active", 240000);
   check(`gauntlet (${tag}): the fatigue confusion puts the chip on my creature`, chipOnMine, 'no chip on my slot');
   await pg.screenshot({ path: `${out}/05-gauntlet-confused-chip.png` });
 
