@@ -27,6 +27,10 @@ export interface MatchRecord {
   turns: number;
   startedAt: number;
   endedAt: number;
+  /** Team-battle rooms only: every seated user with the side they fought on (side-major).
+   *  `players` always records the two SIDES (a duo side shows its first member + the display
+   *  name); participants add the per-user rows the matches table columns cannot hold. */
+  participants?: { userId: string; username: string; side: 0 | 1 }[];
 }
 
 export interface TurnLogRecord {
@@ -46,6 +50,18 @@ export interface ChallengeCompletion {
   challengeId: string;
   difficulty: GauntletDifficulty;
   completedAt: number;
+}
+
+/** One device's Web Push subscription for battle invites. A row exists only while the user's
+ *  "Battle notifications" toggle is on for that device: subscribing IS opting in. */
+export interface PushSubscriptionRecord {
+  userId: string;
+  /** The push service URL (unique per device+browser); upsert key together with the user. */
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  createdAt: number;
+  updatedAt: number;
 }
 
 /**
@@ -70,4 +86,10 @@ export interface Store {
   saveCompletion(c: ChallengeCompletion): Promise<void>;
   /** One row per completed (challenge, difficulty) of the user, earliest completion date kept. */
   listCompletions(userId: string): Promise<ChallengeCompletion[]>;
+  /** Upserts the device's battle-invite subscription (same endpoint = update). */
+  savePushSubscription(rec: PushSubscriptionRecord): Promise<void>;
+  /** Every stored subscription of the user (one row per device). */
+  listPushSubscriptions(userId: string): Promise<PushSubscriptionRecord[]>;
+  /** Removes exactly that endpoint (the user's other devices keep theirs). */
+  deletePushSubscription(userId: string, endpoint: string): Promise<void>;
 }

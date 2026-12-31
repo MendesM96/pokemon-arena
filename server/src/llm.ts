@@ -10,7 +10,7 @@
 // Determinism: the seed still builds the battle state and the bot team, but LLM choices
 // are inherently non-reproducible. Stored transcripts remain a record of what happened.
 import {
-  AI_LEVEL_LABELS, autoChoice, getRequest, typeEffectiveness, validateChoice, viewFor,
+  AI_LEVEL_LABELS, arcanaMoveType, SHELLS, autoChoice, getRequest, typeEffectiveness, validateChoice, viewFor,
   type AiLevel, type BattleState, type BotLevel, type Dex, type TypeName, type SideChoice, type SideId, type SlotChoice,
 } from '@arena/shared';
 import type { Bot } from '@arena/shared';
@@ -121,6 +121,10 @@ function creature(v: LegalTurn['view']['sides'][0]['team'][0], mine: boolean) {
     if (v.item !== undefined) out.item = v.item;
     if (v.ability !== undefined) out.ability = v.ability;
   }
+  // Arcana: public custom state.
+  if (v.debt) out.debt = v.debt;
+  if (v.imprint) out.imprint = v.imprint;
+  if (v.shell) out.shell = v.shell;
   return out;
 }
 
@@ -136,7 +140,10 @@ export function matchupBrief(turn: LegalTurn, side: SideId, dex: Dex): string[] 
   const [you, foe] = [turn.view.sides[side], turn.view.sides[1 - side]];
   type Seen = LegalTurn['view']['sides'][0]['team'][0];
   const mult = (type: TypeName, def: Seen) => (def.ability && IMMUNITY[def.ability] === type ? 0 : typeEffectiveness(type, def.types));
-  const moves = (c: Seen) => c.moves.map((m) => dex.moves[m.id]).filter((m) => m && m.category !== 'status' && m.power > 0);
+  const moves = (c: Seen) => c.moves.map((m) => {
+    const md = dex.moves[m.id];
+    return md && { ...md, type: arcanaMoveType({ types: c.types, imprint: c.imprint, shell: c.shell ? SHELLS.findIndex((s) => s.name === c.shell!.current) : undefined }, md) };
+  }).filter((m) => m && m.category !== 'status' && m.power > 0);
   const active = (v: typeof you) => v.active.map((i) => v.team.find((c) => c.teamIndex === i)).filter((c): c is Seen => !!c && !c.fainted);
   /** Attacking types a foe is known or likely to use: its own types and its revealed attacks. */
   const foeTypes = (f: Seen) => [...new Set([...f.types, ...moves(f).map((m) => m.type)])];

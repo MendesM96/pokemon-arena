@@ -14,6 +14,8 @@ body { min-height: 100dvh; -webkit-tap-highlight-color: transparent; }
 #settings { min-width: 36px; }
 .set-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
 .set-row:first-of-type { border-top: 0; }
+.set-row .grow { flex: 1 1 0; min-width: 0; }
+.set-row .seg { flex: none; }
 .set-row .seg button { min-width: 56px; min-height: 36px; }
 .custombadge { display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: .5px; color: #1d2033; background: var(--accent); border-radius: 99px; padding: 1px 7px; margin-left: 6px; vertical-align: middle; }
 .customnote { color: var(--accent); }
@@ -472,3 +474,12 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
 .tchips .typechip { color: #fff; text-shadow: 0 1px 1px #0006; opacity: .5; }
 .tchips .typechip.on { border-color: var(--accent); opacity: 1; color: #fff; }
 .move-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 0; }
+
+/* Team-battle rooms (multi-user sides): one panel with a room-mode grid of create cards and
+   the open-rooms join list. Phone-first: cards stack in 412px portrait, buttons stay 44px. */
+.rooms { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 10px; }
+.roomcard { background: var(--panel2); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; display: flex; flex-direction: column; gap: 4px; }
+.roomcard .row { gap: 6px; }
+.roomcard button { min-height: 44px; }
+#open-rooms .roomcard { gap: 8px; }
+#slot-owners { margin: 2px 0 6px; }

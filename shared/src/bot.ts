@@ -5,6 +5,7 @@ import { calcDamage } from './damage';
 import { typeEffectiveness } from './typechart';
 import { NATURE_LIST } from './data/natures';
 import { MEGAS } from './data/megas';
+import { dexFor, RELAY_MULTIPLIER } from './data/custom';
 import { effectiveSpeed, foeOf, getRequest, statusImmune, usableMoves } from './engine';
 import { Rng } from './rng';
 import type {
@@ -14,6 +15,7 @@ import { validateTeam } from './validate';
 import { randomTeam } from './teams';
 import { blockedClass, type TeamRules } from './data/rarity';
 import { blockedRegion } from './data/regions';
+import { DEBT_FRACTION, arcanaMoveType } from './data/arcana';
 
 export type BotLevel = 'normal' | 'hard';
 
@@ -51,6 +53,8 @@ export const CONDITIONAL: Record<string, number> = {
   'dream-eater': 0.15, snore: 0.1, 'last-resort': 0.1, belch: 0.1, synchronoise: 0.2, 'steel-roller': 0.1,
   'focus-punch': 0.3, 'future-sight': 0.4, 'doom-desire': 0.4, 'sucker-punch': 0.75, 'fake-out': 0.6, poltergeist: 0.8,
   'foul-play': 0.6,
+  // Arena Originals: oath moves land late and are lost on a switch.
+  'sworn-strike': 0.5, vowfire: 0.5, 'blood-vow': 0.45,
 };
 
 function attackValue(dex: Dex, speciesId: string, moveId: string): number {
@@ -67,7 +71,9 @@ function attackValue(dex: Dex, speciesId: string, moveId: string): number {
   const recoil = m.recoil ? (m.recoil >= 1 ? 0.15 : 0.85) : 1;
   const tempo = (m.recharge ? 0.55 : 1) * (m.charge ? 0.5 : 1);
   const value = m.power * stab * fit * acc * spread * selfDrop * recoil * tempo * (CONDITIONAL[m.id] ?? 1);
-  return value + (m.priority > 0 ? 12 : 0);
+  // Arcana: a debt move's power is partly borrowed from the user's own HP.
+  const debt = m.debt ? (m.debt === 'short' ? 0.7 : 0.65) : 1;
+  return value * debt + (m.priority > 0 ? 12 : 0);
 }
 
 /** How useful a status move is to the bot (0 = it does not know how to use it). */
@@ -273,6 +279,7 @@ export function giveItems(dex: Dex, rng: Rng, members: TeamMemberSet[], roles: B
  * Hard draws from the strongest candidates of each role; normal from everyone who fits it.
  */
 export function buildBotTeam(dex: Dex, seed: number, name = 'Bot Team', level: BotLevel = 'hard', rules?: TeamRules): TeamSet {
+  dex = dexFor(dex, rules);
   const rng = new Rng({ rng: seed | 0 });
   const pool = Object.values(dex.species)
     .filter((s) => !blockedClass(s.id, rules) && !blockedRegion(s.id, rules))
@@ -373,6 +380,7 @@ function threatMoves(dex: Dex, c: BattleCreature): MoveData[] {
 /** Expected fraction of the defender's current HP removed by one use of the move (no crit, average roll). */
 function dmgFraction(state: BattleState, dex: Dex, att: BattleCreature, def: BattleCreature, move: MoveData, spread: boolean): number {
   if (move.category === 'status' || def.hp <= 0) return 0;
+  if (move.imprint || move.shellMove) move = { ...move, type: arcanaMoveType(att, move) };
   // Moves with their own damage rule do not follow the usual formula.
   if (move.damageRule) {
     if (!move.typeless && typeEffectiveness(move.type, def.types) === 0) return 0;
@@ -395,7 +403,8 @@ function dmgFraction(state: BattleState, dex: Dex, att: BattleCreature, def: Bat
   });
   const acc = move.accuracy === true ? 1 : move.accuracy / 100;
   const hits = move.multiHit ? (move.multiHit[0] === move.multiHit[1] ? move.multiHit[0] : 3.1) : 1;
-  return (r.damage * acc * hits) / def.hp;
+  const relay = move.relay && att.relayTurn === state.turn ? RELAY_MULTIPLIER : 1;
+  return (r.damage * acc * hits * relay) / def.hp;
 }
 
 /** How much damage (fraction of my current HP) the foes are expected to do to me per turn. */
@@ -443,7 +452,10 @@ export class Bot {
     const planned = new Map<number, number>(); // foe slot -> HP already planned to be dealt this turn
     let protectUsed = false;
     let weatherSet = false;
+    // One oath per side. The bot only reads whether one is pending, never when it lands.
+    let oathPending = !!state.oaths?.some((o) => o.side === side);
     let megaUsed = false;
+    let duetPlanned = false; // Arcana: the partner already picked a duet move this turn
 
     const bench = () => req.switchTargets.filter((t) => !used.has(t));
 
@@ -508,6 +520,14 @@ export class Bot {
           for (const t of targetsFor()) {
             if (move.category !== 'status') {
               if (!t.foes.length) continue;
+              if (move.oath) {
+                // A late hit: worth less than an immediate one, nothing while another oath is pending,
+                // and risky when the user may be forced to leave.
+                const f = t.foes[0];
+                const frac = Math.min(1, dmgFraction(state, dex, me, f.c, move, false));
+                consider(oathPending ? -1 : frac * style.damage * (threat >= 1 ? 0.2 : 0.55), { type: 'move', move: sm.index, target: f.pos.slot });
+                continue;
+              }
               const spread = t.foes.length + (t.ally ? 1 : 0) > 1;
               let score = 0;
               const plan: [number, number][] = [];
@@ -519,6 +539,7 @@ export class Bot {
                 if (move.special === 'dream-eater' && this.smart && f.c.status !== 'sleep') v = 0;
                 if (eff > 0 && frac >= 1 - already - 0.02) {
                   v += style.ko; // a knockout
+                  if (me.debt && state.turn > me.debt.turn) v += 0.4; // Arcana: and it cancels the debt
                   if (move.priority > 0 || !foeFaster(f)) v += 0.35; // and it lands before the foe acts
                   // About to be knocked out by a faster foe: only priority gets the last word.
                   if (this.smart && move.priority > 0 && threat >= 1 && foeFaster(f)) v += 0.4;
@@ -532,6 +553,14 @@ export class Bot {
                 const frac = dmgFraction(state, dex, me, allyOk, move, spread);
                 score -= frac * 1.4 + (frac >= 1 ? 0.8 : 0);
               }
+              if (move.debt) {
+                // Arcana: the HP paid back later; nothing is paid when this ends the battle.
+                const dealt = plan.reduce((n, [s_, hp]) => n + Math.min(hp, foes.find((f) => f.pos.slot === s_)?.c.hp ?? 0), 0);
+                const cost = (dealt * DEBT_FRACTION[move.debt]) / me.hp;
+                const winsNow = foeSide.team.filter((x) => !x.fainted).every((x) => plan.some(([s_, hp]) => foeSide.active[s_] === x.teamIndex && hp >= x.hp));
+                if (!winsNow) score -= Math.min(1, cost) * 0.4 + (cost >= 1 ? 0.3 : 0);
+              }
+              if (move.duet && allyOk) score += duetPlanned ? (move.duet === 'downbeat' ? 0.08 : 0.2) : allyOk.moves.some((m) => dex.moves[m.id]?.duet) ? 0.05 : 0;
               if (move.drain) score += (move.drain * score * 0.3) * (1 - myHp);
               if (move.recoil) score -= move.recoil * score * 0.5;
               if (this.smart) {
@@ -667,7 +696,7 @@ export class Bot {
           const invested = 0.15 * setUp(me) + (slot.mega === 'available' ? 0.3 : 0);
           for (const idx of bench()) {
             const gain = benchScore(idx) - cur;
-            const value = gain * 0.9 - 0.3 + (doomed ? 0.25 : 0) + (walled ? 0.15 : 0) - invested;
+            const value = gain * 0.9 - 0.3 + (doomed ? 0.25 : 0) + (walled ? 0.15 : 0) - invested - (me.debt ? me.debt.amount / me.maxHp / 2 : 0);
             if (value > style.switchMargin) consider(value + 0.3, { type: 'switch', to: idx });
           }
         }
@@ -680,6 +709,8 @@ export class Bot {
       } else if (best.choice.type === 'move' && !slot.struggle) {
         const md = dex.moves[slot.moves[best.choice.move].id];
         if (md.protect) protectUsed = true;
+        if (md.oath) oathPending = true;
+        if (md.duet) duetPlanned = true;
         if (md.weather) weatherSet = true;
         for (const [fs, hp] of best.plan ?? []) planned.set(fs, (planned.get(fs) ?? 0) + hp);
       }

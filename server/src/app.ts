@@ -16,6 +16,8 @@ export interface AppOptions {
   hub?: Partial<HubOptions>;
   authLimit?: number;
   rules?: TeamRules;
+  /** VAPID public key served from /api/push/vapid-public-key (null/omitted = push off). */
+  vapidPublicKey?: string | null;
 }
 
 /** Builds the HTTP server: /api (REST), /ws (WebSocket) and the built client. */
@@ -36,6 +38,7 @@ export function createAppServer(opts: AppOptions) {
       const session = hub.battleById(battleId);
       return session ? session.damageTraces() : null;
     },
+    vapidPublicKey: opts.vapidPublicKey ?? opts.hub?.push?.publicKey ?? null,
   }));
 
   if (opts.clientDist && fs.existsSync(path.join(opts.clientDist, 'index.html'))) {

@@ -1,5 +1,5 @@
 import type { Game } from 'phaser';
-import { DEX, isAdmin, SHOP_CATALOG, describeRules, natureLabel, natureShort, type BattleEvent, type BattlePayload, type BattleView, type DamageTrace, type ShopInventoryEntry, type ShopItem, type SideChoice, type SlotChoice, type SideId } from '@arena/shared';
+import { FULL_DEX, isAdmin, SHOP_CATALOG, describeRules, natureLabel, natureShort, type BattleEvent, type BattlePayload, type BattleView, type DamageTrace, type ShopInventoryEntry, type ShopItem, type SideChoice, type SlotChoice, type SideId, type TypeName } from '@arena/shared';
 import { api } from '../net/api';
 import StartGame, { battleScene } from '../game/main';
 import type { BattleScene } from '../game/scenes/BattleScene';
@@ -28,7 +28,7 @@ function traceRows(trace: DamageTrace): HTMLElement {
 function traceEntry(turn: number, trace: DamageTrace): HTMLElement {
   return h('details', { class: 'trace-entry' },
     h('summary', null,
-      h('b', null, trace.move ? (DEX.moves[trace.move]?.name ?? trace.move) : 'Hit'),
+      h('b', null, trace.move ? (FULL_DEX.moves[trace.move]?.name ?? trace.move) : 'Hit'),
       h('span', { class: 'small muted' }, ` ${turn >= 0 ? `· turn ${turn} ` : ''}· ${trace.attacker} → ${trace.defender} · `),
       h('b', null, `${trace.total} dmg`)),
     traceRows(trace));
@@ -269,7 +269,7 @@ export class BattleController {
   private paintHeader() {
     const p = this.latest!;
     mount(this.header,
-      h('h2', { class: 'grow' }, `${p.names[p.you]} vs ${p.names[1 - p.you]}`, h('span', { class: 'muted small' }, ` · ${p.format === 'doubles' ? 'Doubles' : 'Singles'}`), (p.rules.blockLegendary || p.rules.blockMythical || !!p.rules.regions?.length || p.rules.customMechanics) ? h('span', { class: 'rulesbadge', id: 'rules-badge' }, ` · ${describeRules(p.rules)}`) : null),
+      h('h2', { class: 'grow' }, `${p.names[p.you]} vs ${p.names[1 - p.you]}`, h('span', { class: 'muted small' }, ` · ${p.format === 'doubles' ? 'Doubles' : 'Singles'}`), (p.rules.blockLegendary || p.rules.blockMythical || !!p.rules.regions?.length || p.rules.customMechanics || p.rules.arenaOriginals || p.rules.arcanaMechanics) ? h('span', { class: 'rulesbadge', id: 'rules-badge' }, ` · ${describeRules(p.rules)}`) : null),
       h('button', {
         class: 'ghost small', id: 'btn-speed', title: 'Animation speed',
         onclick: (e: Event) => {
@@ -327,13 +327,27 @@ export class BattleController {
     const req = p.request;
     const turnKey = `${req.turn}:${req.phase}`;
     if (req.wait || p.chosen || this.sentTurn === turnKey) {
-      mount(this.controls, h('div', { class: 'prompt muted', id: 'waiting' }, h('span', null, this.oppThinking ? 'Opponent is thinking…' : req.wait ? 'Waiting for your opponent...' : 'Choice sent. Waiting for your opponent...'), this.timer));
+      const partner = req.slots.some((s, i) => s.needed && !this.owns(i));
+      const text = this.oppThinking ? 'Opponent is thinking…'
+        : req.wait ? 'Waiting for your opponent...'
+        : partner ? (p.chosen ? 'Choice sent — waiting for your partner & the other side...' : 'Waiting for your partner to choose...')
+        : 'Choice sent. Waiting for your opponent...';
+      mount(this.controls, h('div', { class: 'prompt muted', id: 'waiting' }, h('span', null, text), this.timer));
       return;
     }
-    // Next slot that still needs a choice.
-    const slotIdx = req.slots.findIndex((s, i) => s.needed && !this.picks[i]);
+    // Next slot that still needs a choice — only the slots THIS user owns.
+    const slotIdx = req.slots.findIndex((s, i) => s.needed && !this.picks[i] && this.owns(i));
+    // Everything this user owns is picked: submit right away (partner slots go out as
+    // passes — their client submits their own pick; the side resolves when all seats are in).
     if (slotIdx < 0) return this.submit();
     this.paintSlot(slotIdx);
+  }
+
+  /** True when this user controls the slot at index `i` of their side's request. */
+  private owns(i: number): boolean {
+    const p = this.latest;
+    if (!p || !p.mine) return true; // plain battles: every slot of the side is yours
+    return p.mine.includes(p.request.slots[i].slot);
   }
 
   private paintSlot(slotIdx: number) {
@@ -366,13 +380,13 @@ export class BattleController {
     const moveGrid = slot.struggle
       ? h('div', { class: 'movegrid' }, h('button', { class: 'movebtn', style: `background:${TYPE_COLORS.Normal}`, id: 'move-struggle', onclick: () => this.pick(slotIdx, { type: 'move', move: 0 }) }, 'Struggle', h('span', { class: 'meta' }, 'No PP left')))
       : h('div', { class: `movegrid${this.megaArmed ? ' armed' : ''}` }, slot.moves.map((m) => {
-          const md = DEX.moves[m.id];
+          const md = FULL_DEX.moves[m.id];
           return h('button', {
             class: 'movebtn', id: `move-${m.id}`, disabled: m.disabled,
-            style: `background:${TYPE_COLORS[md.type]}`,
+            style: `background:${TYPE_COLORS[m.type as TypeName]}`,
             title: md.description,
             onclick: () => this.chooseMove(slotIdx, m.index),
-          }, h('span', null, m.name), h('span', { class: 'meta' }, `${md.type} · ${m.pp}/${m.maxPp} PP${md.power ? ` · ${md.power}` : ''} · ${TARGET_LABEL[md.target]}`));
+          }, h('span', null, m.name), h('span', { class: 'meta' }, `${m.type} · ${m.pp}/${m.maxPp} PP${md.power ? ` · ${md.power}` : ''} · ${TARGET_LABEL[md.target]}${md.relay && c?.relay ? ' · RELAY +50%' : ''}`));
         }));
     const benchHost = h('div');
     const itemHost = h('div');
@@ -384,7 +398,7 @@ export class BattleController {
       const confused = (c.confusedTurns ?? 0) > 0;
       switch (item.kind) {
         case 'hp': return !c.fainted && (c.hp < c.maxHp || (item.cures !== undefined && (c.status !== null || (item.cures === null && confused))));
-        case 'pp': return !c.fainted && c.moves.some((m) => (m.pp ?? 0) < DEX.moves[m.id].pp);
+        case 'pp': return !c.fainted && c.moves.some((m) => (m.pp ?? 0) < FULL_DEX.moves[m.id].pp);
         case 'status': return !c.fainted && ((c.status !== null && (!item.cures || item.cures === c.status)) || (item.cures === null && confused));
         case 'revive': return c.fainted;
       }
@@ -420,15 +434,20 @@ export class BattleController {
       }
       const target = mine.team.find((x) => x.teamIndex === this.itemTarget)!;
       const moves = target.moves.map((m, j) => h('button', {
-        class: 'movebtn', id: `itemmove-${j}`, disabled: (m.pp ?? 0) >= DEX.moves[m.id].pp,
+        class: 'movebtn', id: `itemmove-${j}`, disabled: (m.pp ?? 0) >= FULL_DEX.moves[m.id].pp,
         onclick: () => this.pick(slotIdx, { type: 'item', item: this.itemFor!.item, target: this.itemTarget!, move: j }),
-      }, h('span', null, DEX.moves[m.id].name), h('span', { class: 'meta' }, `${m.pp}/${DEX.moves[m.id].pp} PP`)));
+      }, h('span', null, FULL_DEX.moves[m.id].name), h('span', { class: 'meta' }, `${m.pp}/${FULL_DEX.moves[m.id].pp} PP`)));
       return h('div', null,
         h('div', { class: 'muted small', style: 'margin:6px 0' }, `${item.name} on ${target.name}: refill which move?`),
         h('div', { class: 'movegrid' }, moves));
     };
 
     const megaBtn = this.megaButton(slotIdx);
+    // Team-battle rooms: show who controls each slot of the side (the partner's is view-only).
+    const ownersStrip = p.owners && p.owners.length > 1
+      ? h('div', { class: 'muted small', id: 'slot-owners' },
+          p.owners.map((o, i) => `${i === 0 ? 'Left' : 'Right'} slot: ${p.mine?.includes(i) ? 'you' : `${o ?? '?'} (view-only — controlled by ${o ?? '?'})`}`).join(' · '))
+      : null;
     const switchBtn = h('button', {
       class: 'ghost', id: 'btn-switch', disabled: !bench.length || slot.trapped, title: slot.trapped ? 'This creature is trapped and cannot switch out' : '',
       onclick: () => {
@@ -451,6 +470,7 @@ export class BattleController {
       },
     }, `Items (${this.items.length})`);
     mount(this.controls,
+      ownersStrip,
       h('div', { class: 'prompt' }, h('span', { id: 'prompt' }, `What will ${c?.name ?? 'your creature'} do?${req.slots.length > 1 ? (slotIdx === 0 ? ' (left)' : ' (right)') : ''}`),
         c?.nature ? h('span', { class: 'badge naturebadge', id: 'nature-tag', title: `Nature: ${natureLabel(c.nature)} — one stat is raised 10%, one lowered 10% at Lv50` }, natureShort(c.nature)) : null,
         h('span', { class: 'row' }, back, this.timer)),
@@ -459,7 +479,8 @@ export class BattleController {
       h('div', null, benchHost, itemHost));
   }
 
-  /** Doubles: a single-target move asks which opponent to aim at (when both are standing). */
+  /** Doubles: a single-target move asks what to aim at — either foe, or the user's own ally
+   *  (official rule: any adjacent creature; e.g. Soak / Simple Beam on the partner). */
   private chooseMove(slotIdx: number, move: number) {
     const p = this.latest!;
     const m = p.request.slots[slotIdx].moves[move];
@@ -467,20 +488,27 @@ export class BattleController {
     const foes = foeSide.active
       .map((idx, slot) => ({ slot, c: idx === null ? undefined : foeSide.team.find((x) => x.teamIndex === idx) }))
       .filter((f) => f.c && !f.c.fainted);
-    if (p.format !== 'doubles' || m.target !== 'opponent' || foes.length < 2) {
+    // The partner on this slot's own side (view-only control; the slot still belongs to the side).
+    const mySide = p.view.sides[p.you];
+    const mySlot = p.request.slots[slotIdx].slot;
+    const ally = mySlot === 1 ? mySide.active[0] : mySide.active[1];
+    const allyC = ally === null ? undefined : mySide.team.find((x) => x.teamIndex === ally);
+    if (p.format !== 'doubles' || m.target !== 'opponent' || (foes.length < 2 && !allyC)) {
       this.pick(slotIdx, { type: 'move', move, target: foes[0]?.slot });
       return;
     }
     sfx.click();
-    const md = DEX.moves[m.id];
+    const md = FULL_DEX.moves[m.id];
+    const options = [...foes.map((f) => ({ slot: f.slot as number | 'ally', c: f.c!, label: f.slot === 0 ? 'Left' : 'Right' }))];
+    if (allyC) options.push({ slot: 'ally', c: allyC, label: 'Your ally' });
     mount(this.controls,
       h('div', { class: 'prompt' }, h('span', { id: 'prompt' }, `${md.name}: choose a target`), h('span', { class: 'row' },
         h('button', { class: 'ghost small', onclick: () => this.paintControls() }, 'Back'), this.timer)),
-      h('div', { class: 'benchgrid' }, foes.map((f) => h('button', {
-        class: 'benchbtn targetbtn', id: `target-${f.slot}`,
-        onclick: () => this.pick(slotIdx, { type: 'move', move, target: f.slot }),
-      }, spriteImg(f.c!.species, 'front', 'sprite', f.c!.gender),
-      h('span', null, h('b', null, f.c!.name), h('br'), h('span', { class: 'small' }, `${f.slot === 0 ? 'Left' : 'Right'} · ${Math.round((100 * f.c!.hp) / f.c!.maxHp)}% HP`))))));
+      h('div', { class: 'benchgrid' }, options.map((o) => h('button', {
+        class: 'benchbtn targetbtn', id: `target-${o.slot}`,
+        onclick: () => this.pick(slotIdx, { type: 'move', move, target: o.slot }),
+      }, spriteImg(o.c.species, 'front', 'sprite', o.c.gender),
+      h('span', null, h('b', null, o.c.name), h('br'), h('span', { class: 'small' }, `${o.label} · ${Math.round((100 * o.c.hp) / o.c.maxHp)}% HP`))))));
   }
 
   private pick(slotIdx: number, choice: SlotChoice) {
@@ -510,7 +538,9 @@ export class BattleController {
 
   private submit() {
     const p = this.latest!;
-    const choice: SideChoice = p.request.slots.map((s, i) => (s.needed ? this.picks[i] : { type: 'pass' }));
+    // A partner-controlled slot is always a pass in this user's side array — the server
+    // rejects anything else, and the partner's own client submits their pick.
+    const choice: SideChoice = p.request.slots.map((s, i) => (s.needed ? (this.owns(i) ? this.picks[i] : { type: 'pass' }) : { type: 'pass' }));
     this.app.socket?.send({ t: 'choose', battleId: this.id, turn: p.request.turn, choice });
     this.sentTurn = `${p.request.turn}:${p.request.phase}`;
     this.picks = [];

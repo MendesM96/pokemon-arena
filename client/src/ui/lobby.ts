@@ -28,16 +28,20 @@ function completionMedals(challengeId: string, done: GauntletDifficulty[]) {
 export function renderLobby(app: App) {
   const battlePanel = h('div', { class: 'panel' });
   const challengePanel = h('div');
+  const roomPanel = h('div', { class: 'panel', id: 'team-rooms' });
   const gauntletPanel = h('div', { class: 'panel', id: 'gauntlet-cards' });
   const onlinePanel = h('div', { class: 'panel' });
   const matchesPanel = h('div', { class: 'panel' }, h('h3', null, 'Recent matches'), h('p', { class: 'muted small' }, 'Loading...'));
 
-  const okFor = (t: SavedTeam, rules: TeamRules) => validateTeam(DEX, t, rules).ok;
+  /** A team's member count decides what it can enter: 6 = normal battles, 3 = one duo seat. */
+  const sizeOf = (t: SavedTeam) => (t.members.length === 3 ? 3 : 6);
+  const okFor = (t: SavedTeam, rules: TeamRules) => validateTeam(DEX, t, rules, sizeOf(t)).ok;
   const selected = () => app.teams.find((t) => t.id === app.selectedTeam);
   /** Reason the current team cannot be used under the rules, or null. */
   const teamProblem = (rules: TeamRules) => {
     const t = selected();
     if (!t) return 'Build a team first.';
+    if (sizeOf(t) === 3) return '"This is a 3-creature duo squad — it plays in team-battle rooms, not in this battle. Pick a 6-creature team or build one."';
     const v = validateTeam(DEX, t, rules);
     return v.ok ? null : `"${t.name}" breaks these rules (${describeRules(rules)}): ${v.errors[0]}. Pick another team or edit it.`;
   };
@@ -46,7 +50,7 @@ export function renderLobby(app: App) {
     const locked = !!app.queued || !!app.outgoing;
     const box = (key: keyof TeamRules, id: string, label: string, names: string) => {
       const input = h('input', {
-        type: 'checkbox', id, checked: app.rules[key] as boolean, disabled: locked,
+        type: 'checkbox', id, checked: !!app.rules[key], disabled: locked,
         onchange: () => { app.setRules({ ...app.rules, [key]: input.checked }); refresh(); },
       });
       return h('label', { class: 'check', for: id }, input, h('span', null, h('b', null, label), ' ', h('span', { class: 'muted small' }, names)));
@@ -76,6 +80,8 @@ export function renderLobby(app: App) {
       box('blockLegendary', 'rule-legendary', 'Block legendary', '(e.g. Articuno, Reshiram, Kyurem)'),
       box('blockMythical', 'rule-mythical', 'Block mythical', '(e.g. Mew, Mewtwo, Arceus)'),
       box('customMechanics', 'rule-custom', 'Enable custom mechanics in battle', '(not from the real Pokémon games — custom items only work when this is on)'),
+      box('arenaOriginals', 'rule-originals', 'Enable Arena Originals', '(new original creatures, moves and abilities: Relay, Echo, Oath, Tether)'),
+      box('arcanaMechanics', 'rule-arcana', 'Enable Arcana mechanics', '(custom: debt, imprint and duet moves, Kintsugi, Moltara)'),
       h('div', { class: 'muted small', style: 'margin-top:6px' }, 'Allowed regions — a creature belongs to the generation it was introduced in:'),
       regionChips());
   };
@@ -97,6 +103,60 @@ export function renderLobby(app: App) {
 
   const formatSeg = (f: Format, set: (f: Format) => void) => h('div', { class: 'seg' },
     (['singles', 'doubles'] as Format[]).map((x) => h('button', { class: x === f ? 'on' : '', id: `fmt-${x}`, onclick: () => set(x) }, x === 'singles' ? 'Singles' : 'Doubles')));
+
+  /** Team-battle rooms: multi-user sides. A duo seat plays exactly 3 creatures (build one in
+   *  the editor with the Squad switch), a solo side brings all 6 and controls both slots. */
+  const paintRooms = () => {
+    const send2 = (m: Parameters<NonNullable<App['socket']>['send']>[0]) => {
+      if (!app.socket) return toast('Not connected', true);
+      app.socket.send(m);
+    };
+    const mine = app.rooms.find((r) => r.sides.some((s) => s.users.includes(app.username!)));
+    const squad = selected();
+    /** Whether the selected team is legal for a room seat of `need` creatures. */
+    const fits = (need: number) => {
+      if (!squad) return false;
+      const v = validateTeam(DEX, squad, app.rules, need);
+      return v.ok;
+    };
+    const createBtns = [
+      { mode: '1v2' as const, soloSide: 0, need: 6, label: 'Fight alone vs a duo', hint: 'You bring all 6 and control both slots; two players join the other side (3 each).' },
+      { mode: '1v2' as const, soloSide: 1, need: 3, label: 'Duo seat vs a solo player', hint: 'You bring 3; a partner joins your side (3 more) against one player with 6.' },
+      { mode: '2v2' as const, soloSide: 0, need: 3, label: '2v2 team battle', hint: 'Two players per side, 3 creatures each, one slot each.' },
+    ].map((o) => h('div', { class: 'roomcard' },
+      h('b', null, o.label),
+      h('p', { class: 'muted small' }, o.hint),
+      h('button', {
+        id: `room-create-${o.mode}-${o.soloSide}-${o.need}`,
+        // The selected team must match the size this seat wants (the server re-checks).
+        disabled: !!mine || !!app.queued || !!app.outgoing || !fits(o.need),
+        title: fits(o.need) ? '' : o.need === 3 ? 'Pick a legal 3-creature duo squad (editor: Squad switch)' : 'Pick a legal 6-creature team',
+        onclick: () => send2({ t: 'createRoom', mode: o.mode, soloSide: o.mode === '1v2' ? (o.soloSide as 0 | 1) : undefined, teamId: app.selectedTeam!, rules: app.rules }),
+      }, o.need === 3 ? 'Open room (3)' : 'Open room (6)')));
+    mount(roomPanel,
+      h('div', { class: 'phead' }, h('span', { class: 'picon', 'aria-hidden': 'true' }, '🤝'), h('h2', null, 'Team battles')),
+      h('p', { class: 'muted small' }, 'Multi-user battles: a side is one user with all 6 creatures, or two users with 3 each (one slot each). Up to 4 players per match.'),
+      mine
+        ? h('div', { class: 'row' },
+            h('span', { class: 'status-queue', id: 'my-room' }, `Your room is open (${mine.mode}) — ${mine.sides.map((s) => `${s.users.length}/${s.capacity}`).join(' / ')} seats filled.`),
+            h('button', { class: 'ghost small', id: 'btn-leave-room', onclick: () => send2({ t: 'leaveRoom', roomId: mine.id }) }, 'Leave'))
+        : null,
+      h('div', { class: 'rooms' }, createBtns),
+      app.rooms.length
+        ? h('div', { class: 'list', id: 'open-rooms' }, app.rooms.filter((r) => !mine || r.id !== mine.id).map((r) =>
+            h('div', { class: 'roomcard', 'data-room': r.id },
+              h('b', null, `${r.owner}'s ${r.mode} room`),
+              r.sides.map((s, side) => h('div', { class: 'row' },
+                h('span', { class: 'grow' }, `Side ${side + 1}: ${s.users.length}/${s.capacity}`, s.users.length ? ` — ${s.users.join(' & ')}` : ''),
+                h('button', {
+                  class: 'small', id: `room-join-${r.id}-${side}`,
+                  disabled: s.users.length >= s.capacity || !!app.queued || !!app.outgoing || !fits(s.capacity === 2 ? 3 : 6),
+                  title: s.users.length >= s.capacity ? 'That side is full'
+                    : s.capacity === 1 ? 'Needs a legal 6-creature team' : 'Needs a legal 3-creature squad',
+                  onclick: () => send2({ t: 'joinRoom', roomId: r.id, side: side as 0 | 1, teamId: app.selectedTeam! }),
+                }, 'Join'))))))
+        : h('p', { class: 'muted small', id: 'no-rooms' }, 'No open rooms right now.'));
+  };
 
   const send = (m: Parameters<NonNullable<App['socket']>['send']>[0]) => {
     if (!app.socket) return toast('Not connected', true);
@@ -171,6 +231,7 @@ export function renderLobby(app: App) {
 
   const refresh = () => {
     const problem = app.queued || app.outgoing ? null : teamProblem(app.rules);
+    paintRooms();
     mount(battlePanel,
       h('h2', null, 'Battle'),
       h('div', { class: 'row' }, formatSeg(app.format, (f) => (app.setFormat(f), refresh()))),
@@ -258,6 +319,6 @@ export function renderLobby(app: App) {
   }).catch(() => mount(matchesPanel, h('h3', null, 'Recent matches'), h('p', { class: 'muted small' }, 'Unavailable.')));
 
   refresh();
-  const el = h('div', null, challengePanel, h('div', { class: 'grid2' }, battlePanel, onlinePanel), gauntletPanel, matchesPanel);
+  const el = h('div', null, challengePanel, h('div', { class: 'grid2' }, battlePanel, onlinePanel), roomPanel, gauntletPanel, matchesPanel);
   return { el, refresh };
 }

@@ -1,4 +1,4 @@
-import { DEX, ABILITIES, NATURES, SHOP_CATALOG, genderSpriteOf, isShopItemId, natureShort, natureLabel, type Gender, type TypeName } from '@arena/shared';
+import { FULL_DEX, FULL_DEX as DEX, ABILITIES, NATURES, SHOP_CATALOG, genderSpriteOf, ARCANA_ABILITIES, isShopItemId, natureShort, natureLabel, type Gender, type TypeName } from '@arena/shared';
 import { SPRITE_HASHES } from './sprite-hashes';
 import { TRAINER_HASHES } from './trainer-hashes';
 import { ITEM_ICON_HASHES } from './item-icon-hashes';
@@ -18,7 +18,7 @@ export function spriteUrl(species: string, view: 'front' | 'back') {
 }
 
 export function speciesColor(species: string): string {
-  const sp = DEX.species[species];
+  const sp = FULL_DEX.species[species];
   return sp ? TYPE_COLORS[sp.types[0]] : '#888888';
 }
 
@@ -27,7 +27,7 @@ export function speciesColor(species: string): string {
  *  the female variant asset for cosmetic-gender species (Frillish, Unfezant, ...). */
 export function spriteImg(species: string, view: 'front' | 'back' = 'front', cls = 'sprite', gender?: Gender): HTMLElement {
   const art = genderSpriteOf(species, gender);
-  const name = DEX.species[species]?.name ?? species;
+  const name = FULL_DEX.species[species]?.name ?? species;
   const img = h('img', { class: cls, src: spriteUrl(art, view), alt: name, draggable: false, loading: 'lazy' });
   img.addEventListener('error', () => {
     const fb = h('span', { class: `${cls} fallback`, style: `background:${speciesColor(species)}`, title: name }, name[0] ?? '?');
@@ -79,9 +79,9 @@ export function memberChip(m: { species: string; item: string; ability?: string;
   const hideCustom = !!raw?.custom && localStorage.getItem('arena.custom') === '0';
   const item = hideCustom ? undefined : raw;
   const itemText = hideCustom ? 'custom item' : item?.name ?? 'no item';
-  const ability = m.ability ? ABILITIES[m.ability] : undefined;
+  const ability = m.ability ? ABILITIES[m.ability] ?? ARCANA_ABILITIES[m.ability] : undefined;
   const nature = m.nature && NATURES[m.nature] ? NATURES[m.nature] : undefined;
-  const name = DEX.species[m.species]?.name ?? m.species;
+  const name = FULL_DEX.species[m.species]?.name ?? m.species;
   const statColor = nature?.up ? (STAT_DOT[nature.up] ?? '#8fd0ff') : '#5a5f85';
   const held = item ? h('i', { class: 'mheld', title: item.name }, itemIcon(m.item, 'itemicon')) : null;
   // a few species stones have no icon asset — drop the empty badge instead of showing a circle
@@ -114,7 +114,7 @@ const STAT_DOT: Record<string, string> = {
  *  edge — no floating dot, no text rows. Tooltip carries the nature name. */
 export function memberMini(m: { species: string; nature?: string }) {
   const nature = m.nature && NATURES[m.nature] ? NATURES[m.nature] : undefined;
-  const name = DEX.species[m.species]?.name ?? m.species;
+  const name = FULL_DEX.species[m.species]?.name ?? m.species;
   const color = nature?.up ? (STAT_DOT[nature.up] ?? '#8fd0ff') : '#5a5f85';
   return h('span', {
     class: 'mmini',

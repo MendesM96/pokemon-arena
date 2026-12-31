@@ -51,6 +51,8 @@ export type RoomName = 'trickRoom' | 'gravity' | 'wonderRoom' | 'magicRoom';
 export type FieldEffect = SideCondition | `${TerrainName}Terrain` | RoomName | 'mudSport' | 'waterSport';
 export type Format = 'singles' | 'doubles';
 
+export type TetherKind = 'lifeline' | 'livewire' | 'snare';
+
 export interface Species {
   id: string;
   name: string;
@@ -71,6 +73,10 @@ export interface Species {
   /** The stat-split gender formes ({m,f} dex ids; see GENDER_FORMES). A member's gender SELECTS
    *  the forme — stats, abilities and sprite follow. Cosmetic gender differences are not formes. */
   genderFormes?: { m: string; f: string };
+  /** Arcana (custom): the creature cycles shells on switching out (see data/arcana.ts). */
+  shells?: boolean;
+  /** Custom (non-official) content. */
+  custom?: boolean;
 }
 
 /** A creature's gender as shown by the official ♂/♀ symbol. A member without one plays as
@@ -197,9 +203,31 @@ export interface MoveData {
   field?: FieldEffect;
   /** The attack lands this many turns later (Future Sight, Doom Desire). */
   delayed?: number;
+  /** Custom (non-official) content: Arena Originals and Arcana. */
+  custom?: boolean;
+  /** Relay: stronger on the first turn after entering through an ally's pivot. */
+  relay?: boolean;
+  /** Echo: a weaker second hit lands at the end of the next turn. */
+  echo?: boolean;
+  /** Oath: declared now, strikes at the end of the turn 1 or 2 turns later. */
+  oath?: boolean;
+  /** Fraction of max HP the user pays to declare an oath. */
+  oathCost?: number;
+  /** Tether: links the target to the user. */
+  tether?: TetherKind;
   /** Fraction of the target's max HP restored to the whole party (Heal Bell: status instead). */
   /** Makes the user's next turn a protection variant: spiky/king/baneful or team guards. */
   protectKind?: 'normal' | 'spiky' | 'king' | 'baneful' | 'silk' | 'burning' | 'quick' | 'wide' | 'crafty' | 'mat' | 'obstruct' | 'endure';
+  // ---- Arcana (custom) move properties; see data/arcana.ts ----
+  /** Debt move: part of the damage dealt is paid back later. */
+  debt?: 'short' | 'long';
+  /** The move takes the primary type of the last target it damaged. */
+  imprint?: boolean;
+  /** The move takes the second type of the user's shell. */
+  shellMove?: boolean;
+  duet?: 'downbeat' | 'upbeat' | 'harmony' | 'crescendo';
+  /** Set by the engine on the copy of a duet move that got its bonus. */
+  duetBonus?: boolean;
 }
 
 export type ItemEffect =
@@ -456,6 +484,18 @@ export interface BattleCreature {
   recharge: boolean;
   fainted: boolean;
   revealed: { moves: string[]; item: boolean; seen: boolean; ability: boolean };
+  /** Relay (Arena Originals): the turn on which this creature's relay moves are boosted. */
+  relayTurn?: number;
+  // ---- Arcana (custom) state: absent unless the content is in play ----
+  /** HP owed for a debt move, paid at the end of turn `dueTurn`. `turn` = the turn it was taken. */
+  debt?: { amount: number; turn: number; dueTurn: number };
+  /** Current type per imprint move id (cleared on switching out). */
+  imprint?: Record<string, TypeName>;
+  kintsugiUsed?: boolean;
+  /** Index into SHELLS. */
+  shell?: number;
+  /** The turn on which this creature last landed a duet move. */
+  duetTurn?: number;
 }
 
 export interface SideState {
@@ -512,12 +552,23 @@ export interface BattleState {
    *  actions (in their resolved order) and the original side choices park here until the
    *  replace phase hands back control; then the rest of the turn runs against the replacement. */
   pendingTurn?: { moves: { pos: Pos; uid: string; choice: SlotChoice }[]; sideChoices: [SideChoice, SideChoice] } | null;
+  // Arena Originals state. All optional and only created when used.
+  /** Echoes waiting to land on a slot at the end of turn `turn`. */
+  echoes?: { side: SideId; slot: number; attackerUid: string; moveId: string; turn: number; fraction: number }[];
+  /** Pending oaths, at most one per side. `due` is HIDDEN information: it must never reach a view or event. */
+  oaths?: { side: SideId; uid: string; moveId: string; slot: number; due: number }[];
+  /** Active links: `uid` is the user, `targetUid` the linked foe. */
+  tethers?: { uid: string; targetUid: string; kind: TetherKind; moveId: string; turns: number; knot: boolean }[];
 }
 
 // ---------- Choices ----------
 export type SlotChoice =
-  /** `mega`: also Mega Evolve the user this turn (server-validated; one per player per battle). */
-  | { type: 'move'; move: number; target?: number; mega?: boolean }
+  /** `mega`: also Mega Evolve the user this turn (server-validated; one per player per battle).
+   *  `target` picks the victim of a single-target ('opponent') move among the ADJACENT creatures:
+   *  0/1 = that opposing slot; 'ally' = the user's partner (Doubles only — official rule: a
+   *  single-target move may be aimed at any adjacent creature, Bulbapedia "Targeting"/Showdown
+   *  target 'normal'). In Singles the engine ignores the field. */
+  | { type: 'move'; move: number; target?: number | 'ally'; mega?: boolean }
   | { type: 'switch'; to: number }
   /** Gauntlet consumables: using an item is the user's action for this turn (the server
    *  validates the run's inventory; the engine validates the battle state). */
@@ -526,12 +577,12 @@ export type SlotChoice =
 export type SideChoice = SlotChoice[];
 
 // ---------- Events ----------
-export type DamageSource = 'move' | 'recoil' | 'burn' | 'poison' | 'weather' | 'item' | 'struggle' | 'confusion' | 'hazard' | 'leechSeed' | 'counter' | 'trap' | 'nightmare' | 'curse' | 'perish' | 'bide' | 'futureSight' | 'substitute' | 'terrain' | 'toxic';
+export type DamageSource = 'move' | 'recoil' | 'burn' | 'poison' | 'weather' | 'item' | 'struggle' | 'confusion' | 'hazard' | 'leechSeed' | 'counter' | 'trap' | 'nightmare' | 'curse' | 'perish' | 'bide' | 'futureSight' | 'substitute' | 'terrain' | 'toxic' | 'echo' | 'oath' | 'tether' | 'debt';
 export type BattleEvent =
   | { t: 'start'; format: Format }
   | { t: 'turn'; turn: number }
-  | { t: 'switch'; pos: Pos; uid: string; species: string; name: string; hp: number; maxHp: number; status: StatusName | null; gender?: Gender }
-  | { t: 'move'; pos: Pos; uid: string; move: string; name: string; targets: Pos[] }
+  | { t: 'switch'; pos: Pos; uid: string; species: string; name: string; hp: number; maxHp: number; status: StatusName | null; gender?: Gender; /** Only for creatures whose types differ from their species (shells). */ types?: TypeName[] }
+  | { t: 'move'; pos: Pos; uid: string; move: string; name: string; targets: Pos[]; /** Current type of a type-changing move. */ moveType?: TypeName }
   | { t: 'cant'; pos: Pos; reason: 'sleep' | 'freeze' | 'paralysis' | 'recharge' | 'truant' }
   | { t: 'charge'; pos: Pos; move: string; name: string }
   | { t: 'fail'; pos: Pos; reason?: string }

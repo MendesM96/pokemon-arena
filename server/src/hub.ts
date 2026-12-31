@@ -1,13 +1,14 @@
 import crypto from 'node:crypto';
 import type { WebSocket } from 'ws';
 import {
-  Bot, buildBotTeam, DEX, extractCarry, getChallenge, isAiLevel, isGauntletDifficulty, NO_RULES, parseRules, randomSeed, runBudget, useCarryItem, validateTeam,
-  type AiLevel, type BotLevel, type ClientMessage, type Format, type OnlineUser, type ServerMessage, type ShopItemId, type TeamRules, type TeamSet,
+  Bot, buildBotTeam, DEX, dexFor, extractCarry, getChallenge, isAiLevel, isGauntletDifficulty, isRoomMode, NO_RULES, parseRules, randomSeed, runBudget, useCarryItem, validateTeam,
+  type AiLevel, type BotLevel, type ClientMessage, type Format, type OnlineUser, type RoomMode, type RoomView, type ServerMessage, type SideId, type ShopItemId, type TeamRules, type TeamSet,
 } from '@arena/shared';
 import { verifyToken } from './auth';
 import { Matchmaker } from './matchmaking';
-import { BattleSession, type SessionBot, type SessionOptions, type SessionResult } from './session';
+import { BattleSession, type SessionPlayer, type SessionResult, type SessionSeat, type SessionBot, type SessionOptions } from './session';
 import { createLlmOpponent, opponentName, probeBrain, type BrainId } from './llm';
+import { PushSender } from './push';
 import { buildCounterTeam, matchupReport } from './counterpick';
 import { BattleMemory, type KnowledgeBase } from './knowledge';
 import {
@@ -24,6 +25,26 @@ interface Conn {
   alive: boolean;
 }
 
+/** One seated user of a team-battle room side (slot order = join order). */
+interface RoomSeat {
+  userId: string;
+  username: string;
+}
+/** One team-battle room waiting for its players. A side's capacity (1 solo / 2 duo) fixes
+ *  what each seated user brings: 6 creatures on a solo side, 3 per user on a duo side. */
+interface BattleRoom {
+  id: string;
+  mode: RoomMode;
+  rules: TeamRules;
+  /** Which side fights solo in a 1v2 (side with a single 6-creature user). */
+  soloSide: SideId;
+  sides: [RoomSeat[], RoomSeat[]];
+  /** Validated team per seated user (never broadcast). */
+  teams: Map<string, TeamSet>;
+  owner: string;
+  createdAt: number;
+}
+
 export interface HubOptions {
   store: Store;
   secret: string;
@@ -33,6 +54,8 @@ export interface HubOptions {
   authTimeoutMs?: number;
   /** Shared memory of the AI-challenge opponents; omitted = they do not learn. */
   knowledge?: KnowledgeBase;
+  /** Battle-invite Web Push sender; omitted/none = notifications stay off. */
+  push?: PushSender;
 }
 
 /** Stable id for the computer opponent in stored matches. */
@@ -48,6 +71,8 @@ export class Hub {
   private battles = new Map<string, BattleSession>();
   private userBattle = new Map<string, string>();
   private readyTeams = new Map<string, TeamSet>(); // validated team for queue / outgoing challenge
+  private rooms = new Map<string, BattleRoom>(); // open team-battle rooms
+  private userRoom = new Map<string, string>(); // userId -> room they created or joined
   private gauntlets = new Map<string, GauntletRun>(); // userId -> in-progress gauntlet run
   private heartbeat: NodeJS.Timeout;
   private pendingWrites = new Set<Promise<unknown>>();
@@ -137,6 +162,32 @@ export class Hub {
     for (const c of this.conns.values()) this.send(c, msg);
   }
 
+  /** Open team-battle rooms, broadcast to every connected player (like the online list). */
+  private openRoomViews(): RoomView[] {
+    return [...this.rooms.values()].sort((a, b) => a.createdAt - b.createdAt).map((r) => ({
+      id: r.id, mode: r.mode, rules: r.rules, owner: this.names.get(r.owner) ?? '?',
+      sides: r.sides.map((users, side) => ({
+        capacity: this.sideCapacity(r, side as 0 | 1),
+        users: users.map((u) => u.username),
+      })) as RoomView['sides'],
+    }));
+  }
+
+  private broadcastRooms() {
+    const msg: ServerMessage = { t: 'rooms', rooms: this.openRoomViews() };
+    for (const c of this.conns.values()) this.send(c, msg);
+  }
+
+  /** Active slots a room side will have: the 1v2 solo side fights on both, duo sides split them. */
+  private sideCapacity(room: BattleRoom, side: 0 | 1): 1 | 2 {
+    return room.mode === '1v2' ? (room.soloSide === side ? 1 : 2) : 2;
+  }
+
+  /** Team size a seated user must bring for a room side: 6 on a solo side, 3 per user on a duo side. */
+  private roomTeamSize(room: BattleRoom, side: 0 | 1): number {
+    return this.sideCapacity(room, side) === 1 ? 6 : 3;
+  }
+
   private statusOf(userId: string): OnlineUser['status'] {
     if (this.userBattle.has(userId)) return 'battle';
     if (this.mm.queuedFormat(userId)) return 'queue';
@@ -151,6 +202,7 @@ export class Hub {
     // Leaving between battles abandons the gauntlet (documented caveat). During a battle the
     // session's own disconnect-forfeit flow finishes the run instead.
     if (!this.gauntlets.get(userId)?.battleId) this.endGauntlet(userId, 'forfeit');
+    this.leaveRoom(userId, 'offline');
     for (const c of this.mm.removeUser(userId)) {
       const other = c.from === userId ? c.to : c.from;
       this.sendUser(other, { t: 'challengeClosed', with: conn.username!, reason: 'offline' });
@@ -171,6 +223,7 @@ export class Hub {
       case 'queue': {
         if (!isFormat(msg.format)) return this.err(conn, 'Unknown format');
         if (this.userBattle.has(userId)) return this.err(conn, 'You are already in a battle');
+        if (this.userRoom.has(userId)) return this.err(conn, 'Leave your team-battle room first');
         // Starting any other battle forfeits an in-progress gauntlet (documented rule).
         this.endGauntlet(userId, 'forfeit');
         const rules = parseRules(msg.rules, this.opts.rules ?? NO_RULES);
@@ -191,6 +244,7 @@ export class Hub {
       case 'botMatch': {
         if (!isFormat(msg.format)) return this.err(conn, 'Unknown format');
         if (this.userBattle.has(userId)) return this.err(conn, 'You are already in a battle');
+        if (this.userRoom.has(userId)) return this.err(conn, 'Leave your team-battle room first');
         // Starting any other battle forfeits an in-progress gauntlet (documented rule).
         this.endGauntlet(userId, 'forfeit');
         const rules = parseRules(msg.rules, this.opts.rules ?? NO_RULES);
@@ -216,6 +270,7 @@ export class Hub {
       case 'challenge': {
         if (!isFormat(msg.format)) return this.err(conn, 'Unknown format');
         if (this.userBattle.has(userId)) return this.err(conn, 'You are already in a battle');
+        if (this.userRoom.has(userId)) return this.err(conn, 'Leave your team-battle room first');
         // Starting any other battle forfeits an in-progress gauntlet (documented rule).
         this.endGauntlet(userId, 'forfeit');
         const target = this.findOnline(msg.to);
@@ -231,6 +286,11 @@ export class Hub {
         this.readyTeams.set(userId, team);
         this.send(conn, { t: 'challengeSent', to: target.username!, format: msg.format, rules });
         this.send(target, { t: 'challengeReceived', from: conn.username!, format: msg.format, rules });
+        // Belt and braces for the background case: the lobby toast/sfx covers the app when it
+        // is open and visible, the push covers a device the player is not looking at (or a
+        // frozen background tab). Only when no battle UI is open for the target, and only to
+        // devices that opted in (a stored subscription IS the per-user/device toggle).
+        this.pushInvite(target, conn.username!, msg.format);
         this.broadcastOnline();
         return;
       }
@@ -251,6 +311,7 @@ export class Hub {
           return;
         }
         if (this.userBattle.has(userId) || this.userBattle.has(from.userId!)) return this.err(conn, 'Already in a battle');
+        if (this.userRoom.has(userId)) return this.err(conn, 'Leave your team-battle room first');
         // Accepting any other battle forfeits an in-progress gauntlet (documented rule).
         this.endGauntlet(userId, 'forfeit');
         const team = await this.loadTeam(userId, msg.teamId, pending.rules);
@@ -260,6 +321,58 @@ export class Hub {
         this.readyTeams.set(userId, team);
         this.send(from, { t: 'challengeClosed', with: conn.username!, reason: 'accepted' });
         this.startBattle(c.format, from.userId!, userId, c.rules);
+        return;
+      }
+      case 'createRoom': {
+        if (!isRoomMode(msg.mode)) return this.err(conn, 'Unknown room mode');
+        if (this.userBattle.has(userId)) return this.err(conn, 'You are already in a battle');
+        if (this.userRoom.has(userId)) return this.err(conn, 'You already have a room');
+        if (this.mm.queuedFormat(userId) || this.mm.outgoing(userId)) return this.err(conn, 'Cancel your search or challenge first');
+        // Starting any other battle forfeits an in-progress gauntlet (documented rule).
+        this.endGauntlet(userId, 'forfeit');
+        const soloSide = msg.mode === '1v2' ? (msg.soloSide === 1 ? 1 : 0) : 0;
+        const rules = parseRules(msg.rules, this.opts.rules ?? NO_RULES);
+        const size = msg.mode === '1v2' ? (soloSide === 0 ? 6 : 3) : 3;
+        const team = await this.loadTeam(userId, msg.teamId, rules, size);
+        if (typeof team === 'string') return this.err(conn, team);
+        const room: BattleRoom = {
+          id: crypto.randomUUID(), mode: msg.mode, rules, soloSide,
+          sides: [[{ userId, username: this.names.get(userId)! }], []],
+          teams: new Map([[userId, team]]),
+          owner: userId, createdAt: Date.now(),
+        };
+        this.rooms.set(room.id, room);
+        this.userRoom.set(userId, room.id);
+        this.send(conn, { t: 'rooms', rooms: this.openRoomViews() });
+        this.broadcastRooms();
+        return;
+      }
+      case 'joinRoom': {
+        const room = typeof msg.roomId === 'string' ? this.rooms.get(msg.roomId) : undefined;
+        if (!room) return this.err(conn, 'That room is no longer open');
+        if (this.userBattle.has(userId)) return this.err(conn, 'You are already in a battle');
+        if (this.userRoom.has(userId)) return this.err(conn, 'You are already in a room');
+        if (this.mm.queuedFormat(userId) || this.mm.outgoing(userId)) return this.err(conn, 'Cancel your search or challenge first');
+        const side: SideId = msg.side === 1 ? 1 : 0;
+        if (room.sides[side].length >= this.sideCapacity(room, side)) return this.err(conn, 'That side is full');
+        // Composition rule: a seat on a duo side brings exactly 3, a solo side 6.
+        const team = await this.loadTeam(userId, msg.teamId, room.rules, this.roomTeamSize(room, side));
+        if (typeof team === 'string') return this.err(conn, team);
+        // Joining any other battle forfeits an in-progress gauntlet (documented rule).
+        this.endGauntlet(userId, 'forfeit');
+        room.sides[side].push({ userId, username: this.names.get(userId)! });
+        room.teams.set(userId, team);
+        this.userRoom.set(userId, room.id);
+        // Ready-up: every side full — the battle starts at once, no further confirmation.
+        if (room.sides.every((users, s) => users.length >= this.sideCapacity(room, s as 0 | 1))) {
+          this.startRoomBattle(room);
+        } else {
+          this.broadcastRooms();
+        }
+        return;
+      }
+      case 'leaveRoom': {
+        this.leaveRoom(userId, 'cancelled');
         return;
       }
       case 'choose': {
@@ -278,6 +391,7 @@ export class Hub {
         if (!isChallengeId(msg.challengeId)) return this.err(conn, 'Unknown challenge');
         if (!isGauntletDifficulty(msg.difficulty)) return this.err(conn, 'Unknown difficulty');
         if (this.userBattle.has(userId)) return this.err(conn, 'You are already in a battle');
+        if (this.userRoom.has(userId)) return this.err(conn, 'Leave your team-battle room first');
         const team = await this.loadTeam(userId, msg.teamId, NO_RULES);
         if (typeof team === 'string') return this.err(conn, team);
         // The prep shop's cart (Medium/Hard) is stocked for battle 1 right away: validate it
@@ -364,6 +478,16 @@ export class Hub {
     this.send(conn, { t: 'error', message });
   }
 
+  /** Fires the battle-invite push to the target's subscribed devices (tiny payload). */
+  private pushInvite(target: Conn, from: string, format: Format) {
+    if (this.userBattle.has(target.userId!)) return; // a battle UI is already open for them
+    void this.opts.push?.notify(target.userId!, {
+      title: 'Battle invite',
+      body: `${from} challenges you to ${format === 'doubles' ? 'Doubles' : 'Singles'}!`,
+      url: '/',
+    });
+  }
+
   private async auth(conn: Conn, token: string) {
     const p = verifyToken(this.opts.secret, token);
     const user = p ? await this.opts.store.getUser(p.uid) : null;
@@ -409,17 +533,101 @@ export class Hub {
     this.sendUser(userId, { t: 'challengeClosed', with: this.names.get(c.to) ?? '?', reason: 'cancelled' });
   }
 
-  /** Loads a saved team and validates it again (never trust stored or client data). */
-  private async loadTeam(userId: string, teamId: unknown, rules: TeamRules): Promise<TeamSet | string> {
+  /** Loads a saved team and validates it again (never trust stored or client data).
+   *  `size` overrides the member count: team-battle room seats bring exactly 3 or 6. */
+  private async loadTeam(userId: string, teamId: unknown, rules: TeamRules, size?: number): Promise<TeamSet | string> {
     if (typeof teamId !== 'string' || teamId.length > 64) return 'Pick a team first';
     const rec = await this.opts.store.getTeam(userId, teamId);
     if (!rec) return 'Team not found';
-    const v = validateTeam(DEX, { name: rec.name, members: rec.members }, rules);
+    const v = validateTeam(DEX, { name: rec.name, members: rec.members }, rules, size);
     if (!v.ok) return `That team is not valid: ${v.errors[0]}`;
     return v.team;
   }
 
   // ---------------------------------------------------------------- battles
+
+  /** Removes the user's seat from their room (or closes it): broadcast to everyone either way. */
+  private leaveRoom(userId: string, reason: 'cancelled' | 'offline') {
+    const roomId = this.userRoom.get(userId);
+    if (!roomId) return;
+    const room = this.rooms.get(roomId);
+    this.userRoom.delete(userId);
+    if (!room) return;
+    for (const side of room.sides) {
+      const i = side.findIndex((s) => s.userId === userId);
+      if (i >= 0) side.splice(i, 1);
+    }
+    room.teams.delete(userId);
+    const empty = room.sides.every((s) => s.length === 0);
+    this.rooms.delete(room.id);
+    if (empty) return this.broadcastRooms();
+    if (reason !== 'cancelled' || room.owner === userId) {
+      // The owner leaving (or dropping) closes the room for everyone else.
+      for (const side of room.sides) for (const s of side) this.userRoom.delete(s.userId);
+      this.rooms.delete(room.id);
+      for (const side of room.sides) {
+        for (const s of side) this.sendUser(s.userId, { t: 'roomClosed', roomId: room.id, reason });
+      }
+    } else {
+      this.rooms.set(room.id, room);
+    }
+    this.broadcastRooms();
+  }
+
+  /** Starts the battle of a full room: each solo side plays its user's 6 creatures on both
+   *  slots, each duo side merges its two 3-creature squads and gives every user one slot. */
+  private startRoomBattle(room: BattleRoom) {
+    this.rooms.delete(room.id);
+    const everyone = [...room.sides[0], ...room.sides[1]];
+    for (const s of everyone) this.userRoom.delete(s.userId);
+    const players = ([0, 1] as SideId[]).map((side) => {
+      const seats = room.sides[side];
+      const name = seats.map((s) => s.username).join(' & ');
+      // Duo sides merge the two squads INTERLEAVED (seat0 m0, seat1 m0, seat0 m1, ...): the
+      // engine opens a doubles battle with the first healthy members of the team, so member k
+      // must be each seat's LEAD for the slot layout (seat k controls slot k) to hold.
+      const squads = seats.map((s) => room.teams.get(s.userId)!.members);
+      const members = this.sideCapacity(room, side) === 1 ? squads[0] : [0, 1, 2].flatMap((i) => squads.map((sq) => sq[i]));
+      const team: TeamSet = { name, members };
+      return { userId: seats[0].userId, username: name, team };
+    }) as [SessionPlayer, SessionPlayer];
+    const seats = ([0, 1] as SideId[]).map((side) => {
+      const cap = this.sideCapacity(room, side);
+      const users = room.sides[side];
+      return cap === 1
+        ? [{ userId: users[0].userId, username: users[0].username, slots: [0, 1] }]
+        // Duo seats: slot order = join order; squad = the interleaved team indices of that user's creatures.
+        : users.map((u, k) => ({ userId: u.userId, username: u.username, slots: [k], squad: [k, k + 2, k + 4] }));
+    }) as [SessionSeat[], SessionSeat[]];
+    const id = crypto.randomUUID();
+    const session = new BattleSession({
+      id,
+      format: 'doubles',
+      rules: room.rules,
+      seed: randomSeed(),
+      players,
+      seats,
+      send: (userId, msg) => this.sendUser(userId, msg),
+      onLog: (rows) => this.write(this.opts.store.appendTurns(rows)),
+      onEnd: (r) => this.onBattleEnd(r),
+      ...this.opts.session,
+    });
+    this.battles.set(id, session);
+    for (const s of everyone) {
+      this.userBattle.set(s.userId, id);
+      // Leaving any lobby state behind: queues and pending challenges die with the start.
+      this.readyTeams.delete(s.userId);
+      for (const c of this.mm.removeUser(s.userId)) {
+        const other = c.from === s.userId ? c.to : c.from;
+        this.sendUser(other, { t: 'challengeClosed', with: this.names.get(s.userId) ?? '?', reason: 'busy' });
+      }
+    }
+    session.start();
+    // A player who dropped after joining (before the room filled) starts the reconnect window.
+    for (const s of everyone) if (!this.conns.has(s.userId)) session.disconnect(s.userId);
+    this.broadcastOnline();
+    this.broadcastRooms();
+  }
 
   private startBattle(format: Format, a: string, b: string, rules: TeamRules) {
     const teamA = this.readyTeams.get(a);
@@ -467,6 +675,7 @@ export class Hub {
       const other = c.from === userId ? c.to : c.from;
       this.sendUser(other, { t: 'challengeClosed', with: this.names.get(userId) ?? '?', reason: 'busy' });
     }
+    const dex = dexFor(DEX, rules);
     const seed = randomSeed();
     const humanSide = (seed & 1) as 0 | 1;
     const botSide = humanSide === 0 ? 1 : 0;
@@ -480,20 +689,20 @@ export class Hub {
       // endpoint is down, times out, or answers illegally. Team build and seed are identical
       // to the heuristic path, but LLM choices are inherently non-reproducible — stored
       // transcripts remain a record of what happened.
-      const fallbackBot = new Bot(DEX, seed ^ 0x9e3779b9, level);
+      const fallbackBot = new Bot(dex, seed ^ 0x9e3779b9, level);
       const alive = await probeBrain(brain);
       const name = `${opponentName(brain, aiLevel)}${alive ? '' : ' (offline tactics)'}`;
       const llm = createLlmOpponent({
-        brain, dex: DEX, side: botSide, level, aiLevel, memory, fallback: fallbackBot,
+        brain, dex, side: botSide, level, aiLevel, memory, fallback: fallbackBot,
         onDecision: ({ brain: b, ms, choiceId, fallback, error }) =>
           console.log(`[llm] ${new Date().toISOString()} battle=${id} brain=${b} ms=${ms} choice=${choiceId} fallback=${fallback}${error ? ` error="${error}"` : ''}`),
       });
       // Only the Rival looks at the player's team, and only here, before the battle starts.
       const aiTeam = aiLevel === 'rival'
-        ? buildCounterTeam(DEX, team, seed, 'Arena AI', rules)
-        : buildBotTeam(DEX, seed, 'Arena AI', level, rules);
+        ? buildCounterTeam(dex, team, seed, 'Arena AI', rules)
+        : buildBotTeam(dex, seed, 'Arena AI', level, rules);
       if (aiLevel) {
-        const r = matchupReport(DEX, team, aiTeam);
+        const r = matchupReport(dex, team, aiTeam);
         console.log(`[ai] ${new Date().toISOString()} battle=${id} level=${aiLevel} seed=${seed} team=${aiTeam.members.map((m) => m.species).join(',')} playerWeak=${r.weakCount}/6 sePairs=${r.superEffectivePairs}/36 playerEff=${r.playerMeanEffectiveness.toFixed(2)}`);
         if (aiLevel === 'rival') {
           for (const row of r.rows) console.log(`[ai]   ${row.species}: hit super effectively by [${row.weakTo.join(', ')}]; STAB resisted by [${row.resistedBy.join(', ')}]`);
@@ -508,8 +717,8 @@ export class Hub {
         onThinking: (thinking) => this.sendUser(userId, { t: 'opponentThinking', battleId: id, thinking }),
       };
     } else {
-      const botTeam = buildBotTeam(DEX, seed, 'Arena Bot', level, rules);
-      const bot = new Bot(DEX, seed ^ 0x9e3779b9, level);
+      const botTeam = buildBotTeam(dex, seed, 'Arena Bot', level, rules);
+      const bot = new Bot(dex, seed ^ 0x9e3779b9, level);
       them = { userId: BOT_USER_ID, username: level === 'hard' ? `Arena Bot (Hard · ${bot.personality.name})` : 'Arena Bot', team: botTeam };
       botOpt = { side: botSide, act: (state) => bot.choose(state, botSide) };
     }
@@ -610,9 +819,11 @@ export class Hub {
 
   private onBattleEnd(r: SessionResult) {
     this.battles.delete(r.battleId);
-    for (const p of r.players) {
-      if (this.userBattle.get(p.userId) === r.battleId) this.userBattle.delete(p.userId);
-      if (!this.conns.has(p.userId)) this.names.delete(p.userId);
+    // Room battles seat four users; clean up and record every one of them.
+    const users = new Set([...r.players.map((p) => p.userId), ...(r.seats?.map((s) => s.userId) ?? [])]);
+    for (const userId of users) {
+      if (this.userBattle.get(userId) === r.battleId) this.userBattle.delete(userId);
+      if (!this.conns.has(userId)) this.names.delete(userId);
     }
     this.write(this.opts.store.saveMatch({
       id: r.battleId,
@@ -628,6 +839,9 @@ export class Hub {
       turns: r.turns,
       startedAt: r.startedAt,
       endedAt: r.endedAt,
+      ...(r.seats ? {
+        participants: r.seats.map((s) => ({ userId: s.userId, username: s.username, side: s.side })),
+      } : {}),
     }));
     this.broadcastOnline();
   }

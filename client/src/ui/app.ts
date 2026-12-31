@@ -1,4 +1,4 @@
-import { NO_RULES, isAiLevel, parseRules, type AiLevel, type ChallengeCompletions, type Format, type GauntletDifficulty, type GauntletView, type OnlineUser, type SavedTeam, type ServerMessage, type ShopCartEntry, type ShopInventoryEntry, type TeamRules } from '@arena/shared';
+import { NO_RULES, isAiLevel, parseRules, type AiLevel, type ChallengeCompletions, type Format, type GauntletDifficulty, type GauntletView, type OnlineUser, type RoomView, type SavedTeam, type ServerMessage, type ShopCartEntry, type ShopInventoryEntry, type TeamRules } from '@arena/shared';
 import { api, ApiError, session } from '../net/api';
 import { Socket } from '../net/socket';
 import { installUiSounds, isMuted, setMuted, sfx } from '../sound';
@@ -6,6 +6,7 @@ import { BattleController } from './battle';
 import { renderEditor } from './editor';
 import { renderGauntlet, renderGauntletPrep } from './gauntlet';
 import { h, mount, toast } from './h';
+import { initInstallButton } from '../pwa';
 import { renderLobby } from './lobby';
 import { renderLogin } from './login';
 import { openSettings } from './settings';
@@ -24,6 +25,8 @@ export class App {
   queued: { format: Format; rules: TeamRules } | null = null;
   outgoing: { to: string; format: Format; rules: TeamRules } | null = null;
   incoming: { from: string; format: Format; rules: TeamRules }[] = [];
+  /** Open team-battle rooms (multi-user sides), broadcast by the server. */
+  rooms: RoomView[] = [];
   format: Format = (localStorage.getItem('arena.format') as Format) || 'singles';
   /**
    * Custom-mechanics CONTENT visibility (client-side only): when on — the DEFAULT — custom
@@ -98,6 +101,9 @@ export class App {
       sfx.click();
       openSettings(this);
     });
+    // Install chip (topbar, only when the browser offers the install prompt): shows the
+    // native Android/desktop install dialog and hides itself once installed.
+    initInstallButton(document.getElementById('install')!);
     document.getElementById('logout')!.addEventListener('click', () => this.logout());
     if (session.token) void this.enter();
     else this.show('login');
@@ -345,6 +351,13 @@ export class App {
         if (!this.incoming.some((c) => c.from === m.from)) this.incoming.push({ from: m.from, format: m.format, rules: m.rules });
         sfx.notify();
         toast(`${m.from} challenges you to ${m.format === 'doubles' ? 'Doubles' : 'Singles'}!`);
+        return this.lobbyChanged();
+      case 'rooms':
+        this.rooms = m.rooms;
+        return this.lobbyChanged();
+      case 'roomClosed':
+        this.rooms = this.rooms.filter((r) => r.id !== m.roomId);
+        toast(m.reason === 'cancelled' ? 'The team-battle room was closed.' : m.reason === 'offline' ? 'The team-battle room closed (a player went offline).' : 'The team battle started!');
         return this.lobbyChanged();
       case 'challengeSent':
         this.outgoing = { to: m.to, format: m.format, rules: m.rules };

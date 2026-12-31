@@ -54,4 +54,7 @@ export const api = {
   completions: () => call<ChallengeCompletions>('GET', '/challenges-completed'),
   /** Admin only: the server's damage-trace log for a live battle (403 for everyone else). */
   adminDamage: (battleId: string) => call<{ battleId: string; traces: { turn: number; trace: DamageTrace }[] }>('GET', `/admin/damage/${battleId}`),
+  vapidPublicKey: () => call<{ publicKey: string | null }>('GET', '/push/vapid-public-key'),
+  pushSubscribe: (sub: unknown) => call<{ ok: true }>('POST', '/push/subscribe', sub),
+  pushUnsubscribe: (sub: unknown) => call<void>('DELETE', '/push/unsubscribe', sub),
 };

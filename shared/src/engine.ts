@@ -2,8 +2,12 @@
 import { calcDamage, critOdds, hasExtraEffect, hasFlag, makesContact, type DamageTrace, type DamageTraceKind } from './damage';
 import { ABILITIES } from './data/abilities';
 import { genderFormeSpecies } from './data/genders';
+import { ARCANA_ABILITIES, DEBT_DELAY, DEBT_FRACTION, SHELLS, arcanaMoveType, nextShell } from './data/arcana';
 import { MEGAS, type MegaForm } from './data/megas';
-import { underdogAnnouncement, underdogBoost, underdogStats } from './data/custom';
+import {
+  CUSTOM_ABILITIES, ECHO_FRACTION, KNOTMAKER_TURNS, RELAY_MULTIPLIER, RESONANCE_FRACTION, TETHER_CHIP, TETHER_TURNS,
+  TRUE_TO_WORD_MULTIPLIER, underdogAnnouncement, underdogBoost, underdogStats,
+} from './data/custom';
 import { speciesStatBoost } from './data/itemRules';
 import { Rng } from './rng';
 import { SHOP_CATALOG, isShopItemId, type ShopItem } from './shop';
@@ -15,7 +19,7 @@ import type {
 } from './types';
 import { BOOST_STATS, TYPES } from './types';
 
-const ABILITY_NAME = (idf: string) => ABILITIES[idf]?.name ?? idf;
+const ABILITY_NAME = (idf: string) => ABILITIES[idf]?.name ?? ARCANA_ABILITIES[idf]?.name ?? idf;
 
 /**
  * Announces one ability activation with the public `{t:'ability'}` event, deduped within
@@ -190,7 +194,8 @@ export function buildCreature(dex: Dex, set: TeamSet['members'][number], side: S
     }),
     item: set.item,
     originalItem: set.item,
-    ability: set.ability ?? '',
+    // An Arena Originals ability works only when this dex grants it (i.e. the rule is on).
+    ability: set.ability && CUSTOM_ABILITIES[set.ability] && !sp.abilities.includes(set.ability) ? '' : set.ability ?? '',
     nature: set.nature,
     gender: set.gender,
     status: null,
@@ -220,6 +225,7 @@ export function buildCreature(dex: Dex, set: TeamSet['members'][number], side: S
     bideTurns: 0, bideDamage: 0, protectKind: null, tarShot: false, abilityCounter: 0,
     lastItem: null, helpingHand: false, redirect: false, transformBackup: null,
   };
+  if (sp.shells) setShell(dex, c, 0);
   if (carry) applyCarry(c, carry);
   return c;
 }
@@ -334,6 +340,7 @@ export function createBattle(
       const c = side.team[idx];
       c.revealed.seen = true;
       events.push(switchEvent({ side: side.id, slot }, c));
+      if (c.shell !== undefined) events.push(shellMessage({ side: side.id, slot }, c));
       // The full entry ability set runs for the leads too (auto formes, weather, terrains, Intimidate, ...).
       onEntry(entryCtx, { side: side.id, slot }, c);
     });
@@ -361,7 +368,7 @@ export function createBattle(
 }
 
 function switchEvent(pos: Pos, c: BattleCreature): BattleEvent {
-  return { t: 'switch', pos, uid: c.uid, species: c.species, name: c.name, hp: c.hp, maxHp: c.maxHp, status: c.status, gender: c.gender };
+  return { t: 'switch', pos, uid: c.uid, species: c.species, name: c.name, hp: c.hp, maxHp: c.maxHp, status: c.status, gender: c.gender, ...(c.shell !== undefined ? { types: [...c.types] } : {}) };
 }
 
 // ---------------------------------------------------------------------------
@@ -423,6 +430,8 @@ export function usableMoves(c: BattleCreature, dex?: Dex, state?: BattleState): 
     if (m.pp <= 0 && !(rampageLocked && m.id === c.rampageMoveId)) return false;
     if (c.choiceLock !== null && c.choiceLock !== m.id) return false;
     const md = dex?.moves[m.id];
+    // Arcana: no debt move while a debt is owed.
+    if (c.debt && md?.debt) return false;
     if (av && md?.category === 'status') return false;
     // Encore / Disable / Torment / Taunt / rampage and the other move locks. A real rampage lock
     // outranks Disable and Torment: the rampaging creature must attempt its move, and Disable then
@@ -534,7 +543,7 @@ export function getRequest(state: BattleState, dex: Dex, side: SideId): SideRequ
       moves: c
         ? c.moves.map((m, i) => {
             const md = dex.moves[m.id];
-            return { index: i, id: m.id, name: md.name, pp: m.pp, maxPp: m.maxPp, disabled: !usable[i], target: md.target, type: md.type, category: md.category, power: md.power };
+            return { index: i, id: m.id, name: md.name, pp: m.pp, maxPp: m.maxPp, disabled: !usable[i], target: md.target, type: arcanaMoveType(c, md), category: md.category, power: md.power };
           })
         : [],
       struggle: !!c && mustStruggle(c, dex, state),
@@ -592,7 +601,11 @@ export function validateChoice(state: BattleState, dex: Dex, side: SideId, choic
         if (!m) return `Slot ${i}: invalid move`;
         if (m.disabled) return `Slot ${i}: that move cannot be used`;
         if (m.target === 'opponent' && state.activeCount > 1) {
-          if (ch.target !== undefined && (!Number.isInteger(ch.target) || ch.target < 0 || ch.target >= state.activeCount)) {
+          if (ch.target === 'ally') {
+            // Aimed at your own partner: legal only when a living ally occupies the other slot.
+            const ally = activeCreature(state, { side, slot: 1 - slot.slot });
+            if (!ally) return `Slot ${i}: no ally to target`;
+          } else if (ch.target !== undefined && (!Number.isInteger(ch.target) || ch.target < 0 || ch.target >= state.activeCount)) {
             return `Slot ${i}: invalid target`;
           }
         }
@@ -750,6 +763,7 @@ function resolveReplace(ctx: Ctx, choices: [SideChoice, SideChoice]) {
       const pass = pivot?.baton && out && !out.fainted ? snapshotBaton(out) : null;
       doSwitch(ctx, { side, slot }, ch.to);
       if (pass) applyBaton(ctx, { side, slot }, pass);
+      if (pivot && out && !out.fainted) onPivotEntry(ctx, { side, slot }, out);
     }
   }
   s.pivots = [];
@@ -983,6 +997,7 @@ function finishTurn(ctx: Ctx) {
 /** Why a creature cannot use this move right now (a status that applied after it chose), or null. */
 function moveBlockedReason(ctx: Ctx, c: BattleCreature, move: MoveData): string | null {
   if (c.tauntedTurns > 0 && move.category === 'status') return 'Taunt';
+  if (c.debt && move.debt) return 'its unpaid debt';
   if (c.disableTurns > 0 && c.disableMoveId === move.id) return 'Disable';
   // Torment cannot break a rampage: the lock outranks it (the rampage move is repeated regardless).
   if (c.tormented && c.lastMoveId === move.id && !move.protect && !isRampaging(c, ctx.dex)) return 'Torment';
@@ -1076,7 +1091,9 @@ function resetVolatiles(c: BattleCreature) {
   c.grudgeActive = false;
   c.abilityCounter = 0;
   c.turnsOnField = 0;
+  delete c.imprint;
   c.types = [...c.baseTypes];
+  delete c.relayTurn;
   if (c.transformBackup) {
     const b = c.transformBackup;
     c.species = b.species;
@@ -1097,7 +1114,13 @@ function doSwitch(ctx: Ctx, pos: Pos, teamIndex: number) {
   const outIdx = side.active[pos.slot];
   if (outIdx !== null) {
     const out = side.team[outIdx];
+    // Arcana: leaving the field collects a debt at once (it may faint the leaver).
+    if (out.debt && !out.fainted) collectDebt(ctx, out, pos);
     resetVolatiles(out);
+    if (out.shell !== undefined && !out.fainted) {
+      setShell(ctx.dex, out, nextShell(out.shell));
+      ctx.ev.push({ t: 'info', pos, msg: `{p} molted: it will wear its ${SHELLS[out.shell]!.name} shell next.` });
+    }
     // Zero to Hero-ish forme change on switching out is not modeled.
     // Switch-out abilities.
     if (out.ability === 'regenerator' && out.hp > 0) {
@@ -1120,9 +1143,11 @@ function doSwitch(ctx: Ctx, pos: Pos, teamIndex: number) {
   }
   side.active[pos.slot] = teamIndex;
   const c = side.team[teamIndex];
+  if (outIdx !== null) onLeaveField(ctx, side.team[outIdx], c);
   resetVolatiles(c);
   c.revealed.seen = true;
   ctx.ev.push(switchEvent(pos, c));
+  if (c.shell !== undefined) ctx.ev.push(shellMessage(pos, c));
   if (ctx.s.healingWish[pos.side] && !c.fainted) {
     ctx.s.healingWish[pos.side] = false;
     c.hp = c.maxHp;
@@ -1399,10 +1424,15 @@ function resolveTargets(ctx: Ctx, pos: Pos, move: MoveData, choice: Extract<Slot
       return t.length ? t : null;
     }
     case 'opponent': {
+      // Officially a single-target move may be aimed at ANY adjacent creature: the foe side
+      // (0/1 or auto) or the user's own partner ('ally'; e.g. Simple Beam, Heal Pulse —
+      // Bulbapedia "Targeting", Showdown 'normal'). Ally-aimed moves are NOT pulled by
+      // Follow Me / Rage Powder redirection: those only seize moves that target the foe side.
+      if (n > 1 && choice.target === 'ally') return allyPos ? [allyPos] : null;
       // Follow Me / Rage Powder pull single-target moves toward the creature that used them.
       const lure = n > 1 ? foes.find((f) => ctx.creature(f)!.redirect) : undefined;
       if (lure) return [lure];
-      const wanted = n > 1 && choice.target !== undefined ? choice.target : 0;
+      const wanted = n > 1 && typeof choice.target === 'number' ? choice.target : 0;
       const hit = foes.find((f) => f.slot === wanted);
       if (hit) return [hit];
       // Chosen target fainted or is missing: retarget the other opponent.
@@ -1674,9 +1704,22 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
   // One activation streak per move execution: every (pos, ability) pair announces at most once
   // across all targets and all hits of this use (the announceAbility dedupe set).
   const announced = new Set<string>();
+  // Arcana: imprint and shell moves carry their current type from here on.
+  const shownType = move.imprint || move.shellMove ? arcanaMoveType(user, move) : undefined;
+  if (shownType) move = { ...move, type: shownType };
+  // Arcana: a duet move gets its bonus when the partner already landed one this turn.
+  if (move.duet && ctx.s.activeCount > 1 && ctx.s.sides[pos.side].team.some((c) => c.uid !== user.uid && c.duetTurn === ctx.s.turn)) {
+    move = { ...move, duetBonus: true, ...(move.duet === 'crescendo' ? { target: 'allOpponents' as const } : {}) };
+  }
   if (user.electrified && !move.typeless && move.type !== 'Electric') move = { ...move, type: 'Electric' };
   const targets = resolveTargets(ctx, pos, move, choice);
-  ctx.ev.push({ t: 'move', pos, uid: user.uid, move: move.id, name: move.name, targets: targets ?? [] });
+  ctx.ev.push({ t: 'move', pos, uid: user.uid, move: move.id, name: move.name, targets: targets ?? [], ...(shownType ? { moveType: move.type } : {}) });
+  if (move.duetBonus) info(ctx, pos, '{p} joined the duet!');
+  // Arcana: a second debt cannot be taken on (Metronome, Encore and the like).
+  if (move.debt && user.debt) {
+    ctx.ev.push({ t: 'fail', pos, reason: 'debt owed' });
+    return;
+  }
   // Powder: a Fire move used by a powdered creature fails and hurts it.
   if (user.powdered && move.type === 'Fire') {
     ctx.ev.push({ t: 'info', pos, msg: '{p} was caught by the powder and its move failed!' });
@@ -1720,6 +1763,11 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
     ctx.ev.push({ t: 'fail', pos, reason: 'no target' });
     return;
   }
+  if (move.oath) {
+    declareOath(ctx, pos, user, move, targets[0]!);
+    ctx.s.lastMove = move.id;
+    return;
+  }
   if (move.target === 'field' || move.target === 'userSide' || move.target === 'foeSide') {
     runFieldMove(ctx, pos, user, move);
     return;
@@ -1755,7 +1803,9 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
       const attacker = ctx.creature(src)!;
       if (!attacker.fainted) {
         ctx.ev.push({ t: 'move', pos, uid: user.uid, move: move.id, name: move.name, targets: [src] });
-        hurt(ctx, attacker, src, Math.max(1, Math.floor(received * (move.damageRule === 'metalBurst' ? 1.5 : 2))), 'counter');
+        const hpBefore = attacker.hp;
+        if (hurt(ctx, attacker, src, Math.max(1, Math.floor(received * (move.damageRule === 'metalBurst' ? 1.5 : 2))), 'counter')) cancelDebt(ctx, user, pos, attacker);
+        else if (attacker.ability === 'kintsugi') kintsugi(ctx, attacker, src, hpBefore, move.category);
       } else ctx.ev.push({ t: 'fail', pos, reason: 'no target' });
     } else ctx.ev.push({ t: 'fail', pos, reason: 'no target' });
     return;
@@ -1828,6 +1878,12 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
   let totalDamage = 0;
   let hitAny = false;
   let drainOoze = false; // a Liquid Ooze target was drained: the user is hurt instead of healed
+  let relayed = false;
+  /** Targets this use damaged (directly or through a substitute), for Echo and Tether. */
+  const struck: { tpos: Pos; uid: string; sub: boolean }[] = [];
+  const markStruck = (tpos: Pos, uid: string, sub: boolean) => {
+    if ((move.echo || move.tether) && !struck.some((x) => x.uid === uid)) struck.push({ tpos, uid, sub });
+  };
 
   /** Applies one hit of the move to one target. Returns true when another hit may follow. */
   const hitTarget = (tpos: Pos, hitNo: number): boolean => {
@@ -1941,6 +1997,11 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
 
     if (damaging) {
       const hitInfo = movePower(ctx, user, target, move, hitNo, streak);
+      if (move.relay && user.relayTurn === ctx.s.turn) {
+        hitInfo.power = Math.floor(hitInfo.power * RELAY_MULTIPLIER);
+        if (!relayed) info(ctx, pos, '{p} relayed the momentum!');
+        relayed = true;
+      }
       const hitMove: MoveData = hitInfo.power !== move.power || hitInfo.type !== move.type ? { ...move, power: hitInfo.power, type: hitInfo.type } : move;
       // Type-converting abilities announce when a move actually changes type (Normalize, the
       // -ate family, Dragonize, Liquid Voice) — one toast per move use via `announced`.
@@ -2167,7 +2228,9 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
         target.substitute -= sd;
         totalDamage += sd;
         hitAny = true;
+        markStruck(tpos, target.uid, true);
         ctx.ev.push({ t: 'info', pos: tpos, msg: target.substitute > 0 ? 'The substitute took damage for {p}!' : "{p}'s substitute faded!" });
+        if (move.imprint && sd > 0) imprintFrom(ctx, pos, user, target, move);
         return !ctx.ended;
       }
       const preCap = dmg;
@@ -2179,11 +2242,14 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
       target.hp -= dmg;
       totalDamage += dmg;
       hitAny = true;
+      markStruck(tpos, target.uid, false);
       if (move.category === 'physical') target.receivedPhysical += dmg;
       else target.receivedSpecial += dmg;
       target.lastHitBy = pos;
       if (target.bideTurns > 0) target.bideDamage += dmg;
       ctx.ev.push({ t: 'damage', target: tpos, amount: dmg, hp: target.hp, maxHp: target.maxHp, source: 'move', crit, effectiveness: eff, spread, ...(tr ? { trace: tr } : {}) });
+      if (move.imprint && dmg > 0) imprintFrom(ctx, pos, user, target, move);
+      if (tAb === 'kintsugi') kintsugi(ctx, target, tpos, hpBefore, move.category);
       // Liquid Ooze: the drainer takes the damage it would have healed.
       if (move.drain && dmg > 0 && tAb === 'liquid-ooze' && !user.fainted) {
         drainOoze = true;
@@ -2237,6 +2303,7 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
       }
       if (checkFaint(ctx, target, tpos)) {
         onKnockedOut(ctx, target, tpos, user, pos, move);
+        cancelDebt(ctx, user, pos, target);
         // Moxie / Chilling Neigh: +1 Attack or Speed per knockout. Beast Boost: +1 highest offensive stat.
         // Soul-Heart: +1 Sp. Attack. Grim Neigh: +1 Speed.
         if (!user.fainted && (user.ability === 'moxie' || user.ability === 'beast-boost' || user.ability === 'chilling-neigh' || user.ability === 'soul-heart' || user.ability === 'grim-neigh' || user.ability === 'eelevate')) {
@@ -2470,6 +2537,7 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
         if (roll(ctx, ch, 100, ch >= 100 ? true : opts.forceSecondary)) applyBoosts(ctx, target, tpos, move.boosts, false, { c: user, pos });
       }
       applyDamagingSecondaries(ctx, user, pos, target, tpos, move, cloak || sheer, announced);
+      if (move.duetBonus && move.duet === 'downbeat' && !cloak && !target.fainted) applyBoosts(ctx, target, tpos, { spe: -1 }, false, { c: user, pos });
     } else {
       hitAny = true;
       applyNonDamageEffects(ctx, user, pos, target, tpos, move, announced);
@@ -2490,8 +2558,27 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
     if (landed > 1) ctx.ev.push({ t: 'hits', pos, count: landed });
   }
 
+  // The echo is already on its way even if the user fainted using the move.
+  if (move.echo && !ctx.ended) queueEchoes(ctx, pos, user, move, struck.map((x) => x.tpos));
+  // Arcana: a landed duet move opens the partner's bonus.
+  if (move.duet && totalDamage > 0) user.duetTurn = ctx.s.turn;
   if (ctx.ended || user.fainted) return;
+  if (move.tether) for (const x of struck) if (!x.sub) attachTether(ctx, pos, user, x.tpos, x.uid, move);
   // After-move effects on the user.
+  if (move.duetBonus && move.duet === 'harmony' && totalDamage > 0) {
+    for (const p2 of ctx.activePositions().filter((q) => q.side === pos.side)) {
+      const ally = ctx.creature(p2)!;
+      const amount = Math.min(ally.maxHp - ally.hp, Math.max(1, Math.floor(ally.maxHp / 8)));
+      if (amount <= 0 || ally.healBlock > 0) continue;
+      ally.hp += amount;
+      ctx.ev.push({ t: 'heal', target: p2, amount, hp: ally.hp, maxHp: ally.maxHp, source: 'move' });
+    }
+  }
+  if (move.debt && totalDamage > 0) {
+    const amount = Math.max(1, Math.floor(totalDamage * DEBT_FRACTION[move.debt]));
+    user.debt = { amount, turn: ctx.s.turn, dueTurn: ctx.s.turn + DEBT_DELAY[move.debt] };
+    info(ctx, pos, `{p} took on a debt of ${amount} HP, due at the end of turn ${user.debt.dueTurn}.`);
+  }
   if (damaging && totalDamage > 0) {
     if (move.drain) {
       // Liquid Ooze: the user takes the amount it would have healed instead.
@@ -2639,7 +2726,9 @@ function checkFaint(ctx: Ctx, c: BattleCreature, pos: Pos): boolean {
   // count is the side's own, so a doubles side composes naturally. A member carried over
   // from a previous gauntlet battle was never fainted THIS battle and does not count.
   ctx.s.sides[pos.side].totalFainted++;
+  delete c.debt;
   ctx.ev.push({ t: 'faint', pos, uid: c.uid });
+  onCreatureGone(ctx, c);
   checkWin(ctx);
   return true;
 }
@@ -2817,6 +2906,70 @@ function applyBoosts(ctx: Ctx, c: BattleCreature, pos: Pos, boosts: Partial<Boos
     if (c.boosts[stat] > before) c.boostedThisTurn = true;
     ctx.ev.push({ t: 'boost', target: pos, stat, amount: c.boosts[stat] - before, stage: c.boosts[stat] });
   }
+}
+
+// ---------------------------------------------------------------------------
+// Arcana (custom mechanics, data/arcana.ts). Every hook is keyed on content that only exists in
+// the extended dex, so none of this runs in a battle without the rule.
+
+/** Pays the debt now. Neither Rock Head nor Magic Guard blocks it. */
+function collectDebt(ctx: Ctx, c: BattleCreature, pos: Pos) {
+  const amount = c.debt!.amount;
+  delete c.debt;
+  info(ctx, pos, '{p} paid its debt!');
+  hurt(ctx, c, pos, amount, 'debt', true);
+}
+
+function payDueDebts(ctx: Ctx) {
+  if (!ctx.activePositions().some((p) => ctx.creature(p)!.debt)) return;
+  for (const pos of ctx.bySpeed()) {
+    const c = ctx.creature(pos);
+    if (!c?.debt || ctx.s.turn < c.debt.dueTurn) continue;
+    collectDebt(ctx, c, pos);
+    if (ctx.ended) return;
+  }
+}
+
+/** A knockout of a foe on a turn after the debt was taken on cancels it. */
+function cancelDebt(ctx: Ctx, user: BattleCreature, pos: Pos, victim: BattleCreature) {
+  if (!user.debt || user.fainted || user.uid[0] === victim.uid[0] || ctx.s.turn <= user.debt.turn) return;
+  delete user.debt;
+  info(ctx, pos, "{p}'s debt was cancelled!");
+}
+
+function imprintFrom(ctx: Ctx, pos: Pos, user: BattleCreature, target: BattleCreature, move: MoveData) {
+  const type = target.types[0];
+  if (!type || (user.imprint?.[move.id] ?? ctx.dex.moves[move.id]?.type) === type) return;
+  user.imprint = { ...user.imprint, [move.id]: type };
+  info(ctx, pos, `{p}'s ${move.name} is now ${type} type!`);
+}
+
+/** Called after a move damaged a Kintsugi holder; `hpBefore` is its HP before that hit. */
+function kintsugi(ctx: Ctx, c: BattleCreature, pos: Pos, hpBefore: number, category: MoveData['category']) {
+  if (c.fainted || c.kintsugiUsed || hpBefore * 2 < c.maxHp || c.hp * 2 >= c.maxHp) return;
+  c.kintsugiUsed = true;
+  c.revealed.ability = true;
+  ctx.ev.push({ t: 'ability', pos, ability: 'kintsugi', name: ABILITY_NAME('kintsugi') });
+  applyBoosts(ctx, c, pos, category === 'physical' ? { def: 2 } : { spd: 2 }, true);
+}
+
+/** Puts on a shell: second type plus the stat bonus (added as a delta, so item boosts survive). */
+function setShell(dex: Dex, c: BattleCreature, index: number) {
+  const base = dex.species[c.species]!.baseStats;
+  const gain = (i: number) => {
+    const s = SHELLS[i]!;
+    return calcStats({ ...base, [s.stat]: base[s.stat] + s.bonus }, LEVEL, c.nature)[s.stat] - calcStats(base, LEVEL, c.nature)[s.stat];
+  };
+  if (c.shell !== undefined) c.stats[SHELLS[c.shell]!.stat] -= gain(c.shell);
+  c.shell = index;
+  c.stats[SHELLS[index]!.stat] += gain(index);
+  c.types = ['Bug', SHELLS[index]!.type];
+  c.baseTypes = [...c.types];
+}
+
+function shellMessage(pos: Pos, c: BattleCreature): BattleEvent {
+  const s = SHELLS[c.shell!]!;
+  return { t: 'info', pos, msg: `{p} wears its ${s.name} shell (Bug/${s.type}). Next: ${SHELLS[nextShell(c.shell!)]!.name}.` };
 }
 
 // ---------------------------------------------------------------------------
@@ -3034,6 +3187,7 @@ function movePower(ctx: Ctx, user: BattleCreature, target: BattleCreature, move:
   if (move.special === 'spit-up') power = 100 * user.stockpile;
   if (user.charged && type === 'Electric') power *= 2;
   if (user.helpingHand) power *= 1.5;
+  if (move.duetBonus && (move.duet === 'upbeat' || move.duet === 'crescendo')) power *= 1.5;
   // Mega Sol: the user's moves behave as if the sunlight were harsh.
   if (user.ability === 'mega-sol' && !move.typeless) {
     if (move.powerRule === 'weatherBall') { power = 100; type = 'Fire'; }
@@ -3642,7 +3796,7 @@ const SPECIALS: Record<string, SpecialHandler> = {
   },
   metronome: {
     before: (a) => {
-      const ids = Object.keys(a.ctx.dex.moves).filter((id) => !META_BANNED.has(id) && !a.ctx.dex.moves[id].special?.match(/^(metronome|mirror-move|copycat|sleep-talk|assist)$/));
+      const ids = Object.keys(a.ctx.dex.moves).filter((id) => !META_BANNED.has(id) && !a.ctx.dex.moves[id].custom && !a.ctx.dex.moves[id].special?.match(/^(metronome|mirror-move|copycat|sleep-talk|assist)$/));
       const id = ids[a.ctx.rng.int(ids.length)];
       info(a.ctx, a.pos, `{p} waggled a finger and used ${a.ctx.dex.moves[id].name}!`);
       return callMove(a, id);
@@ -4340,6 +4494,7 @@ function endOfTurn(ctx: Ctx) {
     if (ctx.ended) return;
   }
   endOfTurnConditions(ctx);
+  if (!ctx.ended) payDueDebts(ctx);
 }
 
 /** Volatile conditions and field effects that act at the end of the turn. */
@@ -4379,12 +4534,20 @@ function endOfTurnConditions(ctx: Ctx) {
         r.trace.defender = target.name;
       }
       ctx.ev.push({ t: 'info', pos: { side: f.side, slot: f.slot }, msg: `{p} took the ${mv.name} attack!` });
-      if (eff > 0) hurt(ctx, target, { side: f.side, slot: f.slot }, Math.min(target.hp, r.damage), 'futureSight', true, r.trace);
+      if (eff > 0) {
+        const hpBefore = target.hp;
+        const tpos = { side: f.side, slot: f.slot };
+        if (hurt(ctx, target, tpos, Math.min(target.hp, r.damage), 'futureSight', true, r.trace)) {
+          const apos = ctx.posOf(attacker);
+          if (apos) cancelDebt(ctx, attacker, apos, target);
+        } else if (target.ability === 'kintsugi') kintsugi(ctx, target, tpos, hpBefore, mv.category);
+      }
       else ctx.ev.push({ t: 'immune', target: { side: f.side, slot: f.slot } });
       if (ctx.ended) return;
     }
   }
   s.futureHits = s.futureHits.filter((f) => f.turns > 0);
+  if (!resolveEchoes(ctx) || !resolveOaths(ctx) || !resolveTethers(ctx)) return;
 
   for (const pos of ctx.bySpeed()) {
     const c = ctx.creature(pos);
@@ -4454,4 +4617,236 @@ function endOfTurnConditions(ctx: Ctx) {
   for (const k of ['mudSport', 'waterSport'] as const) {
     if (s.sports[k] > 0 && --s.sports[k] === 0) ctx.ev.push({ t: 'field', effect: k, on: false });
   }
+}
+
+// ---------------------------------------------------------------------------
+// Arena Originals (data/custom.ts): Relay, Echo, Oath, Tether and Good Hands. Everything here keys
+// on move flags / ability ids that only exist in the extended dex, and on optional state that is
+// only created by them, so ordinary battles never touch it.
+
+/** An ally arrived through a pivot move: Good Hands and Relay. */
+function onPivotEntry(ctx: Ctx, pos: Pos, out: BattleCreature) {
+  const c = ctx.creature(pos);
+  if (!c || ctx.ended) return;
+  // The replacement enters during turn N (the pivot pause); its first turn to act is N+1.
+  if (c.moves.some((m) => ctx.dex.moves[m.id]?.relay)) c.relayTurn = ctx.s.turn + 1;
+  if (out.ability === 'good-hands') {
+    out.revealed.ability = true;
+    // Not an `ability` event: the holder has left, and that event would credit the newcomer.
+    info(ctx, pos, `${out.name}'s Good Hands set up {p}!`);
+    applyBoosts(ctx, c, pos, { spe: 1 }, true);
+  }
+}
+
+const creatureByUid = (s: BattleState, uid: string) => s.sides.flatMap((sd) => sd.team).find((c) => c.uid === uid);
+const moveName = (ctx: Ctx, id: string) => ctx.dex.moves[id]?.name ?? id;
+
+function breakOaths(ctx: Ctx, uid: string) {
+  const s = ctx.s;
+  for (const o of s.oaths ?? []) {
+    if (o.uid === uid) ctx.ev.push({ t: 'info', msg: `${creatureByUid(s, uid)?.name ?? 'The creature'}'s oath (${moveName(ctx, o.moveId)}) was broken.` });
+  }
+  if (s.oaths) s.oaths = s.oaths.filter((o) => o.uid !== uid);
+}
+
+/** Drops every tether matching the predicate, announcing each one. */
+function snapTethers(ctx: Ctx, pred: (t: NonNullable<BattleState['tethers']>[number]) => boolean) {
+  const s = ctx.s;
+  for (const t of s.tethers ?? []) if (pred(t)) ctx.ev.push({ t: 'info', msg: `The ${moveName(ctx, t.moveId)} tether snapped!` });
+  if (s.tethers) s.tethers = s.tethers.filter((t) => !pred(t));
+}
+
+/** A creature was replaced in its slot (switch, pivot, drag-out or faint replacement). */
+function onLeaveField(ctx: Ctx, out: BattleCreature, incoming: BattleCreature) {
+  if (out.uid === incoming.uid) return;
+  breakOaths(ctx, out.uid);
+  snapTethers(ctx, (t) => t.uid === out.uid || (t.targetUid === out.uid && !t.knot));
+  for (const t of ctx.s.tethers ?? []) {
+    if (t.targetUid !== out.uid) continue;
+    t.targetUid = incoming.uid;
+    ctx.ev.push({ t: 'info', msg: `The ${moveName(ctx, t.moveId)} tether caught ${incoming.name}!` });
+  }
+}
+
+/** A creature fainted: its oath and its own links end; links on it survive only for Knotmaker. */
+function onCreatureGone(ctx: Ctx, c: BattleCreature) {
+  breakOaths(ctx, c.uid);
+  snapTethers(ctx, (t) => t.uid === c.uid || (t.targetUid === c.uid && !t.knot));
+}
+
+function queueEchoes(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, targets: Pos[]) {
+  const resonant = user.ability === 'resonance';
+  for (const tpos of targets) {
+    (ctx.s.echoes ??= []).push({
+      side: tpos.side, slot: tpos.slot, attackerUid: user.uid, moveId: move.id, turn: ctx.s.turn + 1,
+      fraction: resonant ? RESONANCE_FRACTION : ECHO_FRACTION,
+    });
+    if (resonant) {
+      user.revealed.ability = true;
+      ctx.ev.push({ t: 'ability', pos, ability: 'resonance', name: ABILITY_NAME('resonance') });
+    }
+    ctx.ev.push({ t: 'info', msg: `The ${move.name} is still echoing...` });
+  }
+}
+
+function declareOath(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, target: Pos) {
+  const s = ctx.s;
+  if (s.oaths?.some((o) => o.side === pos.side)) {
+    info(ctx, pos, '{p}\'s side already has an oath pending!');
+    ctx.ev.push({ t: 'fail', pos });
+    return;
+  }
+  // Seeded and hidden: `due` never leaves the engine state.
+  (s.oaths ??= []).push({ side: pos.side, uid: user.uid, moveId: move.id, slot: target.slot, due: s.turn + 1 + ctx.rng.int(2) });
+  info(ctx, pos, `{p} swore an oath: ${move.name} will strike in a turn or two!`);
+  if (move.oathCost) hurt(ctx, user, pos, Math.max(1, Math.floor(user.maxHp * move.oathCost)), 'recoil');
+}
+
+/** A delayed hit (Echo / Oath) computed now, against whoever stands at `tpos`. No crit, never misses. */
+function lingeringHit(ctx: Ctx, attacker: BattleCreature, tpos: Pos, move: MoveData, multiplier: number, source: 'echo' | 'oath') {
+  const target = ctx.creature(tpos);
+  if (!target) return;
+  const eff = moveEffectiveness(ctx, move, move.type, target, attacker);
+  const immune = eff === 0
+    || (target.ability === 'soundproof' && hasFlag(move, 'sound'))
+    || (target.ability === 'wonder-guard' && eff <= 1)
+    || (move.type === 'Fire' && (target.ability === 'flash-fire' || target.ability === 'well-baked-body'));
+  if (immune) {
+    ctx.ev.push({ t: 'immune', target: tpos });
+    return;
+  }
+  const field = fieldMultiplier(ctx, attacker, target, tpos, move, move.type, false);
+  const r = calcDamage({
+    attacker: { ...attacker, item: ctx.item(attacker), types: effTypes(attacker) },
+    defender: { ...target, item: ctx.item(target), types: effTypes(target) },
+    move, crit: false, roll: ctx.opts.forceRoll ?? ctx.rng.range(85, 100), spread: false,
+    weather: ctx.s.weather?.type ?? null, multiplier: field.m * multiplier, effectiveness: eff, wonderRoom: ctx.s.rooms.wonderRoom > 0,
+  });
+  let dmg = Math.max(1, r.damage);
+  // A full-strength oath strike respects Sturdy and Focus Sash; an echo is a plain lingering hit.
+  if (source === 'oath' && target.hp === target.maxHp && dmg >= target.hp) {
+    if (target.ability === 'sturdy') {
+      dmg = target.hp - 1;
+      target.revealed.ability = true;
+      ctx.ev.push({ t: 'ability', pos: tpos, ability: 'sturdy', name: 'Sturdy' });
+    } else if (ctx.item(target)?.effect.kind === 'focusSurvive') {
+      dmg = target.hp - 1;
+      consumeItem(ctx, target, tpos, 'survive');
+    }
+  }
+  dmg = Math.min(dmg, target.hp);
+  const hpBefore = target.hp;
+  target.hp -= dmg;
+  ctx.ev.push({ t: 'damage', target: tpos, amount: dmg, hp: target.hp, maxHp: target.maxHp, source, effectiveness: eff });
+  if (checkFaint(ctx, target, tpos)) {
+    const apos = ctx.posOf(attacker);
+    if (apos) cancelDebt(ctx, attacker, apos, target);
+  } else {
+    if (target.ability === 'kintsugi') kintsugi(ctx, target, tpos, hpBefore, move.category);
+    pinchCheck(ctx, target, tpos);
+  }
+}
+
+/** Echoes due this turn. Returns false when the battle ended. */
+function resolveEchoes(ctx: Ctx): boolean {
+  const s = ctx.s;
+  if (!s.echoes) return true;
+  const due = s.echoes.filter((e) => e.turn <= s.turn);
+  s.echoes = s.echoes.filter((e) => e.turn > s.turn);
+  for (const e of due) {
+    const attacker = creatureByUid(s, e.attackerUid);
+    const mv = ctx.dex.moves[e.moveId];
+    const tpos = { side: e.side, slot: e.slot };
+    if (!attacker || !mv || !ctx.creature(tpos)) continue;
+    ctx.ev.push({ t: 'info', pos: tpos, msg: `The echo of ${mv.name} reached {p}!` });
+    lingeringHit(ctx, attacker, tpos, mv, e.fraction, 'echo');
+    if (ctx.ended) return false;
+  }
+  return true;
+}
+
+/** Oaths due this turn. Returns false when the battle ended. */
+function resolveOaths(ctx: Ctx): boolean {
+  const s = ctx.s;
+  if (!s.oaths) return true;
+  const due = s.oaths.filter((o) => o.due <= s.turn);
+  s.oaths = s.oaths.filter((o) => o.due > s.turn);
+  for (const o of due) {
+    const attacker = creatureByUid(s, o.uid);
+    const pos = attacker ? ctx.posOf(attacker) : null;
+    const mv = ctx.dex.moves[o.moveId];
+    if (!attacker || attacker.fainted || !pos || !mv) continue;
+    // The declared slot, or the other foe when that slot is empty (Doubles).
+    let tpos: Pos = { side: foeOf(o.side), slot: o.slot };
+    if (!ctx.creature(tpos)) tpos = { side: tpos.side, slot: 1 - o.slot };
+    info(ctx, pos, `{p} keeps its oath: ${mv.name}!`);
+    if (tpos.slot >= s.activeCount || !ctx.creature(tpos)) {
+      ctx.ev.push({ t: 'fail', pos, reason: 'no target' });
+      continue;
+    }
+    if (protectingCreature(ctx, attacker, ctx.creature(tpos)!, tpos, mv)) {
+      ctx.ev.push({ t: 'protected', target: tpos });
+      continue;
+    }
+    const trueWord = attacker.ability === 'true-to-word';
+    if (trueWord) {
+      attacker.revealed.ability = true;
+      ctx.ev.push({ t: 'ability', pos, ability: 'true-to-word', name: ABILITY_NAME('true-to-word') });
+    }
+    lingeringHit(ctx, attacker, tpos, mv, trueWord ? TRUE_TO_WORD_MULTIPLIER : 1, 'oath');
+    if (ctx.ended) return false;
+  }
+  return true;
+}
+
+function attachTether(ctx: Ctx, pos: Pos, user: BattleCreature, tpos: Pos, targetUid: string, move: MoveData) {
+  const s = ctx.s;
+  const knot = user.ability === 'knotmaker';
+  // A foe knocked out by the linking hit can only be followed by a Knotmaker.
+  if (tpos.side === pos.side || (creatureByUid(s, targetUid)?.fainted && !knot)) return;
+  // One link per user and per target: a new one replaces the old.
+  s.tethers = (s.tethers ?? []).filter((t) => t.uid !== user.uid && t.targetUid !== targetUid);
+  s.tethers.push({ uid: user.uid, targetUid, kind: move.tether!, moveId: move.id, turns: knot ? KNOTMAKER_TURNS : TETHER_TURNS, knot });
+  if (knot) {
+    user.revealed.ability = true;
+    ctx.ev.push({ t: 'ability', pos, ability: 'knotmaker', name: ABILITY_NAME('knotmaker') });
+  }
+  ctx.ev.push({ t: 'info', pos, msg: `{p} linked its foe with ${move.name}!` });
+}
+
+/** One end-of-turn tick of every link. Returns false when the battle ended. */
+function resolveTethers(ctx: Ctx): boolean {
+  const s = ctx.s;
+  for (const t of [...(s.tethers ?? [])]) {
+    if (!s.tethers!.includes(t)) continue; // snapped by an earlier tick's faint
+    const user = creatureByUid(s, t.uid);
+    const target = creatureByUid(s, t.targetUid);
+    const pos = user ? ctx.posOf(user) : null;
+    const tpos = target ? ctx.posOf(target) : null;
+    t.turns--;
+    if (user && pos && !user.fainted && target && tpos && !target.fainted) {
+      if (t.kind === 'snare') applyBoosts(ctx, target, tpos, { spe: -1 }, false, { c: user, pos });
+      else if (target.ability !== 'magic-guard') {
+        const amount = Math.max(1, Math.floor(target.maxHp * TETHER_CHIP));
+        const lost = Math.min(target.hp, amount);
+        hurt(ctx, target, tpos, amount, 'tether');
+        if (ctx.ended) return false;
+        if (t.kind === 'livewire') hurt(ctx, user, pos, Math.max(1, Math.floor(lost / 2)), 'tether');
+        else if (target.ability === 'liquid-ooze') hurt(ctx, user, pos, lost, 'poison');
+        else if (user.healBlock <= 0) {
+          const healed = Math.min(user.maxHp - user.hp, lost);
+          if (healed > 0) {
+            user.hp += healed;
+            ctx.ev.push({ t: 'heal', target: pos, amount: healed, hp: user.hp, maxHp: user.maxHp, source: 'drain' });
+          }
+        }
+        if (ctx.ended) return false;
+      }
+    }
+    if (t.turns <= 0 && s.tethers!.includes(t)) {
+      s.tethers = s.tethers!.filter((x) => x !== t);
+      ctx.ev.push({ t: 'info', msg: `The ${moveName(ctx, t.moveId)} tether wore off.` });
+    }
+  }
+  return true;
 }

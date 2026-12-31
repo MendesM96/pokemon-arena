@@ -1,11 +1,13 @@
-import { calcStats, DEX, filterMoveIds, GENERATIONS, MEGAS, MOVES_PER_CREATURE, NATURE_LIST, TEAM_SIZE, TYPES, genderFormeSpecies, hasGender, impliedGender, itemRejection, natureLabel, natureShort, speciesClass, speciesStatBoost, underdogBoost, underdogChangeSummary, underdogMultLabel, underdogStats, validateTeam, type MoveCategory, type MoveData, type MoveSort, type MoveTarget, type SavedTeam, type StatName, type TeamMemberSet, type TeamRules, type TypeName } from '@arena/shared';
-import { ABILITIES } from '@arena/shared';
+import { calcStats, DEX as BASE_DEX, FULL_DEX as DEX, filterMoveIds, GENERATIONS, MEGAS, MOVES_PER_CREATURE, NATURE_LIST, TEAM_SIZE, TYPES, genderFormeSpecies, hasGender, impliedGender, itemRejection, natureLabel, natureShort, speciesClass, speciesStatBoost, underdogBoost, underdogChangeSummary, underdogMultLabel, underdogStats, validateTeam, type MoveCategory, type MoveData, type MoveSort, type MoveTarget, type SavedTeam, type StatName, type TeamMemberSet, type TeamRules, type TypeName } from '@arena/shared';
+import { ARCANA_ABILITIES } from '@arena/shared';
+import { ABILITIES as BASE_ABILITIES } from '@arena/shared';
 
 import { api, ApiError } from '../net/api';
 import { sfx } from '../sound';
 import { spriteImg, itemIcon, typeBadge, TYPE_COLORS } from '../sprites';
 import type { App } from './app';
 import { confirmBox, h, mount, toast } from './h';
+const ABILITIES = { ...BASE_ABILITIES, ...ARCANA_ABILITIES };
 
 export const TARGET_LABEL: Record<MoveTarget, string> = {
   opponent: 'one foe', allOpponents: 'all foes', allAdjacent: 'all others', self: 'self', ally: 'ally', field: 'field', userSide: 'your side', foeSide: 'foe side', userAndAllies: 'you + ally',
@@ -31,7 +33,8 @@ const FLAG_LABEL: Record<string, { label: string; title: string }> = {
 /** Flag tag chips for a move card. */
 function moveFlags(mv: MoveData) {
   const tags = (mv.flags ?? []).filter((f) => FLAG_LABEL[f]);
-  return tags.length ? h('span', { class: 'moveflags' }, tags.map((f) =>
+  const custom = mv.custom ? h('span', { class: 'custombadge' }, 'CUSTOM') : null;
+  return tags.length || custom ? h('span', { class: 'moveflags' }, custom, tags.map((f) =>
     h('span', { class: 'flag', title: FLAG_LABEL[f].title }, FLAG_LABEL[f].label))) : null;
 }
 /** Category pill: pairs with the type badge on the title row as the move's identity line. */
@@ -331,7 +334,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
   const paintIssues = () => {
     // Client hint: while custom content is visible, underdog eligibility is checked too — the
     // same check the lobby runs against the battle rules and the server re-runs as the authority.
-    const rules: TeamRules = { blockLegendary: false, blockMythical: false, customMechanics: app.custom };
+    const rules: TeamRules = { blockLegendary: false, blockMythical: false, customMechanics: app.custom, arenaOriginals: app.custom, arcanaMechanics: app.custom };
     const v = validateTeam(DEX, { name: draft.name, members: draft.members }, rules);
     mount(issuesEl, v.ok
       ? h('p', { class: 'ok' }, 'Team is ready to battle.')
@@ -362,7 +365,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
       const used = usedSpecies(active);
       const q = search.toLowerCase();
       const gen = GENERATIONS.find((g) => g.id === region);
-      const list = Object.values(DEX.species)
+      const list = Object.values((app.custom ? DEX : BASE_DEX).species)
         .map((s, i) => ({ s, i }))
         .filter(({ s, i }) => (!q || s.name.toLowerCase().includes(q))
           && (!typeFilter || s.types.includes(typeFilter))
@@ -385,7 +388,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
           // The picker collapsed into the creature's detail view: land the player on it.
           landOn('sec-creature');
         },
-      }, spriteImg(s.id), h('div', null, s.name, speciesClass(s.id) ? h('span', { class: 'tag' }, speciesClass(s.id) === 'legendary' ? ' L' : ' M') : null), h('div', null, s.types.map(typeBadge)))) : h('p', { class: 'muted' }, 'No match.'));
+      }, spriteImg(s.id), h('div', null, s.name, s.custom ? h('span', { class: 'custombadge' }, 'CUSTOM') : null, speciesClass(s.id) ? h('span', { class: 'tag' }, speciesClass(s.id) === 'legendary' ? ' L' : ' M') : null), h('div', null, s.types.map(typeBadge)))) : h('p', { class: 'muted' }, 'No match.'));
     };
     const searchInput = h('input', { placeholder: 'Search creatures', value: search, id: 'species-search', oninput: () => ((search = searchInput.value), paintGrid()) });
     const typeSel = h('select', { onchange: () => ((typeFilter = typeSel.value as TypeName | ''), paintGrid()) },
@@ -432,7 +435,9 @@ export function renderEditor(app: App, existing?: SavedTeam) {
 
   const paintDetail = () => {
     const m = draft.members[active];
-    const sp = DEX.species[m.species];
+    // With the custom-content switch off, existing species show only their real moves and abilities.
+    const offered = app.custom ? DEX : BASE_DEX.species[m.species] ? BASE_DEX : DEX;
+    const sp = offered.species[m.species];
     if (!sp) {
       mount(detailEl,
         section('creature', 1, 'Creature', `slot ${active + 1} — empty`, false, [speciesPicker(m)]),
@@ -448,8 +453,8 @@ export function renderEditor(app: App, existing?: SavedTeam) {
      * and ability cards. Cosmetic gender differences (Frillish, Unfezant...) resolve to the
      * species — only the sprite changes (genderSpriteOf in the sprite call below).
      */
-    const spView = genderFormeSpecies(DEX, sp.id, m.gender);
-    if (m.gender && m.ability && !spView.abilities.includes(m.ability)) {
+    const spView = genderFormeSpecies(offered, sp.id, m.gender);
+    if (m.gender && m.ability && !genderFormeSpecies(DEX, sp.id, m.gender).abilities.includes(m.ability)) {
       // The forme's ability pool differs from the species entry (Meowstic ♀ swaps Prankster
       // for Competitive): fall back to the forme's first ability instead of an illegal set.
       m.ability = spView.abilities[0];
@@ -719,11 +724,12 @@ export function renderEditor(app: App, existing?: SavedTeam) {
 
     // ---- 2 · Ability: base abilities + forme abilities as pickable cards ----
     const stoneTaken = (stone: string) => usedI.has(stone) && m.item !== stone;
-    const baseCards = spView.abilities.map((a) => h('button', {
+    const offeredAbility = (a: string) => app.custom || !ARCANA_ABILITIES[a] || m.ability === a;
+    const baseCards = spView.abilities.filter(offeredAbility).map((a) => h('button', {
       class: `move${mega ? '' : m.ability === a ? ' on' : ''}`, id: `ability-${a}`,
       onclick: (e: Event) => { m.ability = a; dirty = true; paintAll(e.currentTarget as HTMLElement); },
     },
-      h('span', { class: 'card-title' }, ABILITIES[a]?.name ?? a, tick(!mega && m.ability === a)),
+      h('span', { class: 'card-title' }, ABILITIES[a]?.name ?? a, ARCANA_ABILITIES[a] ? h('span', { class: 'custombadge' }, 'CUSTOM') : null, tick(!mega && m.ability === a)),
       h('span', { class: 'meta' }, ABILITIES[a]?.description ?? '')));
     // The forme's fixed ability as a pickable card: choosing it equips the stone and previews the forme.
     const formeCards = megas.map((mg) => {
@@ -774,7 +780,9 @@ export function renderEditor(app: App, existing?: SavedTeam) {
      * the list below them (the recent scroll-fix — no scroll jump when a filter toggles).
      */
     const paintMoveList = () => {
-      const list = filterMoveIds(sp.learnset, (id) => DEX.moves[id], { text: moveSearch, type: moveType, category: moveCat, sort: moveSort });
+      // Custom moves are offered only with the client toggle on (picked ones stay visible).
+      const offered = sp.learnset.filter((id) => app.custom || !DEX.moves[id]?.custom || m.moves.includes(id));
+      const list = filterMoveIds(offered, (id) => DEX.moves[id], { text: moveSearch, type: moveType, category: moveCat, sort: moveSort });
       mount(moveListEl, list.length ? list.map((id) => {
         const mv = DEX.moves[id];
         const on = m.moves.includes(id);
@@ -787,7 +795,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
             paintAll(e.currentTarget as HTMLElement);
           },
         },
-        h('span', { class: 'card-title' }, typeBadge(mv.type), categoryBadge(mv), h('span', { class: 'mv-name' }, mv.name), tick(on)),
+        h('span', { class: 'card-title' }, typeBadge(mv.type), categoryBadge(mv), h('span', { class: 'mv-name' }, mv.name), mv.custom ? h('span', { class: 'custombadge' }, 'CUSTOM') : null, tick(on)),
         h('span', { class: 'mv-facts' },
           h('span', { class: 'meta' }, moveStats(mv)),
           moveFlags(mv)),
@@ -806,7 +814,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
           },
         }, 'Clear filters')));
     };
-    const moveSearchInput = h('input', { id: 'move-search', placeholder: `Filter ${sp.learnset.length} moves…`, value: moveSearch, oninput: () => ((moveSearch = moveSearchInput.value), paintMoveList()) });
+    const moveSearchInput = h('input', { id: 'move-search', placeholder: `Filter ${sp.learnset.filter((id) => app.custom || !DEX.moves[id]?.custom).length} moves…`, value: moveSearch, oninput: () => ((moveSearch = moveSearchInput.value), paintMoveList()) });
     /** Sort control: learnset order (default), by type (standard order), name, or power. */
     const moveSortSel = h('select', {
       id: 'move-sort', 'aria-label': 'Sort moves', title: 'Sort the move list',
