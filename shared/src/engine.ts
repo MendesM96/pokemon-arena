@@ -1884,8 +1884,10 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
         && ['normalize', 'refrigerate', 'pixilate', 'aerilate', 'galvanize', 'dragonize', 'liquid-voice'].includes(user.ability)) {
         announceAbility(ctx, announced, pos, user.ability);
       }
-      // Mega Sol acts as if the sun were up: Fire moves 1.5x, Water moves 0.5x (movePower).
-      if (!move.typeless && user.ability === 'mega-sol' && (move.type === 'Fire' || move.type === 'Water')) {
+      // Mega Sol acts as if the sun were up: Fire moves 1.5x, Water moves 0.5x, and its
+      // Weather Ball behaves as Fire (a type change) — announce when any of that applied.
+      if (!move.typeless && user.ability === 'mega-sol'
+        && (hitInfo.type !== move.type || move.type === 'Fire' || move.type === 'Water')) {
         announceAbility(ctx, announced, pos, user.ability);
       }
       // Contact status for the contact-gated abilities below (Flame Body, Gooey, Rough Skin, ...).
