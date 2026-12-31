@@ -6,6 +6,7 @@ import { BattleController } from './battle';
 import { renderEditor } from './editor';
 import { renderGauntlet, renderGauntletPrep } from './gauntlet';
 import { h, mount, toast } from './h';
+import { initInstallButton } from '../pwa';
 import { renderLobby } from './lobby';
 import { renderLogin } from './login';
 import { openSettings } from './settings';
@@ -98,6 +99,9 @@ export class App {
       sfx.click();
       openSettings(this);
     });
+    // Install chip (topbar, only when the browser offers the install prompt): shows the
+    // native Android/desktop install dialog and hides itself once installed.
+    initInstallButton(document.getElementById('install')!);
     document.getElementById('logout')!.addEventListener('click', () => this.logout());
     if (session.token) void this.enter();
     else this.show('login');
