@@ -121,10 +121,11 @@ export interface MoveData {
   charge?: boolean;
   /** Charge is skipped in sunny weather (Solar Beam). */
   sunSkip?: boolean;
-  /** While charging, the user is semi-invulnerable: air (Fly/Sky Attack/Bounce), ground (Dig) or water (Dive). */
-  chargeState?: 'air' | 'ground' | 'water';
+  /** While charging, the user is semi-invulnerable: air (Fly/Bounce), ground (Dig), water (Dive)
+   *  or ghost (Phantom Force / Shadow Force — "Concealed", nothing can hit it). */
+  chargeState?: 'air' | 'ground' | 'water' | 'ghost';
   /** Charge states this move can hit even while the target is semi-invulnerable. */
-  chargeHit?: ('air' | 'ground' | 'water')[];
+  chargeHit?: ('air' | 'ground' | 'water' | 'ghost')[];
   /** Power doubles when hitting a semi-invulnerable target (Gust/Twister vs air, Earthquake vs ground, Surf vs water). */
   chargeHitDouble?: boolean;
   /** After use, the user must skip the next turn to recharge (Hyper Beam). */
@@ -587,7 +588,7 @@ export type BattleEvent =
   | { t: 'miss'; pos: Pos; target: Pos }
   | { t: 'protect'; pos: Pos }
   | { t: 'protected'; target: Pos }
-  | { t: 'immune'; target: Pos }
+  | { t: 'immune'; target: Pos; /** 'dodge' — the target is in a semi-invulnerable charge stage. */ reason?: 'dodge' }
   | { t: 'damage'; target: Pos; amount: number; hp: number; maxHp: number; source: DamageSource; crit?: boolean; effectiveness?: number; spread?: boolean }
   | { t: 'heal'; target: Pos; amount: number; hp: number; maxHp: number; source: 'move' | 'drain' | 'item' }
   | { t: 'status'; target: Pos; status: StatusName; toxic?: boolean }

@@ -50,7 +50,7 @@ export function describe(e: BattleEvent, ctx: NameCtx): string[] {
     case 'protected':
       return [`${who(ctx, e.target)} blocked the attack!`];
     case 'immune':
-      return [`It doesn't affect ${who(ctx, e.target)}...`];
+      return [e.reason === 'dodge' ? 'It dodged the attack!' : `It doesn't affect ${who(ctx, e.target)}...`];
     case 'damage': {
       const out: string[] = [];
       if (e.source === 'move') {

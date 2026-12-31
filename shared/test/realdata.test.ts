@@ -11,7 +11,7 @@ function pick(state: BattleState, side: SideId, rng: Rng): SideChoice {
   return req.slots.map((slot) => {
     if (!slot.needed) return { type: 'pass' as const };
     const free = req.switchTargets.filter((t) => !used.has(t));
-    if (slot.forceSwitch || (free.length && !slot.trapped && rng.chance(1, 10))) {
+    if (slot.forceSwitch || (free.length && !slot.trapped && !slot.charging && rng.chance(1, 10))) {
       const to = free[rng.int(free.length)];
       used.add(to);
       return { type: 'switch' as const, to };

@@ -499,6 +499,11 @@ export interface SlotRequest {
   forceSwitch: boolean;
   /** The creature is held in place and cannot be switched out this turn. */
   trapped: boolean;
+  /** The creature is in a charge stage (two-turn move charging or release-pending): it cannot
+   *  switch out or use items until the move completes (official: Bulbapedia "Fly" — "Once Fly is
+   *  selected, the user will be unable to switch out unless Fly is disrupted or fully executed").
+   *  The value is the charging move's name for the UI hint; null = not charging. */
+  charging: string | null;
   moves: { index: number; id: string; name: string; pp: number; maxPp: number; disabled: boolean; target: MoveData['target']; type: string; category: string; power: number }[];
   struggle: boolean;
   /** Mega Evolution control state for this slot's creature (own side only; never reveals the opponent's item). */
@@ -537,6 +542,7 @@ export function getRequest(state: BattleState, dex: Dex, side: SideId): SideRequ
       needed,
       forceSwitch,
       trapped: !!c && state.phase === 'choose' && isTrapped(state, c, { side, slot }),
+      charging: c && state.phase === 'choose' && c.charging ? (dex.moves[c.charging]?.name ?? c.charging) : null,
       moves: c
         ? c.moves.map((m, i) => {
             const md = dex.moves[m.id];
@@ -580,6 +586,10 @@ export function validateChoice(state: BattleState, dex: Dex, side: SideId, choic
     if (ch.type === 'switch') {
       if (!Number.isInteger(ch.to) || !req.switchTargets.includes(ch.to)) return `Slot ${i}: cannot switch to that creature`;
       if (slot.trapped) return `Slot ${i}: that creature is trapped and cannot switch out`;
+      // A creature in a charge stage cannot leave the field until its move completes (official rule,
+      // Bulbapedia "Fly" / "Solar Beam": "unable to switch out unless [the move] is disrupted or
+      // fully executed" — the release-pending turn included).
+      if (slot.charging) return `Slot ${i}: that creature is in a charge stage (${slot.charging}) and cannot switch out`;
       if (usedSwitch.has(ch.to)) return `Slot ${i}: that creature is already switching in`;
       usedSwitch.add(ch.to);
       continue;
@@ -612,6 +622,9 @@ export function validateChoice(state: BattleState, dex: Dex, side: SideId, choic
     if (ch.type === 'item') {
       if (state.phase !== 'choose') return `Slot ${i}: items can only be used while choosing`;
       if (slot.forceSwitch) return `Slot ${i}: you must switch`;
+      // A charging creature takes no other action: without this, an item use on the release turn
+      // would leave the charge pending forever (the stored move only releases through a move action).
+      if (slot.charging) return `Slot ${i}: that creature is in a charge stage (${slot.charging}) and cannot act`;
       if (!isShopItemId(ch.item)) return `Slot ${i}: unknown item`;
       const item = SHOP_CATALOG[ch.item];
       const squad = state.sides[side].team;
@@ -1664,7 +1677,7 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
   // automatically; when the FINAL turn completes, the user becomes confused due to fatigue. A turn on
   // which the move is not successful (miss, Protect, type immunity) officially disrupts the rampage.
   const evLen = ctx.ev.length;
-  executeMove(ctx, pos, user, move, choice, foeChoice, streak, struggling);
+  executeMove(ctx, pos, user, move, choice, foeChoice, streak, struggling, false, release);
 
   if (move.rampage && !struggling && !release) {
     const succeeded = ctx.ev.slice(evLen).some((e) => e.t === 'damage' && e.source === 'move');
@@ -1691,7 +1704,7 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
 }
 
 /** Everything that happens once a move is actually being used (targets, hits, secondary effects). */
-function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, choice: Extract<SlotChoice, { type: 'move' }>, foeChoice: SideChoice | undefined, streak: number, struggling: boolean, nested = false): void {
+function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, choice: Extract<SlotChoice, { type: 'move' }>, foeChoice: SideChoice | undefined, streak: number, struggling: boolean, nested = false, release = false): void {
   const { opts } = ctx;
   // One activation streak per move execution: every (pos, ability) pair announces at most once
   // across all targets and all hits of this use (the announceAbility dedupe set).
@@ -1890,7 +1903,17 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
     if (!isSelf) {
       const guard = protectingCreature(ctx, user, target, tpos, move);
       if (guard) {
-        if (user.ability === 'piercing-drill' && move.category === 'physical') {
+        // Phantom Force and Shadow Force strike through protection on their release turn and remove
+        // its effects for the rest of the turn (official: Bulbapedia "Shadow Force" — "hits the
+        // target even if it is protected by a protection move, and removes the effects of protection
+        // moves from the target for the remainder of the turn"; protection is NOT removed when the
+        // move cannot affect the target, e.g. a Ghost move vs a Normal type).
+        const phased = release && (move.id === 'phantom-force' || move.id === 'shadow-force')
+          && typeEffectiveness(move.type, effTypes(target)) !== 0;
+        if (phased) {
+          guard.protectedThisTurn = false;
+          guard.protectKind = null;
+        } else if (user.ability === 'piercing-drill' && move.category === 'physical') {
           drilled = true;
         } else {
           ctx.ev.push({ t: 'protected', target: tpos });
@@ -1946,11 +1969,16 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
       }
     }
     // Semi-invulnerability: while a charge move with an invulnerability state is charging
-    // (Fly, Dig, Dive, ...), only moves whose chargeHit list includes that state can hit it
-    // (Gust/Twister vs air, Earthquake/Magnitude vs ground, Surf/Whirlpool vs water).
+    // (Fly, Dig, Dive, Phantom Force, ...), only moves whose chargeHit list includes that state can
+    // hit it (Gust/Twister/Thunder vs air, Earthquake/Magnitude vs ground, Surf/Whirlpool vs water;
+    // nothing vs ghost). Official universal exceptions (Bulbapedia "Semi-invulnerable turn"):
+    // No Guard on either combatant and Lock-On/Mind Reader aim strike through, because No Guard
+    // ignores accuracy/evasion checks and the semi-invulnerable turn is enforced AS an accuracy
+    // failure in the real games.
     const invuln = !isSelf && target.charging && !move.typeless ? ctx.dex.moves[target.charging]?.chargeState : undefined;
-    if (invuln && !move.chargeHit?.includes(invuln)) {
-      ctx.ev.push({ t: 'immune', target: tpos });
+    if (invuln && !move.chargeHit?.includes(invuln)
+      && user.ability !== 'no-guard' && tAb !== 'no-guard' && user.lockOnUid !== target.uid) {
+      ctx.ev.push({ t: 'immune', target: tpos, reason: 'dodge' });
       return false;
     }
     if (!isSelf && move.accuracy !== true && !opts.forceHit && (hitNo === 0 || move.escalating)

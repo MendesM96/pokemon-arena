@@ -393,19 +393,26 @@ export class BattleController {
           p.owners.map((o, i) => `${i === 0 ? 'Left' : 'Right'} slot: ${p.mine?.includes(i) ? 'you' : `${o ?? '?'} (view-only — controlled by ${o ?? '?'})`}`).join(' · '))
       : null;
     const switchBtn = h('button', {
-      class: 'ghost', id: 'btn-switch', disabled: !bench.length || slot.trapped, title: slot.trapped ? 'This creature is trapped and cannot switch out' : '',
+      class: 'ghost', id: 'btn-switch',
+      // A creature in a charge stage (Fly up high, Solar Beam gathering, ...) cannot leave the
+      // field until the move completes — the same lock the server's choice validator enforces.
+      disabled: !bench.length || slot.trapped || !!slot.charging,
+      title: slot.trapped ? 'This creature is trapped and cannot switch out'
+        : slot.charging ? `${slot.charging} is charging — it cannot switch out until the move completes` : '',
       onclick: () => {
         showBench = !showBench;
         if (showBench) { this.showItems = false; this.itemFor = null; }
         mount(itemHost, null);
         mount(benchHost, showBench ? benchGrid('Switch to:') : null);
       },
-    }, slot.trapped ? 'Trapped!' : `Switch (${bench.length})`);
+    }, slot.trapped ? 'Trapped!' : slot.charging ? 'Charging!' : `Switch (${bench.length})`);
     const itemsBtn = h('button', {
       class: 'ghost', id: 'btn-items',
-      // Blocked when nothing is stocked: consumables come from the run's between-battle mart.
-      disabled: !this.items.length || slot.forceSwitch,
-      title: this.items.length ? 'Use a stocked consumable (it takes this turn)' : 'No consumables stocked — the shop opens between battles',
+      // Blocked when nothing is stocked (consumables come from the run's between-battle mart) and
+      // while the creature is in a charge stage: it takes no other action until the move completes.
+      disabled: !this.items.length || slot.forceSwitch || !!slot.charging,
+      title: !this.items.length ? 'No consumables stocked — the shop opens between battles'
+        : slot.charging ? `${slot.charging} is charging — it cannot act until the move completes` : 'Use a stocked consumable (it takes this turn)',
       onclick: () => {
         this.showItems = !this.showItems;
         if (this.showItems) { this.itemFor = null; this.itemTarget = null; }

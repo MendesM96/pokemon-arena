@@ -11,8 +11,9 @@ import { SHELLS, nextShell } from './data/arcana';
  *  `charging: null` everywhere. */
 export interface ChargeView {
   move: string;
-  /** Semi-invulnerability state while charging (Fly → 'air', Dig → 'ground', Dive → 'water'). */
-  state?: 'air' | 'ground' | 'water';
+  /** Semi-invulnerability state while charging (Fly → 'air', Dig → 'ground', Dive → 'water',
+   *  Phantom Force / Shadow Force → 'ghost' — the official "Concealed" state). */
+  state?: 'air' | 'ground' | 'water' | 'ghost';
 }
 
 export interface CreatureView {

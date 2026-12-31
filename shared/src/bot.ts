@@ -682,7 +682,7 @@ export class Bot {
       }
 
       // ---- switching (hard only): leave a bad matchup for a clearly better creature
-      const canSwitch = bench().length > 0 && !slot.trapped;
+      const canSwitch = bench().length > 0 && !slot.trapped && !slot.charging;
       if (this.smart && canSwitch && foes.length && !slot.struggle) {
         const lastTurn = this.lastSwitch.get(me.teamIndex) ?? -9;
         const recently = state.turn - lastTurn < 3;

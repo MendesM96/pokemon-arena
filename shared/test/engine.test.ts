@@ -246,27 +246,31 @@ describe('charge and recharge moves', () => {
     const r3 = turn(r2.state, [M(0)], [M(2)]);
     expect(of(r3.events, 'damage').find((e) => e.source === 'move')).toBeTruthy();
   });
-  it('switching out cancels a charge and a recharge', () => {
+  it('a charge stage locks switching out; the release and recharge turns behave as before', () => {
     const ms = ['beam', 'gigablast', 'guard', 'rest'];
     const s = start('singles', team([{ species: 'blazer', moves: ms }, { species: 'sloth', moves: ['tackle', 'guard', 'rest', 'jab'] }]), team(['steelix']));
     const mon = (st: BattleState) => st.sides[0].team[0]; // the blazer
-    // charge, then switch out and back in: the charge is gone
+    // charge, then try to switch out: the validator rejects it and the charge persists
     const r1 = turn(s, [M(0)], [M(2)]);
     expect(mon(r1.state).charging).toBe('beam');
-    const r2 = turn(r1.state, [S(1)], [M(2)]);
+    expect(validateChoice(r1.state, dex, 0, [S(1)])).toMatch(/charge stage/);
+    // the release turn: the stored move fires normally and clears the stage
+    const r2 = turn(r1.state, [M(1)], [M(2)]);
     expect(mon(r2.state).charging).toBeNull();
-    turn(r2.state, [S(0)], [M(2)]);
+    // switching out is allowed again once the charge stage is over
+    const r3 = turn(r2.state, [S(1)], [M(2)]);
+    const r4 = turn(r3.state, [S(0)], [M(2)]);
     // fire Hyper Beam, then switch out and back in during the recharge turn
-    const r3 = turn(r2.state, [S(0)], [M(2)]);
-    const r4 = turn(r3.state, [M(1)], [M(2)]);
-    expect(mon(r4.state).recharge).toBe(true);
-    expect(mon(r4.state).moves[1]!.pp).toBe(9);
-    const r5 = turn(r4.state, [S(1)], [M(2)]);
-    expect(mon(r5.state).recharge).toBe(false);
-    const r6 = turn(r5.state, [S(0)], [M(2)]);
-    const r7 = turn(r6.state, [M(1)], [M(2)]);    expect(of(r7.events, 'cant').map((e) => e.reason)).not.toContain('recharge');
-    expect(of(r7.events, 'damage').find((e) => e.source === 'move')).toBeTruthy();
-    expect(mon(r7.state).moves[1]!.pp).toBe(8);
+    const r5 = turn(r4.state, [M(1)], [M(2)]);
+    expect(mon(r5.state).recharge).toBe(true);
+    expect(mon(r5.state).moves[1]!.pp).toBe(9);
+    const r6 = turn(r5.state, [S(1)], [M(2)]);
+    expect(mon(r6.state).recharge).toBe(false);
+    const r7 = turn(r6.state, [S(0)], [M(2)]);
+    const r8 = turn(r7.state, [M(1)], [M(2)]);
+    expect(of(r8.events, 'cant').map((e) => e.reason)).not.toContain('recharge');
+    expect(of(r8.events, 'damage').find((e) => e.source === 'move')).toBeTruthy();
+    expect(mon(r8.state).moves[1]!.pp).toBe(8);
   });
   it('being unable to move (sleep) cancels a charge', () => {
     const s = start('singles', team([{ species: 'sloth', moves: ['beam', 'tackle', 'guard', 'rest'] }]), team([{ species: 'blazer', moves: ['lullaby', 'tackle', 'guard', 'rest'] }]));
@@ -679,7 +683,7 @@ function randomChoice(state: BattleState, side: SideId, rng: Rng): SideChoice {
   return req.slots.map((slot): SlotChoice => {
     if (!slot.needed) return P;
     const free = req.switchTargets.filter((t) => !used.has(t));
-    if (slot.forceSwitch || (free.length && !slot.trapped && rng.chance(1, 8))) {
+    if (slot.forceSwitch || (free.length && !slot.trapped && !slot.charging && rng.chance(1, 8))) {
       const to = free[rng.int(free.length)];
       used.add(to);
       return S(to);
