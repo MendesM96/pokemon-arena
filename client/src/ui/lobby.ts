@@ -148,6 +148,7 @@ export function renderLobby(app: App) {
             if (diff === 'easy') return send({ t: 'challengeStart', challengeId: ch.id, difficulty: diff, teamId: app.selectedTeam! });
             app.prep = { challengeId: ch.id, difficulty: diff };
             app.cart = []; // a fresh cart for the run being planned
+            app.cartOpen = true; // the cart starts open so the player sees what they carry
             app.show('prep');
           },
         }, problem ? 'Fix your team first' : diff === 'easy' ? `Start ${ch.name}` : `Prepare ${ch.name} · shop`));

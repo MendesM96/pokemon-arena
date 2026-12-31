@@ -426,9 +426,12 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
 .gbag { margin-top: 10px; }
 .gbag .benchgrid { margin-top: 8px; }
 
-/* The shopping cart (client-side): add and remove freely, then apply to the team in one go. */
+/* The shopping cart (client-side): add and remove freely, then apply to the team in one go.
+   The header is a toggle when collapsible — fold it away to focus on the shelves. */
 .cartbox { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); padding: 10px; margin: 8px 0; }
-.cartbox .row { align-items: baseline; margin-bottom: 2px; }
+.cartbox .carthead { display: flex; align-items: center; width: 100%; gap: 8px; background: none; border: none; color: inherit; font: inherit; text-align: left; padding: 6px 2px; cursor: pointer; min-height: 44px; }
+.cartbox .carthead.static { cursor: default; }
+.cartbox .cartchev { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--panel2); border: 1px solid var(--line); color: var(--muted); font-size: 12px; display: inline-flex; align-items: center; justify-content: center; }
 .cartlist { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
 .cartitem { display: flex; align-items: center; gap: 8px; background: var(--panel2); border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 8px; }
 .cartitem .cicon { width: 26px; height: 26px; image-rendering: pixelated; flex: none; }

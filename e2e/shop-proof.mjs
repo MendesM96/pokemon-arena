@@ -140,7 +140,7 @@ const teamPills = () => page.$$eval('#gauntlet-team .gmember', (ms) => ms.map((m
 await openPrep();
 const prepLine = await page.$eval('#prep-budget-line', (el) => el.textContent.trim());
 log('prep budget line:', prepLine);
-if (prepLine !== 'You will have $4,000 to spend on this run · Hard') throw new Error(`prep budget line wrong: ${prepLine}`);
+if (prepLine !== 'You will have $6,000 to spend on this run · Hard') throw new Error(`prep budget line wrong: ${prepLine}`);
 // The cart works before the run: revive + potion, with a removal in between, then cleared.
 await page.click('.shopitem[data-item="revive"] .sibuy button:not([disabled])');
 if ((await cartSize()) !== 1) throw new Error('the prep cart did not take the revive');
@@ -217,14 +217,14 @@ for (let attempt = 1; attempt <= 8; attempt++) {
   if ((await cartSize()) !== 3) throw new Error(`the cart should hold revive + potion + ether (size ${await cartSize()})`);
   const budget0 = await budgetText();
   log('budget before stocking:', budget0);
-  if (!/^\$2,000 of \$4,000 committed this run · \$2,000 left$/.test(budget0)) throw new Error(`unexpected budget line: ${budget0}`);
+  if (!/^\$2,000 of \$6,000 committed this run · \$4,000 left$/.test(budget0)) throw new Error(`unexpected budget line: ${budget0}`);
   await page.locator('#gauntlet-shop').screenshot({ path: `${out}/04-mart-cart.png` }).then(() => log('shot 04-mart-cart'));
 
   // --- stock the cart: it becomes the run's battle inventory.
   await page.click('#btn-cart-apply');
   await page.waitForFunction(() => !!document.querySelector('#stocked-items'), {}, { timeout: 10_000 });
   const budget1 = await budgetText();
-  if (!/^\$2,000 of \$4,000 committed this run/.test(budget1)) throw new Error(`stocking did not commit: ${budget1}`);
+  if (!/^\$2,000 of \$6,000 committed this run/.test(budget1)) throw new Error(`stocking did not commit: ${budget1}`);
   if ((await cartSize()) !== 0) throw new Error('the cart did not clear after stocking');
   log('stocked: ', await page.$eval('#stocked-items', (el) => el.textContent.trim()));
 
@@ -279,7 +279,7 @@ for (let attempt = 1; attempt <= 8; attempt++) {
   await page.click('#btn-gauntlet-lobby');
   await page.waitForSelector('#gauntlet-cards');
   await openPrep();
-  if ((await page.$eval('#prep-budget', (el) => el.textContent.trim())) !== '$4,000 for this run') {
+  if ((await page.$eval('#prep-budget', (el) => el.textContent.trim())) !== '$6,000 for this run') {
     throw new Error('prep budget changed after a run (money should be fixed per challenge)');
   }
   if ((await cartSize()) !== 0) throw new Error('the cart survived the run (it should have been stocked)');
