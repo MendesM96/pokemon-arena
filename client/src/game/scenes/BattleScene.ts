@@ -1,5 +1,5 @@
 import { GameObjects, Scene, Textures, TintModes } from 'phaser';
-import { DEX, MEGAS, type BattleEvent, type BattlePayload, type BattleView, type Pos, type SideId, type StatusName, type TerrainName, type TypeName, type WeatherName } from '@arena/shared';
+import { DEX, MEGAS, genderSpriteOf, type BattleEvent, type BattlePayload, type BattleView, type Gender, type Pos, type SideId, type StatusName, type TerrainName, type TypeName, type WeatherName } from '@arena/shared';
 import { ambience, cutSfx, sfx, setBattleMusic, setLowHp, stopBattleLoops } from '../../sound';
 import { speciesColor, spriteUrl, TYPE_COLORS } from '../../sprites';
 import { describe, type NameCtx } from '../../text';
@@ -18,6 +18,7 @@ interface SlotDisplay {
   uid: string | null;
   species: string;
   name: string;
+  gender: Gender | undefined;
   hp: number;
   maxHp: number;
   status: StatusName | null;
@@ -25,6 +26,8 @@ interface SlotDisplay {
   shadow: GameObjects.Ellipse;
   box: GameObjects.Container;
   nameText: GameObjects.Text;
+  /** Tiny ♂/♀ chip beside the name (officially public); empty for genderless creatures. */
+  genderText: GameObjects.Text;
   hpBar: GameObjects.Rectangle;
   /** Trails behind the real bar so the size of a hit is visible. */
   hpGhost: GameObjects.Rectangle;
@@ -101,6 +104,9 @@ export class BattleScene extends Scene {
     for (const side of view.sides) {
       for (const c of side.team) {
         ids.add(c.species);
+        // The gender's sprite: the forme for stat-split species, the female variant asset for
+        // cosmetic-gender species (identical otherwise).
+        ids.add(genderSpriteOf(c.species, c.gender));
         if (c.item) for (const m of Object.values(MEGAS)) if (m.base === c.species && m.stone === c.item) ids.add(m.id);
       }
     }
@@ -212,6 +218,7 @@ export class BattleScene extends Scene {
     bg.fillStyle(mine ? 0x4fb3ff : 0xff6b6b, 1).fillRoundedRect(0, 0, 8, 80, { tl: 14, bl: 14, tr: 0, br: 0 });
     bg.lineStyle(2, 0xffffff, 0.35).strokeRoundedRect(0, 0, 340, 80, 14);
     const nameText = this.add.text(18, 4, '', { fontFamily: FONT, fontSize: '23px', color: '#ffffff', fontStyle: 'bold', resolution: 2 });
+    const genderText = this.add.text(18, 8, '', { fontFamily: FONT, fontSize: '17px', color: '#8fd0ff', fontStyle: 'bold', resolution: 2 }).setVisible(false);
     const statusText = this.add.text(328, 8, '', { fontFamily: FONT, fontSize: '16px', color: '#ffffff', fontStyle: 'bold', padding: { x: 6, y: 1 }, resolution: 2 }).setOrigin(1, 0);
     const hpBack = this.add.rectangle(18, 36, HP_W, 14, 0x343a5e).setOrigin(0).setStrokeStyle(2, 0x000000, 0.5);
     const hpGhost = this.add.rectangle(18, 36, HP_W, 14, 0xffffff, 0.85).setOrigin(0);
@@ -219,9 +226,9 @@ export class BattleScene extends Scene {
     const hpText = this.add.text(331, 43, '', { fontFamily: FONT, fontSize: '18px', fontStyle: 'bold', color: '#ffffff', resolution: 2 }).setOrigin(1, 0.5);
     const typeBox = this.add.container(18, 57);
     const boostText = this.add.text(330, 58, '', { fontFamily: FONT, fontSize: '13px', fontStyle: 'bold', color: '#ffd58a', resolution: 2 }).setOrigin(1, 0);
-    box.add([bg, nameText, statusText, hpBack, hpGhost, hpBar, hpText, typeBox, boostText]);
+    box.add([bg, nameText, genderText, statusText, hpBack, hpGhost, hpBar, hpText, typeBox, boostText]);
     box.setVisible(false);
-    return { pos, uid: null, species: '', name: '', hp: 0, maxHp: 1, status: null, sprite, shadow, box, nameText, hpBar, hpGhost, hpText, statusText, boostText, typeBox, home: { x: L.x, y: L.y, scale: L.scale }, charge: null, chargeGlow: null, chargeTimer: null };
+    return { pos, uid: null, species: '', name: '', gender: undefined, hp: 0, maxHp: 1, status: null, sprite, shadow, box, nameText, genderText, hpBar, hpGhost, hpText, statusText, boostText, typeBox, home: { x: L.x, y: L.y, scale: L.scale }, charge: null, chargeGlow: null, chargeTimer: null };
   }
 
   private slot(pos: Pos): SlotDisplay {
@@ -320,7 +327,7 @@ export class BattleScene extends Scene {
           s.box.setVisible(false);
           continue;
         }
-        this.setCreature(s, c.uid, c.species, c.name, c.hp, c.maxHp, c.status, c.types);
+        this.setCreature(s, c.uid, c.species, c.name, c.hp, c.maxHp, c.status, c.types, c.gender);
         const b = Object.entries(c.boosts).filter(([, v]) => v !== 0).map(([k, v]) => `${k === 'accuracy' ? 'Acc' : k === 'evasion' ? 'Eva' : k[0].toUpperCase() + k.slice(1)} ${v > 0 ? '+' : ''}${v}`);
         s.boostText.setText(b.join(' '));
         // The view diff drives the charge pose: applying it restores the sprite whenever anything
@@ -355,7 +362,7 @@ export class BattleScene extends Scene {
     setLowHp(worst > 0 && worst < 0.25);
   }
 
-  private setCreature(s: SlotDisplay, uid: string, species: string, name: string, hp: number, maxHp: number, status: StatusName | null, types: readonly TypeName[]) {
+  private setCreature(s: SlotDisplay, uid: string, species: string, name: string, hp: number, maxHp: number, status: StatusName | null, types: readonly TypeName[], gender?: Gender) {
     const mine = s.pos.side === this.you;
     if (s.uid && s.uid !== uid) {
       // A different creature took the slot: its charge pose (if any) goes with it.
@@ -366,12 +373,19 @@ export class BattleScene extends Scene {
     s.uid = uid;
     s.species = species;
     s.name = name;
-    s.sprite.setTexture(this.textureFor(species, mine ? 'back' : 'front')).setVisible(true).setAlpha(1);
+    s.gender = gender;
+    // The gender's forme/variant sprite: stat-forme species swap sprites with the gender
+    // (Basculegion), cosmetic-gender species show the female asset (Frillish, Unfezant...).
+    s.sprite.setTexture(this.textureFor(genderSpriteOf(species, gender), mine ? 'back' : 'front')).setVisible(true).setAlpha(1);
     s.sprite.clearTint().setTintMode(TintModes.MULTIPLY);
     s.sprite.setPosition(s.home.x, s.home.y).setScale(s.home.scale);
     s.shadow.setVisible(true);
     s.box.setVisible(true).setAlpha(1);
     s.nameText.setText(`${name}  Lv50`);
+    // Tiny ♂/♀ chip beside the name, colored blue/pink; hidden for genderless creatures.
+    s.genderText.setText(gender ? (gender === 'F' ? '♀' : '♂') : '');
+    s.genderText.setColor(gender === 'F' ? '#ff9ad5' : '#8fd0ff').setVisible(!!gender);
+    s.genderText.setPosition(18 + s.nameText.width + 6, 8);
     this.setHp(s, hp, maxHp);
     s.hpGhost.width = s.hpBar.width;
     this.setStatus(s, status);
@@ -901,7 +915,7 @@ export class BattleScene extends Scene {
         if (s.uid && s.sprite.visible) {
           await this.tween({ targets: s.sprite, alpha: 0, scale: s.home.scale * 0.3, y: s.home.y + 30, ease: 'Back.easeIn' }, 260);
         }
-        this.setCreature(s, e.uid, e.species, e.name, e.hp, e.maxHp, e.status, DEX.species[e.species]?.types ?? []);
+        this.setCreature(s, e.uid, e.species, e.name, e.hp, e.maxHp, e.status, DEX.species[e.species]?.types ?? [], e.gender);
         sfx.sendOut();
         if (!this.instant) {
           s.sprite.setAlpha(0).setY(s.home.y - 130);
@@ -927,7 +941,7 @@ export class BattleScene extends Scene {
           s.sprite.setTint(0xffffff).setTintMode(TintModes.FILL);
           await this.tween({ targets: s.sprite, scale: s.home.scale * 1.3, alpha: 0.4, yoyo: true, repeat: 1 }, 170);
         }
-        if (s.uid) this.setCreature(s, s.uid, e.species, e.name, s.hp, s.maxHp, s.status, MEGAS[e.species]?.types ?? DEX.species[e.species]?.types ?? []);
+        if (s.uid) this.setCreature(s, s.uid, e.species, e.name, s.hp, s.maxHp, s.status, MEGAS[e.species]?.types ?? DEX.species[e.species]?.types ?? [], s.gender);
         if (!this.instant) burst(this, this.center(s), 'p-star', [0xff7ad9, 0x7a8bff, 0xffffff], 28, 1.3, this.speed);
         for (const l of lines) await this.say(l);
         return;

@@ -153,6 +153,10 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
 .npill { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; font-size: 11px; font-weight: 700; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; }
 .npill span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .npill .npdot { flex: none; width: 7px; height: 7px; border-radius: 50%; }
+/* Gender chip: tiny ♂/♀ symbol pill (editor identity card, member tiles), blue/pink like
+   the battle HUD chip. */
+.npill.gender.m { color: #8fd0ff; }
+.npill.gender.f { color: #ff9ad5; }
 .mline { display: flex; align-items: center; gap: 4px; max-width: 100%; font-size: 11px; line-height: 1.3; }
 .mline span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* lobby preview is the compact view: the badge already shows the item. A chip without a

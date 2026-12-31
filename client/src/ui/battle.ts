@@ -294,7 +294,7 @@ export class BattleController {
       h('div', { class: 'benchgrid' }, bench.map((b) => h('button', {
         class: 'benchbtn', id: `switch-${b.species}`,
         onclick: () => this.pick(slotIdx, { type: 'switch', to: b.teamIndex }),
-      }, spriteImg(b.species, 'front'), h('span', null, h('b', null, b.name), h('br'), h('span', { class: 'small' }, `${b.hp}/${b.maxHp}${b.status ? ' · ' + b.status : ''}`))))));
+      }, spriteImg(b.species, 'front', 'sprite', b.gender), h('span', null, h('b', null, b.name), h('br'), h('span', { class: 'small' }, `${b.hp}/${b.maxHp}${b.status ? ' · ' + b.status : ''}`))))));
 
     if (slot.forceSwitch) {
       mount(this.controls,
@@ -350,7 +350,7 @@ export class BattleController {
             if (item.kind === 'pp' && item.scope === 'one') { this.itemTarget = c.teamIndex; this.paintControls(); return; }
             this.pick(slotIdx, { type: 'item', item: this.itemFor!.item, target: c.teamIndex });
           },
-        }, spriteImg(c.species, 'front'),
+        }, spriteImg(c.species, 'front', 'sprite', c.gender),
         h('span', null, h('b', null, c.name), h('br'), h('span', { class: 'small' }, `${c.hp}/${c.maxHp}${c.status ? ' · ' + c.status : ''}${c.fainted ? ' · fainted' : ''}`))));
         return h('div', null,
           h('div', { class: 'muted small', style: 'margin:6px 0' }, `${item.name}: use on which creature?`),
@@ -417,7 +417,7 @@ export class BattleController {
       h('div', { class: 'benchgrid' }, foes.map((f) => h('button', {
         class: 'benchbtn targetbtn', id: `target-${f.slot}`,
         onclick: () => this.pick(slotIdx, { type: 'move', move, target: f.slot }),
-      }, spriteImg(f.c!.species, 'front'),
+      }, spriteImg(f.c!.species, 'front', 'sprite', f.c!.gender),
       h('span', null, h('b', null, f.c!.name), h('br'), h('span', { class: 'small' }, `${f.slot === 0 ? 'Left' : 'Right'} · ${Math.round((100 * f.c!.hp) / f.c!.maxHp)}% HP`))))));
   }
 
