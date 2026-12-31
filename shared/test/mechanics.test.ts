@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEX } from '../src/data';
-import { getRequest, usableMoves, validateChoice } from '../src/engine';
+import { applyTurn, createBattle, getRequest, usableMoves, validateChoice } from '../src/engine';
 import type { BattleState } from '../src/types';
 import { team } from './fixtures';
 import { M, P, S, act, dex, fixed, info, mk, of, setup, turn, FILL } from './mech-fixtures';
@@ -576,7 +576,7 @@ describe('damage rules', () => {
 });
 
 describe('pivot moves and Baton Pass', () => {
-  it('U-turn hits, then the user is replaced at the end of the turn', () => {
+  it('U-turn hits, then the user is replaced immediately: the turn pauses for the replacement choice', () => {
     const st = setup('singles', team([mk('swift', ['uturn', 'hit', 'hit', 'hit']), mk('sloth', FILL)]), team([mk('steelix', FILL)]));
     const r = turn(st, [M(0)], [M(0)]);
     expect(r.state.phase).toBe('replace');
@@ -669,6 +669,168 @@ describe('Parting Shot', () => {
     expect(act(r.state, 1).boosts.atk).toBe(-1);
     expect(act(r.state, 1).boosts.spa).toBe(-1);
     expect(r.state.phase).toBe('replace');
+  });
+});
+
+describe('pivot switches are immediate (official U-turn timing)', () => {
+  // Official rules (Bulbapedia "U-turn (move)" / "Volt Switch (move)"; Showdown's switch request
+  // right after the move): the pivot user leaves the field the moment its move resolves — before
+  // the rest of the turn runs. The replacement therefore takes every later turn event: the foe's
+  // remaining action when the pivot moved first, and the end-of-turn residuals.
+
+  it('a faster pivot switches BEFORE the foe acts, so the foe faces the replacement', () => {
+    // Swift (spe 130) pivots first; the Ghost reserve is immune to the foe's Fighting move,
+    // while the departed Normal-type pivot user would have taken it — the result differs.
+    const st = setup('singles', team([mk('swift', ['uturn', 'hit', 'hit', 'hit']), mk('wisp', FILL)]), team([mk('steelix', ['seismic', 'hit', 'hit', 'hit'])]));
+    const r = turn(st, [M(0)], [M(0)]);
+    // The turn is still in flight: the pivot move resolved, the switch is pending, and the foe
+    // has NOT acted yet.
+    expect(of(r.events, 'turn')).toHaveLength(0);
+    expect(of(r.events, 'move').filter((e) => e.pos.side === 0).map((e) => e.move)).toEqual(['uturn']);
+    expect(of(r.events, 'move').filter((e) => e.pos.side === 1)).toHaveLength(0);
+    expect(info(r.events)).toContain('{p} is heading back!');
+    const r2 = turn(r.state, [S(1)], [P]);
+    // The switch events come first, THEN the foe's action — aimed at the newcomer. The pivot
+    // user's own move already played out before the pause, so only the foe's move remains.
+    const r2Moves = of(r2.events, 'move');
+    expect(r2Moves.map((e) => e.pos.side)).toEqual([1]);
+    expect(r2Moves[0].move).toBe('seismic');
+    expect(of(r2.events, 'damage').filter((e) => e.target.side === 0)).toHaveLength(0); // immune
+    expect(act(r2.state, 0).species).toBe('wisp');
+    expect(act(r2.state, 0).hp).toBe(act(r2.state, 0).maxHp);
+    expect(r2.state.phase).toBe('choose');
+  });
+
+  it('end-of-turn residuals (weather chip) hit the replacement, not the departed pivot', () => {
+    // Steelix (Steel) is immune to the Duststorm it pivots out of; the Normal-type reserve is not.
+    // Under the old end-of-turn timing no side-0 weather chip could exist at all.
+    const st = setup('singles', team([mk('steelix', ['uturn', 'hit', 'hit', 'hit']), mk('sloth', FILL)]), team([mk('swift', ['hit', 'hit', 'hit', 'hit'])]));
+    st.weather = { type: 'duststorm', turns: 5 };
+    const r1 = turn(st, [M(0)], [M(0)]); // swift (130) moves first, then the slower pivot pauses
+    expect(of(r1.events, 'move').map((e) => e.pos.side)).toEqual([1, 0]);
+    expect(r1.state.phase).toBe('replace');
+    const r2 = turn(r1.state, [S(1)], [P]);
+    const weather = of(r2.events, 'damage').filter((e) => e.source === 'weather');
+    expect(weather.some((e) => e.target.side === 0)).toBe(true); // the replacement was chipped
+    expect(act(r2.state, 0).species).toBe('sloth');
+    expect(act(r2.state, 0).hp).toBe(act(r2.state, 0).maxHp - Math.floor(act(r2.state, 0).maxHp / 16)); // 1/16 chip
+    expect(r2.state.sides[0].team[0].hp).toBe(r1.state.sides[0].team[0].hp); // the departed pivot took no residual
+    expect(r2.state.turn).toBe(2);
+  });
+
+  it('no pivot when the attacker faints to recoil after the move', () => {
+    const st = setup('singles', team([mk('swift', ['uturn-recoil', 'hit', 'hit', 'hit']), mk('sloth', FILL)]), team([mk('steelix', FILL)]));
+    act(st, 0).hp = 1;
+    const r = turn(st, [M(0)], [M(0)]);
+    expect(r.state.sides[0].team[0].fainted).toBe(true);
+    expect(info(r.events).some((m) => m.includes('heading back'))).toBe(false);
+    // No pause: the foe's action still ran this turn, and the phase is a faint replacement.
+    expect(of(r.events, 'move').some((e) => e.pos.side === 1)).toBe(true);
+    expect(r.state.pendingTurn ?? null).toBeNull();
+    expect(r.state.phase).toBe('replace');
+    expect(r.state.needsReplace[0]).toEqual([0]);
+  });
+
+  it('no pivot when the attacker faints to Rough Skin after a contact pivot move', () => {
+    // The real U-turn is a contact move with no recoil (shared/src/data/moves.ts), so the official
+    // faint path for it is a Rough Skin-class ability — exactly the "attacker fainted" rule.
+    const st = setup('singles', team([mk('swift', ['uturn-contact', 'hit', 'hit', 'hit']), mk('sloth', FILL)]), team([mk('steelix', ['hit', 'hit', 'hit', 'hit'])]));
+    act(st, 1).ability = 'rough-skin';
+    act(st, 0).hp = 5;
+    const r = turn(st, [M(0)], [M(0)]);
+    expect(r.state.sides[0].team[0].fainted).toBe(true);
+    expect(info(r.events).some((m) => m.includes('heading back'))).toBe(false);
+    expect(r.state.pendingTurn ?? null).toBeNull();
+    expect(r.state.phase).toBe('replace');
+  });
+
+  it('the pivot still happens when the move KOs the target', () => {
+    const st = setup('singles', team([mk('swift', ['uturn', 'hit', 'hit', 'hit']), mk('sloth', FILL)]), team([mk('steelix', FILL), mk('boulder', FILL)]));
+    act(st, 1).hp = 1;
+    const r1 = turn(st, [M(0)], [M(0)]);
+    expect(r1.state.sides[1].team[0].fainted).toBe(true);
+    // Both replacements are gathered in one pause: the pivot slot AND the freshly fainted slot.
+    expect(r1.state.needsReplace[0]).toEqual([0]);
+    expect(r1.state.needsReplace[1]).toEqual([0]);
+    const r2 = turn(r1.state, [S(1)], [S(1)]);
+    expect(act(r2.state, 0).species).toBe('sloth');
+    expect(act(r2.state, 1).species).toBe('boulder');
+    expect(r2.state.phase).toBe('choose');
+    expect(r2.state.turn).toBe(2);
+  });
+
+  it('the Choice lock applies to the pivot move and is washed by the switch-out (official)', () => {
+    // Official: a Choice item locks to U-turn itself while the holder stays in play; leaving the
+    // field ends the lock (the existing switch rule — resetVolatiles — keeps applying).
+    const st = setup('singles', team([mk('swift', ['uturn', 'hit', 'hit', 'hit'], 'scarf'), mk('sloth', FILL)]), team([mk('steelix', FILL)]));
+    const r1 = turn(st, [M(0)], [M(0)]);
+    expect(r1.state.sides[0].team[0].choiceLock).toBe('uturn'); // locked while still on the field
+    const r2 = turn(r1.state, [S(1)], [P]);
+    expect(act(r2.state, 0).species).toBe('sloth');
+    expect(r2.state.sides[0].team[0].choiceLock).toBeNull(); // the switch cleared it
+    const back = turn(r2.state, [S(0)], [M(0)]);
+    expect(usableMoves(act(back.state, 0), dex).filter(Boolean)).toHaveLength(4); // free to choose again
+  });
+
+  it('the departed pivot leaves its volatiles on the bench (resetVolatiles)', () => {
+    let st = setup('singles', team([mk('swift', ['sharpen', 'uturn', 'hit', 'hit']), mk('sloth', FILL)]), team([mk('steelix', FILL)]));
+    st = turn(st, [M(0)], [M(0)]).state; // sharpen first
+    const r = turn(st, [M(1)], [M(0)]);
+    const r2 = turn(r.state, [S(1)], [P]);
+    expect(r2.state.sides[0].team[0].boosts.atk).toBe(0); // boosts do not ride along
+  });
+
+  it.each([
+    ['volts', 'is heading back'],
+    ['flipturn', 'is heading back'],
+    ['teleport', 'is heading back'],
+    ['partingshot', 'is heading back'],
+    ['batonpass', 'is getting ready to pass'],
+  ])('%s pauses the turn and switches immediately too', (move, msg) => {
+    const st = setup('singles', team([mk('swift', [move, 'hit', 'hit', 'hit']), mk('sloth', FILL)]), team([mk('steelix', ['hit', 'hit', 'hit', 'hit'])]));
+    const r1 = turn(st, [M(0)], [M(0)]);
+    expect(r1.state.phase).toBe('replace');
+    expect(r1.state.pendingTurn).not.toBeNull();
+    expect(info(r1.events).some((m) => m.includes(msg))).toBe(true);
+    const r2 = turn(r1.state, [S(1)], [P]);
+    expect(act(r2.state, 0).species).toBe('sloth');
+    expect(r2.state.phase).toBe('choose');
+    expect(r2.state.turn).toBe(2);
+  });
+
+  it('every pivot move in the real dex switches immediately (paused turn, replacement on the field)', () => {
+    const PIVOTS = ['u-turn', 'volt-switch', 'flip-turn', 'teleport', 'parting-shot', 'baton-pass'];
+    for (const id of PIVOTS) {
+      const s = createBattle(DEX, 'singles', [
+        { name: 'A', members: [
+          { species: 'gengar', moves: [id, 'shadow-ball', 'sludge-bomb', 'thunderbolt'], item: '', ability: 'run-away' },
+          { species: 'snorlax', moves: ['body-slam', 'rest', 'earthquake', 'curse'], item: '', ability: 'immunity' },
+        ] },
+        { name: 'B', members: [
+          { species: 'blissey', moves: ['soft-boiled', 'seismic-toss', 'thunder-wave', 'sing'], item: '', ability: 'natural-cure' },
+          { species: 'umbreon', moves: ['payback', 'toxic', 'protect', 'wish'], item: '', ability: 'synchronize' },
+        ] },
+      ], ['A', 'B'], 11).state;
+      const r1 = applyTurn(s, DEX, [[M(0)], [M(0)]], { forceCrit: false, forceRoll: 100, forceHit: true });
+      expect(r1.state.phase, id).toBe('replace');
+      expect(r1.state.pendingTurn, id).not.toBeNull();
+      const r2 = applyTurn(r1.state, DEX, [[S(1)], [P]], { forceCrit: false, forceRoll: 100, forceHit: true });
+      expect(act(r2.state, 0).species, id).toBe('snorlax');
+      expect(r2.state.phase, id).toBe('choose');
+      expect(r2.state.turn, id).toBe(2);
+    }
+  });
+
+  it('Dragon Tail-style forced switching (Roar here) keeps its own immediate drag-out semantics', () => {
+    // Dragon Tail / Roar drag the TARGET out mid-move (forceOut switches right away); that path is
+    // untouched by the pivot change — one clean update, no pause, no replace phase.
+    const st = setup('singles', team([mk('swift', ['roar', 'hit', 'hit', 'hit'])]), { name: 't', members: [mk('boulder', FILL), mk('sloth', FILL)] });
+    const r = turn(st, [M(0)], [M(0)]);
+    expect(act(r.state, 1).species).toBe('sloth');
+    expect(of(r.events, 'switch').filter((e) => e.pos.side === 1)).toHaveLength(1);
+    expect(r.state.phase).toBe('choose');
+    expect(r.state.pendingTurn ?? null).toBeNull();
+    expect(of(r.events, 'turn').map((e) => e.turn)).toEqual([2]);
   });
 });
 

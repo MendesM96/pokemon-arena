@@ -56,7 +56,9 @@ describe('legendary and mythical creatures', () => {
     expect(myth.ok).toBe(true);
   });
 
-  it('random and bot teams never contain blocked creatures', () => {
+  // 150 seeds x 3 team builds of full validation: the body runs ~6s, over the default 5s
+  // testTimeout under full-suite parallel load (pre-existing flake, seen on main too).
+  it('random and bot teams never contain blocked creatures', { timeout: 20000 }, () => {
     for (let seed = 1; seed <= 150; seed++) {
       for (const t of [randomTeam(DEX, seed, 'r', both), buildBotTeam(DEX, seed, 'b', 'hard', both), buildBotTeam(DEX, seed, 'b', 'normal', both)]) {
         expect(validateTeam(DEX, t, both).ok).toBe(true);

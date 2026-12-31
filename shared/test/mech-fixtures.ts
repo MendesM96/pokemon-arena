@@ -69,6 +69,13 @@ const extra: MoveData[] = [
   base({ id: 'zap', type: 'Electric', category: 'special', power: 80 }),
   base({ id: 'spec', category: 'special', power: 60 }),
   base({ id: 'uturn', pivot: 'uTurn', type: 'Bug' }),
+  // Pivot variants mirroring the real dex: a recoil pivot (no real pivot move has recoil, but the
+  // faint-after-the-move rule is shared), a contact pivot for Rough Skin, plus Flip Turn and
+  // Teleport as they exist in shared/src/data/moves.ts (both pivot: 'uTurn').
+  base({ id: 'uturn-recoil', pivot: 'uTurn', type: 'Bug', recoil: 0.5 }),
+  base({ id: 'uturn-contact', pivot: 'uTurn', type: 'Bug', flags: ['contact'] }),
+  base({ id: 'flipturn', pivot: 'uTurn', type: 'Water', category: 'physical', power: 60 }),
+  base({ id: 'teleport', pivot: 'uTurn', category: 'status', power: 0, accuracy: true, target: 'self', priority: -6, type: 'Psychic' }),
   base({ id: 'volts', pivot: 'uTurn', type: 'Electric', category: 'special', power: 60 }),
   base({ id: 'batonpass', category: 'status', power: 0, target: 'self', pivot: 'batonPass' }),
   base({ id: 'partingshot', category: 'status', power: 0, target: 'opponent', boosts: { atk: -1, spa: -1 }, pivot: 'partingShot', flags: ['sound', 'reflectable'] }),

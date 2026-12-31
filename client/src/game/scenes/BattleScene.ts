@@ -44,8 +44,8 @@ interface SlotDisplay {
   chargeTimer: Phaser.Time.TimerEvent | null;
   /** Remaining confusion turns (mirror of the view's `confusedTurns`); 0 = not confused. */
   confusedTurns: number;
-  /** Confusion chip above the sprite, in the scene's chip language (visible while confused). */
-  confusionChip: GameObjects.Container | null;
+  /** Confusion tag inside the info box, in the status-chip row (visible while confused). */
+  confusionChip: GameObjects.Text | null;
   /** Transient dizzy swirl above the head while the act-turn wobble plays (null when idle). */
   confuseFx: GameObjects.Container | null;
 }
@@ -292,6 +292,8 @@ export class BattleScene extends Scene {
       this.destroyChip(s);
     }
     this.banners.clear();
+    this.popupCount.clear(); // toast stack counts do not outlive the battle
+    this.abilityToastLive.clear(); // nor do ability-toast cooldown keys
     this.weather.set(null, true);
     this.terrain.set(null, true);
     this.platforms.setStyle('clear');
@@ -384,6 +386,9 @@ export class BattleScene extends Scene {
       // ...and so does any confusion (a re-entered creature is fresh — official behavior).
       this.stopConfuseFx(s);
       this.destroyChip(s);
+      // ...and its popup stack: toasts belong to the creature, not the slot. In-flight toast
+      // boxes still fade themselves out (their done() decrements at most to 0).
+      this.popupCount.delete(this.key(s.pos));
       s.shadow.setScale(1).setAlpha(1);
     }
     s.uid = uid;
@@ -439,10 +444,12 @@ export class BattleScene extends Scene {
     s.status = st;
     if (!st) {
       s.statusText.setText('').setBackgroundColor('transparent');
+      this.layoutTags(s); // the confusion tag slides into the freed status slot
       return;
     }
     const [tag, color] = STATUS_TAG[st];
     s.statusText.setText(tag).setBackgroundColor(color);
+    this.layoutTags(s);
   }
 
   private restylePlatforms() {
@@ -832,38 +839,37 @@ export class BattleScene extends Scene {
 
   // ------------------------------------------------------------------ confusion
 
-  /** The confusion chip color (the scene's dizzy purple, distinct from status tag colors). */
+  /** The confusion color (the scene's dizzy purple, distinct from the status tag colors). */
   private static readonly CONFUSE_COLOR = 0xb08aff;
 
-  /** The chip position: diagonally up-left of the creature's head — clear of the info box,
-   *  the info-box status tags and the transient action popups (which stack above the head). */
-  private chipPos(s: SlotDisplay): { x: number; y: number } {
-    return { x: s.home.x - 44 * s.home.scale, y: s.home.y - 44 * s.home.scale };
-  }
-
-  /** Paints (or clears) the persistent confusion chip for a slot. Idempotent: repeated calls
-   *  only refresh the remaining-turns count. Driven from the view field AND the live events. */
+  /** Paints (or clears) the persistent confusion tag IN the info box, in the same chip
+   *  language as the status badges: right-aligned on the status row, just left of an existing
+   *  BRN/SLP/... badge (taking its slot when there is none). Shows the remaining turns. */
   private setConfusion(s: SlotDisplay, turns: number) {
     s.confusedTurns = Math.max(0, turns);
     if (s.confusedTurns <= 0) {
       this.destroyChip(s);
       return;
     }
-    const at = this.chipPos(s);
     if (!s.confusionChip?.active) {
       this.destroyChip(s); // clear any half-built leftovers
-      const g = this.add.graphics();
-      g.fillStyle(0x10132a, 0.92).fillRoundedRect(-33, -12, 66, 24, 12);
-      g.fillStyle(BattleScene.CONFUSE_COLOR, 1).fillRoundedRect(-33, -12, 7, 24, { tl: 12, bl: 12, tr: 0, br: 0 });
-      g.lineStyle(2, 0xffffff, 0.85).strokeRoundedRect(-33, -12, 66, 24, 12);
-      const tag = this.add.text(-18, 0, 'CNF', { fontFamily: FONT, fontSize: '14px', color: '#e6d9ff', fontStyle: 'bold', resolution: 2 }).setOrigin(0, 0.5);
-      const count = this.add.text(18, 0, `${s.confusedTurns}`, { fontFamily: FONT, fontSize: '15px', color: '#10132a', fontStyle: 'bold', resolution: 2 }).setOrigin(0.5).setName('cnf-count');
-      g.fillStyle(0xffffff, 1).fillCircle(18, 0, 10);
-      s.confusionChip = this.add.container(at.x, at.y, [g, tag, count]).setDepth(DEPTH.hud).setVisible(s.sprite.visible);
+      const tag = this.add.text(0, 0, `CNF ×${s.confusedTurns}`, {
+        fontFamily: FONT, fontSize: '15px', color: '#ffffff', fontStyle: 'bold',
+        backgroundColor: '#7b5fc0', padding: { x: 6, y: 2 }, resolution: 2,
+      }).setOrigin(1, 0);
+      s.box.add(tag);
+      s.confusionChip = tag;
     } else {
-      const count = s.confusionChip.list.find((c) => c.name === 'cnf-count') as GameObjects.Text | undefined;
-      count?.setText(`${s.confusedTurns}`);
+      s.confusionChip.setText(`CNF ×${s.confusedTurns}`);
     }
+    this.layoutTags(s);
+  }
+
+  /** Right-aligns the info-box chips: the status badge keeps its spot at the right edge and
+   *  the confusion tag sits immediately to its left (same slot when no status is present). */
+  private layoutTags(s: SlotDisplay) {
+    if (!s.confusionChip?.active) return;
+    s.confusionChip.setPosition(328 - (s.status ? s.statusText.width + 5 : 0), 9);
   }
 
   private destroyChip(s: SlotDisplay) {
@@ -874,9 +880,10 @@ export class BattleScene extends Scene {
     s.confusedTurns = 0;
   }
 
-  /** The act-turn wobble: a short x oscillation with a slight rotation (~320ms, ≤400ms),
-   *  plus a swirl of stars over the head (capped: 3 sprites, no emitters). Idempotent and
-   *  cancellable — a re-entry kills the previous swirl and the sprite always lands back home. */
+  /** The act-turn wobble, small and anchored to the creature: a tight swirl of 3 stars
+   *  orbiting just above the head plus a slight tilt of the sprite itself (~340ms, ≤400ms,
+   *  no position change). Idempotent and cancellable — a re-entry kills the previous swirl
+   *  and resets the tilt. */
   private async wobbleConfused(s: SlotDisplay) {
     this.stopConfuseFx(s);
     if (s.sprite.visible) {
@@ -885,18 +892,17 @@ export class BattleScene extends Scene {
       s.sprite.angle = 0;
     }
     if (this.instant) return;
-    const at = { x: s.home.x - 30 * s.home.scale, y: s.home.y - 40 * s.home.scale };
+    const at = { x: s.home.x, y: s.home.y - 38 * s.home.scale };
     const stars = [0, 1, 2].map((i) => {
       const a = (i / 3) * Math.PI * 2;
-      return this.add.image(Math.cos(a) * 20, Math.sin(a) * 9, 'p-star').setTint(BattleScene.CONFUSE_COLOR).setScale(0.7);
+      return this.add.image(Math.cos(a) * 13, Math.sin(a) * 5, 'p-star').setTint(BattleScene.CONFUSE_COLOR).setScale(0.55);
     });
     const swirl = this.add.container(at.x, at.y, stars).setDepth(DEPTH.fx).setAlpha(0.95);
     s.confuseFx = swirl;
-    this.tweens.add({ targets: swirl, angle: 360, duration: 320 / this.speed });
-    this.tweens.add({ targets: swirl, alpha: 0, delay: 240 / this.speed, duration: 90 / this.speed, onComplete: () => this.stopConfuseFx(s) });
+    this.tweens.add({ targets: swirl, angle: 540, duration: 340 / this.speed }); // 1.5 loops
+    this.tweens.add({ targets: swirl, alpha: 0, delay: 260 / this.speed, duration: 90 / this.speed, onComplete: () => this.stopConfuseFx(s) });
     if (!s.sprite.visible) return;
-    await this.tween({ targets: s.sprite, x: s.home.x - 11, angle: -5, yoyo: true, repeat: 1, ease: 'Sine.easeInOut' }, 80);
-    s.sprite.x = s.home.x;
+    await this.tween({ targets: s.sprite, angle: 4, yoyo: true, repeat: 1, ease: 'Sine.easeInOut' }, 85);
     s.sprite.angle = 0;
   }
 
@@ -925,6 +931,14 @@ export class BattleScene extends Scene {
 
   /** Popups currently showing per slot, so several in a row stack instead of overlapping. */
   private popupCount = new Map<string, number>();
+  /** Ability toast cooldown per (pos, ability): a repeat activation within the cooldown shows
+   *  nothing extra — one toast per (pos, ability) cooldown. The engine already emits one event
+   *  per activation streak; this is the client-side guard against a same-moment double trigger.
+   *  The 900ms window is short enough that per-turn repeaters (Speed Boost, weather speed)
+   *  toast again on their next turn, but long enough to swallow true duplicates. */
+  private abilityToastLive = new Map<string, number>();
+  /** Ring buffer of recent toasts (test/observability hook: `window.__arenaScene.toastLog`). */
+  toastLog: { pos: string; kind: string; title: string; at: number }[] = [];
 
   /**
    * A small animated banner above a creature: "ABILITY" when an ability triggers, "ITEM USED" or
@@ -939,6 +953,15 @@ export class BattleScene extends Scene {
       consumed: { color: 0xd9531e, tag: 'ITEM CONSUMED', icon: 'I' },
     }[kind];
     const key = this.key(pos);
+    // Ability dedupe: one toast per (pos, ability) cooldown window.
+    const toastKey = `${key}:${title}`;
+    if (kind === 'ability') {
+      const last = this.abilityToastLive.get(toastKey) ?? -Infinity;
+      if (Date.now() - last < 900) return;
+      this.abilityToastLive.set(toastKey, Date.now());
+    }
+    this.toastLog.push({ pos: key, kind, title, at: Date.now() });
+    if (this.toastLog.length > 40) this.toastLog.splice(0, this.toastLog.length - 40);
     const stack = this.popupCount.get(key) ?? 0;
     this.popupCount.set(key, stack + 1);
 

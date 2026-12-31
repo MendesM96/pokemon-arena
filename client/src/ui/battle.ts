@@ -117,6 +117,9 @@ export class BattleController {
     this.showItems = false;
     this.itemFor = null;
     this.itemTarget = null;
+    // A resolved update means a fresh decision window: a turn can pause for a replacement choice
+    // more than once (two U-turns in one turn), and each pause reuses the turn:phase key.
+    this.sentTurn = null;
     this.enqueue(async () => {
       const scene = await this.ensureScene();
       await scene.play(p.events, p.view);
