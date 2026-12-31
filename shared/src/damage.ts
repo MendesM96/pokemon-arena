@@ -74,6 +74,12 @@ export interface DamageResult {
   damage: number;
   effectiveness: number;
   stab: boolean;
+  /** Ability ids that ACTUALLY modified this hit's damage, per side — at most one per side,
+   *  because a creature has exactly one ability. The engine announces each one with a public
+   *  `{t:'ability'}` event (deduped per activation streak there), so every damage-modifier
+   *  activation that fires and matters shows its toast. Condition-gated: an ability whose
+   *  condition was not met (e.g. Technician on a 90 BP move) is never reported. */
+  fired: { attacker?: string; defender?: string };
 }
 
 export function isStab(move: MoveData, types: readonly TypeName[]): boolean {
@@ -86,6 +92,7 @@ export function isStab(move: MoveData, types: readonly TypeName[]): boolean {
  */
 export function calcDamage(input: DamageInput): DamageResult {
   const { attacker, defender, move, crit, roll, spread, weather } = input;
+  const fired: DamageResult['fired'] = {};
   const physical = move.category === 'physical';
   const atkStat = move.usesDefense ? 'def' : physical ? 'atk' : 'spa';
   let defStat: 'def' | 'spd' = move.hitsPhysicalDefense ? 'def' : physical ? 'def' : 'spd';
@@ -99,19 +106,40 @@ export function calcDamage(input: DamageInput): DamageResult {
     defStage = Math.min(0, defStage);
   }
   // Unaware: both sides of the matchup ignore the other creature's offensive/defensive stat changes.
-  if (defender.ability === 'unaware') atkStage = 0;
-  if (attacker.ability === 'unaware') defStage = 0;
+  if (defender.ability === 'unaware' && atkStage !== 0) {
+    atkStage = 0;
+    fired.defender = 'unaware';
+  }
+  if (attacker.ability === 'unaware' && defStage !== 0) {
+    defStage = 0;
+    fired.attacker = 'unaware';
+  }
   // Simple: the holder's own stat stages count twice.
-  if (attacker.ability === 'simple' && (atkStat === 'atk' || atkStat === 'spa')) atkStage = Math.max(-6, Math.min(6, atkStage * 2));
-  if (defender.ability === 'simple' && (defStat === 'def' || defStat === 'spd')) defStage = Math.max(-6, Math.min(6, defStage * 2));
+  if (attacker.ability === 'simple' && (atkStat === 'atk' || atkStat === 'spa') && atkStage !== 0) {
+    fired.attacker = 'simple';
+    atkStage = Math.max(-6, Math.min(6, atkStage * 2));
+  }
+  if (defender.ability === 'simple' && (defStat === 'def' || defStat === 'spd') && defStage !== 0) {
+    fired.defender = 'simple';
+    defStage = Math.max(-6, Math.min(6, defStage * 2));
+  }
 
   let A = Math.floor(attacker.stats[atkStat] * stageMultiplier(atkStage));
   // Huge Power / Pure Power double the final Attack stat.
-  if (atkStat === 'atk' && (attacker.ability === 'huge-power' || attacker.ability === 'pure-power')) A = Math.floor(A * 2);
+  if (atkStat === 'atk' && (attacker.ability === 'huge-power' || attacker.ability === 'pure-power')) {
+    A = Math.floor(A * 2);
+    fired.attacker = attacker.ability;
+  }
   // Guts: x1.5 attack while statused (the burn drop is ignored).
-  if (attacker.ability === 'guts' && attacker.status) A = Math.floor(A * 1.5);
+  if (attacker.ability === 'guts' && attacker.status) {
+    A = Math.floor(A * 1.5);
+    fired.attacker = 'guts';
+  }
   // Solar Power: Sp. Attack x1.5 in the sun.
-  if (attacker.ability === 'solar-power' && weather === 'heatwave' && atkStat === 'spa') A = Math.floor(A * 1.5);
+  if (attacker.ability === 'solar-power' && weather === 'heatwave' && atkStat === 'spa') {
+    A = Math.floor(A * 1.5);
+    fired.attacker = 'solar-power';
+  }
   if (physical && atkStat === 'atk' && attacker.item?.effect.kind === 'choiceAtk') {
     A = Math.floor(A * attacker.item.effect.multiplier);
   }
@@ -123,7 +151,10 @@ export function calcDamage(input: DamageInput): DamageResult {
   if (weather === 'frostfall' && physical && defender.types.includes('Ice')) D = Math.floor(D * 1.5);
   if (!physical && defStat === 'spd' && defender.item?.effect.kind === 'assaultVest') D = Math.floor(D * 1.5);
   // Marvel Scale: Defense x1.5 while statused.
-  if (defender.ability === 'marvel-scale' && defender.status) D = Math.floor(D * 1.5);
+  if (defender.ability === 'marvel-scale' && defender.status) {
+    D = Math.floor(D * 1.5);
+    fired.defender = 'marvel-scale';
+  }
   D = Math.max(1, D);
   const effectiveness = input.effectiveness ?? (move.typeless ? 1 : typeEffectiveness(move.type, defender.types));
 
@@ -137,62 +168,147 @@ export function calcDamage(input: DamageInput): DamageResult {
     power = Math.floor(power * itemEff.multiplier);
   }
   // Iron Fist / Strong Jaw / Mega Launcher / Sharpness / Punk Rock: flag-based move-class boosts.
-  if (attacker.ability === 'iron-fist' && hasFlag(move, 'punch')) power = Math.floor(power * 1.2);
-  if (attacker.ability === 'strong-jaw' && hasFlag(move, 'bite')) power = Math.floor(power * 1.5);
-  if (attacker.ability === 'mega-launcher' && hasFlag(move, 'pulse')) power = Math.floor(power * 1.5);
-  if (attacker.ability === 'sharpness' && hasFlag(move, 'slicing')) power = Math.floor(power * 1.5);
-  if (attacker.ability === 'punk-rock' && hasFlag(move, 'sound')) power = Math.floor(power * 1.3);
+  if (attacker.ability === 'iron-fist' && hasFlag(move, 'punch')) {
+    power = Math.floor(power * 1.2);
+    fired.attacker = 'iron-fist';
+  }
+  if (attacker.ability === 'strong-jaw' && hasFlag(move, 'bite')) {
+    power = Math.floor(power * 1.5);
+    fired.attacker = 'strong-jaw';
+  }
+  if (attacker.ability === 'mega-launcher' && hasFlag(move, 'pulse')) {
+    power = Math.floor(power * 1.5);
+    fired.attacker = 'mega-launcher';
+  }
+  if (attacker.ability === 'sharpness' && hasFlag(move, 'slicing')) {
+    power = Math.floor(power * 1.5);
+    fired.attacker = 'sharpness';
+  }
+  if (attacker.ability === 'punk-rock' && hasFlag(move, 'sound')) {
+    power = Math.floor(power * 1.3);
+    fired.attacker = 'punk-rock';
+  }
   // Reckless: recoil moves deal 1.2x damage.
-  if (attacker.ability === 'reckless' && move.recoil) power = Math.floor(power * 1.2);
+  if (attacker.ability === 'reckless' && move.recoil) {
+    power = Math.floor(power * 1.2);
+    fired.attacker = 'reckless';
+  }
   // Technician boosts moves of 60 power or less.
-  if (attacker.ability === 'technician' && power <= 60) power = Math.floor(power * 1.5);
+  if (attacker.ability === 'technician' && power <= 60) {
+    power = Math.floor(power * 1.5);
+    fired.attacker = 'technician';
+  }
   // Sheer Force: moves with additional effects deal 1.3x damage (the effects are skipped in the engine).
-  if (attacker.ability === 'sheer-force' && hasExtraEffect(move)) power = Math.floor(power * 1.3);
+  if (attacker.ability === 'sheer-force' && hasExtraEffect(move)) {
+    power = Math.floor(power * 1.3);
+    fired.attacker = 'sheer-force';
+  }
   // Hustle: physical x1.5 (the accuracy drop is applied in the engine).
-  if (attacker.ability === 'hustle' && physical) power = Math.floor(power * 1.5);
+  if (attacker.ability === 'hustle' && physical) {
+    power = Math.floor(power * 1.5);
+    fired.attacker = 'hustle';
+  }
   // Rivalry (Bulbapedia "Rivalry (Ability)"): damage x1.25 against a target of the SAME gender
   // and x0.75 against one of the OPPOSITE gender. Either side genderless (or a genderless
   // user) leaves the damage untouched.
   if (attacker.ability === 'rivalry' && attacker.gender && defender.gender) {
+    fired.attacker = 'rivalry';
     power = Math.floor(power * (attacker.gender === defender.gender ? 1.25 : 0.75));
   }
   // Steelworker / Sand Force / Flare & Toxic Boost.
-  if ((attacker.ability === 'steelworker' || attacker.ability === 'steely-spirit') && move.type === 'Steel') power = Math.floor(power * 1.5);
-  if (attacker.ability === 'sand-force' && weather === 'duststorm' && ['Ground', 'Rock', 'Steel'].includes(move.type)) power = Math.floor(power * 1.3);
-  if (attacker.ability === 'flare-boost' && attacker.status === 'burn' && atkStat === 'spa') A = Math.floor(A * 1.5);
-  if (attacker.ability === 'toxic-boost' && attacker.status === 'poison' && atkStat === 'atk') A = Math.floor(A * 1.5);
+  if ((attacker.ability === 'steelworker' || attacker.ability === 'steely-spirit') && move.type === 'Steel') {
+    power = Math.floor(power * 1.5);
+    fired.attacker = attacker.ability;
+  }
+  if (attacker.ability === 'sand-force' && weather === 'duststorm' && ['Ground', 'Rock', 'Steel'].includes(move.type)) {
+    power = Math.floor(power * 1.3);
+    fired.attacker = 'sand-force';
+  }
+  if (attacker.ability === 'flare-boost' && attacker.status === 'burn' && atkStat === 'spa') {
+    A = Math.floor(A * 1.5);
+    fired.attacker = 'flare-boost';
+  }
+  if (attacker.ability === 'toxic-boost' && attacker.status === 'poison' && atkStat === 'atk') {
+    A = Math.floor(A * 1.5);
+    fired.attacker = 'toxic-boost';
+  }
   // Transistor / Rocky Payload / Dragon's Maw: single-type damage boosts.
-  if (attacker.ability === 'transistor' && move.type === 'Electric') power = Math.floor(power * 1.5);
-  if (attacker.ability === 'fire-mane' && move.type === 'Fire') power = Math.floor(power * 1.5);
-  if (attacker.ability === 'rocky-payload' && move.type === 'Rock') power = Math.floor(power * 1.5);
-  if (attacker.ability === 'dragons-maw' && move.type === 'Dragon') power = Math.floor(power * 1.5);
+  if (attacker.ability === 'transistor' && move.type === 'Electric') {
+    power = Math.floor(power * 1.5);
+    fired.attacker = 'transistor';
+  }
+  if (attacker.ability === 'fire-mane' && move.type === 'Fire') {
+    power = Math.floor(power * 1.5);
+    fired.attacker = 'fire-mane';
+  }
+  if (attacker.ability === 'rocky-payload' && move.type === 'Rock') {
+    power = Math.floor(power * 1.5);
+    fired.attacker = 'rocky-payload';
+  }
+  if (attacker.ability === 'dragons-maw' && move.type === 'Dragon') {
+    power = Math.floor(power * 1.5);
+    fired.attacker = 'dragons-maw';
+  }
   // Tough Claws boosts contact moves; Defeatist halves everything below half HP;
   // Neuroforce amplifies super-effective damage.
-  if (attacker.ability === 'tough-claws' && makesContact(attacker, move)) power = Math.floor(power * 1.3);
-  if (attacker.ability === 'defeatist' && attacker.hp !== undefined && attacker.maxHp !== undefined && attacker.hp * 2 <= attacker.maxHp) power = Math.floor(power * 0.5);
+  if (attacker.ability === 'tough-claws' && makesContact(attacker, move)) {
+    power = Math.floor(power * 1.3);
+    fired.attacker = 'tough-claws';
+  }
+  if (attacker.ability === 'defeatist' && attacker.hp !== undefined && attacker.maxHp !== undefined && attacker.hp * 2 <= attacker.maxHp) {
+    power = Math.floor(power * 0.5);
+    fired.attacker = 'defeatist';
+  }
   // Blaze / Overgrow / Torrent / Swarm: 1.5x same-type damage below 1/3 HP.
   const PINCH_BOOST: Record<string, TypeName> = { blaze: 'Fire', overgrow: 'Grass', torrent: 'Water', swarm: 'Bug' };
   const pinchType = attacker.ability ? PINCH_BOOST[attacker.ability] : undefined;
   if (pinchType === move.type && attacker.hp !== undefined && attacker.maxHp !== undefined && attacker.hp * 3 <= attacker.maxHp) {
     power = Math.floor(power * 1.5);
+    fired.attacker = attacker.ability;
   }
   // Thick Fat / Heatproof halve Fire (Thick Fat also Ice) damage against the defender.
   if (!move.typeless) {
-    if (defender.ability === 'thick-fat' && (move.type === 'Fire' || move.type === 'Ice')) power = Math.floor(power * 0.5);
-    if (defender.ability === 'heatproof' && move.type === 'Fire') power = Math.floor(power * 0.5);
-    if (defender.ability === 'punk-rock' && hasFlag(move, 'sound')) power = Math.floor(power * 0.5);
+    if (defender.ability === 'thick-fat' && (move.type === 'Fire' || move.type === 'Ice')) {
+      power = Math.floor(power * 0.5);
+      fired.defender = 'thick-fat';
+    }
+    if (defender.ability === 'heatproof' && move.type === 'Fire') {
+      power = Math.floor(power * 0.5);
+      fired.defender = 'heatproof';
+    }
+    if (defender.ability === 'punk-rock' && hasFlag(move, 'sound')) {
+      power = Math.floor(power * 0.5);
+      fired.defender = 'punk-rock';
+    }
     if (defender.ability === 'fluffy') {
       // Contact is halved and Fire is doubled (a contact Fire move ends up regular).
-      if (makesContact(defender, move)) power = Math.floor(power * 0.5);
+      const fluffyContact = makesContact(defender, move);
+      if (fluffyContact || move.type === 'Fire') fired.defender = 'fluffy';
+      if (fluffyContact) power = Math.floor(power * 0.5);
       if (move.type === 'Fire') power = Math.floor(power * 2);
     }
-    if (defender.ability === 'fur-coat' && physical) power = Math.floor(power * 0.5);
-    if (defender.ability === 'aura-guard' && physical) power = Math.floor(power * 0.5);
-    if (defender.ability === 'prism-armor' && effectiveness > 1) power = Math.floor(power * 0.5);
+    if (defender.ability === 'fur-coat' && physical) {
+      power = Math.floor(power * 0.5);
+      fired.defender = 'fur-coat';
+    }
+    if (defender.ability === 'aura-guard' && physical) {
+      power = Math.floor(power * 0.5);
+      fired.defender = 'aura-guard';
+    }
+    if (defender.ability === 'prism-armor' && effectiveness > 1) {
+      power = Math.floor(power * 0.5);
+      fired.defender = 'prism-armor';
+    }
     // Solid Rock / Filter: super-effective moves deal 3/4 damage instead of the usual reduction.
-    if ((defender.ability === 'solid-rock' || defender.ability === 'filter') && effectiveness > 1) power = Math.floor(power * 0.75);
-    // Punk Rock: sound-based moves deal half damage to this creature.
-    if (defender.ability === 'dry-skin' && move.type === 'Fire') power = Math.floor(power * 1.25);
+    if ((defender.ability === 'solid-rock' || defender.ability === 'filter') && effectiveness > 1) {
+      power = Math.floor(power * 0.75);
+      fired.defender = defender.ability;
+    }
+    // Dry Skin takes 1.25x Fire damage (and heals from Water moves via the engine's absorb path).
+    if (defender.ability === 'dry-skin' && move.type === 'Fire') {
+      power = Math.floor(power * 1.25);
+      fired.defender = 'dry-skin';
+    }
   }
 
   const levelFactor = Math.floor((2 * attacker.level) / 5) + 2;
@@ -206,23 +322,35 @@ export function calcDamage(input: DamageInput): DamageResult {
     if (move.type === 'Water') damage = Math.floor(damage * 1.5);
     else if (move.type === 'Fire') damage = Math.floor(damage * 0.5);
   }
-  if (crit) damage = Math.floor(damage * (attacker.ability === 'sniper' ? 2.25 : CRIT_MULTIPLIER));
+  if (crit) {
+    damage = Math.floor(damage * (attacker.ability === 'sniper' ? 2.25 : CRIT_MULTIPLIER));
+    if (attacker.ability === 'sniper') fired.attacker = 'sniper';
+  }
   damage = Math.floor((damage * roll) / 100);
   const stab = isStab(move, attacker.types);
-  if (stab) damage = Math.floor(damage * (attacker.ability === 'adaptability' ? 2 : STAB_MULTIPLIER));
+  if (stab) {
+    damage = Math.floor(damage * (attacker.ability === 'adaptability' ? 2 : STAB_MULTIPLIER));
+    if (attacker.ability === 'adaptability') fired.attacker = 'adaptability';
+  }
   damage = Math.floor(damage * effectiveness);
   // Tinted Lens doubles not-very-effective damage.
-  if (attacker.ability === 'tinted-lens' && effectiveness < 1 && effectiveness > 0) damage = Math.floor(damage * 2);
+  if (attacker.ability === 'tinted-lens' && effectiveness < 1 && effectiveness > 0) {
+    damage = Math.floor(damage * 2);
+    fired.attacker = 'tinted-lens';
+  }
   if (physical && attacker.status === 'burn' && attacker.ability !== 'guts') damage = Math.floor(damage * 0.5);
   if (itemEff?.kind === 'powerRecoil') damage = Math.floor(damage * itemEff.multiplier);
 
-  if (effectiveness === 0) return { damage: 0, effectiveness, stab };
+  if (effectiveness === 0) return { damage: 0, effectiveness, stab, fired };
   // Neuroforce amplifies super-effective damage.
-  if (attacker.ability === 'neuroforce' && effectiveness > 1) damage = Math.floor(damage * 1.25);
+  if (attacker.ability === 'neuroforce' && effectiveness > 1) {
+    damage = Math.floor(damage * 1.25);
+    fired.attacker = 'neuroforce';
+  }
   // Muscle Band / Wise Glasses / Expert Belt amplify the final damage.
   if (itemEff?.kind === 'damageAmp' && (!itemEff.category || itemEff.category === (physical ? 'physical' : 'special'))) {
     if (itemEff.when !== 'supereffective' || effectiveness > 1) damage = Math.floor(damage * itemEff.multiplier);
   }
   if (input.multiplier !== undefined && input.multiplier !== 1) damage = Math.floor(damage * input.multiplier);
-  return { damage: Math.max(1, damage), effectiveness, stab };
+  return { damage: Math.max(1, damage), effectiveness, stab, fired };
 }
