@@ -1,4 +1,4 @@
-import type { ChallengeCompletion, MatchRecord, Store, TeamRecord, TurnLogRecord, UserRecord } from './types';
+import type { ChallengeCompletion, MatchRecord, PushSubscriptionRecord, Store, TeamRecord, TurnLogRecord, UserRecord } from './types';
 import { GAUNTLET_DIFFICULTY_LIST, type GauntletDifficulty } from '@arena/shared';
 
 /** In-memory store for development and tests. */
@@ -57,6 +57,24 @@ export class MemoryStore implements Store {
     const key = `${c.challengeId}:${c.difficulty}`;
     const prev = mine.get(key);
     if (prev === undefined || c.completedAt < prev) mine.set(key, c.completedAt); // earliest wins
+  }
+
+  /** userId -> endpoint -> latest subscription (one entry per device). */
+  pushSubscriptions = new Map<string, Map<string, PushSubscriptionRecord>>();
+
+  async savePushSubscription(rec: PushSubscriptionRecord) {
+    let mine = this.pushSubscriptions.get(rec.userId);
+    if (!mine) this.pushSubscriptions.set(rec.userId, (mine = new Map()));
+    const prev = mine.get(rec.endpoint);
+    mine.set(rec.endpoint, structuredClone({ ...rec, createdAt: prev?.createdAt ?? rec.createdAt }));
+  }
+
+  async listPushSubscriptions(userId: string): Promise<PushSubscriptionRecord[]> {
+    return [...(this.pushSubscriptions.get(userId)?.values() ?? [])].map((s) => structuredClone(s));
+  }
+
+  async deletePushSubscription(userId: string, endpoint: string) {
+    this.pushSubscriptions.get(userId)?.delete(endpoint); // only that device's endpoint
   }
 
   async listCompletions(userId: string): Promise<ChallengeCompletion[]> {

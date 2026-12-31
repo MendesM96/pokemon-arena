@@ -8,6 +8,7 @@ import { verifyToken } from './auth';
 import { Matchmaker } from './matchmaking';
 import { BattleSession, type SessionBot, type SessionOptions, type SessionResult } from './session';
 import { createLlmOpponent, opponentName, probeBrain, type BrainId } from './llm';
+import { PushSender } from './push';
 import { buildCounterTeam, matchupReport } from './counterpick';
 import { BattleMemory, type KnowledgeBase } from './knowledge';
 import {
@@ -33,6 +34,8 @@ export interface HubOptions {
   authTimeoutMs?: number;
   /** Shared memory of the AI-challenge opponents; omitted = they do not learn. */
   knowledge?: KnowledgeBase;
+  /** Battle-invite Web Push sender; omitted/none = notifications stay off. */
+  push?: PushSender;
 }
 
 /** Stable id for the computer opponent in stored matches. */
@@ -226,6 +229,11 @@ export class Hub {
         this.readyTeams.set(userId, team);
         this.send(conn, { t: 'challengeSent', to: target.username!, format: msg.format, rules });
         this.send(target, { t: 'challengeReceived', from: conn.username!, format: msg.format, rules });
+        // Belt and braces for the background case: the lobby toast/sfx covers the app when it
+        // is open and visible, the push covers a device the player is not looking at (or a
+        // frozen background tab). Only when no battle UI is open for the target, and only to
+        // devices that opted in (a stored subscription IS the per-user/device toggle).
+        this.pushInvite(target, conn.username!, msg.format);
         this.broadcastOnline();
         return;
       }
@@ -357,6 +365,16 @@ export class Hub {
 
   private err(conn: Conn, message: string) {
     this.send(conn, { t: 'error', message });
+  }
+
+  /** Fires the battle-invite push to the target's subscribed devices (tiny payload). */
+  private pushInvite(target: Conn, from: string, format: Format) {
+    if (this.userBattle.has(target.userId!)) return; // a battle UI is already open for them
+    void this.opts.push?.notify(target.userId!, {
+      title: 'Battle invite',
+      body: `${from} challenges you to ${format === 'doubles' ? 'Doubles' : 'Singles'}!`,
+      url: '/',
+    });
   }
 
   private async auth(conn: Conn, token: string) {
