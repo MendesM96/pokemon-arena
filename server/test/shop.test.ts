@@ -13,13 +13,15 @@ describe('cart validation (pure)', () => {
     const ok = validateCart('hard', 0, [{ item: 'revive' }, { item: 'potion' }, { item: 'ether' }]);
     expect(ok.error).toBeUndefined();
     expect(ok.total).toBe(2000); // $1,500 + $200 + $300
-    // the cap: 2 revives (3000) + a potion (200) fits, a third revive (1500) does not
+    // the cap: 2 revives (3000) + a potion (200) fits; a third revive is $4,500 of $6,000
     expect(validateCart('hard', 0, [{ item: 'revive' }, { item: 'revive' }, { item: 'potion' }]).total).toBe(3200);
-    const over = validateCart('hard', 0, [{ item: 'revive' }, { item: 'revive' }, { item: 'revive' }]);
-    expect(over.error).toMatch(/Cart item 3.*Run budget: only \$1,000 of \$4,000 left this run/);
-    // Medium: $2000 cap — a Max Revive is exactly the whole budget
+    expect(validateCart('hard', 0, [{ item: 'revive' }, { item: 'revive' }, { item: 'revive' }]).total).toBe(4500);
+    const over = validateCart('hard', 0, [{ item: 'revive' }, { item: 'revive' }, { item: 'revive' }, { item: 'revive' }, { item: 'potion' }]);
+    expect(over.error).toMatch(/Cart item 5.*Run budget: only \$0 of \$6,000 left this run/);
+    // Medium: $4000 cap — two Max Revives are exactly the whole budget
     expect(validateCart('medium', 0, [{ item: 'max-revive' }]).total).toBe(2000);
-    expect(validateCart('medium', 0, [{ item: 'max-revive' }, { item: 'potion' }]).error).toMatch(/Run budget/);
+    expect(validateCart('medium', 0, [{ item: 'max-revive' }, { item: 'max-revive' }]).total).toBe(4000);
+    expect(validateCart('medium', 0, [{ item: 'max-revive' }, { item: 'max-revive' }, { item: 'potion' }]).error).toMatch(/Run budget/);
   });
 
   it('rejects an empty cart, garbage entries and Easy runs', () => {
@@ -28,7 +30,7 @@ describe('cart validation (pure)', () => {
     expect(validateCart('hard', 0, 'potion').error).toMatch(/cart is empty/i);
     expect(validateCart('easy', 0, [{ item: 'potion' }])).toEqual({ error: 'Easy has no shop: your team is restored for free between battles.' });
     // already-spent money counts against the remaining budget
-    expect(validateCart('hard', 3900, [{ item: 'potion' }]).error).toMatch(/only \$100 of \$4,000/);
+    expect(validateCart('hard', 5900, [{ item: 'potion' }]).error).toMatch(/only \$100 of \$6,000/);
   });
 
   it('a line\'s qty multiplies the price and expands to one entry per unit', () => {
@@ -37,9 +39,9 @@ describe('cart validation (pure)', () => {
     expect(ok.total).toBe(900); // 3 × $200 + $300
     expect(ok.entries).toHaveLength(4);
     expect(ok.entries!.map((e) => e.item)).toEqual(['potion', 'potion', 'potion', 'ether']);
-    // the budget counts the whole quantity: 3 potions fit, 21 do not (hard = $4000)
-    expect(validateCart('hard', 0, [{ item: 'potion', qty: 20 }]).total).toBe(4000);
-    expect(validateCart('hard', 0, [{ item: 'potion', qty: 21 }]).error).toMatch(/Run budget/);
+    // the budget counts the whole quantity: 30 potions are exactly the $6,000 cap, 31 do not
+    expect(validateCart('hard', 0, [{ item: 'potion', qty: 30 }]).total).toBe(6000);
+    expect(validateCart('hard', 0, [{ item: 'potion', qty: 31 }]).error).toMatch(/Run budget/);
     // a qty on the checkout must be a whole number of 1..40 units
     for (const bad of [0, -1, 2.5, 41, '3', null]) {
       expect(validateCart('hard', 0, [{ item: 'potion', qty: bad } as never]).error)
@@ -154,7 +156,7 @@ describe('shop over a real run (hub)', () => {
         continue;
       }
       const st = await c.next('challengeState');
-      expect(st.gauntlet.shop).toEqual({ cap: 4000, spent: 0, inventory: [] });
+      expect(st.gauntlet.shop).toEqual({ cap: 6000, spent: 0, inventory: [] });
 
       // Stock a cart: a potion for the creature the battle hurt (any valid member).
       const team = st.gauntlet.team;

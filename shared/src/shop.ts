@@ -8,8 +8,8 @@ import type { StatusName } from './types';
  *  every run grants this budget fresh, and unspent money is simply left behind. Easy has none. */
 export const RUN_BUDGET: Record<GauntletDifficulty, number> = {
   easy: 0,
-  medium: 2000,
-  hard: 4000,
+  medium: 4000,
+  hard: 6000,
 };
 
 export type ShopItemId =
