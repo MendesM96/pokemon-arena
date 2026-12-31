@@ -99,6 +99,19 @@ CREATE TABLE IF NOT EXISTS arena.push_subscriptions
 ENGINE = ReplacingMergeTree(version, is_deleted)
 ORDER BY (user_id, endpoint);
 
+-- Team-battle rooms: one row per seated user of a finished match. The matches table's two
+-- player columns record the two SIDES (a duo side shows its first member + display name);
+-- this purely additive table carries the per-user rows the columns cannot hold.
+CREATE TABLE IF NOT EXISTS arena.match_participants
+(
+    match_id UUID,
+    user_id  UUID,
+    username String,
+    side     Int8  -- 0 or 1
+)
+ENGINE = MergeTree
+ORDER BY (match_id, user_id);
+
 -- Application user, limited to the arena database.
 CREATE USER IF NOT EXISTS arena IDENTIFIED WITH sha256_password BY '{{ARENA_PASSWORD}}' DEFAULT DATABASE arena;
 GRANT SELECT, INSERT, CREATE TABLE, DROP TABLE, SHOW TABLES ON arena.* TO arena;

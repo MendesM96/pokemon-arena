@@ -16,8 +16,11 @@ export type TeamValidation = { ok: true; team: TeamSet } | { ok: false; errors: 
  * Validates an untrusted team object. Returns a normalized copy (unknown fields stripped).
  * Rules: 6 members, existing species, no repeated species, exactly 4 distinct learnable moves,
  * an existing held item, no repeated item, and a name of 1..30 characters.
+ * `size` overrides the member count for team-battle rooms: a duo seat brings exactly 3,
+ * a solo side still 6. The species / item uniqueness clauses stay per team (per USER squad —
+ * two users on one side may legally hold the same item, as two trainers would in the real games).
  */
-export function validateTeam(dex: Dex, input: unknown, rules?: TeamRules): TeamValidation {
+export function validateTeam(dex: Dex, input: unknown, rules?: TeamRules, size = TEAM_SIZE): TeamValidation {
   // Arena Originals content only exists under its rule (or when the caller passes the full dex).
   dex = dexFor(dex, rules);
   const needsOriginals = 'is custom content: the battle must enable Arena Originals';
@@ -28,12 +31,12 @@ export function validateTeam(dex: Dex, input: unknown, rules?: TeamRules): TeamV
   if (!name) errors.push('Team name is required');
   else if (name.length > TEAM_NAME_MAX) errors.push(`Team name must be at most ${TEAM_NAME_MAX} characters`);
   if (!Array.isArray(raw.members)) return { ok: false, errors: [...errors, 'Team members must be a list'] };
-  if (raw.members.length !== TEAM_SIZE) errors.push(`A team needs exactly ${TEAM_SIZE} creatures`);
+  if (raw.members.length !== size) errors.push(`This battle needs exactly ${size} creatures`);
 
   const seenSpecies = new Set<string>();
   const seenItems = new Set<string>();
   const members: TeamMemberSet[] = [];
-  raw.members.slice(0, TEAM_SIZE + 1).forEach((m: unknown, i: number) => {
+  raw.members.slice(0, size + 1).forEach((m: unknown, i: number) => {
     const label = `Slot ${i + 1}`;
     if (!m || typeof m !== 'object') {
       errors.push(`${label}: invalid entry`);

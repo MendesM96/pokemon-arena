@@ -27,6 +27,10 @@ export interface MatchRecord {
   turns: number;
   startedAt: number;
   endedAt: number;
+  /** Team-battle rooms only: every seated user with the side they fought on (side-major).
+   *  `players` always records the two SIDES (a duo side shows its first member + the display
+   *  name); participants add the per-user rows the matches table columns cannot hold. */
+  participants?: { userId: string; username: string; side: 0 | 1 }[];
 }
 
 export interface TurnLogRecord {

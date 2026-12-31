@@ -561,8 +561,12 @@ export interface BattleState {
 
 // ---------- Choices ----------
 export type SlotChoice =
-  /** `mega`: also Mega Evolve the user this turn (server-validated; one per player per battle). */
-  | { type: 'move'; move: number; target?: number; mega?: boolean }
+  /** `mega`: also Mega Evolve the user this turn (server-validated; one per player per battle).
+   *  `target` picks the victim of a single-target ('opponent') move among the ADJACENT creatures:
+   *  0/1 = that opposing slot; 'ally' = the user's partner (Doubles only — official rule: a
+   *  single-target move may be aimed at any adjacent creature, Bulbapedia "Targeting"/Showdown
+   *  target 'normal'). In Singles the engine ignores the field. */
+  | { type: 'move'; move: number; target?: number | 'ally'; mega?: boolean }
   | { type: 'switch'; to: number }
   /** Gauntlet consumables: using an item is the user's action for this turn (the server
    *  validates the run's inventory; the engine validates the battle state). */

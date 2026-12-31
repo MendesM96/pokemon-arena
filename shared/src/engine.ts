@@ -598,7 +598,11 @@ export function validateChoice(state: BattleState, dex: Dex, side: SideId, choic
         if (!m) return `Slot ${i}: invalid move`;
         if (m.disabled) return `Slot ${i}: that move cannot be used`;
         if (m.target === 'opponent' && state.activeCount > 1) {
-          if (ch.target !== undefined && (!Number.isInteger(ch.target) || ch.target < 0 || ch.target >= state.activeCount)) {
+          if (ch.target === 'ally') {
+            // Aimed at your own partner: legal only when a living ally occupies the other slot.
+            const ally = activeCreature(state, { side, slot: 1 - slot.slot });
+            if (!ally) return `Slot ${i}: no ally to target`;
+          } else if (ch.target !== undefined && (!Number.isInteger(ch.target) || ch.target < 0 || ch.target >= state.activeCount)) {
             return `Slot ${i}: invalid target`;
           }
         }
@@ -1417,10 +1421,15 @@ function resolveTargets(ctx: Ctx, pos: Pos, move: MoveData, choice: Extract<Slot
       return t.length ? t : null;
     }
     case 'opponent': {
+      // Officially a single-target move may be aimed at ANY adjacent creature: the foe side
+      // (0/1 or auto) or the user's own partner ('ally'; e.g. Simple Beam, Heal Pulse —
+      // Bulbapedia "Targeting", Showdown 'normal'). Ally-aimed moves are NOT pulled by
+      // Follow Me / Rage Powder redirection: those only seize moves that target the foe side.
+      if (n > 1 && choice.target === 'ally') return allyPos ? [allyPos] : null;
       // Follow Me / Rage Powder pull single-target moves toward the creature that used them.
       const lure = n > 1 ? foes.find((f) => ctx.creature(f)!.redirect) : undefined;
       if (lure) return [lure];
-      const wanted = n > 1 && choice.target !== undefined ? choice.target : 0;
+      const wanted = n > 1 && typeof choice.target === 'number' ? choice.target : 0;
       const hit = foes.find((f) => f.slot === wanted);
       if (hit) return [hit];
       // Chosen target fainted or is missing: retarget the other opponent.
