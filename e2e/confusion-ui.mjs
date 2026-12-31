@@ -405,6 +405,10 @@ async function gauntletPlan(tag, attempt) {
   const buy = pg.locator('.shopitem[data-item="full-heal"] button.buy');
   await buy.waitFor({ state: 'visible', timeout: 10000 });
   await buy.click();
+  // Since "the mart cart starts folded" (ee0cf5f) the cart lines render only when unfolded:
+  // open the fold before asserting the cart line (the add itself works folded).
+  const fold = pg.locator('#gauntlet-cart .carthead');
+  if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
   await pg.waitForSelector('.cartitem[data-item="full-heal"]', { timeout: 5000 });
   log('Full Heal stocked in the cart');
   await pg.click('#btn-prep-begin');
