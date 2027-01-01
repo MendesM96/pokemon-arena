@@ -117,7 +117,7 @@ await page.click('#itemtab-custom');
 await page.click('#item-underdog-charm');
 await page.waitForTimeout(300);
 check('setup: Rattata holds the charm again', (await page.evaluate(() => document.querySelector('#sec-item .status')?.textContent ?? '')) === 'Underdog Charm');
-await page.click('#settings');
+await page.click('#topmenu'); await page.click('#settings');
 await page.waitForSelector('.set-row');
 await page.locator('.set-row .seg button').nth(1).click(); // Off
 await page.waitForTimeout(300);
@@ -133,7 +133,7 @@ await page.click('#pick-slaking');
 await page.waitForTimeout(400);
 check('toggle OFF: species change to a strong holder keeps the item (no clear while off)',
   (await page.evaluate(() => document.querySelector('#sec-item .status')?.textContent ?? '')) === 'Underdog Charm');
-await page.click('#settings');
+await page.click('#topmenu'); await page.click('#settings');
 await page.waitForSelector('.set-row');
 await page.evaluate(() => document.querySelectorAll('#toasts .toast').forEach((t) => t.remove())); // drop older toasts
 await page.locator('.set-row .seg button').nth(0).click(); // On

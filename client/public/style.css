@@ -14,7 +14,21 @@ body { min-height: 100dvh; -webkit-tap-highlight-color: transparent; }
    collapse it to 0px exactly when the Install chip made the row run out of room). */
 #conn { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); display: inline-block; flex: none; }
 #conn.on { background: var(--good); } #conn.off { background: var(--bad); }
-#settings { min-width: 36px; }
+/* One topbar menu: ☰ opens a dropdown that holds every topbar action. The panel floats
+   over the screen (never pushes layout, so no scroll jump), items are full-width 44px
+   rows for phone touch targets. */
+#topmenu-wrap { position: relative; flex: none; }
+#topmenu { min-width: 44px; }
+.menu { position: absolute; right: 0; top: calc(100% + 6px); min-width: 216px; padding: 6px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: 0 14px 30px #000b; display: flex; flex-direction: column; gap: 2px; z-index: 60; }
+/* display:flex would override the UA's [hidden] rule — close the menu explicitly */
+.menu[hidden] { display: none; }
+.menu .mi { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px;
+  text-align: left; font-weight: 600; background: transparent; color: var(--text);
+  border: 0; border-radius: 8px; padding: 8px 12px; }
+.menu .mi:hover { background: var(--panel2); }
+.menu .mic { flex: none; width: 20px; text-align: center; }
 .set-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
 .set-row:first-of-type { border-top: 0; }
 .set-row .grow { flex: 1 1 0; min-width: 0; }
@@ -487,3 +501,64 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
 .roomcard button { min-height: 44px; }
 #open-rooms .roomcard { gap: 8px; }
 #slot-owners { margin: 2px 0 6px; }
+
+/* Mechanics Guide (topbar ☰ → Guide): a reference screen with a left tab sidebar and a
+   content panel. Phone-first: below 560px the sidebar becomes a horizontal chip row and
+   the type matrix scrolls sideways inside its own panel. */
+.guide-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+.guide-top h2 { margin: 0; }
+.guide-layout { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 12px; align-items: start; }
+.guide-nav { display: flex; flex-direction: column; gap: 6px; position: sticky; top: 8px; }
+.guide-nav .gnav { display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  text-align: left; background: var(--panel2); color: var(--text); border: 2px solid transparent; font-weight: 700; }
+.guide-nav .gnav .gsub { font-size: 11px; color: var(--muted); font-weight: 400; line-height: 1.3; }
+.guide-nav .gnav.on { border-color: var(--accent); background: #3a4069; }
+.guide-nav .gnav.on .gsub { color: var(--text); }
+.guide-note { background: var(--panel2); border: 1px dashed var(--line); border-radius: var(--radius); padding: 8px 10px; margin-bottom: 10px; }
+/* per-type effectiveness board */
+.tsel { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.gtype-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.gtype-chip { color: #fff; text-shadow: 0 1px 1px #0006; border: 2px solid transparent;
+  font-weight: 700; min-height: 36px; min-width: 44px; padding: 4px 12px; border-radius: 99px; }
+.gtype-chip.on { border-color: var(--accent); outline: 2px solid #ffffff40; }
+.teff { border-top: 1px solid var(--line); padding: 10px 0; }
+.teff h4 { margin: 0 0 8px; font-size: 13px; letter-spacing: .3px; display: flex; align-items: center; gap: 8px; }
+.teff h4 .mult { font-variant-numeric: tabular-nums; padding: 1px 8px; border-radius: 99px; font-size: 12px; }
+.teff.is2 h4 .mult { background: #2f9e5f; color: #fff; }
+.teff.is05 h4 .mult { background: #c96a2d; color: #fff; }
+.teff.is0 h4 .mult { background: #131527; color: var(--muted); border: 1px solid var(--line); }
+.teff.is1 h4 .mult { background: var(--panel2); color: var(--muted); border: 1px solid var(--line); }
+.teff-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.teff-chips .badge { font-size: 12px; padding: 3px 10px; min-width: 44px; text-align: center; }
+/* full 18x18 matrix: rows = attacker, columns = defender; sideways scroll on phones */
+.tmx-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--panel); padding: 8px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.tmx { display: grid; grid-template-columns: 62px repeat(18, minmax(30px, 1fr)); gap: 2px; min-width: 660px; }
+.tmx .h, .tmx .rowh { color: #fff; text-shadow: 0 1px 1px #0007; border-radius: 4px;
+  display: flex; align-items: center; justify-content: center; min-height: 24px;
+  font-size: 10px; font-weight: 800; letter-spacing: .3px; }
+.tmx .rowh { justify-content: flex-start; padding: 0 6px; font-size: 11px; }
+.tmx-c { display: flex; align-items: center; justify-content: center; min-height: 26px;
+  border-radius: 4px; font-size: 11px; font-weight: 700; background: var(--panel2); color: var(--muted); }
+.tmx-c.t2 { background: #2f9e5f; color: #fff; }
+.tmx-c.t05 { background: #c96a2d; color: #fff; }
+.tmx-c.t0 { background: #131527; color: var(--muted); }
+.tmx-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; font-size: 12px; color: var(--muted); align-items: center; }
+.tmx-legend .key { display: inline-flex; align-items: center; gap: 6px; }
+.tmx-legend .key i { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 4px; font-size: 11px; font-weight: 700; font-style: normal; }
+/* custom mechanics cards (rendered from the shared registry) */
+.mech { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
+.mech h3 { margin: 0; color: var(--text); font-size: 16px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mech .mid { font-size: 11px; font-weight: 700; color: var(--muted); background: var(--panel2); border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; }
+.mech p { margin: 8px 0 0; }
+.mech .mwhere { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); }
+.mech .mwhere b { color: var(--accent); }
+.mech .mships { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.mech .mships span { font-size: 11px; font-weight: 700; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 99px; padding: 2px 10px; }
+@media (max-width: 560px) {
+  .guide-layout { grid-template-columns: minmax(0, 1fr); }
+  .guide-nav { position: static; flex-direction: row; overflow-x: auto; scrollbar-width: none; min-width: 0; }
+  .guide-nav::-webkit-scrollbar { display: none; }
+  .guide-nav .gnav { flex: 0 0 auto; flex-direction: row; align-items: center; gap: 8px; min-height: 44px; padding: 6px 14px; white-space: nowrap; }
+  .tmx { min-width: 620px; }
+}

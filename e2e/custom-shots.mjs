@@ -50,7 +50,7 @@ await page.waitForSelector('#item-list');
 const badgeVisible0 = await page.locator('#item-list .custombadge', { hasText: 'CUSTOM' }).count();
 check('custom items visible with CUSTOM badges by default (ON)', badgeVisible0 >= 2, `badges=${badgeVisible0}`);
 // Open the settings menu from the topbar ⚙ and flip the switch OFF inside it.
-await page.click('#settings');
+await page.click('#topmenu'); await page.click('#settings');
 await page.waitForSelector('.set-row');
 const menuText = await page.evaluate(() => document.querySelector('.modal')?.textContent ?? '');
 check('settings menu shows the custom-mechanics switch', menuText.includes('Custom-mechanics content'), menuText.slice(0, 200));
@@ -74,7 +74,7 @@ const hiddenSearch = await page.locator('#item-list .it').count();
 check('custom items stay hidden in search results while OFF', hiddenSearch === 0, `found ${hiddenSearch}`);
 await page.fill('#item-search', '');
 // Back ON through the menu — the live editor draft repaints without losing the Rattata.
-await page.click('#settings');
+await page.click('#topmenu'); await page.click('#settings');
 await page.waitForSelector('.set-row');
 await page.locator('.set-row .seg button').nth(0).click(); // On
 await page.waitForTimeout(300);
@@ -188,7 +188,7 @@ await page.click('#btn-forfeit');
 await page.locator('.modal button', { hasText: 'Forfeit' }).first().click();
 await page.waitForSelector('#btn-back-lobby');
 await page.click('#btn-back-lobby');
-await page.click('#settings');
+await page.click('#topmenu'); await page.click('#settings');
 await page.waitForSelector('.set-row');
 await page.locator('.set-row .seg button').nth(1).click(); // Off
 await page.waitForTimeout(200);
