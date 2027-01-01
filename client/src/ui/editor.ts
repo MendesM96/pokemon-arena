@@ -334,7 +334,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
   const paintIssues = () => {
     // Client hint: while custom content is visible, underdog eligibility is checked too — the
     // same check the lobby runs against the battle rules and the server re-runs as the authority.
-    const rules: TeamRules = { blockLegendary: false, blockMythical: false, customMechanics: app.custom, arenaOriginals: app.custom, arcanaMechanics: app.custom };
+    const rules: TeamRules = { blockLegendary: false, blockMythical: false, customMechanics: app.custom };
     const v = validateTeam(DEX, { name: draft.name, members: draft.members }, rules);
     mount(issuesEl, v.ok
       ? h('p', { class: 'ok' }, 'Team is ready to battle.')

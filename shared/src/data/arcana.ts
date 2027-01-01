@@ -1,5 +1,5 @@
 // Custom mechanic "Arcana": original moves, one ability and one creature, all behind the
-// TeamRules.arcanaMechanics rule (default off). See the header of ./custom.ts.
+// TeamRules.customMechanics rule (default off). See the header of ./custom.ts.
 //
 // The gate is the DEX itself: none of this content is in the base dex (DEX), so with the rule
 // off nothing can reach it — bot/counterpick draws, Metronome, validation and battles see the

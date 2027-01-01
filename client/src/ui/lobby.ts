@@ -79,9 +79,7 @@ export function renderLobby(app: App) {
       h('div', { class: 'muted small' }, locked ? 'Rules for this battle (cancel to change):' : 'Rules for the battle you start:'),
       box('blockLegendary', 'rule-legendary', 'Block legendary', '(e.g. Articuno, Reshiram, Kyurem)'),
       box('blockMythical', 'rule-mythical', 'Block mythical', '(e.g. Mew, Mewtwo, Arceus)'),
-      box('customMechanics', 'rule-custom', 'Enable custom mechanics in battle', '(not from the real Pokémon games — custom items only work when this is on)'),
-      box('arenaOriginals', 'rule-originals', 'Enable Arena Originals', '(new original creatures, moves and abilities: Relay, Echo, Oath, Tether)'),
-      box('arcanaMechanics', 'rule-arcana', 'Enable Arcana mechanics', '(custom: debt, imprint and duet moves, Kintsugi, Moltara)'),
+      box('customMechanics', 'rule-custom', 'Enable custom mechanics in battle', '(not from the real Pokémon games — custom items, creatures, moves and abilities only work when this is on)'),
       h('div', { class: 'muted small', style: 'margin-top:6px' }, 'Allowed regions — a creature belongs to the generation it was introduced in:'),
       regionChips());
   };

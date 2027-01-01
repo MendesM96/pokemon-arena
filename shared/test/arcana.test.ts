@@ -6,7 +6,7 @@ import {
 import type { BattleEvent, BattleState, EngineOptions, SideChoice, SlotChoice, TeamMemberSet, TeamSet, Format } from '../src';
 
 const dex = withArcana(DEX);
-const rulesOn = { ...NO_RULES, arcanaMechanics: true };
+const rulesOn = { ...NO_RULES, customMechanics: true };
 const OPTS: EngineOptions = { forceHit: true, forceCrit: false, forceRoll: 100, forceSecondary: false, forceStatusAct: true };
 
 const m = (species: string, moves: string[], ability = ''): TeamMemberSet => ({ species, moves, item: '', ability });
@@ -54,12 +54,12 @@ describe('rule off', () => {
     const on = validateTeam(DEX, t, rulesOn);
     expect(on.ok ? [] : on.errors).toEqual([]);
   });
-  it('rule parsing only carries the flag when on', () => {
-    expect('arcanaMechanics' in parseRules({})).toBe(false);
-    expect(parseRules({ arcanaMechanics: 'yes' }).arcanaMechanics).toBeUndefined();
-    expect(parseRules({ arcanaMechanics: true }).arcanaMechanics).toBe(true);
+  it('rule parsing only turns the flag on for a real true', () => {
+    expect(parseRules({}).customMechanics).toBe(false);
+    expect(parseRules({ customMechanics: 'yes' }).customMechanics).toBe(false);
+    expect(parseRules({ customMechanics: true }).customMechanics).toBe(true);
     expect(sameRules(NO_RULES, rulesOn)).toBe(false);
-    expect(describeRules(rulesOn)).toBe('Arcana mechanics');
+    expect(describeRules(rulesOn)).toBe('Custom mechanics');
   });
   it('plays a battle identically through the extended dex when no new content is used', () => {
     for (let seed = 1; seed <= 6; seed++) {
