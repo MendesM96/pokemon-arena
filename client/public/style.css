@@ -563,7 +563,7 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
 .mech .gsec { margin: 16px 0 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.1px; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 4px; }
 .mech .mwhere { margin-top: 14px; padding-top: 8px; border-top: 1px dashed var(--line); }
 .mech .mwhere b { color: var(--accent); }
-.gcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 6px; }
+.mech .gcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 6px; }
 .gtile { display: flex; align-items: center; gap: 10px; min-width: 0; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
 .gtile .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .gtile .sprite { width: 44px; height: 44px; flex: none; }
