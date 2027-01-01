@@ -103,8 +103,8 @@ export function itemEnabledInBattle(itemId: string, rules: TeamRules | undefined
 //       is computed on the BASE species saved on the team (Mega formes cannot be reached
 //       anyway: one item per creature means an underdog holder never holds a Mega Stone).
 //     · Multiplier — not-fully-evolved (still has an evolution ahead in its chain) and weak
-//       (BST < UNDERDOG_TOP_TIER_MAX): ×1.5, the top tier. Everyone else eligible: ×1.3. A
-//       final-stage creature is never ×1.5, however weak.
+//       (BST < UNDERDOG_TOP_TIER_MAX): ×1.8, the top tier. Everyone else eligible: ×1.5. A
+//       final-stage creature is never ×1.8, however weak.
 //     · Targeting — the boosted stats are the highest base stats of the item's focus pool,
 //       ranked on the evolution line's FINAL species' stats (EVOS[species].f) so a weak
 //       member of a strong line is guided by what its line is good at. Branching lines
@@ -116,8 +116,8 @@ export function itemEnabledInBattle(itemId: string, rules: TeamRules | undefined
 //     · An edge item may touch exactly two stats: the added one and one multiplied one
 //       (the spec forbids improving three stats with a single item).
 //     · surge: +Speed & ×Sp. Atk. rush: +Speed & ×Atk. anchor: +HP & ×Defense.
-//     · Multipliers use the SAME rule as the pair items: ×1.5 for a not-fully-evolved
-//       holder under 350 BST, otherwise ×1.3.
+//     · Multipliers use the SAME rule as the pair items: ×1.8 for a not-fully-evolved
+//       holder under 350 BST, otherwise ×1.5.
 //     · The flat addition is tiered by BST only: +10 under 350 BST, +5 up to the 450 limit.
 //
 //   Application (underdogStats, shared by the engine and the editor preview): the multiplier
@@ -131,8 +131,11 @@ export function itemEnabledInBattle(itemId: string, rules: TeamRules | undefined
 
 /** BST at or under which a species counts as an underdog eligible to hold the items (inclusive limit). */
 export const UNDERDOG_ELIGIBLE_MAX = 450;
-/** BST under which a not-fully-evolved holder gets the top ×1.5 tier (all items). */
+/** BST under which a not-fully-evolved holder gets the top ×1.8 tier (all items). */
 export const UNDERDOG_TOP_TIER_MAX = 350;
+/** The two multiplier tiers, shared by every underdog item (pair and edge). */
+export const UNDERDOG_MULT_TOP = 1.8;
+export const UNDERDOG_MULT_LOW = 1.5;
 /** BST under which an edge item's flat addition is +10 (else +5 up to the eligibility limit). */
 export const UNDERDOG_EDGE_TOP_MAX = 350;
 /** Hard cap for a boosted Lv50 stat: the underdog increase can never push a stat past this. */
@@ -183,7 +186,7 @@ const STAT_LABEL: Record<StatName, string> = {
 };
 
 export interface UnderdogBoost {
-  /** The resolved multiplier (1.5/1.3, the same curve for pair and edge items). */
+  /** The resolved multiplier (1.8/1.5, the same curve for pair and edge items). */
   multiplier: number;
   /** The non-HP stats the multiplier applies to (exactly two for pair items, one for edge items). */
   stats: StatName[];
@@ -221,9 +224,9 @@ export function underdogBoost(
   const bst = bstOf(holder);
   if (bst > UNDERDOG_ELIGIBLE_MAX) return null;
   if (spec.kind === 'edge') {
-    // The multiplier curve is the pair items' curve (×1.5 for a not-fully-evolved holder
-    // under 350 BST, otherwise ×1.3); only the flat addition is tiered by BST alone.
-    const multiplier = notFullyEvolved(speciesId) && bst < UNDERDOG_TOP_TIER_MAX ? 1.5 : 1.3;
+    // The multiplier curve is the shared curve (×1.8 for a not-fully-evolved holder
+    // under 350 BST, otherwise ×1.5); only the flat addition is tiered by BST alone.
+    const multiplier = notFullyEvolved(speciesId) && bst < UNDERDOG_TOP_TIER_MAX ? UNDERDOG_MULT_TOP : UNDERDOG_MULT_LOW;
     return {
       multiplier,
       stats: [spec.mult!],
@@ -231,7 +234,7 @@ export function underdogBoost(
       statNames: STAT_LABEL[spec.mult!],
     };
   }
-  const multiplier = notFullyEvolved(speciesId) && bst < UNDERDOG_TOP_TIER_MAX ? 1.5 : 1.3;
+  const multiplier = notFullyEvolved(speciesId) && bst < UNDERDOG_TOP_TIER_MAX ? UNDERDOG_MULT_TOP : UNDERDOG_MULT_LOW;
   // The line's final species guides the tendency (falls back to the holder for branchy lines).
   const lineFinal = EVOS[speciesId]?.f ?? null;
   const reference = (lineFinal && dex.species[lineFinal]) || holder;
@@ -309,20 +312,20 @@ export function underdogStats(
 // The items themselves (content of the underdog mechanic)
 
 const pairDescription = (poolLabel: string, stageNote: string): string =>
-  `CUSTOM mechanic (not from the real games): only a weak underdog can hold it — the highest of the evolution line's final-forme ${poolLabel} base stats are multiplied ×1.5 for ${stageNote} under a 350 base stat total, otherwise ×1.3 (eligibility limit 450); the boost applies to the base stats, before nature, and the boosted Lv50 stat never exceeds 120. HP never changes. Does nothing unless the battle enables custom mechanics.`;
+  `CUSTOM mechanic (not from the real games): only a weak underdog can hold it — the highest of the evolution line's final-forme ${poolLabel} base stats are multiplied ×1.8 for ${stageNote} under a 350 base stat total, otherwise ×1.5 (eligibility limit 450); the boost applies to the base stats, before nature, and the boosted Lv50 stat never exceeds 120. HP never changes. Does nothing unless the battle enables custom mechanics.`;
 
 const edgeDescription = (addLabel: string, multLabel: string): string =>
-  `CUSTOM mechanic (not from the real games): only a weak underdog can hold it — its ${addLabel} base stat is raised by 10 (holder under a 350 base stat total) or 5 (up to the 450 limit), and its ${multLabel} base stat is multiplied ×1.5 for a not-fully-evolved holder under 350, otherwise ×1.3; the boost applies to the base stats, before nature, and the boosted Lv50 stat never exceeds 120. Does nothing unless the battle enables custom mechanics.`;
+  `CUSTOM mechanic (not from the real games): only a weak underdog can hold it — its ${addLabel} base stat is raised by 10 (holder under a 350 base stat total) or 5 (up to the 450 limit), and its ${multLabel} base stat is multiplied ×1.8 for a not-fully-evolved holder under 350, otherwise ×1.5; the boost applies to the base stats, before nature, and the boosted Lv50 stat never exceeds 120. Does nothing unless the battle enables custom mechanics.`;
 
 /** One-line summary of what the item changes — shown at the top of the editor's item cards. */
 export function underdogChangeSummary(itemId: string): string {
   const spec = UNDERDOG_SPECS[itemId];
   if (!spec) return '';
   if (spec.kind === 'edge') {
-    return `${STAT_LABEL[spec.add!]} +10/+5 · ${STAT_LABEL[spec.mult!]} ×1.5/×1.3`;
+    return `${STAT_LABEL[spec.add!]} +10/+5 · ${STAT_LABEL[spec.mult!]} ×1.8/×1.5`;
   }
   const targets = spec.pool!.map((s) => STAT_LABEL[s]).join(' / ');
-  return spec.pool!.length > 2 ? `${targets} — best two ×1.5/×1.3` : `${targets} ×1.5/×1.3`;
+  return spec.pool!.length > 2 ? `${targets} — best two ×1.8/×1.5` : `${targets} ×1.8/×1.5`;
 }
 
 export const CUSTOM_ITEMS: Record<string, ItemData> = {
