@@ -9,8 +9,8 @@
 // when the attacker's move resolves (the semi-invulnerable turn is observable).
 import { describe, expect, it } from 'vitest';
 import { DEX } from '../src/data';
-import { applyTurn, createBattle, getRequest, validateChoice } from '../src/engine';
-import type { BattleEvent, BattleState, EngineOptions, SideChoice, SideId, SlotChoice, TeamSet } from '../src/types';
+import { applyTurn, createBattle, getRequest, validateChoice, type EngineOptions } from '../src/engine';
+import type { BattleEvent, BattleState, SideChoice, SideId, SlotChoice, TeamSet } from '../src/types';
 
 const fixed: EngineOptions = { forceCrit: false, forceRoll: 100, forceHit: true };
 const M = (move: number, target?: number): SlotChoice => ({ type: 'move', move, target });
