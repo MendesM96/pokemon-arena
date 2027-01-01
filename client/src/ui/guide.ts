@@ -8,8 +8,15 @@
 //   · Type board — the type effectiveness chart, imported from shared/src/typechart.ts.
 //   · Custom mechanics — every registered mechanic, rendered FROM the CUSTOM_MECHANICS
 //     registry in shared/src/data/custom.ts so future mechanics appear automatically.
-import { CUSTOM_MECHANICS, TYPE_CHART, TYPES, typeEffectiveness, type TypeName } from '@arena/shared';
-import { TYPE_COLORS, typeBadge } from '../sprites';
+import {
+  ABILITIES, CUSTOM_ABILITIES, CUSTOM_ADDITIONS, CUSTOM_ITEMS, CUSTOM_MECHANICS, CUSTOM_MOVES,
+  CUSTOM_SPECIES, FULL_DEX, TYPE_CHART, TYPES, underdogChangeSummary, typeEffectiveness,
+  type MoveData, type Species, type TypeName,
+} from '@arena/shared';
+import {
+  ARCANA_ABILITIES, ARCANA_ADDITIONS, ARCANA_MOVES, ARCANA_SPECIES,
+} from '@arena/shared';
+import { TYPE_COLORS, memberMini, spriteImg, typeBadge } from '../sprites';
 import type { App } from './app';
 import { h } from './h';
 
@@ -85,15 +92,19 @@ function renderTypeBoard(): HTMLElement {
       h('div', null, groups));
   };
   repaint();
+  // The full 18×18 matrix leads — it is the board of strong/weak/immune at a glance —
+  // and the per-type deep-dive (attacking or defending, one type at a time) follows.
   return h('div', null,
     h('p', { class: 'muted small guide-note' },
       'The chart the battle engine actually uses — imported from the game\'s typechart, never a second copy. When a move hits a creature with two types, both multipliers multiply (e.g. Fire against Water/Ground: ½ × 2 = 1×).'),
-    panel,
-    h('h3', { style: 'margin-top:14px' }, 'The full chart — rows attack, columns defend'),
+    h('h3', { style: 'margin-top:4px' }, 'The full chart — every type against every type'),
     matrix(),
     h('div', { class: 'tmx-legend' },
       LEGEND.map((k) => h('span', { class: 'key' },
-        h('i', { class: `tmx-c ${k.cls}` }, k.glyph), k.text))));
+        h('i', { class: `tmx-c ${k.cls}` }, k.glyph), k.text))),
+    h('h3', { style: 'margin-top:14px' }, 'Focus on one type — attack with it, or defend with it'),
+    h('p', { class: 'muted small' }, 'Pick a type below to see exactly what it hits and what hurts it.'),
+    panel);
 }
 
 /** The full 18×18 matrix: rows attack, columns defend. Every cell comes straight from
@@ -120,7 +131,7 @@ function matrix(): HTMLElement {
 }
 
 // ---------------------------------------------------------------------------
-// Tab 2: custom mechanics (rendered from the registry)
+// Tab 2: custom mechanics (rendered from the registry + the content registries)
 
 /** Lobby checkbox label per rules flag (UI copy — the checkbox itself lives in lobby.ts).
  *  Today every registered mechanic shares the one `customMechanics` checkbox; a mechanic
@@ -129,25 +140,113 @@ const FLAG_LABEL: Record<string, string> = {
   customMechanics: 'Enable custom mechanics in battle',
 };
 
-/** One mechanic card, built entirely from its registry entry: name, id, description, the
- *  content it ships (counts from the id lists) and where the player turns it on. */
-
 /** Player-facing copy only: the registry occasionally carries a developer pointer sentence
  *  ("The content lives in ./arcana.ts.") — strip it here instead of editing shared/. */
-const playerCopy = (description: string) =>
-  description.replace(/\s*The content lives in \.?[/\w.-]+\s*\.\s*$/i, '')
+const playerCopy = (description: string | undefined) =>
+  (description ?? '').replace(/\s*The content lives in \.?[/\w.-]+\s*\.\s*$/i, '')
     .replace(/\s*\.\s*$/, '.'); // keep one clean closing period
 
+/** A section header inside a mechanic card. */
+const gsec = (label: string) => h('h4', { class: 'gsec' }, label);
+
+/** A species tile: real sprite (asset fallback handled by spriteImg), name and type badges. */
+function speciesTile(sp: Species): HTMLElement {
+  return h('div', { class: 'gtile', 'data-species': sp.id, title: sp.description },
+    spriteImg(sp.id, 'front', 'sprite'),
+    h('span', { class: 'grow' },
+      h('b', null, sp.name),
+      h('span', { class: 'gtypes' }, sp.types.map((t) => typeBadge(t))),
+      h('span', { class: 'muted small' }, playerCopy(sp.description))));
+}
+
+/** A move card: type badge + name + category, the numbers, and what it does. */
+function moveCard(mv: MoveData): HTMLElement {
+  const facts = [
+    mv.category === 'status' ? 'Status' : `${mv.category === 'physical' ? 'Phys' : 'Spec'} · ${mv.power ?? '—'} pow`,
+    mv.accuracy === true ? 'always hits' : `${mv.accuracy}% acc`,
+    `${mv.pp} PP`,
+  ].join(' · ');
+  return h('div', { class: 'gtile gmove', 'data-move': mv.id, title: mv.description },
+    h('span', { class: 'card-title' }, typeBadge(mv.type), h('b', null, mv.name)),
+    h('span', { class: 'muted small' }, facts),
+    h('span', { class: 'muted small gdesc' }, playerCopy(mv.description)));
+}
+
+/** An ability row. */
+function abilityRow(a: { id: string; name: string; description: string }): HTMLElement {
+  return h('li', { 'data-ability': a.id }, h('b', null, a.name), ' — ',
+    h('span', { class: 'muted small' }, playerCopy(a.description)));
+}
+
+/** Ability / move names for the "added to existing creatures" rows: the custom registries
+ *  first, the real dex as fallback (additions always point at custom content today). */
+const abilityName = (id: string) => CUSTOM_ABILITIES[id]?.name ?? ARCANA_ABILITIES[id]?.name ?? ABILITIES[id]?.name ?? id;
+const moveName = (id: string) => CUSTOM_MOVES[id]?.name ?? ARCANA_MOVES[id]?.name ?? FULL_DEX.moves[id]?.name ?? id;
+
+/** The existing creatures that gained content: one row per species with its additions. */
+function additionsList(adds: Record<string, { moves?: string[]; abilities?: string[] }>): HTMLElement {
+  return h('ul', { class: 'list gadd' },
+    Object.entries(adds).map(([id, add]) => {
+      const name = FULL_DEX.species[id]?.name ?? id;
+      return h('li', { 'data-added': id },
+        memberMini({ species: id }),
+        h('b', null, name),
+        h('span', { class: 'gadd-chips' },
+          (add.abilities ?? []).map((a) => h('span', { class: 'pill', title: 'gained ability' }, `＋ ${abilityName(a)}`)),
+          (add.moves ?? []).map((mv) => h('span', { class: 'pill', title: 'gained move' }, `＋ ${moveName(mv)}`))));
+    }));
+}
+
+/** The full content of one mechanic, section by section. Everything comes from the
+ *  registries the mechanic's data lives in — nothing hand-written here can drift:
+ *  · underdog: its 13 items from CUSTOM_ITEMS (summary line via underdogChangeSummary).
+ *  · originals: creatures/moves/abilities from CUSTOM_SPECIES/CUSTOM_MOVES/CUSTOM_ABILITIES,
+ *    plus the existing species that gained content, from CUSTOM_ADDITIONS.
+ *  · arcana: the registry entry carries no id lists; its content is the ARCANA_* registries
+ *    in shared/src/data/arcana.ts (species, moves, abilities, additions to existing species). */
+function mechanicContent(m: (typeof CUSTOM_MECHANICS)[number]): HTMLElement[] {
+  if (m.id === 'underdog') {
+    return [gsec(`Items it ships (${m.itemIds.length})`),
+      h('div', { class: 'gcards' }, m.itemIds.map((id) => {
+        const item = CUSTOM_ITEMS[id];
+        return h('div', { class: 'gtile gitem', 'data-item': id, title: item?.description },
+          h('span', { class: 'card-title' }, h('b', null, item?.name ?? id)),
+          h('span', { class: 'custom-changes' }, underdogChangeSummary(id)));
+      }))];
+  }
+  if (m.id === 'originals') {
+    return [
+      gsec(`New creatures (${m.speciesIds?.length ?? 0})`),
+      h('div', { class: 'gcards' }, (m.speciesIds ?? []).map((id) => CUSTOM_SPECIES[id] && speciesTile(CUSTOM_SPECIES[id]))),
+      gsec(`New moves (${m.moveIds?.length ?? 0})`),
+      h('div', { class: 'gcards' }, (m.moveIds ?? []).map((id) => CUSTOM_MOVES[id] && moveCard(CUSTOM_MOVES[id]))),
+      gsec(`New abilities (${m.abilityIds?.length ?? 0})`),
+      h('ul', { class: 'list' }, (m.abilityIds ?? []).map((id) => CUSTOM_ABILITIES[id] && abilityRow(CUSTOM_ABILITIES[id]))),
+      gsec(`Added to creatures that already exist (${Object.keys(CUSTOM_ADDITIONS).length})`),
+      additionsList(CUSTOM_ADDITIONS)];
+  }
+  if (m.id === 'arcana') {
+    const species = Object.values(ARCANA_SPECIES);
+    const moves = Object.values(ARCANA_MOVES);
+    const abilities = Object.values(ARCANA_ABILITIES);
+    return [
+      gsec(`New creatures (${species.length})`),
+      h('div', { class: 'gcards' }, species.map(speciesTile)),
+      gsec(`New moves (${moves.length})`),
+      h('div', { class: 'gcards' }, moves.map(moveCard)),
+      gsec(`New abilities (${abilities.length})`),
+      h('ul', { class: 'list' }, abilities.map(abilityRow)),
+      gsec(`Added to creatures that already exist (${Object.keys(ARCANA_ADDITIONS).length})`),
+      additionsList(ARCANA_ADDITIONS)];
+  }
+  return []; // a future mechanic without content sections yet
+}
+
 function mechanicCard(m: (typeof CUSTOM_MECHANICS)[number]): HTMLElement {
-  const ships: string[] = [];
-  if (m.itemIds.length) ships.push(`${m.itemIds.length} item${m.itemIds.length > 1 ? 's' : ''}`);
-  if (m.speciesIds?.length) ships.push(`${m.speciesIds.length} creature${m.speciesIds.length > 1 ? 's' : ''}`);
-  if (m.moveIds?.length) ships.push(`${m.moveIds.length} move${m.moveIds.length > 1 ? 's' : ''}`);
-  if (m.abilityIds?.length) ships.push(`${m.abilityIds.length} abilit${m.abilityIds.length > 1 ? 'ies' : 'y'}`);
   return h('div', { class: 'mech', 'data-mech': m.id },
     h('h3', null, m.name, h('span', { class: 'mid' }, m.id)),
     h('p', null, playerCopy(m.description)),
-    ships.length ? h('div', { class: 'mships', title: 'Content this mechanic adds to the game' }, ships.map((s) => h('span', null, s))) : null,
+    ...mechanicContent(m),
     h('p', { class: 'mwhere muted small' },
       h('b', null, 'On in battle: '), 'Lobby → “Rules for the battle you start” → tick ',
       `"${FLAG_LABEL[m.flag] ?? m.flag}". `, h('br'),
@@ -157,7 +256,7 @@ function mechanicCard(m: (typeof CUSTOM_MECHANICS)[number]): HTMLElement {
 function renderCustomMechanics(): HTMLElement {
   return h('div', null,
     h('p', { class: 'muted small guide-note' },
-      'These mechanics do not belong to the real Pokémon games. Each one is read live from the game\'s mechanic registry — a mechanic registered there shows up here automatically. Battles only use them when the lobby rules checkbox is ticked; otherwise every piece of custom content is inert.'),
+      'These mechanics do not belong to the real Pokémon games. Each one is read live from the game\'s mechanic registry — a mechanic registered there shows up here automatically, along with all the creatures, moves, abilities and items it adds (including the additions to creatures that already exist). Battles only use them when the lobby rules checkbox is ticked; otherwise every piece of custom content is inert.'),
     CUSTOM_MECHANICS.map(mechanicCard));
 }
 

@@ -76,12 +76,12 @@ kids.push(spawn('npx', ['vite', '--port', String(VITE_PORT), '--strictPort'], {
 if (!(await up(`${BASE}/`, 30_000))) throw new Error(`Vite did not come up on ${VITE_PORT}`);
 if (!(await up(`http://127.0.0.1:${SERVER_PORT}/api/health`, 30_000))) throw new Error(`dev server did not come up on ${SERVER_PORT}`);
 
-// The registry's exported count, read from the shared source of truth itself (tsx compiles
-// the TS import) — the guide must render exactly this many mechanics.
-const registryCount = Number(execSync(
-  `npx tsx -e "import('./shared/src/data/custom.ts').then(m => console.log(m.CUSTOM_MECHANICS.length))"`,
-  { cwd: process.cwd() }).toString().trim().split('\n').pop());
-log(`registry count from shared/src/data/custom.ts: ${registryCount}`);
+// The registry's exported counts, read from the shared sources of truth themselves (tsx
+// compiles the TS import) — the guide must render exactly these.
+const [registryCount, additionsCount] = execSync(
+  `npx tsx -e "Promise.all([import('./shared/src/data/custom.ts'), import('./shared/src/data/arcana.ts')]).then(([c, a]) => console.log(c.CUSTOM_MECHANICS.length + ' ' + Object.keys(c.CUSTOM_ADDITIONS).length))"`,
+  { cwd: process.cwd() }).toString().trim().split('\n').pop().split(' ').map(Number);
+log(`registry counts from shared/: mechanics=${registryCount}, originals additions=${additionsCount}`);
 
 // ---------------------------------------------------------------- browser
 const browser = await chromium.launch();
@@ -233,9 +233,43 @@ check('custom-mechanics list length equals the registry export',
   mechs.length === registryCount, `${mechs.length} cards vs registry ${registryCount}`);
 check('cards are registry ids (underdog, originals, arcana)',
   ['underdog', 'originals', 'arcana'].every((id) => mechs.includes(id)), JSON.stringify(mechs));
+// Real content, not just text: species tiles with sprites, move cards, abilities, and the
+// additions to creatures that already exist — all straight from the registries.
+const tile = (sel) => page.locator(sel).count();
+const charm = await page.textContent('.mech[data-mech="underdog"] .gtile[data-item="underdog-charm"]');
+check('underdog card lists its 13 items with the changes summary',
+  (await tile('.mech[data-mech="underdog"] .gtile[data-item]')) === 13
+  && (charm ?? '').includes('×1.5/×1.3'));
+const originalsSpecies = await page.evaluate(() =>
+  [...document.querySelectorAll('.mech[data-mech="originals"] .gtile[data-species]')].map((t) => t.getAttribute('data-species')));
+check('originals card shows its 4 new creatures as sprite tiles',
+  originalsSpecies.join(',') === 'bellwarden,silkmarten,parrotide,oathound', JSON.stringify(originalsSpecies));
+check('originals card shows its new moves and abilities',
+  (await tile('.mech[data-mech="originals"] .gtile[data-move]')) === 12
+  && (await tile('.mech[data-mech="originals"] li[data-ability]')) === 4);
+const originalsAdds = await page.evaluate(() =>
+  [...document.querySelectorAll('.mech[data-mech="originals"] li[data-added]')].map((li) => ({
+    id: li.getAttribute('data-added'), text: li.textContent,
+  })));
+check('originals card lists the existing creatures that gained content (registry count), with the gains named',
+  originalsAdds.length === additionsCount && originalsAdds.some((a) => a.id === 'ambipom' && a.text.includes('Handoff Kick')),
+  `${originalsAdds.length} rows vs registry ${additionsCount}`);
+const arcanaAdds = await page.evaluate(() =>
+  [...document.querySelectorAll('.mech[data-mech="arcana"] li[data-added]')].map((li) => li.textContent));
+check('arcana card shows Moltara, Kintsugi and its additions to existing creatures',
+  (await tile('.mech[data-mech="arcana"] .gtile[data-species="moltara"]')) === 1
+  && (await tile('.mech[data-mech="arcana"] li[data-ability="kintsugi"]')) === 1
+  && (await tile('.mech[data-mech="arcana"] .gtile[data-move]')) === 9
+  && arcanaAdds.some((t) => t.includes('Magmortar') && t.includes('Borrowed Flame')),
+  `${arcanaAdds.length} addition rows`);
 const arcanaDesc = await page.textContent('.mech[data-mech="arcana"]');
 check('arcana card is player-facing (no developer file path)',
   !arcanaDesc.includes('.ts') && !arcanaDesc.includes('arcana.ts') && /Kintsugi/.test(arcanaDesc));
+// A second viewport at the additions band: existing creatures + what they gained.
+await page.evaluate(() =>
+  document.querySelector('.mech[data-mech="originals"] li[data-added="ambipom"]')?.scrollIntoView({ block: 'center' }));
+await page.waitForTimeout(150);
+await page.screenshot({ path: `${out}/guide-custom-additions.png` });
 const whereText = await page.textContent('.mech[data-mech="underdog"] .mwhere');
 check('each card says where it is enabled (lobby checkbox + settings content toggle)',
   /Rules for the battle you start/.test(whereText) && /Custom-mechanics content/.test(whereText));

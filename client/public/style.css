@@ -559,10 +559,25 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
 .mech h3 { margin: 0; color: var(--text); font-size: 16px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .mech .mid { font-size: 11px; font-weight: 700; color: var(--muted); background: var(--panel2); border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; }
 .mech p { margin: 8px 0 0; }
-.mech .mwhere { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); }
+/* content sections inside a mechanic card: creatures, moves, abilities, additions */
+.mech .gsec { margin: 16px 0 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.1px; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+.mech .mwhere { margin-top: 14px; padding-top: 8px; border-top: 1px dashed var(--line); }
 .mech .mwhere b { color: var(--accent); }
-.mech .mships { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.mech .mships span { font-size: 11px; font-weight: 700; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 99px; padding: 2px 10px; }
+.gcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 6px; }
+.gtile { display: flex; align-items: center; gap: 10px; min-width: 0; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.gtile .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gtile .sprite { width: 44px; height: 44px; flex: none; }
+.gtile .gtypes { display: flex; gap: 4px; flex-wrap: wrap; }
+.gtile .gtypes .badge { font-size: 10px; padding: 1px 7px; }
+.gtile.gmove, .gtile.gitem { flex-direction: column; align-items: flex-start; gap: 3px; }
+.gtile .card-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.gtile .gdesc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; line-height: 1.35; }
+/* additions to existing creatures: sprite tile + name + gained-content pills */
+.gadd li { flex-wrap: wrap; }
+.gadd .mmini { margin: 0; } /* team-mini centers via auto margins; here it must sit left */
+.gadd li b { min-width: 0; }
+.gadd .gadd-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.gadd .pill { font-size: 11px; font-weight: 700; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; white-space: nowrap; }
 @media (max-width: 560px) {
   .guide-layout { grid-template-columns: minmax(0, 1fr); }
   .guide-nav { position: static; flex-direction: row; overflow-x: auto; scrollbar-width: none; min-width: 0; }
