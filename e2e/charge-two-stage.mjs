@@ -243,9 +243,10 @@ for (let attempt = 1; attempt <= 3 && !ratioOk; attempt++) {
     const ratio = gustOnCharge[0].amount / plainGust.amount;
     ratioText = `charge-turn gust ${gustOnCharge[0].amount} vs plain gust ${plainGust.amount} (ratio ${ratio.toFixed(2)})`;
     ratioOk = ratio > 1.7 && ratio < 2.35;
-    check(`(d) double power (attempt ${attempt})`, ratioOk, ratioText);
+    console.log(`${ratioOk ? 'PASS' : 'retry'} (d) double power (attempt ${attempt})`, ratioOk ? '' : ratioText);
   }
 }
+check('(d) double power (charge-turn gust vs plain gust)', ratioOk, ratioText || 'no valid attempt');
 await forfeit();
 
 // ---------------------------------------------------------------------------
