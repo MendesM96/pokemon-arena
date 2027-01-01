@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { DEX, GAUNTLET_DIFFICULTY_LIST, NO_RULES, validateTeam, type GauntletDifficulty, type PublicConfig, type SavedTeam, type TeamRules } from '@arena/shared';
+import { DEX, GAUNTLET_DIFFICULTY_LIST, NO_RULES, isAdmin, validateTeam, type GauntletDifficulty, type PublicConfig, type SavedTeam, type TeamRules } from '@arena/shared';
 import { RateLimiter, signToken, verifyToken } from './auth';
+import type { DamageTraceLogEntry } from './session';
 import type { Store, TeamRecord } from './store/types';
 import type { UserService } from './users';
 
@@ -21,6 +22,8 @@ export interface ApiDeps {
   online?: () => string[];
   /** Register/login attempts per minute per client (default 10). */
   authLimit?: number;
+  /** Live battle lookup for the admin damage-trace endpoint (null = unknown battle). */
+  adminTraces?: (battleId: string) => DamageTraceLogEntry[] | null;
   /** VAPID public key handed to browsers for battle-notification subscriptions (null = push off). */
   vapidPublicKey?: string | null;
 }
@@ -135,6 +138,16 @@ export function createApi(deps: ApiDeps) {
       // Room battles: the user's SIDE (they may not be the side's first member).
       you: m.participants?.find((p) => p.userId === req.userId)?.side ?? m.players.findIndex((p) => p.userId === req.userId),
     })));
+  }));
+
+  /** Admin-only: the damage-calculation breakdown of a live battle (the session's ring buffer
+   *  of the last ~50 traced hits). Hidden information — 403 for everyone but ADMIN_USERS. */
+  router.get('/admin/damage/:battleId', requireAuth, wrap(async (req, res) => {
+    const user = await store.getUser(req.userId!);
+    if (!user || !isAdmin(user.username)) return res.status(403).json({ error: 'Forbidden' });
+    const traces = deps.adminTraces?.(String(req.params.battleId));
+    if (!traces) return res.status(404).json({ error: 'Battle not found' });
+    res.json({ battleId: req.params.battleId, traces });
   }));
 
   /** Which gauntlet challenges the user completed, and at which difficulty:

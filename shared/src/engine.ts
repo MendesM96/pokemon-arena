@@ -1,5 +1,5 @@
 // Creature Arena battle engine. Pure, deterministic given the seed and the choices.
-import { calcDamage, critOdds, hasExtraEffect, hasFlag, makesContact } from './damage';
+import { calcDamage, critOdds, hasExtraEffect, hasFlag, makesContact, type DamageTrace, type DamageTraceKind } from './damage';
 import { ABILITIES } from './data/abilities';
 import { genderFormeSpecies } from './data/genders';
 import { ARCANA_ABILITIES, DEBT_DELAY, DEBT_FRACTION, SHELLS, arcanaMoveType, nextShell } from './data/arcana';
@@ -122,6 +122,9 @@ export interface EngineOptions {
   forceConfuse?: boolean;
   /** Force survival item checks (Focus Band): true = survives, false = fails. */
   forceSurvive?: boolean;
+  /** Admin tracing: every damaging hit records a `DamageTrace` on its damage event. Purely
+   *  additive (the numbers are identical); the server strips the trace from non-admin streams. */
+  traceDamage?: boolean;
 }
 
 export interface TurnResult {
@@ -1507,10 +1510,15 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
         user.recharge = false;
         const selfMove: MoveData = { ...STRUGGLE, power: 40, typeless: true };
         const me = { ...user, item: null, hp: user.hp, maxHp: user.maxHp };
-        const result = calcDamage({ attacker: me, defender: me, move: selfMove, crit: false, roll: 100, spread: false, weather: null });
+        const result = calcDamage({ attacker: me, defender: me, move: selfMove, crit: false, roll: 100, spread: false, weather: null, trace: ctx.opts.traceDamage === true });
+        if (result.trace) {
+          result.trace.attacker = user.name;
+          result.trace.defender = user.name;
+          result.trace.steps.unshift({ kind: 'basePower', label: 'Confusion self-hit (fixed 40 BP)', from: STRUGGLE.power, to: 40, detail: 'typeless' });
+        }
         // Hurting itself in confusion officially disrupts a rampage.
         disruptRampage(ctx, user, pos);
-        hurt(ctx, user, pos, Math.max(1, Math.min(user.hp, result.damage)), 'confusion');
+        hurt(ctx, user, pos, Math.max(1, Math.min(user.hp, result.damage)), 'confusion', false, result.trace);
         return;
       }
     }
@@ -2129,10 +2137,12 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
       }
       // Screens/terrain/aura multipliers, plus the field-ability activations among them.
       const fieldMult = fieldMultiplier(ctx, user, target, tpos, move, hitMove.type, crit);
+      // Admin trace (optional): the doubled charged hit is recorded as its own power step.
+      const hitMoveUsed = move.chargeHitDouble && invuln ? { ...hitMove, power: hitMove.power * 2 } : hitMove;
       const result = calcDamage({
         attacker: { ...user, item: ctx.item(user), types: effTypes(user) },
         defender: { ...target, item: ctx.item(target), types: effTypes(target), ability: tAb },
-        move: move.chargeHitDouble && invuln ? { ...hitMove, power: hitMove.power * 2 } : hitMove,
+        move: hitMoveUsed,
         crit,
         roll: dmgRoll,
         spread,
@@ -2140,7 +2150,27 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
         multiplier: fieldMult.m,
         effectiveness: eff,
         wonderRoom: ctx.s.rooms.wonderRoom > 0,
+        trace: ctx.opts.traceDamage === true,
       });
+      const tr = result.trace;
+      if (tr) {
+        tr.attacker = user.name;
+        tr.defender = target.name;
+        // The engine's move-power rules (Last Respects, Flail, Weather Ball, ...) applied
+        // BEFORE calcDamage — record them as the trace's first basePower step.
+        if (hitInfo.power !== move.power) tr.steps.unshift({ kind: 'basePower', label: 'Move power rule', from: move.power, to: hitInfo.power, detail: move.powerRule ?? 'variable power' });
+        if (hitMoveUsed !== hitMove) tr.steps.unshift({ kind: 'basePower', label: 'Charged hit (power ×2)', from: hitMove.power, to: hitMoveUsed.power });
+      }
+      // Post-calc steps append to the same trace (the pipeline continues after calcDamage).
+      const traceHalf = (kind: DamageTraceKind, label: string, detail?: string) => {
+        if (tr) {
+          const before = dmg;
+          dmg = Math.floor(dmg / 2);
+          tr.steps.push({ kind, label, from: before, to: dmg, multiplier: 0.5, ...(detail ? { detail } : {}) });
+        } else {
+          dmg = Math.floor(dmg / 2);
+        }
+      };
       let dmg = result.damage;
       // The abilities that modified this hit announce themselves (damage-modifier class:
       // Sharpness, Technician, Multiscale-adjacent stat blockers, auras, ...), one toast per
@@ -2158,47 +2188,65 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
           ctx.ev.push({ t: 'fail', pos, reason: move.damageRule === 'endeavor' ? 'no effect' : undefined });
           return false;
         }
-        dmg = ruled;
+        if (tr) {
+          const before = dmg;
+          dmg = ruled;
+          tr.steps.push({ kind: 'rule', label: 'Fixed-damage rule', from: before, to: dmg, detail: move.damageRule });
+        } else {
+          dmg = ruled;
+        }
       }
       if (user.charged && hitMove.type === 'Electric') user.charged = false;
-      if (berryHalved) dmg = Math.floor(dmg / 2);
-      if (drilled) dmg = Math.max(1, Math.floor(dmg / 4));
+      if (berryHalved) traceHalf('item', `${tPre!.name} (resist berry ×0.5)`);
+      if (drilled) {
+        if (tr) {
+          const before = dmg;
+          dmg = Math.max(1, Math.floor(dmg / 4));
+          tr.steps.push({ kind: 'ability', label: 'Drill-clash counter (÷4)', from: before, to: dmg, multiplier: 0.25 });
+        } else {
+          dmg = Math.max(1, Math.floor(dmg / 4));
+        }
+      }
       // Multiscale/Shadow Shield halve damage at full HP; Ice Scales halves special damage;
       // Purifying Salt halves Ghost damage; Water Bubble halves Water damage.
       if ((tAb === 'multiscale' || tAb === 'shadow-shield') && target.hp === target.maxHp) {
-        dmg = Math.floor(dmg / 2);
+        traceHalf('ability', 'Multiscale (full HP ×0.5)');
         target.revealed.ability = true;
         announceAbility(ctx, announced, tpos, tAb);
       }
       if (tAb === 'ice-scales' && move.category === 'special') {
-        dmg = Math.floor(dmg / 2);
+        traceHalf('ability', 'Ice Scales (special ×0.5)');
         target.revealed.ability = true;
         announceAbility(ctx, announced, tpos, tAb);
       }
       if (tAb === 'purifying-salt' && move.type === 'Ghost') {
-        dmg = Math.floor(dmg / 2);
+        traceHalf('ability', 'Purifying Salt (Ghost ×0.5)');
         target.revealed.ability = true;
         announceAbility(ctx, announced, tpos, tAb);
       }
       if (tAb === 'water-bubble' && move.type === 'Water') {
-        dmg = Math.floor(dmg / 2);
+        traceHalf('ability', 'Water Bubble (Water ×0.5)');
         target.revealed.ability = true;
         announceAbility(ctx, announced, tpos, tAb);
       }
       const tItem = ctx.item(target);
       let survived = false;
       if (target.enduring && dmg >= target.hp) {
+        if (tr && dmg !== target.hp - 1) tr.steps.push({ kind: 'survive', label: 'Endured', from: dmg, to: target.hp - 1, detail: 'left with 1 HP' });
         dmg = target.hp - 1;
         ctx.ev.push({ t: 'endured', pos: tpos });
       } else if (tItem?.effect.kind === 'focusSurvive' && target.hp === target.maxHp && dmg >= target.hp) {
+        if (tr) tr.steps.push({ kind: 'survive', label: `${tItem.name} (survived)`, from: dmg, to: target.hp - 1, detail: 'left with 1 HP' });
         dmg = target.hp - 1;
         survived = true;
       } else if (tItem?.effect.kind === 'chanceSurvive' && dmg >= target.hp
         && roll(ctx, Math.round(tItem.effect.fraction * 100), 100, opts.forceSurvive)) {
+        if (tr) tr.steps.push({ kind: 'survive', label: `${tItem.name} (survived)`, from: dmg, to: target.hp - 1, detail: 'left with 1 HP' });
         dmg = target.hp - 1;
         survived = false; // Focus Band is not consumed and can trigger again
         ctx.ev.push({ t: 'item', pos: tpos, item: tItem.id, name: tItem.name, effect: 'survive' });
       } else if (tAb === 'sturdy' && target.hp === target.maxHp && dmg >= target.hp) {
+        if (tr) tr.steps.push({ kind: 'survive', label: 'Sturdy (survived)', from: dmg, to: target.hp - 1, detail: 'left with 1 HP' });
         dmg = target.hp - 1;
         target.revealed.ability = true;
         ctx.ev.push({ t: 'ability', pos: tpos, ability: 'sturdy', name: 'Sturdy' });
@@ -2213,7 +2261,12 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
         if (move.imprint && sd > 0) imprintFrom(ctx, pos, user, target, move);
         return !ctx.ended;
       }
+      const preCap = dmg;
       dmg = Math.min(dmg, target.hp);
+      if (tr) {
+        if (preCap !== dmg) tr.steps.push({ kind: 'cap', label: 'Capped by remaining HP', from: preCap, to: dmg, detail: `${target.name} had ${target.hp + dmg} HP` });
+        tr.total = dmg;
+      }
       target.hp -= dmg;
       totalDamage += dmg;
       hitAny = true;
@@ -2222,7 +2275,7 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
       else target.receivedSpecial += dmg;
       target.lastHitBy = pos;
       if (target.bideTurns > 0) target.bideDamage += dmg;
-      ctx.ev.push({ t: 'damage', target: tpos, amount: dmg, hp: target.hp, maxHp: target.maxHp, source: 'move', crit, effectiveness: eff, spread });
+      ctx.ev.push({ t: 'damage', target: tpos, amount: dmg, hp: target.hp, maxHp: target.maxHp, source: 'move', crit, effectiveness: eff, spread, ...(tr ? { trace: tr } : {}) });
       if (move.imprint && dmg > 0) imprintFrom(ctx, pos, user, target, move);
       if (tAb === 'kintsugi') kintsugi(ctx, target, tpos, hpBefore, move.category);
       // Liquid Ooze: the drainer takes the damage it would have healed.
@@ -2571,7 +2624,14 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
         }
       }
     }
-    if (move.recoil && user.ability !== 'rock-head') hurt(ctx, user, pos, Math.max(1, Math.floor(totalDamage * move.recoil)), 'recoil');
+    if (move.recoil && user.ability !== 'rock-head') {
+      const amount = Math.max(1, Math.floor(totalDamage * move.recoil));
+      const trace = ctx.opts.traceDamage === true ? {
+        move: move.id, attacker: user.name, defender: user.name, total: amount,
+        steps: [{ kind: 'recoil' as const, label: `Recoil from ${move.name} (×${move.recoil})`, from: totalDamage, to: amount, multiplier: move.recoil, detail: `${Math.round(move.recoil * 100)}% of the ${totalDamage} damage dealt` }],
+      } : undefined;
+      hurt(ctx, user, pos, amount, 'recoil', false, trace);
+    }
     // Shell Bell: heals a fraction of the damage dealt that move.
     const bell = ctx.item(user);
     if (bell?.effect.kind === 'shellBell' && !user.fainted) {
@@ -2583,14 +2643,25 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
       }
     }
   }
-  if (struggling && !user.fainted) hurt(ctx, user, pos, Math.max(1, Math.floor(user.maxHp / 4)), 'struggle');
+  if (struggling && !user.fainted) {
+    const amount = Math.max(1, Math.floor(user.maxHp / 4));
+    const trace = ctx.opts.traceDamage === true ? {
+      move: move.id, attacker: user.name, defender: user.name, total: amount,
+      steps: [{ kind: 'recoil' as const, label: 'Struggle recoil (¼ max HP)', from: user.maxHp, to: amount, multiplier: 0.25, detail: `max HP ${user.maxHp}` }],
+    } : undefined;
+    hurt(ctx, user, pos, amount, 'struggle', false, trace);
+  }
   if (hitAny && move.selfBoosts && !user.fainted) applyBoosts(ctx, user, pos, move.selfBoosts, true);
   const uItem = ctx.item(user);
   if (damaging && totalDamage > 0 && uItem?.effect.kind === 'powerRecoil' && !user.fainted) {
     user.revealed.item = true;
     const amount = Math.max(1, Math.floor(user.maxHp * uItem.effect.recoil));
     ctx.ev.push({ t: 'item', pos, item: uItem.id, name: uItem.name, effect: 'recoil' });
-    hurt(ctx, user, pos, amount, 'item');
+    const trace = ctx.opts.traceDamage === true ? {
+      move: move.id, attacker: user.name, defender: user.name, total: amount,
+      steps: [{ kind: 'item' as const, label: `${uItem.name} recoil (${Math.round(uItem.effect.recoil * 100)}% max HP)`, from: user.maxHp, to: amount, multiplier: uItem.effect.recoil, detail: `max HP ${user.maxHp}` }],
+    } : undefined;
+    hurt(ctx, user, pos, amount, 'item', false, trace);
   }
   // Recharge moves: the user cannot act on the next turn (if it is still around).
   if (move.recharge && !user.fainted) user.recharge = true;
@@ -2656,14 +2727,19 @@ function setWeather(ctx: Ctx, pos: Pos, w: WeatherName) {
   ctx.ev.push({ t: 'weather', weather: w, reason: 'start' });
 }
 
-/** Non-move damage (recoil, residual). Returns true if the creature fainted. */
-function hurt(ctx: Ctx, c: BattleCreature, pos: Pos, amount: number, source: DamageSource, bypassGuard = false): boolean {
+/** Non-move damage (recoil, residual). Returns true if the creature fainted. `trace` (admin
+ *  debugging, optional) rides on the damage event for the self-damage paths that trace. */
+function hurt(ctx: Ctx, c: BattleCreature, pos: Pos, amount: number, source: DamageSource, bypassGuard = false, trace?: DamageTrace): boolean {
   if (c.fainted) return true;
   // Magic Guard only ever takes damage from moves.
   if (c.ability === 'magic-guard' && source !== 'move' && !bypassGuard) return false;
   const dmg = Math.min(c.hp, amount);
   c.hp -= dmg;
-  ctx.ev.push({ t: 'damage', target: pos, amount: dmg, hp: c.hp, maxHp: c.maxHp, source });
+  if (trace) {
+    if (amount !== dmg) trace.steps.push({ kind: 'cap', label: 'Capped by remaining HP', from: amount, to: dmg, detail: `${c.name} had ${c.hp + dmg} HP` });
+    trace.total = dmg;
+  }
+  ctx.ev.push({ t: 'damage', target: pos, amount: dmg, hp: c.hp, maxHp: c.maxHp, source, ...(trace ? { trace } : {}) });
   if (checkFaint(ctx, c, pos)) return true;
   pinchCheck(ctx, c, pos);
   return false;
@@ -4479,12 +4555,17 @@ function endOfTurnConditions(ctx: Ctx) {
       const r = calcDamage({
         attacker: { ...attacker, item: null, types: effTypes(attacker) }, defender: { ...target, item: null, types: effTypes(target) },
         move: mv, crit: false, roll: ctx.opts.forceRoll ?? ctx.rng.range(85, 100), spread: false, weather: s.weather?.type ?? null, effectiveness: eff,
+        trace: ctx.opts.traceDamage === true,
       });
+      if (r.trace) {
+        r.trace.attacker = attacker.name;
+        r.trace.defender = target.name;
+      }
       ctx.ev.push({ t: 'info', pos: { side: f.side, slot: f.slot }, msg: `{p} took the ${mv.name} attack!` });
       if (eff > 0) {
         const hpBefore = target.hp;
         const tpos = { side: f.side, slot: f.slot };
-        if (hurt(ctx, target, tpos, Math.min(target.hp, r.damage), 'futureSight', true)) {
+        if (hurt(ctx, target, tpos, Math.min(target.hp, r.damage), 'futureSight', true, r.trace)) {
           const apos = ctx.posOf(attacker);
           if (apos) cancelDebt(ctx, attacker, apos, target);
         } else if (target.ability === 'kintsugi') kintsugi(ctx, target, tpos, hpBefore, mv.category);

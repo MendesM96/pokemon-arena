@@ -34,6 +34,10 @@ export function createAppServer(opts: AppOptions) {
   });
   app.use('/api', createApi({
     store: opts.store, users, secret: opts.secret, authLimit: opts.authLimit, rules: opts.rules,
+    adminTraces: (battleId) => {
+      const session = hub.battleById(battleId);
+      return session ? session.damageTraces() : null;
+    },
     vapidPublicKey: opts.vapidPublicKey ?? opts.hub?.push?.publicKey ?? null,
   }));
 
