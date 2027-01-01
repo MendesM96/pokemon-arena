@@ -487,6 +487,11 @@ export interface BattleCreature {
   revealed: { moves: string[]; item: boolean; seen: boolean; ability: boolean };
   /** Relay (Arena Originals): the turn on which this creature's relay moves are boosted. */
   relayTurn?: number;
+  /** Supreme Overlord: the faint tally of the holder's OWN side, snapshotted when the holder
+   *  ENTERED the field (Showdown computes the boost at switch-in from side.totalFainted). A
+   *  faint while the holder is already out only matters at the next entry. Absent until the
+   *  holder's first entry (battle start counts as an entry → 0 while no ally has fainted). */
+  overlordStacks?: number;
   // ---- Arcana (custom) state: absent unless the content is in play ----
   /** HP owed for a debt move, paid at the end of turn `dueTurn`. `turn` = the turn it was taken. */
   debt?: { amount: number; turn: number; dueTurn: number };

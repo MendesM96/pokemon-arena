@@ -107,6 +107,9 @@ export interface DamageCombatant {
   item: ItemData | null;
   /** Chosen ability id ('' = none); a few abilities modify damage. */
   ability?: string;
+  /** Supreme Overlord's entry snapshot (fainted-ally tally at the holder's last entry; see
+   *  the engine's onEntry). Undefined = no snapshot / 0 boost. */
+  overlordStacks?: number;
   /** Gender (officially public): Rivalry reads both sides' genders. */
   gender?: 'M' | 'F';
   /** Current and maximum HP — needed by the Blaze/Overgrow/Torrent/Swarm pinch abilities. */
@@ -212,6 +215,15 @@ export function calcDamage(input: DamageInput): DamageResult {
   if (atkStat === 'atk' && (attacker.ability === 'huge-power' || attacker.ability === 'pure-power')) {
     fired.attacker = attacker.ability;
     A = mul('ability', `${pretty(attacker.ability)} (Attack ×2)`, A, 2);
+  }
+  // Supreme Overlord: like Huge Power a SILENT offensive-stat multiplier (no entry
+  // announcement), but stacked: +10% per fainted ally on the holder's OWN side, read from the
+  // entry snapshot (see the engine's onEntry — never the live tally, so a faint while the
+  // holder is out changes nothing until it re-enters). Applies to BOTH offensive stats.
+  if (attacker.ability === 'supreme-overlord' && attacker.overlordStacks) {
+    const stacks = attacker.overlordStacks;
+    fired.attacker = 'supreme-overlord';
+    A = mul('ability', `Supreme Overlord (${stacks} fainted ${stacks === 1 ? 'ally' : 'allies'} ×${(1 + 0.1 * stacks).toFixed(1)})`, A, 1 + 0.1 * stacks);
   }
   // Guts: x1.5 attack while statused (the burn drop is ignored).
   if (attacker.ability === 'guts' && attacker.status) {

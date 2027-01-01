@@ -6,7 +6,6 @@ COSMETIC = {
   'inner-focus': 'Inner Focus',
   'steadfast': 'Steadfast',
   'run-away': 'Run Away',
-  'pressure': 'Pressure',
   'own-tempo': 'Own Tempo',
   'oblivious': 'Oblivious',
   'cute-charm': 'Cute Charm',
@@ -120,7 +119,6 @@ REASONS = {
   'inner-focus': 'flinching is not modeled',
   'steadfast': 'flinching is not modeled',
   'run-away': 'there are no wild battles',
-  'pressure': 'opponents using your moves does not cost extra PP here',
   'own-tempo': 'confusion is not modeled',
   'oblivious': 'infatuation and taunt are not modeled',
   'cute-charm': 'infatuation is not modeled',
@@ -220,6 +218,7 @@ REASONS = {
 }
 
 IMPL = {
+  'pressure': 'Pressure',
   'cursed-body': 'Cursed Body',
   'pickpocket': 'Pickpocket',
   'magician': 'Magician',
@@ -321,6 +320,8 @@ IMPL = {
 }
 
 IMPL_DESC = {
+  'pressure': 'A move that targets this creature costs the user 1 extra PP (once per use, even for spread moves and the holder\'s own moves; Struggle and PP-free copies are exempt).',
+  'supreme-overlord': "When the creature enters battle, its Attack and Sp. Attack each rise 10% per fainted ally on its side this battle (a faint tally: revived allies that faint again count again). A faint while it is already out only takes effect at the next entry.",
   'cursed-body': '30% chance to empty the PP of the move that hits it. (Contact-only and disable-based in the real games; approximated as all physical hits emptying the move\'s PP.)',
   'pickpocket': 'When hit by a physical move, it takes the attacker\'s held item (if it has none and the attacker is not Sticky Hold).',
   'magician': 'After damaging a target with a move, it takes the target\'s held item (if it has none and the target is not Sticky Hold).',
@@ -417,7 +418,6 @@ IMPL_DESC = {
   'power-spot': "Has no effect in this game: ally power boosts are not modeled.",
   'transistor': "Electric moves deal 1.5x damage.",
   'seed-sower': "Has no effect in this game: terrains are not modeled.",
-  'supreme-overlord': "Has no effect in this game: per-fainted-ally stacking is not modeled.",
 
 }
 

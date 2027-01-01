@@ -1336,6 +1336,18 @@ function onEntry(ctx: Ctx, pos: Pos, c: BattleCreature) {
     ctx.ev.push({ t: 'ability', pos, ability: c.ability, name: 'Special Order' });
     applyBoosts(ctx, c, pos, { spa: 1 }, true);
   }
+  // Supreme Overlord: +10% Attack AND Sp. Attack per fainted ally on the holder's OWN side.
+  // The boost is snapshotted at ENTRY (battle start counts as an entry — this hook runs for
+  // the leads too): Showdown reads side.totalFainted at switch-in, and a faint while the
+  // holder is already out has NO immediate effect — the multiplier only re-applies when the
+  // holder switches out and enters again. The tally is the same per-faint-event tally Last
+  // Respects reads (a revived ally that faints again counts again; a member carried over
+  // fainted from a PREVIOUS battle does not — see checkFaint). The snapshot is silent here
+  // (Huge Power style): the boost surfaces through damage, the {t:'ability'} toast fired at
+  // hit time, and the admin damage trace — and only when it is above 1x.
+  if (c.ability === 'supreme-overlord') {
+    c.overlordStacks = ctx.s.sides[pos.side].totalFainted;
+  }
   // Costar: copies the ally's stat stages (Doubles only).
   if (c.ability === 'costar' && ctx.s.activeCount > 1) {
     const ally = ctx.creature({ side: pos.side, slot: 1 - pos.slot });
@@ -1660,8 +1672,26 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
       return;
     }
   }
+  // Pressure (Showdown rule, Bulbapedia "Pressure (Ability)"): a move that TARGETS a Pressure
+  // holder costs the user 1 extra PP — once PER USE, not per target (a spread move aimed at
+  // two Pressure holders deducts 2 total, not 3), and the holder's OWN moves pay too when they
+  // target ANOTHER Pressure holder (any side; only the user itself is exempt). Engine seams
+  // that do NOT trigger it (all stay engine-consistent):
+  //  - Struggle: the engine's struggle path never calls `spend` (no PP to consume).
+  //  - Dancer copies and other nested executions (Snatch, Metronome rolls, ...): they enter at
+  //    executeMove without a `spend` call, so they consume no PP at all.
+  //  - Locked rampage repeats (Outrage turn 2+): only the first use consumes PP in this engine.
+  //  - Charge two-stage moves: PP is spent on the CHARGE turn only — so Pressure is applied
+  //    there (targets are resolved the same way they will be at release), and the free release
+  //    turn costs nothing.
+  //  - Failed/blocked uses that already spent PP above still spend the Pressure cost (canon:
+  //    a PP-consuming use consumes normally). Uses that find NO target resolve to `null` here
+  //    and pay the plain cost only.
   const spend = (bm: BattleCreature['moves'][number]) => {
-    bm.pp = Math.max(0, bm.pp - 1);
+    const targets = struggling || release ? null : resolveTargets(ctx, pos, move, choice);
+    const pressurized = !!targets?.some((t) => !(t.side === pos.side && t.slot === pos.slot)
+      && ctx.creature(t)?.ability === 'pressure');
+    bm.pp = Math.max(0, bm.pp - (pressurized ? 2 : 1));
     if (!user.revealed.moves.includes(bm.id)) user.revealed.moves.push(bm.id);
     const item = ctx.item(user);
     const lockable = item?.effect.kind === 'choiceAtk' || item?.effect.kind === 'choiceSpe' || item?.effect.kind === 'choiceSpa';
