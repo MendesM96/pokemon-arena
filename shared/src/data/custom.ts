@@ -25,6 +25,7 @@ import type { Dex, ItemData, MoveData, Species, StatName } from '../types';
 import { type TeamRules } from './rarity';
 import { EVOS, notFullyEvolved } from './evolution';
 import { withArcana } from './arcana';
+import { WEATHER_MOVES, withNightFog } from './nightfog';
 
 // ---------------------------------------------------------------------------
 // The registry
@@ -75,6 +76,15 @@ export const CUSTOM_MECHANICS: CustomMechanic[] = [
     description: 'Debt, Imprint and Duet moves, the Kintsugi ability and the creature Moltara. The content lives in ./arcana.ts.',
     flag: 'customMechanics',
     itemIds: [],
+  },
+  {
+    id: 'nightfog',
+    name: 'Night and Fog',
+    description: 'Two new weathers. Deep Night favors Dark types and Fog favors Ghost types, with moves and abilities to start and use them.',
+    flag: 'customMechanics',
+    itemIds: [],
+    moveIds: ['moonless-sky', 'grave-mist'],
+    abilityIds: ['nightfall', 'haunting-mist', 'night-stalker', 'fog-walker'],
   },
 ];
 
@@ -570,5 +580,7 @@ export function withOriginals(dex: Dex): Dex {
 
 /** The dex a battle or team under these rules plays with: the base dex itself when the rule is off. */
 export function dexFor(dex: Dex, rules: TeamRules | undefined): Dex {
-  return rules?.customMechanics ? withArcana(withOriginals(dex)) : dex;
+  // The weathers are layered last, so a dex that has them already carries everything.
+  if (!rules?.customMechanics || dex.moves['moonless-sky'] === WEATHER_MOVES['moonless-sky']) return dex;
+  return withNightFog(withArcana(withOriginals(dex)));
 }

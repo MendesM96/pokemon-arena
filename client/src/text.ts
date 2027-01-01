@@ -6,6 +6,7 @@ const STAT_NAMES: Record<BoostStat, string> = {
 const STATUS_TEXT = { burn: 'was burned', poison: 'was poisoned', paralysis: 'is paralyzed', sleep: 'fell asleep', freeze: 'was frozen solid' };
 const WEATHER_START: Record<string, string> = {
   heatwave: 'A scorching Heatwave began!', downpour: 'A heavy Downpour began!', duststorm: 'A Duststorm kicked up!', frostfall: 'Frostfall began to drift down!',
+  deepnight: 'Deep Night fell over the arena!', fog: 'A thick Fog rolled in!',
 };
 
 export interface NameCtx {

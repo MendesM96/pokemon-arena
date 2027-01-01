@@ -5,6 +5,7 @@ import { MOVES } from './moves';
 import { MEGA_STONES } from './megas';
 import { CUSTOM_ITEMS, withOriginals } from './custom';
 import { withArcana } from './arcana';
+import { withNightFog } from './nightfog';
 import { GENDER_FORMES, GENDER_RATES } from './genders';
 
 export { CREATURE_LIST, CREATURES } from './creatures';
@@ -33,13 +34,15 @@ for (const sp of Object.values(CREATURES) as Species[]) {
 
 /** DEX plus all custom content (Arena Originals and Arcana), for display lookups. Battles, team
  * builders and validation go through dexFor(DEX, rules) instead. */
-export const FULL_DEX: Dex = withArcana(withOriginals(DEX));
+export const FULL_DEX: Dex = withNightFog(withArcana(withOriginals(DEX)));
 
 export const WEATHER_NAMES: Record<string, string> = {
   heatwave: 'Heatwave',
   downpour: 'Downpour',
   duststorm: 'Duststorm',
   frostfall: 'Frostfall',
+  deepnight: 'Deep Night',
+  fog: 'Fog',
 };
 export * from './custom';
 export * from './arcana';

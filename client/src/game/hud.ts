@@ -13,6 +13,8 @@ export const WEATHER_INFO: Record<WeatherName, Info> = {
   heatwave: { title: WEATHER_NAMES.heatwave, detail: 'Harsh sun: Fire moves stronger, Water weaker', color: 0xe8590c },
   duststorm: { title: WEATHER_NAMES.duststorm, detail: 'Sandstorm: hurts all but Rock, Ground, Steel', color: 0x97712c },
   frostfall: { title: WEATHER_NAMES.frostfall, detail: 'Snow: hurts all but Ice types', color: 0x2b8fc4 },
+  deepnight: { title: WEATHER_NAMES.deepnight, detail: 'Moonless: Dark stronger, Fairy weaker, longer sleep', color: 0x3a2a86 },
+  fog: { title: WEATHER_NAMES.fog, detail: 'Haze: Ghost stronger, others miss more', color: 0x5f7480 },
 };
 
 export const TERRAIN_INFO: Record<TerrainName, Info> = {

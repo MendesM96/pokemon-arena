@@ -15,3 +15,4 @@ export * from './view';
 export * from './protocol';
 export * from './shop';
 export * from './bot';
+export * from './data/nightfog';

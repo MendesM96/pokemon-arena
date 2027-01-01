@@ -15,7 +15,7 @@ export const BOOST_STATS: BoostStat[] = ['atk', 'def', 'spa', 'spd', 'spe', 'acc
 export type Boosts = Record<BoostStat, number>;
 
 export type StatusName = 'burn' | 'poison' | 'paralysis' | 'sleep' | 'freeze';
-export type WeatherName = 'heatwave' | 'downpour' | 'duststorm' | 'frostfall';
+export type WeatherName = 'heatwave' | 'downpour' | 'duststorm' | 'frostfall' | 'deepnight' | 'fog';
 export type MoveCategory = 'physical' | 'special' | 'status';
 
 /**

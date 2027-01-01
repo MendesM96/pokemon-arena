@@ -642,7 +642,8 @@ export class Bot {
               else {
                 const mineBoost = [me, allyOk].filter((x): x is BattleCreature => !!x).reduce((n, c) => n + c.moves.filter((m) => {
                   const md = dex.moves[m.id];
-                  return md.category !== 'status' && ((move.weather === 'heatwave' && md.type === 'Fire') || (move.weather === 'downpour' && md.type === 'Water'));
+                  return md.category !== 'status' && ((move.weather === 'heatwave' && md.type === 'Fire') || (move.weather === 'downpour' && md.type === 'Water')
+                    || (move.weather === 'deepnight' && md.type === 'Dark') || (move.weather === 'fog' && md.type === 'Ghost'));
                 }).length, 0);
                 score = 0.12 + mineBoost * 0.18;
                 if (state.weather) score -= 0.05;

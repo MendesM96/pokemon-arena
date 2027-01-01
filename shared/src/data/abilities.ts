@@ -2,6 +2,7 @@
 // only choose from their real ability list (pokemon_abilities.csv) filtered to this set.
 // Abilities whose mechanics the engine cannot express are not offered.
 import { CUSTOM_ABILITIES } from './custom';
+import { WEATHER_ABILITIES } from './nightfog';
 
 export interface AbilityDef {
   id: string;
@@ -15,4 +16,4 @@ export const ABILITIES: Record<string, AbilityDef> = Object.fromEntries(
 
 // Arena Originals abilities (custom.ts): defined here so names and descriptions resolve everywhere;
 // no species in the base dex offers them.
-Object.assign(ABILITIES, CUSTOM_ABILITIES);
+Object.assign(ABILITIES, CUSTOM_ABILITIES, WEATHER_ABILITIES);

@@ -2,7 +2,7 @@
 // gate, hidden information, and the invariance of everything with the rule off.
 import { describe, expect, it } from 'vitest';
 import {
-  ABILITIES, Bot, buildBotTeam, CUSTOM_ADDITIONS, CUSTOM_ABILITIES, CUSTOM_MECHANICS, CUSTOM_MOVES, CUSTOM_SPECIES,
+  ABILITIES, Bot, buildBotTeam, CUSTOM_ADDITIONS, CUSTOM_ABILITIES, CUSTOM_MECHANICS, CUSTOM_MOVES, CUSTOM_SPECIES, withOriginals,
   DEX, dexFor, FULL_DEX, NO_RULES, parseRules, randomTeam, sameRules, describeRules, validateTeam, viewFor,
   createBattle, applyTurn, type BattleEvent, type BattleState, type EngineOptions, type Format,
   type SideChoice, type SlotChoice, type TeamMemberSet, type TeamSet,
@@ -72,7 +72,7 @@ describe('content and gate', () => {
   it('existing species gain abilities and moves appended, never replaced', () => {
     for (const [id, add] of Object.entries(CUSTOM_ADDITIONS)) {
       const base = DEX.species[id]!;
-      const ext = FULL_DEX.species[id]!;
+      const ext = withOriginals(DEX).species[id]!;
       expect(ext.abilities).toEqual([...base.abilities, ...(add.abilities ?? [])]);
       expect(ext.learnset).toEqual([...base.learnset, ...(add.moves ?? [])]);
     }

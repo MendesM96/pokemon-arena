@@ -75,6 +75,8 @@ const PALETTES: Record<Backdrop, Palette> = {
   heatwave: { sky: ['#d9480f', '#ff8c2a', '#ffe39a'], cloud: 'rgba(255,236,190,0.35)', clouds: 4, far: '#d0712f', near: '#a9471f', wall: '#6b2a1c', lamp: '#ffe28a', ground: ['#e0a255', '#b56a2e'], stripe: 'rgba(255,240,180,0.12)', line: 'rgba(255,246,214,0.55)' },
   duststorm: { sky: ['#6d4f24', '#b08a48', '#dcc389'], cloud: 'rgba(206,170,104,0.55)', clouds: 30, far: '#9c7a42', near: '#7d5c2e', wall: '#4f3a1e', lamp: '#f5d98a', ground: ['#c9a463', '#8f6c36'], stripe: 'rgba(255,230,170,0.12)', line: 'rgba(255,240,200,0.4)' },
   frostfall: { sky: ['#6d8fc4', '#b7d3ee', '#f2f9ff'], cloud: 'rgba(255,255,255,0.75)', clouds: 18, far: '#b9cfe6', near: '#8fadcf', wall: '#4d6694', lamp: '#e6fbff', ground: ['#eef7ff', '#b7d0ea'], stripe: 'rgba(120,160,210,0.12)', line: 'rgba(110,150,205,0.5)' },
+  deepnight: { sky: ['#05031a', '#161046', '#3b2a70'], cloud: 'rgba(70,52,130,0.4)', clouds: 9, far: '#1c1545', near: '#100c2e', wall: '#0b0820', lamp: '#c9b6ff', ground: ['#2b2d5c', '#141232'], stripe: 'rgba(170,150,255,0.07)', line: 'rgba(190,175,255,0.38)' },
+  fog: { sky: ['#4d5d6b', '#8395a0', '#c4cfd0'], cloud: 'rgba(218,228,228,0.6)', clouds: 24, far: '#7d8f95', near: '#55686d', wall: '#323c46', lamp: '#d6ffe8', ground: ['#86988f', '#51625f'], stripe: 'rgba(230,245,240,0.08)', line: 'rgba(225,240,235,0.35)' },
 };
 
 function ridge(c: Ctx, color: string, base: number, amp: number, step: number, seed: number) {
@@ -88,6 +90,56 @@ function ridge(c: Ctx, color: string, base: number, amp: number, step: number, s
   c.lineTo(0, HORIZON);
   c.closePath();
   c.fill();
+}
+
+/** Stars and a thin crescent moon. */
+function nightSky(c: Ctx, r: () => number) {
+  for (let i = 0; i < 170; i++) {
+    const s = r() < 0.08 ? 2.5 : 1.2;
+    c.fillStyle = `rgba(235,228,255,${0.25 + r() * 0.7})`;
+    c.fillRect(r() * W, r() * 130, s, s);
+  }
+  radial(c, 480, 62, 120, 'rgba(170,150,255,0.45)', 'rgba(170,150,255,0)');
+  c.fillStyle = '#f1ecff';
+  ellipse(c, 480, 62, 30, 30);
+  c.fill();
+  c.fillStyle = '#171044'; // the bite that makes it a crescent
+  ellipse(c, 494, 55, 27, 27);
+  c.fill();
+}
+
+/** Bare trees and leaning gravestones standing behind the stadium wall. */
+function graveyard(c: Ctx, r: () => number) {
+  c.strokeStyle = c.fillStyle = 'rgba(38,48,56,0.75)';
+  c.lineCap = 'round';
+  const branch = (x: number, y: number, angle: number, len: number, w: number) => {
+    const [x2, y2] = [x + Math.cos(angle) * len, y + Math.sin(angle) * len];
+    c.lineWidth = w;
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(x2, y2);
+    c.stroke();
+    if (w > 1.6) for (const turn of [-0.6, 0.5]) branch(x2, y2, angle + turn + (r() - 0.5) * 0.4, len * 0.72, w * 0.62);
+  };
+  for (const x of [70, 250, 705, 890]) branch(x, 188, -Math.PI / 2 + (r() - 0.5) * 0.25, 34 + r() * 14, 8);
+  for (let x = 26; x < W; x += 58 + r() * 40) {
+    const [h, tilt] = [14 + r() * 16, (r() - 0.5) * 0.3];
+    c.save();
+    c.translate(x, 188);
+    c.rotate(tilt);
+    if (r() < 0.6) {
+      c.beginPath();
+      c.moveTo(-8, 0);
+      c.lineTo(-8, -h);
+      c.quadraticCurveTo(0, -h - 11, 8, -h);
+      c.lineTo(8, 0);
+      c.fill();
+    } else {
+      c.fillRect(-2.5, -h - 8, 5, h + 8);
+      c.fillRect(-9, -h - 1, 18, 5);
+    }
+    c.restore();
+  }
 }
 
 function paintBackdrop(c: Ctx, kind: Backdrop) {
@@ -106,6 +158,8 @@ function paintBackdrop(c: Ctx, kind: Backdrop) {
   ridge(c, p.far, 176, 66, 68, 5);
   if (kind === 'frostfall' || kind === 'clear') ridge(c, 'rgba(255,255,255,0.28)', 176, 44, 68, 5);
   ridge(c, p.near, 190, 38, 46, 9);
+  if (kind === 'deepnight') nightSky(c, r);
+  if (kind === 'fog') graveyard(c, r);
 
   // Stadium wall with crowd lights and pennants.
   c.fillStyle = p.wall;
@@ -179,6 +233,15 @@ function paintBackdrop(c: Ctx, kind: Backdrop) {
       for (let j = 0; j < 3; j++) c.lineTo((x += (r() - 0.4) * 34), (y += (r() - 0.5) * 12));
       c.stroke();
     }
+  } else if (kind === 'deepnight') {
+    // Pools of moonlight and glints on the dark ground.
+    for (let i = 0; i < 9; i++) radial(c, r() * W, 240 + r() * 210, 34 + r() * 50, 'rgba(160,145,255,0.16)', 'rgba(160,145,255,0)');
+    for (let i = 0; i < 120; i++) {
+      c.fillStyle = 'rgba(205,190,255,0.4)';
+      c.fillRect(r() * W, HORIZON + 10 + r() * (BAND_Y - HORIZON - 14), 2, 2);
+    }
+  } else if (kind === 'fog') {
+    for (let i = 0; i < 22; i++) radial(c, r() * W, HORIZON + r() * 240, 40 + r() * 70, 'rgba(225,235,235,0.34)', 'rgba(225,235,235,0)');
   } else {
     const snow = kind === 'frostfall';
     for (let i = 0; i < 260; i++) {
@@ -203,6 +266,8 @@ const PLATFORMS: Record<PlatformStyle, [top: string, side: string, rim: string]>
   heatwave: ['#f0bd6e', '#8a4a22', '#fff0bd'],
   duststorm: ['#d9b774', '#6f5128', '#fbe6ad'],
   frostfall: ['#ffffff', '#84a3c9', '#cdeeff'],
+  deepnight: ['#4a428c', '#1a1545', '#b9a8ff'],
+  fog: ['#a7b8b2', '#52645f', '#e2f5ee'],
   electric: ['#ffe75a', '#8a6a00', '#fffbd0'],
   grassy: ['#58c94a', '#1f6b25', '#c6ffae'],
   misty: ['#ffc4e4', '#a85c8c', '#ffeefa'],
@@ -492,6 +557,26 @@ export function iconKey(scene: Scene, name: IconName): string {
           line(20, 20, x, y);
           for (const d of [-0.5, 0.5]) line(20 + Math.cos(a) * 10, 20 + Math.sin(a) * 10, 20 + Math.cos(a + d) * 14, 20 + Math.sin(a + d) * 14);
         }
+        break;
+      case 'deepnight':
+        c.beginPath();
+        c.arc(19, 20, 15, Math.PI * 0.35, Math.PI * 1.65);
+        c.quadraticCurveTo(13, 20, 19 + 15 * Math.cos(Math.PI * 0.35), 20 + 15 * Math.sin(Math.PI * 0.35));
+        c.fill();
+        for (const [x, y] of [[30, 12], [34, 25]]) {
+          line(x - 3, y, x + 3, y);
+          line(x, y - 3, x, y + 3);
+        }
+        break;
+      case 'fog':
+        // A little ghost sinking into bands of mist.
+        c.beginPath();
+        c.arc(20, 14, 9, Math.PI, 0);
+        c.lineTo(29, 22);
+        c.lineTo(11, 22);
+        c.fill();
+        line(5, 28, 27, 28);
+        line(13, 35, 35, 35);
         break;
       case 'duststorm':
         for (const [y, end, bend] of [[11, 26, -1], [20, 32, -1], [29, 22, 1]]) {

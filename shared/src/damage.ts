@@ -1,5 +1,6 @@
 import { stageMultiplier } from './stats';
 import { typeEffectiveness } from './typechart';
+import { NIGHTFOG_BOOST, NIGHT_FAIRY_FACTOR } from './data/nightfog';
 import type { ItemData, MoveData, MoveFlag, StatName, TypeName, WeatherName } from './types';
 
 /** True when the move carries a move flag (see tools/make-move-flags.ts). */
@@ -233,6 +234,8 @@ export function calcDamage(input: DamageInput): DamageResult {
     wantTrace ? `base ${defender.stats[defStat]} · stat stage ${defStage > 0 ? '+' : ''}${defStage}` : undefined);
   if (weather === 'duststorm' && !physical && defender.types.includes('Rock')) D = mul('weather', 'Dust storm (Rock Sp. Def ×1.5)', D, 1.5);
   if (weather === 'frostfall' && physical && defender.types.includes('Ice')) D = mul('weather', 'Frostfall (Ice Defense ×1.5)', D, 1.5);
+  if (weather === 'deepnight' && !physical && defender.types.includes('Dark')) D = mul('weather', 'Deep Night (Dark Sp. Def ×1.3)', D, NIGHTFOG_BOOST);
+  if (weather === 'fog' && physical && defender.types.includes('Ghost')) D = mul('weather', 'Fog (Ghost Defense ×1.3)', D, NIGHTFOG_BOOST);
   if (!physical && defStat === 'spd' && defender.item?.effect.kind === 'assaultVest') D = mul('item', `${defender.item.name} (Sp. Def ×1.5)`, D, 1.5);
   // Marvel Scale: Defense x1.5 while statused.
   if (defender.ability === 'marvel-scale' && defender.status) {
@@ -412,6 +415,11 @@ export function calcDamage(input: DamageInput): DamageResult {
   } else if (weather === 'downpour') {
     if (move.type === 'Water') damage = mul('weather', 'Downpour (Water ×1.5)', damage, 1.5);
     else if (move.type === 'Fire') damage = mul('weather', 'Downpour (Fire ×0.5)', damage, 0.5);
+  } else if (weather === 'deepnight') {
+    if (move.type === 'Dark') damage = mul('weather', 'Deep Night (Dark ×1.3)', damage, NIGHTFOG_BOOST);
+    else if (move.type === 'Fairy') damage = mul('weather', 'Deep Night (Fairy ×0.75)', damage, NIGHT_FAIRY_FACTOR);
+  } else if (weather === 'fog') {
+    if (move.type === 'Ghost') damage = mul('weather', 'Fog (Ghost ×1.3)', damage, NIGHTFOG_BOOST);
   }
   if (crit) {
     const critMult = attacker.ability === 'sniper' ? 2.25 : CRIT_MULTIPLIER;

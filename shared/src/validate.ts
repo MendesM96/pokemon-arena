@@ -3,6 +3,7 @@ import { blockedRegion } from './data/regions';
 import { itemRejection } from './data/itemRules';
 import { NATURES } from './data/natures';
 import { CUSTOM_ABILITIES, CUSTOM_MOVES, CUSTOM_SPECIES, dexFor } from './data/custom';
+import { WEATHER_ABILITIES, WEATHER_MOVES } from './data/nightfog';
 import { genderFormeOf, GENDER_FORMES, GENDER_FORME_SPECIES, genderRejection } from './data/genders';
 import type { Dex, Gender, TeamMemberSet, TeamSet } from './types';
 
@@ -61,7 +62,7 @@ export function validateTeam(dex: Dex, input: unknown, rules?: TeamRules, size =
     const seenMoves = new Set<string>();
     for (const mv of moves.slice(0, MOVES_PER_CREATURE + 1)) {
       if (typeof mv !== 'string' || !species.learnset.includes(mv) || !dex.moves[mv]) {
-        const custom = typeof mv === 'string' && !dex.moves[mv] && Object.prototype.hasOwnProperty.call(CUSTOM_MOVES, mv) ? CUSTOM_MOVES[mv] : null;
+        const custom = typeof mv === 'string' && !dex.moves[mv] && Object.prototype.hasOwnProperty.call({ ...CUSTOM_MOVES, ...WEATHER_MOVES }, mv) ? { ...CUSTOM_MOVES, ...WEATHER_MOVES }[mv] : null;
         errors.push(custom ? `${label}: ${custom.name} ${needsCustom}` : `${label}: ${species.name} cannot learn ${String(mv)}`);
       } else if (seenMoves.has(mv)) {
         errors.push(`${label}: ${dex.moves[mv].name} is listed twice`);
@@ -102,7 +103,7 @@ export function validateTeam(dex: Dex, input: unknown, rules?: TeamRules, size =
       ? GENDER_FORME_SPECIES[genderFormeOf(species.id, gender)]?.abilities ?? species.abilities
       : species.abilities;
     if (abilityId && !(abilityPool ?? []).includes(abilityId)) {
-      const custom = Object.prototype.hasOwnProperty.call(CUSTOM_ABILITIES, abilityId) && !rules?.customMechanics ? CUSTOM_ABILITIES[abilityId] : null;
+      const custom = Object.prototype.hasOwnProperty.call({ ...CUSTOM_ABILITIES, ...WEATHER_ABILITIES }, abilityId) && !rules?.customMechanics ? { ...CUSTOM_ABILITIES, ...WEATHER_ABILITIES }[abilityId] : null;
       errors.push(custom ? `${label}: ${custom.name} ${needsCustom}` : `${label}: ${species.name} cannot have that ability`);
     }
 

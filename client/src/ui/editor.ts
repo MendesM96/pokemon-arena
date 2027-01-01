@@ -1,5 +1,5 @@
 import { calcStats, DEX as BASE_DEX, FULL_DEX as DEX, filterMoveIds, GENERATIONS, MEGAS, MOVES_PER_CREATURE, NATURE_LIST, TEAM_SIZE, TYPES, genderFormeSpecies, hasGender, impliedGender, itemRejection, natureLabel, natureShort, speciesClass, speciesStatBoost, underdogBoost, underdogChangeSummary, underdogMultLabel, underdogStats, validateTeam, type MoveCategory, type MoveData, type MoveSort, type MoveTarget, type SavedTeam, type StatName, type TeamMemberSet, type TeamRules, type TypeName } from '@arena/shared';
-import { ARCANA_ABILITIES } from '@arena/shared';
+import { ARCANA_ABILITIES, WEATHER_ABILITIES } from '@arena/shared';
 import { ABILITIES as BASE_ABILITIES } from '@arena/shared';
 
 import { api, ApiError } from '../net/api';
@@ -729,7 +729,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
       class: `move${mega ? '' : m.ability === a ? ' on' : ''}`, id: `ability-${a}`,
       onclick: (e: Event) => { m.ability = a; dirty = true; paintAll(e.currentTarget as HTMLElement); },
     },
-      h('span', { class: 'card-title' }, ABILITIES[a]?.name ?? a, ARCANA_ABILITIES[a] ? h('span', { class: 'custombadge' }, 'CUSTOM') : null, tick(!mega && m.ability === a)),
+      h('span', { class: 'card-title' }, ABILITIES[a]?.name ?? a, ARCANA_ABILITIES[a] || WEATHER_ABILITIES[a] ? h('span', { class: 'custombadge' }, 'CUSTOM') : null, tick(!mega && m.ability === a)),
       h('span', { class: 'meta' }, ABILITIES[a]?.description ?? '')));
     // The forme's fixed ability as a pickable card: choosing it equips the stone and previews the forme.
     const formeCards = megas.map((mg) => {

@@ -71,7 +71,33 @@ function frostfallLayer(v: Voice) {
   v.noise(true, t, true).connect(lp).connect(v.out);
 }
 
+function deepnightLayer(v: Voice) {
+  const a = v.a;
+  const t = a.currentTime;
+  // Crickets (a high tone chopped fast) over a very low hush.
+  const chirp = v.gain(0.06);
+  v.osc('square', 11, t).connect(v.gain(0.06)).connect(chirp.gain);
+  v.osc('sine', 4300, t).connect(chirp).connect(v.out);
+  const lp = v.filter('lowpass', 180);
+  v.noise(true, t, true).connect(lp).connect(v.out);
+}
+
+function fogLayer(v: Voice) {
+  const a = v.a;
+  const t = a.currentTime;
+  // A slow, hollow moan with a faint wandering wind.
+  const tr = v.gain(0.5);
+  v.osc('sine', 0.08, t).connect(v.gain(0.4)).connect(tr.gain);
+  for (const f of [147, 156]) v.osc('sine', f, t).connect(v.gain(0.3)).connect(tr);
+  tr.connect(v.out);
+  const bp = v.filter('bandpass', 420, 2);
+  v.noise(true, t, true).connect(bp).connect(v.out);
+  v.osc('sine', 0.07, t).connect(v.gain(180)).connect(bp.frequency);
+}
+
 const WEATHER_LAYERS: Record<WeatherName, (v: Voice) => void> = {
+  deepnight: deepnightLayer,
+  fog: fogLayer,
   downpour: rainLayer,
   heatwave: heatwaveLayer,
   duststorm: duststormLayer,

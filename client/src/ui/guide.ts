@@ -15,6 +15,7 @@ import {
 } from '@arena/shared';
 import {
   ARCANA_ABILITIES, ARCANA_ADDITIONS, ARCANA_MOVES, ARCANA_SPECIES,
+  WEATHER_ABILITIES, WEATHER_ADDITIONS, WEATHER_MOVES,
 } from '@arena/shared';
 import { TYPE_COLORS, memberMini, spriteImg, typeBadge } from '../sprites';
 import type { App } from './app';
@@ -181,7 +182,7 @@ function abilityRow(a: { id: string; name: string; description: string }): HTMLE
 /** Ability / move names for the "added to existing creatures" rows: the custom registries
  *  first, the real dex as fallback (additions always point at custom content today). */
 const abilityName = (id: string) => CUSTOM_ABILITIES[id]?.name ?? ARCANA_ABILITIES[id]?.name ?? ABILITIES[id]?.name ?? id;
-const moveName = (id: string) => CUSTOM_MOVES[id]?.name ?? ARCANA_MOVES[id]?.name ?? FULL_DEX.moves[id]?.name ?? id;
+const moveName = (id: string) => CUSTOM_MOVES[id]?.name ?? ARCANA_MOVES[id]?.name ?? WEATHER_MOVES[id]?.name ?? FULL_DEX.moves[id]?.name ?? id;
 
 /** The existing creatures that gained content: one row per species with its additions. */
 function additionsList(adds: Record<string, { moves?: string[]; abilities?: string[] }>): HTMLElement {
@@ -238,6 +239,19 @@ function mechanicContent(m: (typeof CUSTOM_MECHANICS)[number]): HTMLElement[] {
       h('ul', { class: 'list' }, abilities.map(abilityRow)),
       gsec(`Added to creatures that already exist (${Object.keys(ARCANA_ADDITIONS).length})`),
       additionsList(ARCANA_ADDITIONS)];
+  }
+  if (m.id === 'nightfog') {
+    return [
+      gsec('New weathers (5 turns)'),
+      h('ul', { class: 'list' },
+        h('li', null, h('b', null, 'Deep Night'), ' — Dark moves ×1.3, Fairy moves ×0.75, Dark types ×1.3 Sp. Def, sleep lasts one turn longer, Moonlight heals 2/3, Synthesis and Morning Sun 1/4.'),
+        h('li', null, h('b', null, 'Fog'), ' — Ghost moves ×1.3, Ghost types ×1.3 Defense and heal 1/8 on switching out, everyone else has 0.85× accuracy. Defog clears it.')),
+      gsec(`New moves (${m.moveIds?.length ?? 0})`),
+      h('div', { class: 'gcards' }, Object.values(WEATHER_MOVES).map(moveCard)),
+      gsec(`New abilities (${m.abilityIds?.length ?? 0})`),
+      h('ul', { class: 'list' }, Object.values(WEATHER_ABILITIES).map(abilityRow)),
+      gsec(`Added to creatures that already exist (${Object.keys(WEATHER_ADDITIONS).length})`),
+      additionsList(WEATHER_ADDITIONS)];
   }
   return []; // a future mechanic without content sections yet
 }

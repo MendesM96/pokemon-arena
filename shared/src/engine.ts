@@ -2,6 +2,7 @@
 import { calcDamage, critOdds, hasExtraEffect, hasFlag, makesContact, type DamageTrace, type DamageTraceKind } from './damage';
 import { ABILITIES } from './data/abilities';
 import { genderFormeSpecies } from './data/genders';
+import { FOG_ACCURACY, FOG_SWITCH_HEAL, WEATHER_ABILITIES } from './data/nightfog';
 import { ARCANA_ABILITIES, DEBT_DELAY, DEBT_FRACTION, SHELLS, arcanaMoveType, nextShell } from './data/arcana';
 import { MEGAS, type MegaForm } from './data/megas';
 import {
@@ -195,7 +196,7 @@ export function buildCreature(dex: Dex, set: TeamSet['members'][number], side: S
     item: set.item,
     originalItem: set.item,
     // An Arena Originals ability works only when this dex grants it (i.e. the rule is on).
-    ability: set.ability && CUSTOM_ABILITIES[set.ability] && !sp.abilities.includes(set.ability) ? '' : set.ability ?? '',
+    ability: set.ability && (CUSTOM_ABILITIES[set.ability] || WEATHER_ABILITIES[set.ability]) && !sp.abilities.includes(set.ability) ? '' : set.ability ?? '',
     nature: set.nature,
     gender: set.gender,
     status: null,
@@ -410,6 +411,7 @@ export function effectiveSpeed(c: BattleCreature, dex?: Dex, weather?: WeatherNa
     'swift-swim': 'downpour', chlorophyll: 'heatwave', 'sand-rush': 'duststorm', 'slush-rush': 'frostfall',
   };
   if (c.ability && weather && abilitySpeed[c.ability] === weather) s = Math.floor(s * 2);
+  if (c.ability === 'night-stalker' && weather === 'deepnight') s = Math.floor(s * 1.5);
   // Unburden: Speed x2 once its held item has been used up.
   if (c.ability === 'unburden' && !c.item && c.originalItem) s = Math.floor(s * 2);
   if (c.ability === 'quick-feet' && c.status) return Math.floor(s * 1.5);
@@ -827,6 +829,7 @@ function resolveTurn(ctx: Ctx, choices: [SideChoice, SideChoice]) {
   // repeaters: one toast per (pos, ability) per turn while their weather is up (Speed Boost
   // announces from endOfTurn the same way).
   const weatherSpeed: Record<string, WeatherName> = {
+    'night-stalker': 'deepnight',
     'swift-swim': 'downpour', chlorophyll: 'heatwave', 'sand-rush': 'duststorm', 'slush-rush': 'frostfall',
   };
   if (s.weather) {
@@ -1134,6 +1137,15 @@ function doSwitch(ctx: Ctx, pos: Pos, teamIndex: number) {
       setShell(ctx.dex, out, nextShell(out.shell));
       ctx.ev.push({ t: 'info', pos, msg: `{p} molted: it will wear its ${SHELLS[out.shell]!.name} shell next.` });
     }
+    // Fog shelters a departing Ghost.
+    if (ctx.s.weather?.type === 'fog' && !out.fainted && out.healBlock <= 0 && effTypes(out).includes('Ghost')) {
+      const amount = Math.min(out.maxHp - out.hp, Math.max(1, Math.floor(out.maxHp * FOG_SWITCH_HEAL)));
+      if (amount > 0) {
+        out.hp += amount;
+        ctx.ev.push({ t: 'info', pos, msg: '{p} drew strength from the fog.' });
+        ctx.ev.push({ t: 'heal', target: pos, amount, hp: out.hp, maxHp: out.maxHp, source: 'item' });
+      }
+    }
     // Zero to Hero-ish forme change on switching out is not modeled.
     // Switch-out abilities.
     if (out.ability === 'regenerator' && out.hp > 0) {
@@ -1276,6 +1288,7 @@ function onEntry(ctx: Ctx, pos: Pos, c: BattleCreature) {
   const weather: Record<string, WeatherName> = {
     drizzle: 'downpour', drought: 'heatwave', 'sand-stream': 'duststorm', 'snow-warning': 'frostfall',
     'primordial-sea': 'downpour', 'desolate-land': 'heatwave',
+    nightfall: 'deepnight', 'haunting-mist': 'fog',
   };
   const w = weather[c.ability];
   if (w) {
@@ -2009,7 +2022,9 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
       const uHustle = user.ability === 'hustle' && move.category === 'physical' ? 0.8 : 1;
       const gravity = ctx.s.rooms.gravity > 0 ? 5 / 3 : 1;
       const baseAcc = user.ability === 'mega-sol' && (move.id === 'thunder' || move.id === 'hurricane') ? 50 : move.accuracy;
-      const acc = Math.floor(baseAcc * accuracyStageMultiplier(stage) * uAcc * dEvade * uHustle * gravity);
+      // Fog: everyone but Ghost types aims worse.
+      const haze = ctx.s.weather?.type === 'fog' && !effTypes(user).includes('Ghost') ? FOG_ACCURACY : 1;
+      const acc = Math.floor(baseAcc * accuracyStageMultiplier(stage) * uAcc * dEvade * uHustle * gravity * haze);
       const sure = user.lockOnUid === target.uid;
       if (!sure && ctx.rng.int(100) >= acc) {
         ctx.ev.push({ t: 'miss', pos, target: tpos });
@@ -2869,7 +2884,7 @@ function tryStatus(ctx: Ctx, c: BattleCreature, pos: Pos, status: StatusName, an
   if (c.yawn > 0 && status === 'sleep') return fail('already drowsy');
   c.status = status;
   c.toxicTurns = status === 'poison' && toxic ? 1 : 0;
-  if (status === 'sleep') c.sleepTurns = ctx.rng.range(1, 3);
+  if (status === 'sleep') c.sleepTurns = ctx.rng.range(1, 3) + (ctx.s.weather?.type === 'deepnight' ? 1 : 0);
   ctx.ev.push({ t: 'status', target: pos, status, toxic: status === 'poison' && toxic ? true : undefined });
   // Synchronize: the attacker suffers the same poison, burn or paralysis.
   if (source && source.c !== c && c.ability === 'synchronize'
@@ -3167,7 +3182,7 @@ function movePower(ctx: Ctx, user: BattleCreature, target: BattleCreature, move:
       const w = ctx.s.weather?.type;
       if (w) {
         power = 100;
-        type = w === 'heatwave' ? 'Fire' : w === 'downpour' ? 'Water' : w === 'duststorm' ? 'Rock' : 'Ice';
+        type = w === 'heatwave' ? 'Fire' : w === 'downpour' ? 'Water' : w === 'duststorm' ? 'Rock' : w === 'deepnight' ? 'Dark' : w === 'fog' ? 'Ghost' : 'Ice';
       }
       break;
     }
@@ -3429,7 +3444,11 @@ function applyNonDamageEffects(ctx: Ctx, user: BattleCreature, pos: Pos, target:
     if (target.healBlock > 0) {
       ctx.ev.push({ t: 'info', pos: tpos, msg: '{p} is prevented from healing!' });
     } else {
-      const healFrac = user.ability === 'mega-sol' && (move.id === 'synthesis' || move.id === 'moonlight' || move.id === 'morning-sun') ? 2 / 3 : move.heal;
+      const night = ctx.s.weather?.type === 'deepnight';
+      const healFrac = user.ability === 'mega-sol' && (move.id === 'synthesis' || move.id === 'moonlight' || move.id === 'morning-sun') ? 2 / 3
+        : night && move.id === 'moonlight' ? 2 / 3
+        : night && (move.id === 'synthesis' || move.id === 'morning-sun') ? 1 / 4
+        : move.heal;
       const amount = Math.min(target.maxHp - target.hp, Math.floor(target.maxHp * healFrac));
       if (amount > 0) {
         target.hp += amount;
@@ -4214,6 +4233,10 @@ const SPECIALS: Record<string, SpecialHandler> = {
       foe.reflect = foe.lightScreen = foe.auroraVeil = foe.safeguard = foe.mist = 0;
       info(ctx, pos, 'The hazards and barriers were blown away!');
       ctx.s.terrain = null;
+      if (ctx.s.weather?.type === 'fog') {
+        ctx.s.weather = null;
+        ctx.ev.push({ t: 'weather', weather: null, reason: 'end' });
+      }
       return 'done';
     },
   },
@@ -4435,7 +4458,7 @@ function endOfTurn(ctx: Ctx) {
       } else hurt(ctx, c, pos, Math.max(1, Math.floor(c.maxHp / 8)), 'poison');
     }
     // Weather healers (Rain Dish, Ice Body).
-    const weatherHeal: Record<string, WeatherName> = { 'rain-dish': 'downpour', 'ice-body': 'frostfall' };
+    const weatherHeal: Record<string, WeatherName> = { 'rain-dish': 'downpour', 'ice-body': 'frostfall', 'fog-walker': 'fog' };
     if (c.ability && weatherHeal[c.ability] && s.weather?.type === weatherHeal[c.ability]) {
       const amount = Math.min(c.maxHp - c.hp, Math.floor(c.maxHp / 16));
       if (amount > 0) {

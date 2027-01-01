@@ -89,6 +89,8 @@ export class WeatherLayer {
     else if (type === 'heatwave') this.sun();
     else if (type === 'frostfall') this.snow();
     else if (type === 'duststorm') this.sand();
+    else if (type === 'deepnight') this.night();
+    else if (type === 'fog') this.haze();
   }
 
   private grade(color: number, alpha: number) {
@@ -144,6 +146,56 @@ export class WeatherLayer {
       this.scene.tweens.add({ targets: s, x: -200, duration: 2600 + i * 500, delay: i * 650, repeat: -1 });
       this.scene.tweens.add({ targets: s, angle: i % 2 ? 14 : -14, y: s.y - 34, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     }
+  }
+
+  private night() {
+    const d = DEPTH.weather;
+    const t = this.scene.tweens;
+    this.grade(0x0c0630, 0.2);
+    const glow = this.layer.add(this.scene.add.image(480, 62, 'p-soft').setScale(1.8).setDepth(d).setTint(0x9a86ff).setBlendMode('ADD').setAlpha(0.55));
+    t.add({ targets: glow, scale: 2.6, alpha: 0.35, duration: 2600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    // Twinkling stars.
+    for (let i = 0; i < 26 * DENSITY; i++) {
+      const star = this.layer.add(this.scene.add.image((i * 137) % W, 12 + ((i * 53) % 120), 'p-dot').setDepth(d).setScale(0.18 + (i % 3) * 0.07).setBlendMode('ADD'));
+      t.add({ targets: star, scale: 0.05, duration: 500 + (i % 5) * 260, delay: i * 90, yoyo: true, repeat: -1 });
+    }
+    // Shadows seeping up from the ground, and violet fireflies.
+    this.layer.emit('p-soft', d, { x: { min: 0, max: W }, y: { min: HORIZON + 60, max: BAND_Y }, speedY: { min: -34, max: -12 }, scale: { start: 0.9, end: 0.2 }, alpha: { values: [0, 0.6, 0] }, tint: [0x12062e, 0x2a0f52], lifespan: 3600, frequency: 160, maxAliveParticles: 22 });
+    this.layer.emit('p-dot', d, { x: { min: 0, max: W }, y: { min: 180, max: BAND_Y }, speedY: { min: -26, max: 14 }, speedX: { min: -30, max: 30 }, scale: { min: 0.15, max: 0.4 }, alpha: { values: [0, 1, 0.2, 1, 0] }, tint: [0xc9a8ff, 0x8f7bff, 0xf0e6ff], lifespan: 3800, frequency: 130, maxAliveParticles: 30, blendMode: 'ADD' });
+    if (CALM) return;
+    this.layer.every(3800, () => {
+      const x = 120 + Math.random() * 600;
+      const comet = this.scene.add.rectangle(x, 14 + Math.random() * 40, 60, 2.5, 0xffffff, 0.9).setAngle(22).setDepth(d);
+      t.add({ targets: comet, x: x + 190, y: comet.y + 76, alpha: 0, duration: 520, onComplete: () => comet.destroy() });
+    });
+  }
+
+  private haze() {
+    const d = DEPTH.weather;
+    const t = this.scene.tweens;
+    this.grade(0x9fb2b8, 0.16);
+    this.fog(0xe6eeee, 0.5, 5);
+    this.fog(0x9fb4ba, 0.4, 3);
+    // Low mist crawling over the floor.
+    this.layer.emit('p-soft', d, { x: { min: -80, max: W }, y: { min: HORIZON + 20, max: BAND_Y }, speedX: { min: 16, max: 48 }, scaleX: { min: 2, max: 3.6 }, scaleY: { min: 0.5, max: 1 }, alpha: { values: [0, 0.5, 0] }, tint: [0xffffff, 0xcfdede], lifespan: 6000, frequency: 220, maxAliveParticles: 30 });
+    // Will-o'-wisps bobbing in the murk.
+    const wisps: [number, number, number][] = [[110, 196, 0x8fffd8], [330, 160, 0xb79bff], [660, 176, 0x8fffd8], [850, 232, 0xb79bff], [500, 128, 0xbff4ff]];
+    wisps.forEach(([x, y, color], i) => {
+      const halo = this.layer.add(this.scene.add.image(x, y, 'p-soft').setScale(0.8).setTint(color).setDepth(d).setBlendMode('ADD').setAlpha(0.8));
+      const core = this.layer.add(this.scene.add.image(x, y, 'p-dot').setScale(0.6).setTint(0xffffff).setDepth(d).setBlendMode('ADD'));
+      t.add({ targets: [halo, core], y: y - 24, x: x + (i % 2 ? 30 : -30), duration: 2200 + i * 320, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      t.add({ targets: halo, alpha: 0.3, scale: 1.2, duration: 900 + i * 130, yoyo: true, repeat: -1 });
+    });
+    if (CALM) return;
+    // Now and then a pair of eyes opens in the fog.
+    this.layer.every(4300, () => {
+      const x = 60 + Math.random() * (W - 120);
+      const y = 140 + Math.random() * 60;
+      for (const dx of [-9, 9]) {
+        const eye = this.scene.add.ellipse(x + dx, y, 9, 5, 0xff5a7a, 1).setDepth(d).setAlpha(0);
+        t.add({ targets: eye, alpha: 0.9, duration: 420, hold: 700, yoyo: true, onComplete: () => eye.destroy() });
+      }
+    });
   }
 
   /** Big soft banks drifting across the field. */
