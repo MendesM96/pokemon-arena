@@ -172,6 +172,42 @@ describe('Last Respects — engine probes (synthetic dex)', () => {
   });
 });
 
+describe('Last Respects — audit regressions (feat/supreme-pressure)', () => {
+  it('(b) battle-scoped: a hard-gauntlet carry fainted in the PREVIOUS battle does not count', () => {
+    // The gauntlet/shop flows build a fresh BattleState per battle (createBattle resets
+    // side.totalFainted to 0); the hard restore rule passes fainted members through as
+    // `{fainted: true}` carry-overs (applyRestoreRule 'hard'). leadSlots keeps them OFF the
+    // field, and the tally counts only faints that happen in THIS battle.
+    const members = [rm('snorlax', HARM), rm('basculegion-male', LR_SET), rm('snorlax', HARM)];
+    const carry: CarrySquad = [{ fainted: true }, null, null];
+    const foeC = { name: 'Foe', members: [rm('steelix', ['tackle', 'growl', 'rest', 'defense-curl'])] };
+    let st = createBattle(DEX, 'singles',
+      [{ name: 'Mine', members }, foeC], ['A', 'B'], 17, [carry, undefined]).state;
+    expect(st.sides[0].team[0].fainted).toBe(true); // down from the previous battle
+    expect(st.sides[0].totalFainted).toBe(0); // ...but never fainted in THIS battle
+    expect(act(st, 0).species).toBe('basculegion-male'); // the first healthy member led
+    const r = realTurn(st, [M(0)], [M(0)]);
+    const hits = of(r.events, 'damage').filter((e) => e.source === 'move' && e.target.side === 1);
+    expect(hits).toHaveLength(1);
+    expect(hits[0].amount).toBe(realMirror(r.state, 50)); // BP 50: the carried faint did not count
+  });
+
+  it('(c) no off-by-one: an ally fainted EARLIER THIS TURN already counts when the user moves', () => {
+    // Doubles: the foe's +1-priority Quick Attack faints my hp-1 ally BEFORE the user's Last
+    // Respects resolves the same turn — the fresh faint must already be in the tally
+    // (checkFaint increments side.totalFainted at the faint event, before movePower reads it).
+    const foeC = { name: 'Foe', members: [rm('steelix', ['quick-attack', 'growl', 'rest', 'defense-curl']), rm('snorlax', HARM)] };
+    const members = [rm('basculegion-male', LR_SET), rm('snorlax', HARM)];
+    let st = createBattle(DEX, 'doubles', [mine(members), foeC], ['A', 'B'], 19).state;
+    act(st, 0, 1).hp = 1;
+    const r = realTurn(st, [M(0), M(0)], [M(0, 1), M(1)]); // the partner Rests (harmless)
+    expect(r.state.sides[0].totalFainted).toBe(1); // the ally's faint was this turn
+    const hits = of(r.events, 'damage').filter((e) => e.source === 'move' && e.target.side === 1);
+    expect(hits).toHaveLength(1);
+    expect(hits[0].amount).toBe(realMirror(r.state, 100)); // 50 + 50: the same-turn faint counts
+  });
+});
+
 // ---- real dex: data + seeded battle probes ----------------------------------------------------
 const realFixed: EngineOptions = { forceCrit: false, forceRoll: 100, forceHit: true, forceSecondary: true };
 const realTurn = (s: BattleState, c0: SideChoice, c1: SideChoice) => applyTurn(s, DEX, [c0, c1], realFixed);

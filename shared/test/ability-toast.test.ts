@@ -210,7 +210,7 @@ describe('per-turn repeaters and type conversions', () => {
 });
 
 describe('abilities that are no-ops in this game stay silent', () => {
-  it('pressure never toasts (its effect is not modeled)', () => {
+  it('pressure never toasts (its PP cost is silent — Showdown behaviour)', () => {
     const asDefender = battle('singles',
       fill(set('mamoswine', 'thick-fat', [firstDamaging('mamoswine'), 'confide', 'confide', 'confide'])),
       fill(set('weavile', 'pressure', ['confide', 'confide', 'confide', 'confide'])));
