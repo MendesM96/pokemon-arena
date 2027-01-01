@@ -71,7 +71,7 @@ export function writeSpriteHashes(outDir: string, list: readonly Species[]): voi
   for (const id of Object.keys(CUSTOM_SPECIES)) {
     try { hashFile(id); } catch { /* sprite not generated yet */ }
   }
-  // Custom Arcana creatures (tools/make-arcana-sprites.ts).
+  // Custom Arcana creatures (tools/make-custom-sprites.ts).
   for (const id of Object.keys(ARCANA_SPECIES)) {
     try { hashFile(id); } catch { /* sprite not generated yet */ }
   }

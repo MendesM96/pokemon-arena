@@ -1027,10 +1027,10 @@ export const SPRITE_HASHES: Record<string, string> = {
   "iron-crown": "4618279602",
   "terapagos": "70fc83e4ed",
   "pecharunt": "acf684aea0",
-  "bellwarden": "6f6fc80ffd",
-  "silkmarten": "9f740ddcde",
-  "parrotide": "f4bb194077",
-  "oathound": "23e1fb02f6",
+  "bellwarden": "66aa657217",
+  "silkmarten": "663bdf54ae",
+  "parrotide": "a80f86022f",
+  "oathound": "413c983b11",
   "venusaur-mega": "996b1dda50",
   "charizard-mega-x": "5013128a8f",
   "charizard-mega-y": "ba24371026",
@@ -1133,5 +1133,5 @@ export const SPRITE_HASHES: Record<string, string> = {
   "jellicent-female": "fedef3e418",
   "unfezant-female": "5f0382724f",
   "pyroar-female": "07d5f40862",
-  "moltara": "89509aa57f"
+  "moltara": "dcae28c514"
 };
