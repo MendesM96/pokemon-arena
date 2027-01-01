@@ -1,14 +1,11 @@
 import crypto from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { DEX, GAUNTLET_DIFFICULTY_LIST, NO_RULES, isAdmin, validateTeam, type GauntletDifficulty, type PublicConfig, type SavedTeam, type TeamRules } from '@arena/shared';
+import { FULL_DEX, GAUNTLET_DIFFICULTY_LIST, NO_RULES, isAdmin, validateTeam, type GauntletDifficulty, type PublicConfig, type SavedTeam, type TeamRules } from '@arena/shared';
 import { RateLimiter, signToken, verifyToken } from './auth';
 import type { DamageTraceLogEntry } from './session';
 import type { Store, TeamRecord } from './store/types';
 import type { UserService } from './users';
 
-// Saving accepts custom content (like custom items, it is legal to own); battles re-validate
-// against their own rules, so a team using it is refused unless the rule is on.
-const SAVE_RULES: TeamRules = { ...NO_RULES, arenaOriginals: true, arcanaMechanics: true };
 
 export const MAX_TEAMS = 50;
 
@@ -101,7 +98,7 @@ export function createApi(deps: ApiDeps) {
 
   // Custom content may be saved: every battle re-validates the team under its own rules.
   router.post('/teams', requireAuth, wrap(async (req, res) => {
-    const v = validateTeam(DEX, req.body, SAVE_RULES, memberSize(req.body));
+    const v = validateTeam(FULL_DEX, req.body, undefined, memberSize(req.body));
     if (!v.ok) return res.status(400).json({ error: 'Invalid team', details: v.errors });
     const existing = await store.listTeams(req.userId!);
     if (existing.length >= MAX_TEAMS) return res.status(400).json({ error: `You can save up to ${MAX_TEAMS} teams` });
@@ -116,7 +113,7 @@ export function createApi(deps: ApiDeps) {
     if (!isId(id)) return res.status(404).json({ error: 'Team not found' });
     const old = await store.getTeam(req.userId!, id);
     if (!old) return res.status(404).json({ error: 'Team not found' });
-    const v = validateTeam(DEX, req.body, SAVE_RULES, memberSize(req.body));
+    const v = validateTeam(FULL_DEX, req.body, undefined, memberSize(req.body));
     if (!v.ok) return res.status(400).json({ error: 'Invalid team', details: v.errors });
     const rec: TeamRecord = { ...old, name: v.team.name, members: v.team.members, updatedAt: Math.max(Date.now(), old.updatedAt + 1) };
     await store.putTeam(rec);

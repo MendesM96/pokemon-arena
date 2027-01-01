@@ -21,9 +21,9 @@ export type TeamValidation = { ok: true; team: TeamSet } | { ok: false; errors: 
  * two users on one side may legally hold the same item, as two trainers would in the real games).
  */
 export function validateTeam(dex: Dex, input: unknown, rules?: TeamRules, size = TEAM_SIZE): TeamValidation {
-  // Arena Originals content only exists under its rule (or when the caller passes the full dex).
+  // Custom creatures, moves and abilities only exist under its rule (or when the caller passes the full dex).
   dex = dexFor(dex, rules);
-  const needsOriginals = 'is custom content: the battle must enable Arena Originals';
+  const needsCustom = 'is custom content: the battle must enable custom mechanics';
   const errors: string[] = [];
   if (!input || typeof input !== 'object') return { ok: false, errors: ['Team must be an object'] };
   const raw = input as { name?: unknown; members?: unknown };
@@ -46,7 +46,7 @@ export function validateTeam(dex: Dex, input: unknown, rules?: TeamRules, size =
     const species = typeof mm.species === 'string' ? dex.species[mm.species] : undefined;
     if (!species || !Object.prototype.hasOwnProperty.call(dex.species, mm.species as string)) {
       const custom = typeof mm.species === 'string' && Object.prototype.hasOwnProperty.call(CUSTOM_SPECIES, mm.species) ? CUSTOM_SPECIES[mm.species] : null;
-      errors.push(custom ? `${label}: ${custom.name} ${needsOriginals}` : `${label}: unknown creature`);
+      errors.push(custom ? `${label}: ${custom.name} ${needsCustom}` : `${label}: unknown creature`);
       return;
     }
     const blocked = blockedClass(species.id, rules);
@@ -62,7 +62,7 @@ export function validateTeam(dex: Dex, input: unknown, rules?: TeamRules, size =
     for (const mv of moves.slice(0, MOVES_PER_CREATURE + 1)) {
       if (typeof mv !== 'string' || !species.learnset.includes(mv) || !dex.moves[mv]) {
         const custom = typeof mv === 'string' && !dex.moves[mv] && Object.prototype.hasOwnProperty.call(CUSTOM_MOVES, mv) ? CUSTOM_MOVES[mv] : null;
-        errors.push(custom ? `${label}: ${custom.name} ${needsOriginals}` : `${label}: ${species.name} cannot learn ${String(mv)}`);
+        errors.push(custom ? `${label}: ${custom.name} ${needsCustom}` : `${label}: ${species.name} cannot learn ${String(mv)}`);
       } else if (seenMoves.has(mv)) {
         errors.push(`${label}: ${dex.moves[mv].name} is listed twice`);
       }
@@ -102,8 +102,8 @@ export function validateTeam(dex: Dex, input: unknown, rules?: TeamRules, size =
       ? GENDER_FORME_SPECIES[genderFormeOf(species.id, gender)]?.abilities ?? species.abilities
       : species.abilities;
     if (abilityId && !(abilityPool ?? []).includes(abilityId)) {
-      const custom = Object.prototype.hasOwnProperty.call(CUSTOM_ABILITIES, abilityId) && !rules?.arenaOriginals ? CUSTOM_ABILITIES[abilityId] : null;
-      errors.push(custom ? `${label}: ${custom.name} ${needsOriginals}` : `${label}: ${species.name} cannot have that ability`);
+      const custom = Object.prototype.hasOwnProperty.call(CUSTOM_ABILITIES, abilityId) && !rules?.customMechanics ? CUSTOM_ABILITIES[abilityId] : null;
+      errors.push(custom ? `${label}: ${custom.name} ${needsCustom}` : `${label}: ${species.name} cannot have that ability`);
     }
 
     // Unknown / missing natures fall back to neutral (undefined): old teams keep playing unchanged.

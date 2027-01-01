@@ -1,9 +1,9 @@
-// Arena Originals and Arcana together: the two rules compose, and delayed hits reach Arcana hooks.
+// Arena Originals and Arcana together under the custom-mechanics rule, and delayed hits reach Arcana hooks.
 import { describe, expect, it } from 'vitest';
 import { Bot, DEX, FULL_DEX, NO_RULES, applyTurn, buildBotTeam, createBattle, dexFor, validateTeam } from '../src';
 import type { BattleState, EngineOptions, SideChoice, TeamMemberSet, TeamSet } from '../src';
 
-const both = { ...NO_RULES, arenaOriginals: true, arcanaMechanics: true };
+const both = { ...NO_RULES, customMechanics: true };
 const dex = dexFor(DEX, both);
 const OPTS: EngineOptions = { forceHit: true, forceCrit: false, forceRoll: 100, forceSecondary: false, forceStatusAct: true };
 const m = (species: string, moves: string[], ability = ''): TeamMemberSet => ({ species, moves, item: '', ability });
@@ -11,16 +11,16 @@ const team = (...members: TeamMemberSet[]): TeamSet => ({ name: 't', members });
 const use = (move: number): SideChoice => [{ type: 'move', move }];
 const lead = (s: BattleState, side: 0 | 1) => s.sides[side].team[s.sides[side].active[0]!]!;
 
-describe('both custom rules', () => {
-  it('offers both contents, and each rule alone only its own', () => {
-    for (const id of ['bellwarden', 'moltara']) expect(dex.species[id]).toBeDefined();
-    expect(FULL_DEX.species['moltara']).toBeDefined();
-    expect(FULL_DEX.species['bellwarden']).toBeDefined();
-    expect(dexFor(DEX, { ...NO_RULES, arenaOriginals: true }).species['moltara']).toBeUndefined();
-    expect(dexFor(DEX, { ...NO_RULES, arcanaMechanics: true }).species['bellwarden']).toBeUndefined();
+describe('all custom content', () => {
+  it('offers both contents under the one rule, and neither without it', () => {
+    for (const id of ['bellwarden', 'moltara']) {
+      expect(dex.species[id]).toBeDefined();
+      expect(FULL_DEX.species[id]).toBeDefined();
+      expect(dexFor(DEX, NO_RULES).species[id]).toBeUndefined();
+    }
   });
 
-  it('accepts a mixed team only with both rules', () => {
+  it('accepts a mixed team only with the rule on', () => {
     const t = team(
       m('bellwarden', ['death-knell', 'canyon-call', 'protect', 'rest'].filter((id) => dex.species.bellwarden!.learnset.includes(id)), 'resonance'),
       m('moltara', ['shell-burst', 'bug-bite', 'protect', 'rest'], 'swarm'),
@@ -32,8 +32,7 @@ describe('both custom rules', () => {
     t.members.forEach((x, i) => (x.item = ['leftovers', 'sitrus-berry', 'lum-berry', 'focus-sash', 'life-orb', 'expert-belt'][i]!));
     const v = validateTeam(DEX, t, both);
     expect(v.ok ? [] : v.errors).toEqual([]);
-    expect(validateTeam(DEX, t, { ...NO_RULES, arenaOriginals: true }).ok).toBe(false);
-    expect(validateTeam(DEX, t, { ...NO_RULES, arcanaMechanics: true }).ok).toBe(false);
+    expect(validateTeam(DEX, t, NO_RULES).ok).toBe(false);
   });
 
   const echoBattle = (foe: TeamMemberSet) => createBattle(
@@ -62,7 +61,7 @@ describe('both custom rules', () => {
     expect(lead(s, 1).boosts.spd).toBe(2);
   });
 
-  it('bot battles with both rules run to the end without throwing', () => {
+  it('bot battles with custom mechanics run to the end without throwing', () => {
     for (let seed = 1; seed <= 150; seed++) {
       const format = seed % 2 ? 'singles' : 'doubles';
       const teams = [buildBotTeam(DEX, seed, 'a', 'hard', both), buildBotTeam(DEX, seed + 1000, 'b', 'hard', both)] as [TeamSet, TeamSet];
