@@ -1,8 +1,9 @@
 // Creature Arena service worker.
 // - Precaches the app shell (offline-capable start page).
-// - Cache-first for same-origin static assets (sprite/item icons keep stable names but
-//   every content change ships under a new `?v=` hash query; Vite's JS/CSS bundles are
-//   content-hashed filenames — so a cached hit is always the same bytes).
+// - Cache-first ONLY for content-addressed assets (Vite's hashed bundles; sprite/item icons
+//   carry a `?v=` content-hash query — a cached hit is always the same bytes).
+// - Network-first for the unhashed mutable root files (style.css, manifest, icons) so a
+//   deployed change actually reaches installed PWAs (see UNHASHED below).
 // - Network-only for /api and everything else: API data must be fresh, and WebSocket
 //   handshakes are never intercepted by a service worker.
 // Bump VERSION whenever the shell or this file changes: the new worker activates with
@@ -10,11 +11,17 @@
 // (the old "reload twice" came from the app shell being served with an HTTP cache of 1h —
 // the first reload fetched a stale shell from the browser cache, only the second got the
 // new files; the SW replaces that with its own versioned cache and network-first pages).
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SHELL_CACHE = `arena-shell-${VERSION}`;
 const ASSET_CACHE = `arena-assets-${VERSION}`;
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/style.css',
   '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon-maskable-192.png', '/icons/icon-maskable-512.png'];
+// Root files whose names carry NO content hash (the stylesheet, the manifest, the icons):
+// the browser can never tell a new copy from an old one by name, so these are REVALIDATED
+// on every load (network-first with a cached fallback) — cache-first here would pin an
+// installed PWA to yesterday's stylesheet for as long as the cache lives.
+const UNHASHED = new Set(['', '/index.html', '/manifest.webmanifest', '/style.css',
+  '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon-maskable-192.png', '/icons/icon-maskable-512.png']);
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(SHELL_CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -51,7 +58,25 @@ self.addEventListener('fetch', (event) => {
     })());
     return;
   }
-  // Same-origin static assets: cache-first (hashed names / ?v= queries make this safe).
+  // Unhashed mutable files (see UNHASHED): network-first, cache updated on success,
+  // cached copy only as the offline fallback.
+  if (UNHASHED.has(url.pathname)) {
+    event.respondWith((async () => {
+      try {
+        const res = await fetch(req);
+        if (res.ok) {
+          const cache = await caches.open(SHELL_CACHE);
+          cache.put(req, res.clone());
+        }
+        return res;
+      } catch {
+        const cached = await caches.match(req);
+        return cached ?? new Response('', { status: 504, statusText: 'offline' });
+      }
+    })());
+    return;
+  }
+  // Hashed same-origin static assets: cache-first (hashed names / ?v= queries make this safe).
   event.respondWith((async () => {
     const cached = await caches.match(req);
     if (cached) return cached;
