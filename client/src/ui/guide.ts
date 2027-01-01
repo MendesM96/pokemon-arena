@@ -15,7 +15,8 @@ import {
 } from '@arena/shared';
 import {
   ARCANA_ABILITIES, ARCANA_ADDITIONS, ARCANA_MOVES, ARCANA_SPECIES,
-  WEATHER_ABILITIES, WEATHER_ADDITIONS, WEATHER_MOVES,
+  FOG_ACCURACY, FOG_SWITCH_HEAL, NIGHTFOG_BOOST, NIGHT_FAIRY_FACTOR,
+  WEATHER_ADDITIONS, WEATHER_ABILITIES, WEATHER_MOVES, WEATHER_NAMES, WEATHER_TURNS,
 } from '@arena/shared';
 import { TYPE_COLORS, memberMini, spriteImg, typeBadge } from '../sprites';
 import type { App } from './app';
@@ -241,15 +242,26 @@ function mechanicContent(m: (typeof CUSTOM_MECHANICS)[number]): HTMLElement[] {
       additionsList(ARCANA_ADDITIONS)];
   }
   if (m.id === 'nightfog') {
+    // The numbers come from the exported nightfog.ts constants (the engine's own values),
+    // never restated here: the two type-boost / defense / accuracy / switch-heal factors
+    // below are the same bindings damage.ts and engine.ts read. The sleep extension and
+    // the Deep Night heal-move fractions are engine-inline only, so they stay worded.
+    const mult = (x: number) => `×${+x.toFixed(2)}`;
+    const frac = (x: number) => { // exact small fraction, e.g. 1/8, 1/16
+      for (let d = 2; d <= 16; d++) if (Math.abs(x * d - Math.round(x * d)) < 1e-9) return `${Math.round(x * d)}/${d}`;
+      return `${x}`;
+    };
     return [
-      gsec('New weathers (5 turns)'),
+      gsec(`New weathers (${WEATHER_TURNS} turns each)`),
       h('ul', { class: 'list' },
-        h('li', null, h('b', null, 'Deep Night'), ' — Dark moves ×1.3, Fairy moves ×0.75, Dark types ×1.3 Sp. Def, sleep lasts one turn longer, Moonlight heals 2/3, Synthesis and Morning Sun 1/4.'),
-        h('li', null, h('b', null, 'Fog'), ' — Ghost moves ×1.3, Ghost types ×1.3 Defense and heal 1/8 on switching out, everyone else has 0.85× accuracy. Defog clears it.')),
+        h('li', null, h('b', null, WEATHER_NAMES.deepnight),
+          ` — Dark moves ${mult(NIGHTFOG_BOOST)}, Fairy moves ${mult(NIGHT_FAIRY_FACTOR)}, Dark types ${mult(NIGHTFOG_BOOST)} Sp. Def; sleep lasts one extra turn, and Moonlight heals 2/3 while Synthesis and Morning Sun drop to 1/4.`),
+        h('li', null, h('b', null, WEATHER_NAMES.fog),
+          ` — Ghost moves ${mult(NIGHTFOG_BOOST)}, Ghost types ${mult(NIGHTFOG_BOOST)} Defense and heal ${frac(FOG_SWITCH_HEAL)} on switching out; everyone else has ${mult(FOG_ACCURACY)} accuracy. Defog clears it.`)),
       gsec(`New moves (${m.moveIds?.length ?? 0})`),
-      h('div', { class: 'gcards' }, Object.values(WEATHER_MOVES).map(moveCard)),
+      h('div', { class: 'gcards' }, (m.moveIds ?? []).map((id) => WEATHER_MOVES[id] && moveCard(WEATHER_MOVES[id]))),
       gsec(`New abilities (${m.abilityIds?.length ?? 0})`),
-      h('ul', { class: 'list' }, Object.values(WEATHER_ABILITIES).map(abilityRow)),
+      h('ul', { class: 'list' }, (m.abilityIds ?? []).map((id) => WEATHER_ABILITIES[id] && abilityRow(WEATHER_ABILITIES[id]))),
       gsec(`Added to creatures that already exist (${Object.keys(WEATHER_ADDITIONS).length})`),
       additionsList(WEATHER_ADDITIONS)];
   }

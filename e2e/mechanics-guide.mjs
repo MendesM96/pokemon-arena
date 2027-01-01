@@ -78,10 +78,10 @@ if (!(await up(`http://127.0.0.1:${SERVER_PORT}/api/health`, 30_000))) throw new
 
 // The registry's exported counts, read from the shared sources of truth themselves (tsx
 // compiles the TS import) — the guide must render exactly these.
-const [registryCount, additionsCount] = execSync(
-  `npx tsx -e "Promise.all([import('./shared/src/data/custom.ts'), import('./shared/src/data/arcana.ts')]).then(([c, a]) => console.log(c.CUSTOM_MECHANICS.length + ' ' + Object.keys(c.CUSTOM_ADDITIONS).length))"`,
+const [mechCount, origAddCount, weatherAddCount] = execSync(
+  `npx tsx -e "Promise.all([import('./shared/src/data/custom.ts'), import('./shared/src/data/arcana.ts'), import('./shared/src/data/nightfog.ts')]).then(([c, a, n]) => console.log(c.CUSTOM_MECHANICS.length + ' ' + Object.keys(c.CUSTOM_ADDITIONS).length + ' ' + Object.keys(n.WEATHER_ADDITIONS).length))"`,
   { cwd: process.cwd() }).toString().trim().split('\n').pop().split(' ').map(Number);
-log(`registry counts from shared/: mechanics=${registryCount}, originals additions=${additionsCount}`);
+log(`registry counts from shared/: mechanics=${mechCount}, originals additions=${origAddCount}, nightfog additions=${weatherAddCount}`);
 
 // ---------------------------------------------------------------- browser
 const browser = await chromium.launch();
@@ -229,8 +229,10 @@ await page.click('.guide-nav .gnav[data-gtab="custom"]');
 await page.waitForSelector('.mech');
 const mechs = await page.evaluate(() =>
   [...document.querySelectorAll('.mech')].map((m) => m.getAttribute('data-mech')));
+await page.evaluate(() => window.scrollTo(0, 0)); // the tab is long now: shoot from its top
+await page.screenshot({ path: `${out}/guide-custom.png` });
 check('custom-mechanics list length equals the registry export',
-  mechs.length === registryCount, `${mechs.length} cards vs registry ${registryCount}`);
+  mechs.length === mechCount, `${mechs.length} cards vs registry ${mechCount}`);
 check('cards are registry ids (underdog, originals, arcana)',
   ['underdog', 'originals', 'arcana'].every((id) => mechs.includes(id)), JSON.stringify(mechs));
 // Real content, not just text: species tiles with sprites, move cards, abilities, and the
@@ -252,8 +254,8 @@ const originalsAdds = await page.evaluate(() =>
     id: li.getAttribute('data-added'), text: li.textContent,
   })));
 check('originals card lists the existing creatures that gained content (registry count), with the gains named',
-  originalsAdds.length === additionsCount && originalsAdds.some((a) => a.id === 'ambipom' && a.text.includes('Handoff Kick')),
-  `${originalsAdds.length} rows vs registry ${additionsCount}`);
+  originalsAdds.length === origAddCount && originalsAdds.some((a) => a.id === 'ambipom' && a.text.includes('Handoff Kick')),
+  `${originalsAdds.length} rows vs registry ${origAddCount}`);
 const arcanaAdds = await page.evaluate(() =>
   [...document.querySelectorAll('.mech[data-mech="arcana"] li[data-added]')].map((li) => li.textContent));
 check('arcana card shows Moltara, Kintsugi and its additions to existing creatures',
@@ -262,6 +264,24 @@ check('arcana card shows Moltara, Kintsugi and its additions to existing creatur
   && (await tile('.mech[data-mech="arcana"] .gtile[data-move]')) === 9
   && arcanaAdds.some((t) => t.includes('Magmortar') && t.includes('Borrowed Flame')),
   `${arcanaAdds.length} addition rows`);
+// Night and Fog: the two new weathers, their moves/abilities (from the registry ids), and
+// the additions — with the effect numbers sourced from the exported nightfog.ts constants.
+const nf = (sel) => page.locator(`.mech[data-mech="nightfog"] ${sel}`).count();
+const nfText = await page.textContent('.mech[data-mech="nightfog"]');
+check('nightfog card explains Deep Night and Fog with the engine constants (1.3 / 0.75 / 0.85 / 1/8)',
+  /Deep Night/.test(nfText) && /Fog/.test(nfText)
+  && nfText.includes('×1.3') && nfText.includes('×0.75') && nfText.includes('×0.85') && nfText.includes('1/8')
+  && nfText.includes('5 turns'));
+const nfAbilities = await page.evaluate(() =>
+  [...document.querySelectorAll('.mech[data-mech="nightfog"] li[data-ability]')].map((li) => li.getAttribute('data-ability')));
+check('nightfog card lists its registry moves and abilities',
+  (await nf('.gtile[data-move="moonless-sky"]')) === 1 && (await nf('.gtile[data-move="grave-mist"]')) === 1
+  && nfAbilities.join(',') === 'nightfall,haunting-mist,night-stalker,fog-walker', JSON.stringify(nfAbilities));
+const nfAdds = await page.evaluate(() =>
+  [...document.querySelectorAll('.mech[data-mech="nightfog"] li[data-added]')].map((li) => li.textContent));
+check('nightfog card lists the existing creatures that gained the weathers\' content (registry count)',
+  nfAdds.length === weatherAddCount && nfAdds.some((t) => t.includes('Umbreon') && t.includes('Nightfall')),
+  `${nfAdds.length} rows vs registry ${weatherAddCount}`);
 const arcanaDesc = await page.textContent('.mech[data-mech="arcana"]');
 check('arcana card is player-facing (no developer file path)',
   !arcanaDesc.includes('.ts') && !arcanaDesc.includes('arcana.ts') && /Kintsugi/.test(arcanaDesc));
@@ -270,6 +290,12 @@ await page.evaluate(() =>
   document.querySelector('.mech[data-mech="originals"] li[data-added="ambipom"]')?.scrollIntoView({ block: 'center' }));
 await page.waitForTimeout(150);
 await page.screenshot({ path: `${out}/guide-custom-additions.png` });
+// A third viewport on the Night and Fog card: the two new weathers, their moves/abilities
+// and the existing creatures that gained them.
+await page.evaluate(() =>
+  document.querySelector('.mech[data-mech="nightfog"]')?.scrollIntoView({ block: 'start' }));
+await page.waitForTimeout(150);
+await page.screenshot({ path: `${out}/guide-nightfog.png` });
 const whereText = await page.textContent('.mech[data-mech="underdog"] .mwhere');
 check('each card says where it is enabled (lobby checkbox + settings content toggle)',
   /Rules for the battle you start/.test(whereText) && /Custom-mechanics content/.test(whereText));
