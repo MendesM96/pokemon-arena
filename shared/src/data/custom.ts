@@ -60,7 +60,7 @@ export const CUSTOM_MECHANICS: CustomMechanic[] = [
     id: 'originals',
     name: 'Arena Originals',
     description: 'Original creatures, moves and abilities built on Relay, Echo, Oath and Tether. Some existing species also learn the new moves and abilities.',
-    flag: 'arenaOriginals',
+    flag: 'customMechanics',
     itemIds: [],
     speciesIds: ['bellwarden', 'silkmarten', 'parrotide', 'oathound'],
     moveIds: [
@@ -73,7 +73,7 @@ export const CUSTOM_MECHANICS: CustomMechanic[] = [
     id: 'arcana',
     name: 'Arcana mechanics',
     description: 'Debt, Imprint and Duet moves, the Kintsugi ability and the creature Moltara. The content lives in ./arcana.ts.',
-    flag: 'arcanaMechanics',
+    flag: 'customMechanics',
     itemIds: [],
   },
 ];
@@ -446,7 +446,7 @@ export function underdogAnnouncement(name: string, itemId: string, boost: Underd
 }
 
 // ---------------------------------------------------------------------------
-// Mechanic 2: Arena Originals (rule flag `arenaOriginals`)
+// Mechanic 2: Arena Originals (same `customMechanics` rule)
 //
 // Unlike items, species / learnsets / abilities cannot be "carried but inert", so this content
 // never enters the base DEX (that would also change the RNG draws of bot and random teams, see
@@ -570,6 +570,5 @@ export function withOriginals(dex: Dex): Dex {
 
 /** The dex a battle or team under these rules plays with: the base dex itself when the rule is off. */
 export function dexFor(dex: Dex, rules: TeamRules | undefined): Dex {
-  const originals = rules?.arenaOriginals ? withOriginals(dex) : dex;
-  return rules?.arcanaMechanics ? withArcana(originals) : originals;
+  return rules?.customMechanics ? withArcana(withOriginals(dex)) : dex;
 }

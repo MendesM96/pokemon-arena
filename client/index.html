@@ -21,10 +21,19 @@
             <span class="brand">Creature Arena</span>
             <span id="user"></span>
             <span id="conn" title="Connection"></span>
-            <button id="install" class="ghost small" title="Install Creature Arena as an app" hidden>⤓ Install</button>
-            <button id="settings" class="ghost small" title="Settings (custom-mechanics content and more)">⚙</button>
-            <button id="mute" class="ghost small" title="Sound on/off">🔊</button>
-            <button id="logout" class="ghost small" hidden>Log out</button>
+            <!-- One topbar menu instead of a row of icon buttons. Each action keeps its
+                 original id (#guide/#settings/#mute/#install/#logout live inside the
+                 dropdown) so the bindings in app.ts and the pwa build test stay valid. -->
+            <div id="topmenu-wrap">
+                <button id="topmenu" class="ghost small" title="Menu" aria-haspopup="true" aria-controls="topmenu-list" aria-expanded="false">☰</button>
+                <nav id="topmenu-list" class="menu" aria-label="Main menu" hidden>
+                    <button id="menu-guide" class="mi">📖 Guide</button>
+                    <button id="settings" class="mi" title="Settings (custom-mechanics content and more)">⚙ Settings</button>
+                    <button id="mute" class="mi" title="Sound on/off"><span class="mic" id="mute-icon">🔊</span><span id="mute-label">Sound</span></button>
+                    <button id="install" class="mi" title="Install Creature Arena as an app" hidden>⤓ Install</button>
+                    <button id="logout" class="mi" hidden>↩ Log out</button>
+                </nav>
+            </div>
         </header>
         <main id="screen"></main>
         <div id="toasts"></div>

@@ -173,6 +173,15 @@ describe('shop over a real run (hub)', () => {
       // Stock a cart: a potion for the creature the battle hurt (any valid member).
       const team = st.gauntlet.team;
       const hurtIdx = team.findIndex((m) => !m.fainted && m.hp < m.maxHp);
+      if (hurtIdx < 0) {
+        // Rare but real: a flawless 6-0 win leaves nobody hurt — the mart has nothing
+        // to heal and the later "use the potion" beat has no target. Retry the attempt
+        // like a lost run: starting a new run cancels this one ('replaced' is announced
+        // only through the new run's challengeState, so drain it to keep the inbox clean).
+        c.send({ t: 'challengeStart', challengeId: 'kanto-elite-four', difficulty: 'hard', teamId });
+        await c.next('challengeState');
+        continue;
+      }
       expect(hurtIdx).toBeGreaterThanOrEqual(0);
       const cart: ShopCartEntry[] = [{ item: 'potion' }, { item: 'full-heal' }];
       c.send({ t: 'challengeCheckout', items: cart });
@@ -201,7 +210,11 @@ describe('shop over a real run (hub)', () => {
       expect(used).toBeTruthy();
       const healed = upd.events.find((e) => e.t === 'heal' && 'amount' in e && e.source === 'item');
       if (hurtActive) {
-        expect(healed && 'amount' in healed ? healed.amount : 0).toBe(50); // the heal landed before the foe's move
+        // The potion restores up to 50 HP, capped by the target's missing HP (engine.ts).
+        // The useitem event carries the pre-heal hp/maxHp, so assert the game-true amount
+        // instead of a bare 50 — a barely-chipped active heals 1, and that is correct.
+        const deficit = used && used.t === 'useitem' ? used.maxHp - used.hp : 50;
+        expect(healed && 'amount' in healed ? healed.amount : 0).toBe(Math.min(50, deficit)); // the heal landed before the foe's move
       }
       // The stock shrank by one (the resolution payload already reflects the consumption).
       expect(upd.items!.map((e) => e.item)).toEqual(['full-heal']);

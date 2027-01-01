@@ -156,6 +156,7 @@ check('SW exposes pushManager (push handler surface)', sw.pushManager);
 
 // ---------------------------------------------------------------- 4: install affordance
 const username = await page.evaluate(() => document.getElementById('user').textContent);
+await page.click('#topmenu'); // the install chip now lives inside the topbar dropdown
 await page.waitForSelector('#install:not([hidden])', { timeout: 5000 });
 const box = await page.locator('#install').boundingBox();
 check('install chip visible when beforeinstallprompt fires', true, `${Math.round(box.width)}x${Math.round(box.height)} @ ${Math.round(box.x)},${Math.round(box.y)}`);
@@ -168,6 +169,7 @@ check('install chip click -> native prompt() called once', after.prompts === 1);
 check('install chip hides itself after use', after.hidden);
 
 // ---------------------------------------------------------------- 5: notifications toggle + subscribe
+await page.click('#topmenu'); // settings now lives inside the topbar dropdown
 await page.tap('#settings');
 await page.waitForSelector('#set-battlenotify');
 await page.screenshot({ path: `${out}/02-notifications-off.png` });

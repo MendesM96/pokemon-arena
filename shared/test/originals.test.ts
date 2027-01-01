@@ -1,4 +1,4 @@
-// Arena Originals (rule flag `arenaOriginals`): Relay, Echo, Oath, Tether, Good Hands, the content
+// Arena Originals (rule flag `customMechanics`): Relay, Echo, Oath, Tether, Good Hands, the content
 // gate, hidden information, and the invariance of everything with the rule off.
 import { describe, expect, it } from 'vitest';
 import {
@@ -8,7 +8,7 @@ import {
   type SideChoice, type SlotChoice, type TeamMemberSet, type TeamSet,
 } from '../src';
 
-const rulesOn = { ...NO_RULES, arenaOriginals: true };
+const rulesOn = { ...NO_RULES, customMechanics: true };
 const opts: EngineOptions = { forceHit: true, forceCrit: false, forceRoll: 100, forceSecondary: false, forceStatusAct: true };
 
 const mon = (species: string, moves: string[], ability = ''): TeamMemberSet => ({ species, moves, item: '', ability });
@@ -41,7 +41,7 @@ const dummy = (species = 'snorlax') => team(mon(species, ['splash', 'protect', '
 describe('content and gate', () => {
   it('ships exactly what the registry lists, and every reference resolves', () => {
     const m = CUSTOM_MECHANICS.find((x) => x.id === 'originals')!;
-    expect(m.flag).toBe('arenaOriginals');
+    expect(m.flag).toBe('customMechanics');
     expect([...m.speciesIds!].sort()).toEqual(Object.keys(CUSTOM_SPECIES).sort());
     expect([...m.moveIds!].sort()).toEqual(Object.keys(CUSTOM_MOVES).sort());
     expect([...m.abilityIds!].sort()).toEqual(Object.keys(CUSTOM_ABILITIES).sort());
@@ -62,7 +62,6 @@ describe('content and gate', () => {
   it('the base dex is untouched and dexFor returns it unchanged with the rule off', () => {
     expect(dexFor(DEX, NO_RULES)).toBe(DEX);
     expect(dexFor(DEX, undefined)).toBe(DEX);
-    expect(dexFor(DEX, { ...NO_RULES, customMechanics: true })).toBe(DEX);
     expect(Object.keys(DEX.species)).toHaveLength(1025);
     expect(DEX.species.bellwarden).toBeUndefined();
     expect(DEX.moves['sworn-strike']).toBeUndefined();
@@ -81,12 +80,12 @@ describe('content and gate', () => {
   });
 
   it('parses, compares and describes the rule', () => {
-    expect(parseRules({ arenaOriginals: true }).arenaOriginals).toBe(true);
-    expect(parseRules({ arenaOriginals: 'yes' }).arenaOriginals).toBeUndefined();
-    expect(parseRules({}).arenaOriginals).toBeUndefined();
+    expect(parseRules({ customMechanics: true }).customMechanics).toBe(true);
+    expect(parseRules({ customMechanics: 'yes' }).customMechanics).toBe(false);
+    expect(parseRules({}).customMechanics).toBe(false);
     expect(sameRules(NO_RULES, rulesOn)).toBe(false);
-    expect(sameRules(NO_RULES, { ...NO_RULES, arenaOriginals: false })).toBe(true);
-    expect(describeRules(rulesOn)).toBe('Arena Originals');
+    expect(sameRules(NO_RULES, { ...NO_RULES, customMechanics: false })).toBe(true);
+    expect(describeRules(rulesOn)).toBe('Custom mechanics');
   });
 
   it('validation accepts the content only under the rule', () => {

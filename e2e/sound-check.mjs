@@ -106,13 +106,15 @@ await p.waitForTimeout(1200); // let the ending jingle/ambience fades land
 const back = await p.$('#btn-back-lobby');
 if (back) { await back.click(); await p.waitForTimeout(1200); } // exercise the leave path (music stops)
 
-// Mute toggle sanity: the 🔊 button must mute and unmute everything.
+// Mute toggle sanity: the ☰ menu's Sound entry must mute and unmute everything.
+await p.click('#topmenu');
 await p.click('#mute');
 await p.waitForTimeout(400);
-const mutedOn = await p.evaluate(() => document.getElementById('mute').textContent === '🔇');
+const mutedOn = await p.evaluate(() => document.getElementById('mute-icon').textContent === '🔇');
+await p.click('#topmenu');
 await p.click('#mute');
 await p.waitForTimeout(400);
-const mutedOff = await p.evaluate(() => document.getElementById('mute').textContent === '🔊');
+const mutedOff = await p.evaluate(() => document.getElementById('mute-icon').textContent === '🔊');
 
 const audio = await p.evaluate(() => ({
   events: window.__arenaAudio ? [...window.__arenaAudio.events] : [],

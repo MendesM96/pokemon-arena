@@ -5,6 +5,7 @@ import { installUiSounds, isMuted, setMuted, sfx } from '../sound';
 import { BattleController } from './battle';
 import { renderEditor } from './editor';
 import { renderGauntlet, renderGauntletPrep } from './gauntlet';
+import { renderGuide } from './guide';
 import { h, mount, toast } from './h';
 import { initInstallButton } from '../pwa';
 import { renderLobby } from './lobby';
@@ -12,7 +13,7 @@ import { renderLogin } from './login';
 import { openSettings } from './settings';
 import { renderTeams } from './teams';
 
-export type Screen = 'login' | 'lobby' | 'teams' | 'editor' | 'battle' | 'gauntlet' | 'prep';
+export type Screen = 'login' | 'lobby' | 'teams' | 'editor' | 'battle' | 'gauntlet' | 'prep' | 'guide';
 
 /** Top-level client state and navigation. */
 export class App {
@@ -85,18 +86,50 @@ export class App {
 
   start() {
     installUiSounds(); // menu clicks/ticks for every screen (lobby, teams, editor...)
+    // Topbar menu: one ☰ button opens the dropdown that holds every topbar action
+    // (Guide / Settings / Sound / Install / Log out). It closes on item activation,
+    // outside tap and Esc; the panel floats, so opening it never scrolls the page.
+    const topmenu = document.getElementById('topmenu')!;
+    const menuList = document.getElementById('topmenu-list')!;
+    const menuOpen = () => !menuList.hidden;
+    const setMenu = (open: boolean) => {
+      menuList.hidden = !open;
+      topmenu.setAttribute('aria-expanded', String(open));
+    };
+    topmenu.addEventListener('click', () => setMenu(!menuOpen()));
+    document.addEventListener('pointerdown', (e) => {
+      const t = e.target as Node;
+      if (menuOpen() && !topmenu.contains(t) && !menuList.contains(t)) setMenu(false);
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && menuOpen()) { setMenu(false); topmenu.focus(); }
+    });
+    menuList.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('button')) setMenu(false);
+    });
     const mute = document.getElementById('mute')!;
-    const paintMute = () => (mute.textContent = isMuted() ? '🔇' : '🔊');
+    const muteIcon = document.getElementById('mute-icon')!;
+    const muteLabel = document.getElementById('mute-label')!;
+    const paintMute = () => {
+      muteIcon.textContent = isMuted() ? '🔇' : '🔊';
+      muteLabel.textContent = isMuted() ? 'Unmute' : 'Sound';
+    };
     paintMute();
     mute.addEventListener('click', () => {
       setMuted(!isMuted());
       paintMute();
       sfx.click();
     });
-    // Settings menu (topbar ⚙): opens the settings modal, where custom-mechanics content
-    // (and future configuration) is switched on/off. The visible screens re-render through
-    // refreshCustom (set by renderEditor when mounted); a mid-edit flip repaints the editor's
-    // detail panel without ever touching the draft.
+    // Guide entry (topbar ☰ menu): the mechanics reference screen. Public data, works
+    // from the login screen too.
+    document.getElementById('menu-guide')!.addEventListener('click', () => {
+      sfx.click();
+      this.show('guide');
+    });
+    // Settings entry (topbar ☰ menu): opens the settings modal, where custom-mechanics
+    // content (and future configuration) is switched on/off. The visible screens re-render
+    // through refreshCustom (set by renderEditor when mounted); a mid-edit flip repaints the
+    // editor's detail panel without ever touching the draft.
     document.getElementById('settings')!.addEventListener('click', () => {
       sfx.click();
       openSettings(this);
@@ -219,6 +252,8 @@ export class App {
         return mount(this.root, renderGauntlet(this));
       case 'prep':
         return mount(this.root, renderGauntletPrep(this));
+      case 'guide':
+        return mount(this.root, renderGuide(this));
       case 'battle':
         if (this.battle) mount(this.root, this.battle.el);
         return;
