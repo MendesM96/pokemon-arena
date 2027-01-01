@@ -46,6 +46,15 @@ describe('PWA source (always)', () => {
     expect(sw).toContain("addEventListener('push'");
     expect(sw).toContain('showNotification');
   });
+
+  it('the service worker REVALIDATES unhashed mutable files (style.css/manifest/icons)', () => {
+    // Cache-first on a file with no hash in its name pins installed PWAs to stale bytes
+    // forever — this is the "the deployed fix never shows up" bug class.
+    const sw = fs.readFileSync(path.join(CLIENT, 'public/sw.js'), 'utf8');
+    expect(sw).toContain('UNHASHED.has(url.pathname)');
+    expect(sw).toContain("'/style.css'");
+    expect(sw).toContain("'/manifest.webmanifest'");
+  });
 });
 
 describe.skipIf(!distBuilt)('PWA build output (needs npm run build)', () => {
@@ -74,6 +83,13 @@ describe.skipIf(!distBuilt)('PWA build output (needs npm run build)', () => {
 
   it('ships the service worker at the root scope', () => {
     expect(fs.existsSync(path.join(DIST, 'sw.js'))).toBe(true);
+  });
+
+  it('ships the connection-dot rules (topbar online/offline indicator)', () => {
+    const css = fs.readFileSync(path.join(DIST, 'style.css'), 'utf8');
+    expect(css).toMatch(/#conn\s*\{[^}]*flex:\s*none/); // the dot is never flex-shrunk away
+    expect(css).toContain('#conn.on'); // green
+    expect(css).toContain('#conn.off'); // red
   });
 
   it('ships the install chip and settings row hooks', () => {
