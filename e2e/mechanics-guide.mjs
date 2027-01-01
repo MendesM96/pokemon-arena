@@ -198,6 +198,20 @@ check('defending view: a Water creature takes 2x from Electric and Grass',
 // Matrix: 18x18 real cells, probed on known pairs against the shared chart.
 const cellCount = await page.locator('.tmx .tmx-c[data-atk]').count();
 check('matrix is the full 18x18 board', cellCount === 18 * 18, `${cellCount} cells`);
+const colHeaders = await page.evaluate(() =>
+  [...document.querySelectorAll('.tmx .h.ch')].map((c) => c.textContent.trim()));
+check('matrix has 18 individually readable column headers (capitalized, one per column)',
+  colHeaders.length === 18 && colHeaders.every((t) => /^[A-Z][a-z]+$/.test(t)), JSON.stringify(colHeaders));
+const headerWidths = await page.evaluate(() => {
+  const cols = new Map();
+  for (const c of document.querySelectorAll('.tmx .h.ch')) {
+    const r = c.getBoundingClientRect();
+    cols.set(c.getAttribute('data-def'), Math.round(r.width));
+  }
+  return [...cols.entries()];
+});
+check('column headers are vertical (narrow, no run-together labels)',
+  headerWidths.every(([, w]) => w < 40), JSON.stringify(headerWidths));
 const cellCls = (atk, def) => page.getAttribute(`.tmx-c[data-atk="${atk}"][data-def="${def}"]`, 'class');
 check('matrix: Fire→Grass is 2x (green)', (await cellCls('Fire', 'Grass')).includes('t2'));
 check('matrix: Electric→Ground is 0x (immune, dark)', (await cellCls('Electric', 'Ground')).includes('t0'));
@@ -219,6 +233,9 @@ check('custom-mechanics list length equals the registry export',
   mechs.length === registryCount, `${mechs.length} cards vs registry ${registryCount}`);
 check('cards are registry ids (underdog, originals, arcana)',
   ['underdog', 'originals', 'arcana'].every((id) => mechs.includes(id)), JSON.stringify(mechs));
+const arcanaDesc = await page.textContent('.mech[data-mech="arcana"]');
+check('arcana card is player-facing (no developer file path)',
+  !arcanaDesc.includes('.ts') && !arcanaDesc.includes('arcana.ts') && /Kintsugi/.test(arcanaDesc));
 const whereText = await page.textContent('.mech[data-mech="underdog"] .mwhere');
 check('each card says where it is enabled (lobby checkbox + settings content toggle)',
   /Rules for the battle you start/.test(whereText) && /Custom-mechanics content/.test(whereText));

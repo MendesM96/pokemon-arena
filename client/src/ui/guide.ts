@@ -37,7 +37,7 @@ const LEGEND: { cls: string; glyph: string; text: string }[] = [
   { cls: 't2', glyph: '2×', text: 'Super effective — 2× damage' },
   { cls: 't05', glyph: '½×', text: 'Resisted — ½× damage' },
   { cls: 't0', glyph: '0×', text: 'Immune — 0× damage' },
-  { cls: '', glyph: '1×', text: 'Neutral — 1× damage' },
+  { cls: 't1', glyph: '1×', text: 'Neutral — 1× damage' },
 ];
 
 /** One grouped row of the board ("Super effective — 2×" + the type badges in it). */
@@ -93,7 +93,7 @@ function renderTypeBoard(): HTMLElement {
     matrix(),
     h('div', { class: 'tmx-legend' },
       LEGEND.map((k) => h('span', { class: 'key' },
-        h('i', { class: `tmx-c ${k.cls}`.trim(), style: k.cls ? undefined : 'background:var(--panel2);color:var(--muted)' }, k.glyph), k.text))));
+        h('i', { class: `tmx-c ${k.cls}` }, k.glyph), k.text))));
 }
 
 /** The full 18×18 matrix: rows attack, columns defend. Every cell comes straight from
@@ -101,7 +101,7 @@ function renderTypeBoard(): HTMLElement {
 function matrix(): HTMLElement {
   const cell = (atk: TypeName, def: TypeName) => {
     const rel = tableRel(atk, def);
-    const cls = rel === 2 ? 't2' : rel === 0.5 ? 't05' : rel === 0 ? 't0' : '';
+    const cls = rel === 2 ? 't2' : rel === 0.5 ? 't05' : rel === 0 ? 't0' : 't1';
     return h('span', {
       class: `tmx-c ${cls}`.trim(), 'data-atk': atk, 'data-def': def,
       title: `${atk} → ${def}: ${REL_INFO[rel].label}`,
@@ -109,8 +109,10 @@ function matrix(): HTMLElement {
   };
   return h('div', { class: 'tmx-wrap' },
     h('div', { class: 'tmx', role: 'grid', 'aria-label': 'Full type effectiveness chart' },
-      h('span', { class: 'h', style: 'background:var(--panel2)' }, 'ATK ↓ DEF →'),
-      TYPES_LIST.map((d) => h('span', { class: 'h', style: `background:${TYPE_COLORS[d]}` }, d)),
+      h('span', { class: 'h corner' }, 'ATK ↓ / DEF →'),
+      // Column headers run vertically (writing-mode) so every full type name reads on its
+      // own — same words, same capitalization as the row pills, no run-together labels.
+      TYPES_LIST.map((d) => h('span', { class: 'h ch', style: `background:${TYPE_COLORS[d]}`, 'data-def': d }, d)),
       TYPES_LIST.flatMap((a) => [
         h('span', { class: 'rowh', style: `background:${TYPE_COLORS[a]}` }, a),
         ...TYPES_LIST.map((d) => cell(a, d)),
@@ -120,15 +122,22 @@ function matrix(): HTMLElement {
 // ---------------------------------------------------------------------------
 // Tab 2: custom mechanics (rendered from the registry)
 
-/** Lobby checkbox label per rules flag (UI copy — the checkbox itself lives in lobby.ts). */
+/** Lobby checkbox label per rules flag (UI copy — the checkbox itself lives in lobby.ts).
+ *  Today every registered mechanic shares the one `customMechanics` checkbox; a mechanic
+ *  with its own flag gets its entry here, or falls back to the raw flag key below. */
 const FLAG_LABEL: Record<string, string> = {
   customMechanics: 'Enable custom mechanics in battle',
-  arenaOriginals: 'Enable Arena Originals',
-  arcanaMechanics: 'Enable Arcana mechanics',
 };
 
 /** One mechanic card, built entirely from its registry entry: name, id, description, the
  *  content it ships (counts from the id lists) and where the player turns it on. */
+
+/** Player-facing copy only: the registry occasionally carries a developer pointer sentence
+ *  ("The content lives in ./arcana.ts.") — strip it here instead of editing shared/. */
+const playerCopy = (description: string) =>
+  description.replace(/\s*The content lives in \.?[/\w.-]+\s*\.\s*$/i, '')
+    .replace(/\s*\.\s*$/, '.'); // keep one clean closing period
+
 function mechanicCard(m: (typeof CUSTOM_MECHANICS)[number]): HTMLElement {
   const ships: string[] = [];
   if (m.itemIds.length) ships.push(`${m.itemIds.length} item${m.itemIds.length > 1 ? 's' : ''}`);
@@ -137,7 +146,7 @@ function mechanicCard(m: (typeof CUSTOM_MECHANICS)[number]): HTMLElement {
   if (m.abilityIds?.length) ships.push(`${m.abilityIds.length} abilit${m.abilityIds.length > 1 ? 'ies' : 'y'}`);
   return h('div', { class: 'mech', 'data-mech': m.id },
     h('h3', null, m.name, h('span', { class: 'mid' }, m.id)),
-    h('p', null, m.description),
+    h('p', null, playerCopy(m.description)),
     ships.length ? h('div', { class: 'mships', title: 'Content this mechanic adds to the game' }, ships.map((s) => h('span', null, s))) : null,
     h('p', { class: 'mwhere muted small' },
       h('b', null, 'On in battle: '), 'Lobby → “Rules for the battle you start” → tick ',
