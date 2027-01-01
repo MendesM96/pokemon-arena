@@ -7,9 +7,12 @@
 html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 body { min-height: 100dvh; -webkit-tap-highlight-color: transparent; }
 #app { max-width: 1100px; margin: 0 auto; padding: 0 10px env(safe-area-inset-bottom); }
-#topbar { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+#topbar { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 #topbar .brand { font-weight: 800; letter-spacing: .5px; color: var(--accent); margin-right: auto; font-size: 18px; }
-#conn { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); display: inline-block; }
+/* The connection dot is the only always-visible online/offline signal: never let the flex
+   topbar shrink it away (an empty span has zero min-content, so tight phone topbars used to
+   collapse it to 0px exactly when the Install chip made the row run out of room). */
+#conn { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); display: inline-block; flex: none; }
 #conn.on { background: var(--good); } #conn.off { background: var(--bad); }
 #settings { min-width: 36px; }
 .set-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
@@ -287,6 +290,7 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
   #app { padding: 0 6px; }
   #topbar .brand { font-size: 15px; }
   #topbar { gap: 6px; }
+  #topbar button.small { min-height: 44px; } /* touch targets: topbar chips stay 44px tall on phones */
   .movebtn { min-height: 54px; padding: 6px 8px; font-size: 14px; }
   .grid2 { grid-template-columns: 1fr; }
 }
