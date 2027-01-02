@@ -191,7 +191,9 @@ describe('the production gate', () => {
     // Production ignores every development override.
     expect(resolveTarget({ ...base, root: PROD_REPO, isProd: true }, dev))
       .toMatchObject({ production: true, repoDir: PROD_REPO, unit: 'creature-arena-redeploy', minIntervalMs: 60_000 });
-    for (const opts of [{ root: PROD_REPO, isProd: false }, { root: ROOT, isProd: true }]) {
+    // A non-production root stays null even with isProd: production is keyed on the PROD_REPO
+    // path, not on "the checkout the suite runs in" (which IS the production repo in prod).
+    for (const opts of [{ root: PROD_REPO, isProd: false }, { root: fx.repo, isProd: true }]) {
       expect(resolveTarget({ ...base, ...opts }, {})).toBeNull();
       expect(resolveTarget({ ...base, ...opts }, dev)).toMatchObject({ production: false, repoDir: fx.repo });
     }
