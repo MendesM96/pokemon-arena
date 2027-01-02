@@ -241,7 +241,7 @@ const tile = (sel) => page.locator(sel).count();
 const charm = await page.textContent('.mech[data-mech="underdog"] .gtile[data-item="underdog-charm"]');
 check('underdog card lists its 13 items with the changes summary',
   (await tile('.mech[data-mech="underdog"] .gtile[data-item]')) === 13
-  && (charm ?? '').includes('×1.5/×1.3'));
+  && (charm ?? '').includes('×1.8/×1.5'));
 const originalsSpecies = await page.evaluate(() =>
   [...document.querySelectorAll('.mech[data-mech="originals"] .gtile[data-species]')].map((t) => t.getAttribute('data-species')));
 check('originals card shows its 4 new creatures as sprite tiles',
@@ -268,9 +268,9 @@ check('arcana card shows Moltara, Kintsugi and its additions to existing creatur
 // the additions — with the effect numbers sourced from the exported nightfog.ts constants.
 const nf = (sel) => page.locator(`.mech[data-mech="nightfog"] ${sel}`).count();
 const nfText = await page.textContent('.mech[data-mech="nightfog"]');
-check('nightfog card explains Deep Night and Fog with the engine constants (1.3 / 0.75 / 0.85 / 1/8)',
+check('nightfog card explains Deep Night and Fog with the engine constants (1.5 / 1.3 / 0.85 / 1/8)',
   /Deep Night/.test(nfText) && /Fog/.test(nfText)
-  && nfText.includes('×1.3') && nfText.includes('×0.75') && nfText.includes('×0.85') && nfText.includes('1/8')
+  && nfText.includes('×1.5') && nfText.includes('×1.3') && nfText.includes('×0.5') && nfText.includes('×0.85') && nfText.includes('1/8')
   && nfText.includes('5 turns'));
 const nfAbilities = await page.evaluate(() =>
   [...document.querySelectorAll('.mech[data-mech="nightfog"] li[data-ability]')].map((li) => li.getAttribute('data-ability')));
