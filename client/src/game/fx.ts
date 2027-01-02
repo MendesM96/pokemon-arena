@@ -53,7 +53,7 @@ export function projectile(scene: Scene, from: Point, to: Point, type: TypeName,
     scene.add.image(0, 0, 'p-soft').setTint(color).setScale(0.8),
     scene.add.image(0, 0, 'p-dot').setTint(color).setScale(2.2),
     scene.add.image(0, 0, shape).setScale(1.3),
-  ]).setDepth(DEPTH.fx);
+  ]).setDepth(DEPTH.fx).setName('fx:projectile');
   const trail = scene.add.particles(0, 0, shape, {
     speed: { min: 10, max: 60 }, scale: { start: shape === 'p-soft' ? 0.3 : 0.9, end: 0 }, alpha: { start: 0.9, end: 0 },
     tint: color, lifespan: 260, frequency: 18, maxAliveParticles: 20, rotate: { min: 0, max: 360 },

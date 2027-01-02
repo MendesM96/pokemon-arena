@@ -112,7 +112,15 @@ async function freezeAt(pg, wanted) {
     const list = window.__arenaScene?.children.list ?? [];
     return list.some((o) => o.type === 'Container' && (name ? o.name === name : o.depth === 8 && o.length > 2));
   }, wanted, { timeout: 30000, polling: 16 });
-  await pg.clock.pauseAt((await pg.evaluate(() => Date.now())) + 5);
+  // The pause target must still be ahead of the page's clock when the request lands.
+  for (let lead = 30; ; lead *= 2) {
+    try {
+      await pg.clock.pauseAt((await pg.evaluate(() => Date.now())) + lead);
+      return;
+    } catch (e) {
+      if (lead > 200) throw e;
+    }
+  }
 }
 
 const effectNames = (pg) => pg.evaluate(() => window.__arenaScene.children.list.filter((o) => /^(movefx|fx):/.test(o.name)).map((o) => o.name));
@@ -142,14 +150,16 @@ async function battle(kind, plan, tag) {
   await Promise.all([A, B].map((p) => p.waitForSelector('#battle-canvas canvas')));
   log(`battle started (${kind})`);
 
-  /** B answers whatever it is asked: a forced replacement, else its heal. */
+  /** B answers whatever it is asked: its heal, else a replacement (forced or voluntary). */
   let running = true;
   const bLoop = (async () => {
     while (running) {
-      const move = B.locator('#controls .movebtn:not([disabled])').first();
+      const move = B.locator('#move-slack-off:not([disabled]), #move-recover:not([disabled]), #move-soft-boiled:not([disabled]), #move-moonlight:not([disabled])').first();
       const bench = B.locator('#controls .benchbtn:not([disabled])').first();
       if (await move.isVisible().catch(() => false)) await move.click({ timeout: 2000 }).catch(() => {});
       else if (await bench.isVisible().catch(() => false)) await bench.click({ timeout: 2000 }).catch(() => {});
+      // Heal out of PP: swap in a fresh wall instead of attacking or protecting.
+      else if (await B.locator('#btn-switch:not([disabled])').isVisible().catch(() => false)) await B.click('#btn-switch', { timeout: 2000 }).catch(() => {});
       await new Promise((r) => setTimeout(r, 250));
     }
   })();
@@ -170,8 +180,14 @@ async function battle(kind, plan, tag) {
     }
     await A.locator('#battle-canvas').scrollIntoViewIfNeeded();
     const generic = GENERIC.has(move) || before;
-    await freezeAt(A, before ? null : generic ? 'fx:projectile' : `movefx:${move}`);
+    await freezeAt(A, before ? null : generic ? 'fx:projectile' : `movefx:${move}`).catch(async (e) => {
+      await A.screenshot({ path: '/tmp/ma/fail-A.png' });
+      await B.screenshot({ path: '/tmp/ma/fail-B.png' });
+      console.log((await A.locator('#battle-log').textContent()).slice(-600));
+      throw e;
+    });
     const names = await effectNames(A);
+    if (!before && !generic) log(`${move}: ${await A.evaluate((n) => window.__arenaScene.children.getByName(n).list.length, `movefx:${move}`)} display objects (${kind})`);
     if (!before) {
       if (generic) check(`${move} (unmapped) runs the generic path`, names.includes('fx:projectile') && !names.some((n) => n.startsWith('movefx:')), JSON.stringify(names));
       else check(`${move} runs its bespoke effect, no generic projectile (${kind})`, names.includes(`movefx:${move}`) && !names.includes('fx:projectile'), JSON.stringify(names));
