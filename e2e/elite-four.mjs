@@ -13,7 +13,7 @@ const stamp = Date.now().toString(36).slice(-6);
 const log = (...a) => console.log('[e2e gauntlet]', ...a);
 const shot = (p, name) => p.screenshot({ path: `${out}/${name}.png`, fullPage: true }).then(() => log('shot', name));
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ['--disable-gpu'] }); // host GPU crashes abort long runs; software rendering is enough
 const ctx = await browser.newContext({ ...devices['Pixel 7'] });
 const page = await ctx.newPage();
 const errors = [];
@@ -105,6 +105,9 @@ async function startRun(difficulty) {
   await page.locator('#gauntlet-cards').scrollIntoViewIfNeeded();
   await page.click(`#gdiff-kanto-elite-four-${difficulty}`);
   await page.click('#gstart-kanto-elite-four');
+  // Medium/Hard open in the Field Mart prep shop (feat/prep-shop): stock nothing and begin.
+  await page.waitForSelector('#btn-gauntlet-next, #btn-prep-begin');
+  if (await page.$('#btn-prep-begin')) await page.click('#btn-prep-begin');
   await page.waitForSelector('#btn-gauntlet-next');
 }
 
