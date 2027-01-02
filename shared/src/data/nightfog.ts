@@ -4,9 +4,11 @@
 // The weather effects themselves live in engine.ts / damage.ts under the weather ids.
 import type { Dex, MoveData, Species } from '../types';
 
-/** Deep Night / Fog type boost (Dark / Ghost moves) and matching defensive boost. */
-export const NIGHTFOG_BOOST = 1.3;
-export const NIGHT_FAIRY_FACTOR = 0.75;
+/** Move power in Deep Night (Dark up, Fairy down) and Fog (Ghost up). */
+export const NIGHTFOG_BOOST = 1.5;
+export const NIGHTFOG_WEAKEN = 0.5;
+/** Defensive boost: Dark Sp. Def in Deep Night, Ghost Defense in Fog. */
+export const NIGHTFOG_DEFENSE = 1.3;
 /** Accuracy factor for non-Ghost attackers in Fog. */
 export const FOG_ACCURACY = 0.85;
 /** Fraction of max HP a Ghost recovers when it switches out in Fog. */

@@ -41,14 +41,14 @@ describe('all custom content', () => {
     ['A', 'B'], 7,
   ).state;
 
-  it('a knockout by an echo cancels a debt', () => {
+  it('a knockout by an echo does not cancel a debt', () => {
     let s = echoBattle(m('snorlax', ['rest', 'splash']));
     s = applyTurn(s, dex, [use(0), use(1)], OPTS).state;
-    lead(s, 0).debt = { amount: 10, turn: s.turn - 1, dueTurn: s.turn + 3 };
+    lead(s, 0).debt = { amount: 10, dueTurn: s.turn + 3 };
     lead(s, 1).hp = 1;
     s = applyTurn(s, dex, [use(1), use(1)], OPTS).state;
     expect(s.sides[1].team[0]!.fainted).toBe(true);
-    expect(lead(s, 0).debt).toBeUndefined();
+    expect(lead(s, 0).debt?.amount).toBe(10);
   });
 
   it('an echo that drops the holder below half triggers Kintsugi', () => {

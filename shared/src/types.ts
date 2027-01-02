@@ -488,8 +488,8 @@ export interface BattleCreature {
   /** Relay (Arena Originals): the turn on which this creature's relay moves are boosted. */
   relayTurn?: number;
   // ---- Arcana (custom) state: absent unless the content is in play ----
-  /** HP owed for a debt move, paid at the end of turn `dueTurn`. `turn` = the turn it was taken. */
-  debt?: { amount: number; turn: number; dueTurn: number };
+  /** HP owed for a debt move, paid at the end of turn `dueTurn`. */
+  debt?: { amount: number; dueTurn: number };
   /** Current type per imprint move id (cleared on switching out). */
   imprint?: Record<string, TypeName>;
   kintsugiUsed?: boolean;

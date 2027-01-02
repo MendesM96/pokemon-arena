@@ -15,7 +15,7 @@ import {
 } from '@arena/shared';
 import {
   ARCANA_ABILITIES, ARCANA_ADDITIONS, ARCANA_MOVES, ARCANA_SPECIES,
-  FOG_ACCURACY, FOG_SWITCH_HEAL, NIGHTFOG_BOOST, NIGHT_FAIRY_FACTOR,
+  FOG_ACCURACY, FOG_SWITCH_HEAL, NIGHTFOG_BOOST, NIGHTFOG_DEFENSE, NIGHTFOG_WEAKEN,
   WEATHER_ADDITIONS, WEATHER_ABILITIES, WEATHER_MOVES, WEATHER_NAMES, WEATHER_TURNS,
 } from '@arena/shared';
 import { TYPE_COLORS, memberMini, spriteImg, typeBadge } from '../sprites';
@@ -255,9 +255,9 @@ function mechanicContent(m: (typeof CUSTOM_MECHANICS)[number]): HTMLElement[] {
       gsec(`New weathers (${WEATHER_TURNS} turns each)`),
       h('ul', { class: 'list' },
         h('li', null, h('b', null, WEATHER_NAMES.deepnight),
-          ` — Dark moves ${mult(NIGHTFOG_BOOST)}, Fairy moves ${mult(NIGHT_FAIRY_FACTOR)}, Dark types ${mult(NIGHTFOG_BOOST)} Sp. Def; sleep lasts one extra turn, and Moonlight heals 2/3 while Synthesis and Morning Sun drop to 1/4.`),
+          ` — Dark moves ${mult(NIGHTFOG_BOOST)}, Fairy moves ${mult(NIGHTFOG_WEAKEN)}, Dark types ${mult(NIGHTFOG_DEFENSE)} Sp. Def; sleep lasts one extra turn, and Moonlight heals 2/3 while Synthesis and Morning Sun drop to 1/4.`),
         h('li', null, h('b', null, WEATHER_NAMES.fog),
-          ` — Ghost moves ${mult(NIGHTFOG_BOOST)}, Ghost types ${mult(NIGHTFOG_BOOST)} Defense and heal ${frac(FOG_SWITCH_HEAL)} on switching out; everyone else has ${mult(FOG_ACCURACY)} accuracy. Defog clears it.`)),
+          ` — Ghost moves ${mult(NIGHTFOG_BOOST)}, Ghost types ${mult(NIGHTFOG_DEFENSE)} Defense and heal ${frac(FOG_SWITCH_HEAL)} on switching out; everyone else has ${mult(FOG_ACCURACY)} accuracy. Defog clears it.`)),
       gsec(`New moves (${m.moveIds?.length ?? 0})`),
       h('div', { class: 'gcards' }, (m.moveIds ?? []).map((id) => WEATHER_MOVES[id] && moveCard(WEATHER_MOVES[id]))),
       gsec(`New abilities (${m.abilityIds?.length ?? 0})`),

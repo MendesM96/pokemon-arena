@@ -90,7 +90,7 @@ describe('debt', () => {
     const r1 = turn(setup('rock-head'), [mv(0)], [mv(1)]);
     const dealt = damageOf(r1.events, 'move')[0]!.amount;
     const owed = Math.floor(dealt * 0.45);
-    expect(lead(r1.state, 0).debt).toEqual({ amount: owed, turn: 1, dueTurn: 2 });
+    expect(lead(r1.state, 0).debt).toEqual({ amount: owed, dueTurn: 2 });
     expect(damageOf(r1.events, 'debt')).toHaveLength(0);
     expect(usableMoves(lead(r1.state, 0), dex, r1.state)).toEqual([false, false, true, true]);
     expect(() => turn(r1.state, [mv(1)], [mv(1)])).toThrow(/cannot be used/);
@@ -108,17 +108,17 @@ describe('debt', () => {
     const r3 = turn(r2.state, [mv(3)], [mv(1)]);
     expect(damageOf(r3.events, 'debt')[0]!.amount).toBe(owed);
   });
-  it('is cancelled by a knockout on a later turn, not by the debt move itself', () => {
-    const s = setup();
-    lead(s, 1).hp = 1;
-    const own = turn(s, [mv(0)], [mv(1)]);
-    expect(lead(own.state, 0).debt).toBeDefined();
-    const s2 = setup();
-    const r1 = turn(s2, [mv(1)], [mv(1)]);
+  it('is still paid by the user after a knockout on a later turn', () => {
+    const r1 = turn(setup(), [mv(1)], [mv(1)]);
+    const owed = lead(r1.state, 0).debt!.amount;
     lead(r1.state, 1).hp = 1;
     const r2 = turn(r1.state, [mv(2)], [mv(1)]);
-    expect(lead(r2.state, 0).debt).toBeUndefined();
-    expect(damageOf(r2.events, 'debt')).toHaveLength(0);
+    expect(lead(r2.state, 0).debt!.amount).toBe(owed);
+    expect(r2.state.phase).toBe('replace');
+    const r3 = turn(r2.state, [{ type: 'pass' }], [sw(1)]);
+    const r4 = turn(r3.state, [mv(3)], [mv(1)]);
+    expect(damageOf(r4.events, 'debt')[0]!.amount).toBe(owed);
+    expect(damageOf(r4.events, 'debt')[0]!.target.side).toBe(0);
   });
   it('switching out collects at once, can faint the user, and ignores Magic Guard', () => {
     const r1 = turn(setup('magic-guard'), [mv(0)], [mv(1)]);
