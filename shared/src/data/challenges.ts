@@ -10,8 +10,11 @@
 // documented in the opponent's `note`, and `canon` lists the indices that are part of the canon
 // roster so tests can verify the canon core.
 import { validateTeam } from '../validate';
-import { NO_RULES } from './rarity';
+import { NO_RULES, type TeamRules } from './rarity';
+import { dexFor } from './custom';
 import type { BotLevel } from '../bot';
+import type { AiLevel } from '../protocol';
+import type { GauntletDifficulty } from '../carry';
 import { DEX } from './index';
 import type { TeamMemberSet, TeamSet } from '../types';
 
@@ -43,8 +46,31 @@ export interface Challenge {
   region: string;
   /** Where the canon rosters come from, for tests/docs. */
   source?: string;
+  /** Every battle of this gauntlet is doubles (both sides field 2 of their 6). Default singles. */
+  format?: 'doubles';
+  /** Co-op run: the ladder is entered through a shared entry, one user or a duo. A duo side
+   *  seats two users with 3 creatures each (the team-battle-room composition, see protocol);
+   *  a solo run is one user with all 6 controlling both slots. The final opponent is played
+   *  by the qwen LLM brain at the chosen difficulty's AI level (see COOP_AI_LEVEL), and the
+   *  custom-mechanics rule is forced ON for every battle: the teams are BUILT from that
+   *  content (Arena Originals, Arcana, underdog items, Night & Fog). */
+  coop?: boolean;
   opponents: ChallengeOpponent[];
 }
+
+/** The AI challenge level the co-op gauntlet's final boss is prompted at, by difficulty:
+ *  Easy→Rookie (plain prompt), Medium→Trainer, Hard→Rival (matchup brief + plan). The
+ *  ladder's heuristic members follow the same ladder through hub.ts's bot-level rule
+ *  (rookie plays normal, trainer/rival play hard) — see COOP_BOT_LEVEL. */
+export const COOP_AI_LEVEL: Record<GauntletDifficulty, AiLevel> = {
+  easy: 'rookie', medium: 'trainer', hard: 'rival',
+};
+/** The heuristic bot level of the co-op gauntlet's ladder members, by difficulty — hub.ts's
+ *  own mapping (hub.ts: aiLevel trainer/rival → 'hard', otherwise the user's level) applied
+ *  to the gauntlet, where the difficulty IS the player's level choice. */
+export const COOP_BOT_LEVEL: Record<GauntletDifficulty, BotLevel> = {
+  easy: 'normal', medium: 'hard', hard: 'hard',
+};
 
 const member = (
   species: string,
@@ -1876,6 +1902,78 @@ const championGeeta: ChallengeOpponent = {
 };
 
 // ---------------------------------------------------------------------------
+// Challenge: Arena Co-op Doubles (custom-mechanics teams, co-op entry, qwen final boss).
+//
+// An original gauntlet (no canon source): every battle is doubles and built from the game's
+// own custom content. The three real-game doubles archetypes it draws on — the lead switch /
+// Fake-Out pair, the weather room and a self-contained Apex team — are expressed through the
+// Arena Originals, the Arcana (duet / debt / shells / kintsugi), the Night & Fog weather and
+// the underdog items. The custom-mechanics rule is forced ON for this challenge's battles
+// (the lobby checkbox cannot turn it off here), so these teams are only legal under it —
+// `challengeTeamIssues` validates them with the rule on.
+
+const coopTandem: ChallengeOpponent = {
+  name: 'Tamsin & Cole',
+  title: 'The Twin Vanguard',
+  image: '/assets/trainers/coop-vanguard.png',
+  botLevel: 'hard',
+  canon: [],
+  note: 'Original co-op doubles roster: a Prankster duet pair (the Arcana\'s Upbeat/Downbeat in a real doubles combo), two Fake-Out leads and the Relay/handoff additions (silkmarten, bronzong+afterchime/canyon-call, ambipom/hitmontop+handoff-kick).',
+  team: {
+    name: 'Twin Vanguard',
+    members: [
+      member('volbeat', ['upbeat', 'tailwind', 'encore', 'protect'], 'wide-lens', 'prankster', 'timid'),
+      member('illumise', ['downbeat', 'dazzling-gleam', 'encore', 'protect'], 'bright-powder', 'prankster', 'timid'),
+      member('silkmarten', ['snare-line', 'live-wire', 'protect', 'u-turn'], 'leftovers', 'knotmaker', 'jolly'),
+      member('bronzong', ['afterchime', 'canyon-call', 'earthquake', 'protect'], 'sitrus-berry', 'resonance', 'relaxed'),
+      member('ambipom', ['handoff-kick', 'fake-out', 'u-turn', 'double-hit'], 'muscle-band', 'good-hands', 'jolly'),
+      member('hitmontop', ['handoff-kick', 'fake-out', 'wide-guard', 'close-combat'], 'scope-lens', 'intimidate', 'adamant'),
+    ],
+  },
+};
+
+const coopNightkeeper: ChallengeOpponent = {
+  name: 'Grudgin',
+  title: 'The Nightkeeper',
+  image: '/assets/trainers/coop-nightkeeper.png',
+  botLevel: 'hard',
+  canon: [],
+  note: 'Original co-op doubles roster: the weather-room archetype played with the Night & Fog mechanics — two Nightfall starters, two Night Stalkers, and Houndoom carrying the Arcana debt moves under Moonless Sky.',
+  team: {
+    name: 'The Nightkeeper',
+    members: [
+      member('umbreon', ['foul-play', 'wish', 'protect', 'payback'], 'leftovers', 'nightfall', 'careful'),
+      member('honchkrow', ['brave-bird', 'sucker-punch', 'drill-peck', 'roost'], 'black-glasses', 'nightfall', 'adamant'),
+      member('weavile', ['ice-shard', 'knock-off', 'triple-axel', 'protect'], 'razor-claw', 'night-stalker', 'jolly'),
+      member('houndoom', ['moonless-sky', 'borrowed-flame', 'overdraft', 'protect'], 'expert-belt', 'flash-fire', 'timid'),
+      member('sableye', ['knock-off', 'shadow-claw', 'recover', 'will-o-wisp'], 'sitrus-berry', 'prankster', 'careful'),
+      member('liepard', ['sucker-punch', 'nasty-plot', 'fake-out', 'u-turn'], 'scope-lens', 'night-stalker', 'timid'),
+    ],
+  },
+};
+
+const coopApexAnthea: ChallengeOpponent = {
+  name: 'Hexensage Anthea',
+  title: 'Arena Apex · the qwen mind',
+  image: '/assets/trainers/coop-apex-anthea.png',
+  champion: true,
+  botLevel: 'hard',
+  canon: [],
+  note: 'Original co-op doubles roster: the Arena\'s own Apex team — Moltara (shells) and Oathound/Parrotide, the kintsugi duo (Polteageist + Claydol, Trick Room option) and Aron holding the Underdog Brute. This final battle is played by the qwen LLM brain at the difficulty\'s AI level.',
+  team: {
+    name: 'Arena Apex',
+    members: [
+      member('moltara', ['shell-burst', 'quiver-dance', 'moonblast', 'protect'], 'bright-powder', 'swarm', 'modest'),
+      member('oathound', ['sworn-strike', 'close-combat', 'extreme-speed', 'sucker-punch'], 'black-belt', 'true-to-word', 'jolly'),
+      member('parrotide', ['tag-wave', 'tailwind', 'hydro-pump', 'protect'], 'mystic-water', 'good-hands', 'timid'),
+      member('polteageist', ['shell-smash', 'stored-power', 'shadow-ball', 'ally-switch'], 'twisted-spoon', 'kintsugi', 'timid'),
+      member('claydol', ['trick-room', 'earthquake', 'ice-beam', 'ally-switch'], 'hard-stone', 'kintsugi', 'relaxed'),
+      member('aron', ['iron-head', 'rock-slide', 'stealth-rock', 'protect'], 'underdog-brute', 'rock-head', 'impish'),
+    ],
+  },
+};
+
+// ---------------------------------------------------------------------------
 
 export const CHALLENGES: Challenge[] = [
   {
@@ -1990,18 +2088,32 @@ export const CHALLENGES: Challenge[] = [
     blurb: 'Victory Road, Paldea style: eight open-world gyms in badge order, ending at Top Champion Geeta.',
     opponents: [paldeaKaty, paldeaBrassius, paldeaIono, paldeaKofu, paldeaLarry, paldeaRyme, paldeaTulip, paldeaGrusha, championGeeta],
   },
+  {
+    id: 'arena-coop-doubles',
+    name: 'Arena Co-op Doubles',
+    region: 'arena',
+    source: 'Original rosters (custom mechanics as build material)',
+    blurb: 'A doubles gauntlet for one or two players: bring a partner (3 creatures each) or run it solo with 6, fight squads built from the Arena\'s custom mechanics, and face the Qwen-model final boss. Custom mechanics are always on here, whatever the lobby switch says.',
+    format: 'doubles',
+    coop: true,
+    opponents: [coopTandem, coopNightkeeper, coopApexAnthea],
+  },
 ];
 
 export function getChallenge(id: string): Challenge | null {
   return CHALLENGES.find((c) => c.id === id) ?? null;
 }
 
-/** Sanity helper: every gauntlet team must be legal under the arena's own team rules. */
+/** Sanity helper: every gauntlet team must be legal under the arena's own team rules.
+ *  Co-op doubles challenges force the custom-mechanics rule ON in battle (hub), and their
+ *  teams are built from that content, so they validate under the extended dex with the
+ *  rule on. */
 export function challengeTeamIssues(dex = DEX): string[] {
   const issues: string[] = [];
   for (const ch of CHALLENGES) {
+    const rules: TeamRules = ch.coop ? { ...NO_RULES, customMechanics: true } : NO_RULES;
     for (const opp of ch.opponents) {
-      const v = validateTeam(dex, opp.team, NO_RULES);
+      const v = validateTeam(dexFor(dex, rules), opp.team, rules);
       if (!v.ok) issues.push(`${ch.id}/${opp.name}: ${v.errors.join(' | ')}`);
       if (opp.team.members.length !== 6) issues.push(`${ch.id}/${opp.name}: needs 6 members`);
     }

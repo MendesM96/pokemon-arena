@@ -46,6 +46,19 @@ export interface RoomView {
   owner: string;
 }
 
+/** One open co-op gauntlet entry (the lobby's joinable shareable card). Teams are never
+ *  broadcast — squads are chosen by each user in their own client (their saved 3-creature
+ *  squad), like joining a room seat. */
+export interface CoopEntryView {
+  id: string;
+  challengeId: string;
+  difficulty: GauntletDifficulty;
+  owner: string;
+  /** Participant usernames in seat order; a duo entry fills up at 2. */
+  users: string[];
+  capacity: 1 | 2;
+}
+
 /** Difficulty of the "AI challenge" (LLM opponent).
  *  rookie: random team, plain prompt. trainer: strong role-based team, reasoning prompt.
  *  rival: team built to counter the player's team, reasoning prompt. */
@@ -78,6 +91,21 @@ export type ClientMessage =
   /** `items` (optional, Medium/Hard only): the prep shop's cart, stocked as the run's battle
    *  inventory right away — battle 1 is fought with it (server-validated against the run budget). */
   | { t: 'challengeStart'; challengeId: string; difficulty: GauntletDifficulty; teamId: string; items?: ShopCartEntry[] }
+  /** Co-op doubles gauntlets (`challenge.coop`) are NOT started with `challengeStart`: the
+   *  ladder is entered through a co-op entry, so two users can each bring their own squad.
+   *  - mode 'duo': the creator seats 3 creatures (a legal 3-creature squad, like a room's duo
+   *    seat) and the entry is broadcast until a second user joins with their own 3.
+   *  - mode 'solo': the creator seats all 6 and the run starts right away (the team-battle
+   *    rooms' solo-side composition: one seat controlling both active slots).
+   *  The custom-mechanics rule is forced ON for every battle of this challenge (documented on
+   *  the lobby card), so squads may carry custom content and are validated under it. */
+  | { t: 'createCoop'; challengeId: string; difficulty: GauntletDifficulty; teamId: string; mode: 'solo' | 'duo' }
+  /** Joins an open co-op entry (duo): the joiner brings their own 3-creature squad; the run
+   *  starts the moment both seats are filled. */
+  | { t: 'joinCoop'; entryId: string; teamId: string }
+  /** Leaves an open co-op entry (lobby phase only). The creator leaving closes it for everyone
+   *  (the rooms' rule); the partner leaving just frees the seat. */
+  | { t: 'leaveCoop'; entryId: string }
   | { t: 'challengeNext' }
   /** Gauntlet shop (between battles): apply the whole cart at once. The cart lives on the
    *  client; the server validates and applies every entry in order (all-or-nothing). */
@@ -130,6 +158,9 @@ export type ServerMessage =
   | { t: 'challengeClosed'; with: string; reason: 'declined' | 'cancelled' | 'offline' | 'accepted' | 'busy' }
   | { t: 'rooms'; rooms: RoomView[] }
   | { t: 'roomClosed'; roomId: string; reason: 'started' | 'cancelled' | 'offline' }
+  /** Open co-op gauntlet entries, broadcast to every connected player (like `rooms`). */
+  | { t: 'coopEntries'; entries: CoopEntryView[] }
+  | { t: 'coopClosed'; entryId: string; reason: 'started' | 'cancelled' | 'offline' }
   | ({ t: 'battle'; resumed?: boolean } & BattlePayload)
   | ({ t: 'battleUpdate' } & BattlePayload)
   | { t: 'opponentStatus'; battleId: string; connected: boolean; reconnectDeadline: number | null }
@@ -164,6 +195,18 @@ export interface GauntletOpponentView {
   /** Species ids of the opponent's team (a preview, exactly what the challenge card advertises). */
   species: string[];
   champion: boolean;
+  /** 'qwen' only for the co-op gauntlet's final boss (the qwen LLM brain drives it). */
+  brain?: 'qwen';
+}
+
+/** The co-op run's participant info on the run screen. A duo run's shared team holds
+ *  6 members in seat-major order: members 0/2/4 belong to `users[0]`, 1/3/5 to `users[1]`
+ *  (each seat's first healthy creature leads its active slot in battle). A solo run has
+ *  one user and all 6 members on one panel. */
+export interface CoopGauntletInfo {
+  /** Participant usernames, in seat order (duo) or the single user (solo). */
+  users: string[];
+  solo: boolean;
 }
 
 /** The shop's state for the current between-battles phase (null when there is no shop:
@@ -196,6 +239,8 @@ export interface GauntletView {
   shop: ShopView | null;
   /** Consumables stocked for battle (applied cart entries not yet used). */
   inventory: ShopInventoryEntry[];
+  /** Co-op runs only: who shares the player side and how the 6 slots split. */
+  coop?: CoopGauntletInfo;
 }
 
 // REST payloads
