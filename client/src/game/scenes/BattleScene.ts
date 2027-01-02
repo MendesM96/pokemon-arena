@@ -83,6 +83,14 @@ export class BattleScene extends Scene {
   private failed = new Set<string>();
   private ready!: Promise<void>;
   private markReady!: () => void;
+  /** Bumped every time the field is wiped for a battle boundary (leave, a new battle's start):
+   *  a play() that began under an older generation belongs to the previous battle — it must stop
+   *  touching the field (slots, floats, the closing sync) instead of bleeding it into the next one. */
+  private fieldGen = 0;
+  /** Which battle the field currently renders (the payload's battleId, stamped by show/showStart).
+   *  A late/orphaned play() from the PREVIOUS battle must not repaint this one — even a same-opponent
+   *  rematch, where names/format/you are identical but the battle is not. */
+  private fieldTag = '';
   /** Called with every log line (for the DOM battle log). */
   onLog: (line: string, isTurn?: boolean) => void = () => {};
   speed = 1;
@@ -257,6 +265,7 @@ export class BattleScene extends Scene {
 
   /** Draws the field exactly as in a view (no animation). */
   show(p: BattlePayload) {
+    this.fieldTag = p.battleId; // the field now belongs to THIS battle: stale plays must not repaint it
     const reset = this.you !== p.you || this.format !== p.format || this.names.join() !== p.names.join();
     if (reset) {
       for (const s of this.slots.values()) {
@@ -284,6 +293,7 @@ export class BattleScene extends Scene {
 
   /** Drops weather, terrain and banners (leaving a battle, or before a new one). */
   clearField() {
+    this.fieldGen++; // anything still animating belongs to the old battle: play() drops it
     this.tweens.killAll(); // cosmetic tweens must not touch slots that a reset is about to destroy
     for (const s of this.slots.values()) {
       this.stopChargeFx(s);
@@ -1022,16 +1032,22 @@ export class BattleScene extends Scene {
     this.tweens.add({ targets: this.message, alpha: 1, x: 24, duration: 140 / this.speed });
   }
 
-  /** Plays events in order, then snaps to the final view. */
-  async play(events: BattleEvent[], finalView: BattleView) {
+  /** Plays events in order, then snaps to the final view. `tag` is the battle the events belong
+   *  to (the payload's battleId): if the field moved on — the next battle started, or this battle
+   *  was re-shown/resumed — the remaining events and the closing sync belong to the OLD battle and
+   *  are dropped instead of bleeding its creatures, HP bars and last damage into the current one. */
+  async play(events: BattleEvent[], finalView: BattleView, tag = this.fieldTag) {
+    const gen = this.fieldGen;
     await this.ensureTextures(finalView, events);
     for (let i = 0; i < events.length; i++) {
+      if (gen !== this.fieldGen || tag !== this.fieldTag) return;
       try {
         await this.animate(events[i], events[i + 1]);
       } catch (err) {
         console.warn('animation error', err);
       }
     }
+    if (gen !== this.fieldGen || tag !== this.fieldTag) return;
     this.sync(finalView);
   }
 
