@@ -188,6 +188,13 @@ systemctl enable --now creature-arena
 journalctl -u creature-arena -f
 ```
 
+### Redeploying from the game (admin)
+
+With the systemd unit, the admin account sees **☰ → Redeploy**. It runs `deploy/redeploy.sh` as a separate
+transient unit (`creature-arena-redeploy`): fast-forward `main` to `origin/main`, `npm ci` if the lock file
+changed, `npm test`, `npm run build`, restart, health check. A dirty or diverged checkout, or a red test,
+stops it before the restart. Log and status: `server/data/redeploy/`. One run at a time, 60 s apart.
+
 ### Cloudflare (HTTPS + WSS)
 
 The game is served at `http://127.0.0.1:8045`; Cloudflare Tunnel provides HTTPS/WSS. Add this rule to the

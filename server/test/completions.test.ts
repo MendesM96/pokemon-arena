@@ -14,6 +14,8 @@ import { ClickHouseStore } from '../src/store/clickhouse';
 import type { Store } from '../src/store/types';
 import { startServer, TestClient, type TestServer } from './helpers';
 
+dotenv.config({ path: path.resolve(import.meta.dirname, '../../.env'), quiet: true });
+
 /** Reads the user's completion map (challengeId -> difficulties in completion order). */
 async function mapOf(store: Pick<Store, 'listCompletions'>, userId: string) {
   const rows = await store.listCompletions(userId);
