@@ -97,18 +97,36 @@ async function loginAndBuild(pg, user, teamName, TEAM) {
     await pg.click('#btn-login');
     const inLobby = await pg.waitForSelector('text=Players online', { timeout: 12000 }).then(() => true).catch(() => false);
     if (!inLobby) {
+      // One retry over a fresh reload (the auth limiter and the dev server are shared). The
+      // reload may auto-login with the token the first attempt already stored.
       log(`first login for ${user} did not reach the lobby — retrying`);
       await pg.goto(`${base}/?debug`, { waitUntil: 'domcontentloaded' });
       await pg.waitForTimeout(400);
-      await pg.fill('#login-user', user);
-      await pg.fill('#login-pass', 'password123');
-      await pg.click('#btn-login');
+      if (await pg.locator('#login-user').isVisible().catch(() => false)) {
+        await pg.fill('#login-user', user);
+        await pg.fill('#login-pass', 'password123');
+        await pg.click('#btn-login');
+      }
     }
   }
-  await pg.waitForSelector('text=Players online', { timeout: 30000 }).catch(async () => {
+  // Reach the lobby — or a resumed live battle from a previous run on this dev stack, which
+  // must be forfeited first (a fresh page auto-resumes the server's battle for this user).
+  const reached = await Promise.race([
+    pg.waitForSelector('text=Players online', { timeout: 30000 }).then(() => 'lobby').catch(() => null),
+    pg.waitForSelector('#btn-forfeit', { timeout: 30000 }).then(() => 'battle').catch(() => null),
+  ]);
+  if (!reached) {
     await pg.screenshot({ path: `/tmp/opencode/login-fail-${user}.png` });
     throw new Error(`login never reached the lobby for ${user}: ${(await pg.locator('body').textContent().catch(() => ''))?.slice(0, 300)}`);
-  });
+  }
+  if (reached === 'battle') {
+    log(`resumed a live battle for ${user} — forfeiting it`);
+    await pg.click('#btn-forfeit');
+    await pg.locator('button:has-text("Forfeit")').last().click();
+    await sleep(1200);
+    await pg.click('#btn-back-lobby', { timeout: 10000 }).catch(() => {});
+    await pg.waitForSelector('text=Players online', { timeout: 20000 }).catch(() => {});
+  }
   await pg.click('text=My teams');
   await pg.click('#btn-new-team');
   const full = teamOf(TEAM);
