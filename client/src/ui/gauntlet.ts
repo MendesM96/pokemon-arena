@@ -37,15 +37,15 @@ function bagItemValid(item: ShopItem, m: GauntletMemberView, move?: number): boo
 }
 
 /** One member of the player's team with its live gauntlet state (HP pill, PP, status).
- *  `reorderable` rows get a drag handle behavior (see wireReorder) and slot 1 a LEAD tag. */
-function memberView(m: GauntletMemberView, i: number, reorderable: boolean) {
+ *  `reorderable` rows get a drag handle behavior (see wireReorder); `lead` shows the LEAD tag. */
+function memberView(m: GauntletMemberView, i: number, reorderable: boolean, lead = reorderable && i === 0) {
   const pct = Math.max(0, Math.min(100, Math.round((100 * m.hp) / m.maxHp)));
   const cls = pct === 0 ? 'bad' : pct <= 25 ? 'low' : pct <= 50 ? 'mid' : '';
   return h('div', { class: `gmember${m.fainted ? ' fainted' : ''}${reorderable ? ' reorderable' : ''}`, 'data-idx': i, 'data-species': m.species },
     spriteImg(m.species, 'front'),
     h('div', { class: 'gmemberinfo' },
       h('div', { class: 'small' }, h('b', null, m.name),
-        reorderable && i === 0 ? h('span', { class: 'badge glead', title: 'Leads the next battle' }, 'LEAD') : null,
+        lead ? h('span', { class: 'badge glead', title: 'Leads the next battle' }, 'LEAD') : null,
         m.fainted ? h('span', { class: 'err' }, ' · fainted') : m.status ? h('span', { class: 'badge gstatus' }, STATUS_LABEL[m.status] ?? m.status) : null),
       h('div', { class: 'hpbar', title: `${m.hp}/${m.maxHp} HP` }, h('i', { class: cls, style: `width:${pct}%` })),
       h('div', { class: 'muted tiny' }, `${m.hp}/${m.maxHp} HP · PP ${m.pp.join('/')}`)));
@@ -418,7 +418,8 @@ export function renderGauntlet(app: App) {
         trainerImg(imageFor(o.name, i), o.name),
         h('span', { class: 'gwhonames' },
           h('b', null, o.name),
-          h('span', { class: 'muted small' }, o.title))),
+          h('span', { class: 'muted small' }, o.title),
+          o.brain === 'qwen' ? h('span', { class: 'badge gqwen', title: 'This battle is played by the Qwen 4 35B model at the run\'s AI level (offline tactics if its endpoint is down)' }, '🤖 qwen') : null)),
       // Surprise rule: a beaten trainer's team is revealed here; upcoming teams stay hidden.
       beaten ? h('div', { class: 'gmon greveal' },
         h('span', { class: 'muted tiny greveal-label' }, 'revealed team'),
@@ -429,13 +430,28 @@ export function renderGauntlet(app: App) {
     backButton(app), h('h2', { class: 'grow' }, `${g.challengeName} · ${GAUNTLET_DIFFICULTIES[g.difficulty].name}`));
 
   // Between battles (or before the first) the team can be reordered by dragging: the run is
-  // not in a battle and has not ended. The server echoes challengeState with the new order.
-  const reorderable = !app.gauntletOver && !g.battleId;
+  // not in a battle and has not ended. A co-op DUO run never reorders (the panel order IS
+  // the seat composition); solo co-op runs behave like any singles run.
+  const coop = g.coop;
+  const duo = !!coop && !coop.solo;
+  const reorderable = !app.gauntletOver && !g.battleId && !duo;
   const leadNote = g.team[0]?.fainted
     ? ' The leader is fainted — the first healthy creature leads instead.'
     : '';
-  const teamList = h('div', { class: 'gteam', id: 'gauntlet-team' }, g.team.map((m, i) => memberView(m, i, reorderable)));
-  if (reorderable) wireReorder(teamList, app);
+  // Co-op duo: two clearly separated squad panels — one per user (the seat-major interleave
+  // means members 0/2/4 belong to seat 1's user and 1/3/5 to seat 2's). Each panel's first
+  // healthy creature leads its user's active slot in battle.
+  const squadPanel = (user: string, indexes: number[]) => h('div', { class: `coopsquad${user === app.username ? ' coopown' : ''}`, 'data-coop-user': user },
+    h('b', null, `${user}${user === app.username ? ' — you' : ' — partner'}`),
+    h('p', { class: 'muted tiny' }, indexes.length === 3 ? '3 creatures · one active slot' : ''),
+    h('div', { class: 'gteam' }, indexes.map((i) => memberView(g.team[i], i, false, (indexes.find((k) => !g.team[k].fainted) ?? null) === i))));
+  const teamRows = duo
+    ? h('div', { class: 'coopgrids' },
+        squadPanel(coop!.users[0], [0, 2, 4]),
+        squadPanel(coop!.users[1], [1, 3, 5]))
+    : h('div', { class: 'gteam' }, g.team.map((m, i) => memberView(m, i, reorderable)));
+  const teamList = h('div', { class: 'gteamwrap', id: 'gauntlet-team' }, teamRows);
+  if (reorderable) wireReorder(teamList.querySelector('.gteam') as HTMLElement, app);
 
   // Field bag: stocked consumables used directly on the team between battles (no battle turn).
   // Pick an item, then the target row; an Ether asks for the move slot. The server applies it
@@ -525,9 +541,12 @@ export function renderGauntlet(app: App) {
   }
 
   const teamPanel = h('div', { class: 'panel' },
-    h('h3', null, 'Your team'),
-    reorderable ? h('p', { class: 'muted tiny', id: 'gauntlet-reorder-hint' },
-      'Drag a creature onto another to reorder — slot 1 (LEAD) opens the next battle.', leadNote) : null,
+    h('h3', null, duo ? 'Your side — two squads, one battle' : 'Your team'),
+    duo
+      ? h('p', { class: 'muted tiny', id: 'coop-duo-hint' },
+          'Each player picks only their own slot in battle (the other is view-only). A panel\'s first healthy creature leads its slot; if a whole squad fainted, the ally fills its slot.')
+      : reorderable ? h('p', { class: 'muted tiny', id: 'gauntlet-reorder-hint' },
+          'Drag a creature onto another to reorder — slot 1 (LEAD) opens the next battle.', leadNote) : null,
     teamList);
   paintBag();
 

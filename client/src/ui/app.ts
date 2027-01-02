@@ -1,4 +1,4 @@
-import { NO_RULES, isAiLevel, parseRules, type AiLevel, type ChallengeCompletions, type Format, type GauntletDifficulty, type GauntletView, type OnlineUser, type RoomView, type SavedTeam, type ServerMessage, type ShopCartEntry, type ShopInventoryEntry, type TeamRules } from '@arena/shared';
+import { NO_RULES, isAiLevel, parseRules, type AiLevel, type ChallengeCompletions, type CoopEntryView, type Format, type GauntletDifficulty, type GauntletView, type OnlineUser, type RoomView, type SavedTeam, type ServerMessage, type ShopCartEntry, type ShopInventoryEntry, type TeamRules } from '@arena/shared';
 import { api, ApiError, session } from '../net/api';
 import { Socket } from '../net/socket';
 import { installUiSounds, isMuted, setMuted, sfx } from '../sound';
@@ -28,6 +28,8 @@ export class App {
   incoming: { from: string; format: Format; rules: TeamRules }[] = [];
   /** Open team-battle rooms (multi-user sides), broadcast by the server. */
   rooms: RoomView[] = [];
+  /** Open co-op gauntlet entries (the co-op doubles challenges), broadcast like the rooms. */
+  coopEntries: CoopEntryView[] = [];
   format: Format = (localStorage.getItem('arena.format') as Format) || 'singles';
   /**
    * Custom-mechanics CONTENT visibility (client-side only): when on — the DEFAULT — custom
@@ -393,6 +395,13 @@ export class App {
       case 'roomClosed':
         this.rooms = this.rooms.filter((r) => r.id !== m.roomId);
         toast(m.reason === 'cancelled' ? 'The team-battle room was closed.' : m.reason === 'offline' ? 'The team-battle room closed (a player went offline).' : 'The team battle started!');
+        return this.lobbyChanged();
+      case 'coopEntries':
+        this.coopEntries = m.entries;
+        return this.lobbyChanged();
+      case 'coopClosed':
+        this.coopEntries = this.coopEntries.filter((e) => e.id !== m.entryId);
+        toast(m.reason === 'started' ? 'The co-op run started!' : m.reason === 'offline' ? 'The co-op entry closed (a player went offline).' : 'The co-op entry was closed.');
         return this.lobbyChanged();
       case 'challengeSent':
         this.outgoing = { to: m.to, format: m.format, rules: m.rules };

@@ -1,4 +1,4 @@
-import { AI_LEVEL_LABELS, CHALLENGES, CUSTOM_REGION, DEX, GAUNTLET_DIFFICULTIES, GAUNTLET_DIFFICULTY_LIST, GENERATIONS, ROMAN_GENERATIONS, describeRules, validateTeam, type AiLevel, type Format, type GauntletDifficulty, type SavedTeam, type TeamRules } from '@arena/shared';
+import { AI_LEVEL_LABELS, ARENA_BAND, CHALLENGES, CUSTOM_REGION, DEX, GAUNTLET_DIFFICULTIES, GAUNTLET_DIFFICULTY_LIST, GENERATIONS, ROMAN_GENERATIONS, describeRules, validateTeam, type AiLevel, type Format, type GauntletDifficulty, type SavedTeam, type TeamRules } from '@arena/shared';
 import { api } from '../net/api';
 import { memberChip, trainerImg } from '../sprites';
 import type { App } from './app';
@@ -29,6 +29,7 @@ export function renderLobby(app: App) {
   const battlePanel = h('div', { class: 'panel' });
   const challengePanel = h('div');
   const roomPanel = h('div', { class: 'panel', id: 'team-rooms' });
+  const coopPanel = h('div', { class: 'panel', id: 'coop-entries' });
   const gauntletPanel = h('div', { class: 'panel', id: 'gauntlet-cards' });
   const onlinePanel = h('div', { class: 'panel' });
   const matchesPanel = h('div', { class: 'panel' }, h('h3', null, 'Recent matches'), h('p', { class: 'muted small' }, 'Loading...'));
@@ -162,6 +163,58 @@ export function renderLobby(app: App) {
         : h('p', { class: 'muted small', id: 'no-rooms' }, 'No open rooms right now.'));
   };
 
+  /** Co-op doubles gauntlet entries: two players share ONE side (3+3), or a solo run seats
+   *  all 6 on both slots. Joining works like a room seat: the joiner's own selected
+   *  3-creature squad fills their own picker panel. Squads validate under the challenge's
+   *  forced-on custom mechanics, so custom content is legal here. */
+  const coopRules = { ...app.rules, customMechanics: true };
+  const squadFits = (t: SavedTeam) => t.members.length === 3 && validateTeam(DEX, t, coopRules, 3).ok;
+  const teamFits = (t: SavedTeam) => t.members.length !== 3 && validateTeam(DEX, t, coopRules, 6).ok;
+  const paintCoop = () => {
+    const send2 = (m: Parameters<NonNullable<App['socket']>['send']>[0]) => {
+      if (!app.socket) return toast('Not connected', true);
+      app.socket.send(m);
+    };
+    const mine = app.coopEntries.find((e) => e.users.includes(app.username!));
+    const squad = selected();
+    const openList = app.coopEntries.filter((e) => e.id !== mine?.id).map((e) => {
+      const ch = CHALLENGES.find((c) => c.id === e.challengeId);
+      return h('div', { class: 'roomcard', 'data-coop': e.id },
+        h('b', null, `${e.owner}'s co-op entry`),
+        h('div', { class: 'muted small' }, `${ch?.name ?? e.challengeId} · ${GAUNTLET_DIFFICULTIES[e.difficulty].name}`),
+        h('div', { class: 'row' },
+          h('span', { class: 'grow' }, `${e.users.length}/2 players — ${e.users.join(' & ')}`),
+          h('button', {
+            class: 'small', id: `coop-join-${e.id}`,
+            disabled: e.users.length >= e.capacity || !!app.queued || !!app.outgoing || !squadFits(squad!),
+            title: e.users.length >= e.capacity ? 'That entry is full' : 'Join with your selected 3-creature squad (Squad switch in the editor)',
+            onclick: () => send2({ t: 'joinCoop', entryId: e.id, teamId: app.selectedTeam! }),
+          }, 'Join')));
+    });
+    // This user's own entry: two clearly separated picker panels — mine (the squad I seated)
+    // and the partner's (empty until someone joins). Squads are chosen by each user in their
+    // OWN client (the selected team), never broadcast to the lobby.
+    const ownSquad = app.teams.find((t) => t.id === app.selectedTeam);
+    const minePanel = mine ? h('div', { class: 'coopentry', id: 'my-coop-entry' },
+      h('div', { class: 'muted small' }, `Your co-op entry is open (${GAUNTLET_DIFFICULTIES[mine.difficulty].name}) — waiting for a partner to join with their own 3 creatures.`),
+      h('div', { class: 'coopgrids' },
+        h('div', { class: 'coopsquad' },
+          h('b', null, `You — ${ownSquad?.name ?? ''}`),
+          h('div', { class: 'members preview' }, (ownSquad?.members ?? []).map((m) => memberChip(m)))),
+        h('div', { class: 'coopsquad cooppartner' },
+          h('b', null, 'Partner'),
+          h('p', { class: 'muted small', id: 'coop-partner-slot' }, 'Empty — 3 slots open. Share the lobby: the entry appears for every player until someone joins.')),
+      ),
+      h('button', { class: 'ghost small', id: 'btn-leave-coop', onclick: () => send2({ t: 'leaveCoop', entryId: mine.id }) }, 'Leave')) : null;
+    mount(coopPanel,
+      h('div', { class: 'phead' }, h('span', { class: 'picon', 'aria-hidden': 'true' }, '🫱'), h('h2', null, 'Co-op doubles runs')),
+      h('p', { class: 'muted small' }, 'The Arena\'s doubles gauntlet for two: both players fight on the SAME side, 3 creatures each (one active slot each), or one player runs it solo with 6. Custom mechanics are always on, and the final boss is a real LLM (qwen).'),
+      minePanel,
+      openList.length
+        ? h('div', { class: 'list', id: 'open-coop-entries' }, openList)
+        : mine ? null : h('p', { class: 'muted small', id: 'no-coop-entries' }, 'No open co-op entries right now — open one from a challenge card below.'));
+  };
+
   const send = (m: Parameters<NonNullable<App['socket']>['send']>[0]) => {
     if (!app.socket) return toast('Not connected', true);
     app.socket.send(m);
@@ -175,18 +228,39 @@ export function renderLobby(app: App) {
     let region = localStorage.getItem('arena.challenge-region') ?? regionIds[0];
     if (!regionIds.includes(region)) region = regionIds[0];
     localStorage.setItem('arena.challenge-region', region);
-    const regionName = GENERATIONS.find((g) => g.id === region)?.name ?? region;
+    const regionLabel = (id: string) => GENERATIONS.find((g) => g.id === id)?.name ?? (id === ARENA_BAND.id ? ARENA_BAND.name : id);
+    const regionName = regionLabel(region);
     const cards = CHALLENGES.filter((ch) => ch.region === region).map((ch) => {
       let diff: GauntletDifficulty = localStorage.getItem('arena.gauntlet') as GauntletDifficulty || 'easy';
       if (!GAUNTLET_DIFFICULTY_LIST.includes(diff)) diff = 'easy';
       // This user's completed difficulties for the challenge (empty until the REST read lands).
       const done = app.completions[ch.id] ?? [];
       const complete = GAUNTLET_DIFFICULTY_LIST.every((d) => done.includes(d));
+      // Co-op doubles cards: two ways in (a shared duo entry, or a solo run with all 6), and
+      // the custom-mechanics rule is FORCED ON — the card documents it where the lobby
+      // checkbox cannot. The selected roster must fit the seat it wants.
+      const coopStarts = ch.coop ? [
+        {
+          cls: '', id: `gstart-${ch.id}`, label: 'Open co-op entry — 3 each',
+          title: squadFits(selected()!) ? 'You seat your 3-creature squad; a partner joins with their own 3' : 'Pick a legal 3-creature duo squad (editor: Squad switch)',
+          disabled: !!app.queued || !!app.outgoing || !squadFits(selected()!),
+          mode: 'duo' as const,
+        },
+        {
+          cls: 'ghost', id: `gstart-${ch.id}-solo`, label: 'Run solo — bring 6',
+          title: teamFits(selected()!) ? 'You run the whole ladder alone, controlling both slots with all 6' : 'Pick a legal 6-creature team',
+          disabled: !!app.queued || !!app.outgoing || !teamFits(selected()!),
+          mode: 'solo' as const,
+        },
+      ] : null;
       const card = h('div', { class: `gcard${complete ? ' complete' : ''}`, 'data-challenge': ch.id },
         h('div', { class: 'ghead' },
           h('h3', null, ch.name),
           completionMedals(ch.id, done),
           h('span', { class: 'gbadge' }, `${ch.opponents.length} battles`),
+          ch.format === 'doubles' ? h('span', { class: 'gbadge gformat', title: 'Every battle is doubles — both sides field 2 of 6' }, 'Doubles') : null,
+          ch.coop ? h('span', { class: 'gbadge gcoop', title: 'Two players share one side (3 each), or run it solo' }, 'Co-op') : null,
+          ch.coop ? h('span', { class: 'gbadge gcustom', title: 'Custom mechanics are forced ON for every battle of this run — the lobby checkbox does not apply' }, 'Custom always on') : null,
           complete ? h('span', { class: 'gbadge gdone', title: 'Every difficulty completed' }, '✓ Complete') : null),
         h('p', { class: 'muted small' }, ch.blurb),
         // Surprise rule: before the fight you see only the trainer's portrait, name and title — never their team.
@@ -197,25 +271,32 @@ export function renderLobby(app: App) {
               trainerImg(o.image, o.name),
               h('span', { class: 'gwhonames' },
                 h('b', null, o.name),
-                h('span', { class: 'muted small' }, o.title))))))),
+                h('span', { class: 'muted small' }, o.title)
+                ))),
+          o.champion ? h('span', { class: 'gbadge gqwen', title: 'This final battle is played by the Qwen 4 35B model at the chosen AI level (Rookie/Trainer/Rival) — offline tactics if its endpoint is down' }, '🤖 qwen boss') : null))),
         h('div', { class: 'muted small', style: 'margin-top:8px' }, 'Difficulty — the between-battle rule:'),
         h('div', { class: 'seg gdiff' }, GAUNTLET_DIFFICULTY_LIST.map((d) => h('button', {
           class: d === diff ? 'on' : '', id: `gdiff-${ch.id}-${d}`, title: GAUNTLET_DIFFICULTIES[d].rule,
           onclick: () => { localStorage.setItem('arena.gauntlet', d); paintGauntlets(problem); },
         }, GAUNTLET_DIFFICULTIES[d].name))),
         h('p', { class: 'muted small', id: `grule-${ch.id}` }, GAUNTLET_DIFFICULTIES[diff].rule),
-        h('button', {
-          id: `gstart-${ch.id}`, disabled: !!problem || !app.selectedTeam,
-          // Medium/Hard enter the pre-run shop space first (total money + run budget + catalog);
-          // Easy starts the run directly (the team restores for free, there is no shop).
-          onclick: () => {
-            if (diff === 'easy') return send({ t: 'challengeStart', challengeId: ch.id, difficulty: diff, teamId: app.selectedTeam! });
-            app.prep = { challengeId: ch.id, difficulty: diff };
-            app.cart = []; // a fresh cart for the run being planned
-            app.cartOpen = false; // the cart starts folded: the shelves get the focus
-            app.show('prep');
-          },
-        }, problem ? 'Fix your team first' : diff === 'easy' ? `Start ${ch.name}` : `Prepare ${ch.name} · shop`));
+        coopStarts
+          ? coopStarts.map((o) => h('button', {
+              class: o.cls, id: o.id, disabled: o.disabled, title: o.title,
+              onclick: () => send({ t: 'createCoop', challengeId: ch.id, difficulty: diff, teamId: app.selectedTeam!, mode: o.mode }),
+            }, o.label))
+          : h('button', {
+              id: `gstart-${ch.id}`, disabled: !!problem || !app.selectedTeam,
+              // Medium/Hard enter the pre-run shop space first (total money + run budget + catalog);
+              // Easy starts the run directly (the team restores for free, there is no shop).
+              onclick: () => {
+                if (diff === 'easy') return send({ t: 'challengeStart', challengeId: ch.id, difficulty: diff, teamId: app.selectedTeam! });
+                app.prep = { challengeId: ch.id, difficulty: diff };
+                app.cart = []; // a fresh cart for the run being planned
+                app.cartOpen = false; // the cart starts folded: the shelves get the focus
+                app.show('prep');
+              },
+            }, problem ? 'Fix your team first' : diff === 'easy' ? `Start ${ch.name}` : `Prepare ${ch.name} · shop`));
       return card;
     });
     mount(gauntletPanel,
@@ -226,9 +307,9 @@ export function renderLobby(app: App) {
           class: `region${id === region ? ' on' : ''}`,
           id: `cregion-${id}`,
           role: 'tab', 'aria-selected': id === region ? 'true' : 'false',
-          title: `${GENERATIONS.find((g) => g.id === id)?.name ?? id} challenges`,
+          title: `${regionLabel(id)} challenges`,
           onclick: () => { localStorage.setItem('arena.challenge-region', id); paintGauntlets(problem); },
-        }, GENERATIONS.find((g) => g.id === id)?.name ?? id))),
+        }, regionLabel(id)))),
       h('p', { class: 'muted small', id: 'challenge-region-label' }, `${regionName} · ${CHALLENGES.filter((ch) => ch.region === region).length} challenge${CHALLENGES.filter((ch) => ch.region === region).length === 1 ? '' : 's'}`),
       h('div', { class: 'gcards' }, cards));
   };
@@ -283,6 +364,7 @@ export function renderLobby(app: App) {
     );
 
     paintGauntlets(problem);
+    paintCoop();
 
     mount(challengePanel, app.incoming.length
       ? h('div', { class: 'panel invites' },
@@ -323,6 +405,6 @@ export function renderLobby(app: App) {
   }).catch(() => mount(matchesPanel, h('h3', null, 'Recent matches'), h('p', { class: 'muted small' }, 'Unavailable.')));
 
   refresh();
-  const el = h('div', null, challengePanel, h('div', { class: 'grid2' }, battlePanel, onlinePanel), roomPanel, gauntletPanel, matchesPanel);
+  const el = h('div', null, challengePanel, h('div', { class: 'grid2' }, battlePanel, onlinePanel), roomPanel, coopPanel, gauntletPanel, matchesPanel);
   return { el, refresh };
 }
