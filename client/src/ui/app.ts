@@ -418,11 +418,15 @@ export class App {
         return this.lobbyChanged();
       case 'battle': {
         // The server's state is the truth: if a gauntlet outcome is stashed, a reconnect echo
-        // of the finished battle must not resurrect it — apply the held state right away.
+        // of the finished battle must not resurrect it — apply the held state right away. A
+        // DIFFERENT battle is not an echo: in a co-op run the partner may start the next one
+        // while this player still looks at the outcome card, and it must open here too.
         if (this.pendingGauntletState || this.pendingGauntletOver) {
+          const echo = this.battle?.id === m.battleId;
           this.battle?.destroy();
           this.battle = null;
-          return this.applyPendingGauntlet();
+          this.applyPendingGauntlet();
+          if (echo) return;
         }
         this.queued = null;
         this.outgoing = null;
