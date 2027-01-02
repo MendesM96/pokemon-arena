@@ -1,4 +1,4 @@
-import { CHALLENGES, DEX, GAUNTLET_DIFFICULTIES, GAUNTLET_DIFFICULTY_LIST, SHOP_CATALOG, SHOP_CATALOG_LIST, SHOP_SECTIONS, runBudget, type GauntletMemberView, type GauntletView, type ShopCartEntry, type ShopInventoryEntry, type ShopItem } from '@arena/shared';
+import { CHALLENGES, FULL_DEX, GAUNTLET_DIFFICULTIES, GAUNTLET_DIFFICULTY_LIST, SHOP_CATALOG, SHOP_CATALOG_LIST, SHOP_SECTIONS, runBudget, type GauntletMemberView, type GauntletView, type ShopCartEntry, type ShopInventoryEntry, type ShopItem } from '@arena/shared';
 import { shopIcon, spriteImg, trainerImg } from '../sprites';
 import { backButton, type App } from './app';
 import { h, mount } from './h';
@@ -10,7 +10,7 @@ const STATUS_LABEL: Record<string, string> = {
 /** Roster sprite with a hover tooltip naming the species (the img already carries alt=name). */
 const rosterSprite = (species: string) => {
   const img = spriteImg(species, 'front', 'sprite gspr');
-  img.title = DEX.species[species]?.name ?? species;
+  img.title = FULL_DEX.species[species]?.name ?? species;
   return img;
 };
 
@@ -26,7 +26,7 @@ function bagItemValid(item: ShopItem, m: GauntletMemberView, move?: number): boo
     return m.hp < m.maxHp || (item.cures !== undefined && m.status !== null);
   }
   if (item.kind === 'pp') {
-    const full = (j: number) => m.pp[j] >= DEX.moves[m.moves[j]].pp;
+    const full = (j: number) => m.pp[j] >= FULL_DEX.moves[m.moves[j]].pp;
     if (item.scope === 'one') {
       return move === undefined ? m.pp.some((_, j) => !full(j)) : move >= 0 && move < m.moves.length && !full(move);
     }
@@ -515,16 +515,18 @@ export function renderGauntlet(app: App) {
       return h('div', { class: 'panel gbag' },
         head(`${item.name} on ${target.name}: refill which move?`, true),
         h('div', { class: 'benchgrid' }, target.moves.map((mv, j) => {
-          const max = DEX.moves[mv].pp;
+          const max = FULL_DEX.moves[mv].pp;
           return h('button', { class: 'benchbtn', disabled: target.pp[j] >= max,
-            title: target.pp[j] >= max ? 'That move still has full PP' : `Refill ${DEX.moves[mv].name}`,
+            title: target.pp[j] >= max ? 'That move still has full PP' : `Refill ${FULL_DEX.moves[mv].name}`,
             onclick: () => sendBagUse(app.bagTarget!, j) },
-            h('b', null, DEX.moves[mv].name), h('span', { class: 'small muted' }, ` ${target.pp[j]}/${max} PP`));
+            h('b', null, FULL_DEX.moves[mv].name), h('span', { class: 'small muted' }, ` ${target.pp[j]}/${max} PP`));
         })));
     }
     return h('div', { class: 'panel gbag' }, head(`${item.name}: pick a creature`, true)); // unreachable: others sent on the row click
   };
-  if (reorderable && g.inventory.length) {
+  // The Field bag works whenever the run screen is idle (duo runs too — the bag is shared;
+  // only the DRAG reordering is a solo-run affordance).
+  if (!app.gauntletOver && !g.battleId && g.inventory.length) {
     teamList.addEventListener('click', (e) => {
       if (!app.bagItem) return;
       const row = (e.target as HTMLElement).closest('.gmember[data-idx]') as HTMLElement | null;

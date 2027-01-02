@@ -3,7 +3,7 @@
 // their saved teams, so they can just start again).
 import {
   applyRestoreRule, deriveSeed, getChallenge, memberMaxHp,
-  CHALLENGES, COOP_BOT_LEVEL, DEX, NO_RULES, runBudget,
+  CHALLENGES, COOP_BOT_LEVEL, DEX, dexFor, NO_RULES, runBudget,
   type CarrySquad, type CreatureCarryOver, type GauntletDifficulty, type GauntletMemberView,
   type GauntletOpponentView, type GauntletView, type ShopInventoryEntry, type ShopView, type StatusName, type TeamRules, type TeamSet,
 } from '@arena/shared';
@@ -157,28 +157,35 @@ export function reorderRun(run: GauntletRun, order: number[]) {
   run.carry = order.map((i) => run.carry[i] ?? null);
 }
 
+/** The dex a run's own team is read with. Co-op battles force custom mechanics on, so a co-op
+ *  squad may hold custom creatures and moves that the base dex does not have. */
+export function runDex(run: GauntletRun) {
+  return run.coop ? dexFor(DEX, { ...run.rules, customMechanics: true }) : DEX;
+}
+
 /** Applies the difficulty's restore rule to the run's carried state; mutates the run. */
 export function restoreRun(run: GauntletRun) {
-  const { carry, summary } = applyRestoreRule(DEX, run.team, run.carry, run.difficulty);
+  const { carry, summary } = applyRestoreRule(runDex(run), run.team, run.carry, run.difficulty);
   run.carry = carry;
   run.restore = summary;
 }
 
 /** The player's own team snapshot for the client: HP, PP, status, fainted. Never leaks opponents. */
 export function teamView(run: GauntletRun): GauntletMemberView[] {
+  const dex = runDex(run);
   return run.team.members.map((m, i) => {
     const carried: CreatureCarryOver = run.carry[i] ?? {};
-    const maxHp = memberMaxHp(DEX, m);
+    const maxHp = memberMaxHp(dex, m);
     const fainted = carried.fainted === true;
     const hp = fainted ? 0 : Math.max(0, Math.min(maxHp, carried.hp ?? maxHp));
     return {
       species: m.species,
-      name: DEX.species[m.species].name,
+      name: dex.species[m.species].name,
       moves: m.moves,
       hp,
       maxHp,
       pp: m.moves.map((mv, j) => {
-        const max = DEX.moves[mv].pp;
+        const max = dex.moves[mv].pp;
         const pp = carried.pp?.[j];
         return Math.max(0, Math.min(max, pp ?? max));
       }),

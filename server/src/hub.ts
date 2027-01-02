@@ -12,7 +12,7 @@ import { PushSender } from './push';
 import { buildCounterTeam, matchupReport } from './counterpick';
 import { BattleMemory, type KnowledgeBase } from './knowledge';
 import {
-  battleSeed, coopBattleTeamOf, coopCarryBack, isChallengeId, isReorderOrder, newRun, opponentOf, reorderRun, restoreRun, shopViewOf, viewOf,
+  battleSeed, coopBattleTeamOf, coopCarryBack, isChallengeId, isReorderOrder, newRun, opponentOf, reorderRun, restoreRun, runDex, shopViewOf, viewOf,
   type GauntletRun,
 } from './gauntlet';
 import { validateCart } from './shop';
@@ -579,7 +579,7 @@ export class Hub {
         if (!Number.isInteger(msg.member) || msg.member < 0 || msg.member >= run.team.members.length) return this.err(conn, 'Pick a creature');
         // The rules mirror the engine's in-battle item use (useCarryItem); a useless pick is
         // rejected with the same plain-worded reason, and the unit is consumed on success.
-        const applied = useCarryItem(DEX, run.team.members[msg.member], run.carry[msg.member], run.inventory[idx].item, msg.move);
+        const applied = useCarryItem(runDex(run), run.team.members[msg.member], run.carry[msg.member], run.inventory[idx].item, msg.move);
         if (applied.error) return this.err(conn, applied.error);
         run.carry[msg.member] = applied.carry;
         run.inventory.splice(idx, 1);

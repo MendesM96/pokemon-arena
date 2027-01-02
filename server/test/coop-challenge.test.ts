@@ -34,7 +34,7 @@ afterEach(async () => {
 
 const ITEMS = ['leftovers', 'life-orb', 'choice-scarf', 'wide-lens', 'expert-belt', 'muscle-band'];
 const member = (species: string, i = 0): TeamMemberSet => ({
-  species, moves: DEX.species[species].learnset.slice(0, 4), item: ITEMS[i % ITEMS.length],
+  species, moves: BATTLE_DEX.species[species].learnset.slice(0, 4), item: ITEMS[i % ITEMS.length],
 });
 
 /** A duo seat: 3 creatures saved straight into the store (the REST API pins 6 or 3).
@@ -547,4 +547,36 @@ describe('co-op disconnects', () => {
     const over = await A.c.next('challengeOver');
     expect(over.reason).toBe('defeat'); // a forfeited BATTLE, not a vanished run
   }, 60_000);
+});
+
+// ---------------------------------------------------------------- custom content in player squads
+
+describe('co-op squads with custom content', () => {
+  it('a squad of Arena Originals gets a run screen, a battle and a usable Field bag', async () => {
+    const stamp = Date.now().toString(36);
+    const custom = (username: string, species: string[]) => duoSquad(username, species);
+    const A = await custom(`ca${stamp}`, ['oathound', 'bellwarden', 'silkmarten']);
+    const B = await custom(`cb${stamp}`, ['parrotide', 'moltara', 'rattata']);
+    const { stA } = await openDuoEntry(A, B);
+    for (const m of stA.gauntlet.team) {
+      expect(m.name).toBe(BATTLE_DEX.species[m.species].name);
+      expect(m.maxHp).toBeGreaterThan(0);
+      expect(m.pp).toEqual(m.moves.map((id) => BATTLE_DEX.moves[id].pp));
+    }
+    // The shared Field bag on a custom creature: hurt the first one, then potion it.
+    const run = (srv.hub as unknown as { gauntlets: Map<string, { carry: unknown[]; inventory: unknown[] }> }).gauntlets
+      .get((await srv.store.getUserByName(A.username))!.id)!;
+    run.carry[0] = { hp: 1 };
+    run.inventory = [{ uid: 'u1', item: 'potion' }];
+    A.c.send({ t: 'challengeUseItem', uid: 'u1', member: 0 });
+    const healed = await A.c.next('challengeState');
+    expect(healed.gauntlet.team[0].hp).toBeGreaterThan(1);
+    expect(healed.gauntlet.inventory).toHaveLength(0);
+    A.c.send({ t: 'challengeNext' });
+    const bA = await A.c.next('battle');
+    await B.c.next('battle');
+    A.c.send({ t: 'forfeit', battleId: bA.battleId });
+    await A.c.next('battleEnd');
+    await B.c.next('battleEnd');
+  });
 });
