@@ -18,6 +18,7 @@
     "dev:client": "npm run dev -w client",
     "sprites": "tsx tools/make-sprites.ts",
     "item-icons": "tsx tools/make-item-icons.ts",
+    "custom-item-icons": "tsx tools/make-custom-item-icons.ts",
     "fetch-item-icons": "tsx tools/fetch-item-icons.ts",
     "fetch-sprites": "tsx tools/fetch-sprites.ts",
     "fetch-trainers": "tsx tools/fetch-trainers.ts",

@@ -6,6 +6,7 @@ import { describe, type NameCtx } from '../../text';
 import { BAND_Y, H, makeParticleTextures, W } from '../art';
 import { DEPTH, Platforms, TerrainLayer, WeatherLayer } from '../atmosphere';
 import { aura, burst, floatText, impact, projectile, statShift, statusPuff, typeColor, type Point } from '../fx';
+import { hasMoveFx, playMoveFx, STOMPS } from '../moveFx';
 import { Banners, StateChips, TERRAIN_INFO, WEATHER_INFO, type HudState } from '../hud';
 
 export { H, W };
@@ -587,8 +588,10 @@ export class BattleScene extends Scene {
     }
   }
 
-  /** Physical moves lunge, special moves fire a projectile, status moves glow around the user. */
-  private async attack(e: Extract<BattleEvent, { t: 'move' }>) {
+  /** Physical moves lunge, special moves fire a projectile, status moves glow around the user.
+   *  The most-used moves swap in their own effect (moveFx.ts) with the very same waits.
+   *  `next` is the event that follows: a super effective or critical hit makes the effect bigger. */
+  private async attack(e: Extract<BattleEvent, { t: 'move' }>, next?: BattleEvent) {
     const s = this.slot(e.pos);
     const md = FULL_DEX.moves[e.move];
     this.moveType = e.moveType ?? md?.type ?? 'Normal';
@@ -596,9 +599,18 @@ export class BattleScene extends Scene {
     if (this.instant) return;
     const foes = e.targets.filter((t) => this.key(t) !== this.key(e.pos)).map((t) => this.slot(t)).filter((t) => t.sprite.visible);
     const dir = e.pos.side === this.you ? 1 : -1;
+    const bespoke = hasMoveFx(e.move);
+    const strong = next?.t === 'damage' && next.source === 'move' && ((next.effectiveness ?? 1) > 1 || !!next.crit);
+    const play = () => playMoveFx(this, e.move, { from: this.center(s), targets: foes.map((t) => this.center(t)), speed: this.speed, strong });
     if (!md || md.category === 'status' || !foes.length) {
       aura(this, this.center(s), this.moveType, this.speed);
       await this.tween({ targets: s.sprite, y: s.home.y - 22, yoyo: true, ease: 'Quad.easeOut' }, 170);
+    } else if (md.category === 'physical' && STOMPS.has(e.move)) {
+      // A hop and a stomp in place of the lunge, over the same two beats.
+      await this.tween({ targets: s.sprite, y: s.home.y - 46, ease: 'Quad.easeOut' }, 110);
+      await this.tween({ targets: s.sprite, y: s.home.y, ease: 'Cubic.easeIn' }, 170);
+      play();
+      void this.tween({ targets: s.sprite, scaleX: s.home.scale * 1.14, scaleY: s.home.scale * 0.86, yoyo: true, ease: 'Quad.easeOut' }, 115);
     } else if (md.category === 'physical') {
       const t = foes[0];
       // Contact moves track the target's sprite, so a raised (Fly) climber is lunged at up high.
@@ -606,11 +618,13 @@ export class BattleScene extends Scene {
       await this.tween({ targets: s.sprite, x: s.home.x - 26 * dir, ease: 'Quad.easeOut' }, 110);
       this.ghosts(s);
       await this.tween({ targets: s.sprite, x: s.home.x + (t.home.x - s.home.x) * 0.62, y: s.home.y + (ty - s.home.y) * 0.62, ease: 'Cubic.easeIn' }, 170);
+      if (bespoke) play();
       // Spring home while the hit lands.
       void this.tween({ targets: s.sprite, x: s.home.x, y: s.home.y, ease: 'Quad.easeOut' }, 230);
     } else {
       await this.tween({ targets: s.sprite, x: s.home.x - 18 * dir, yoyo: true, ease: 'Sine.easeOut' }, 120);
-      for (const t of foes) projectile(this, this.center(s), this.center(t), this.moveType, 340 / this.speed);
+      if (bespoke) play();
+      else for (const t of foes) projectile(this, this.center(s), this.center(t), this.moveType, 340 / this.speed);
       await sleep(330 / this.speed);
     }
   }
@@ -1104,7 +1118,7 @@ export class BattleScene extends Scene {
         const charging = !releasing && !!FULL_DEX.moves[e.move]?.charge && next?.t === 'charge'
           && next.pos.side === e.pos.side && next.pos.slot === e.pos.slot && next.move === e.move;
         if (releasing) await this.clearCharge(s, true); // the creature returns to the field before striking
-        if (!charging) await this.attack(e);
+        if (!charging) await this.attack(e, next);
         return;
       }
       case 'damage': {
