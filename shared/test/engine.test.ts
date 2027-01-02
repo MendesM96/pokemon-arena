@@ -517,13 +517,13 @@ describe('held items', () => {
     me.stats.atk = 880;
     active(s, 1).stats.def = 197;
     me.hp = me.maxHp - 50; // leave room so the heal is not capped by max HP
-    const { events } = turn(s, [M(0)], [M(0)]);
+    const { events, state } = turn(s, [M(0)], [M(0)]);
     const dmg = of(events, 'damage').find((e) => e.source === 'move' && e.target.side === 1)!.amount;
     const heal = of(events, 'heal').find((e) => e.source === 'item')!;
     expect(dmg).toBe(80);
     expect(heal.amount).toBe(Math.floor(dmg / 8)); // the heal derives from the item's fraction
     expect(heal.amount).toBe(10);
-    expect(me.revealed.item).toBe(true);
+    expect(active(state, 0).revealed.item).toBe(true);
   });
   it('shell bell floors the heal (damage 81 → heal 10, not 11)', () => {
     const s = start('singles', team([{ species: 'boulder', moves: ms, item: 'shellbell' }]), team([{ species: 'sloth', moves: ms }]));
