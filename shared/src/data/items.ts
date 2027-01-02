@@ -22,7 +22,7 @@ const list: ItemData[] = [
   { id: 'leftovers', name: 'Leftovers', description: 'Restores 1/16 of max HP at the end of every turn.', effect: { kind: 'residualHeal', fraction: 1 / 16 } , category: 'recovery' },
   { id: 'black-sludge', name: 'Black Sludge', description: 'Restores 1/8 of max HP at the end of every turn for Poison types; everyone else loses 1/8 instead.', effect: { kind: 'blackSludge', fraction: 1 / 8 } , category: 'recovery' },
   { id: 'sticky-barb', name: 'Sticky Barb', description: 'The holder loses 1/8 of its max HP at the end of every turn. When the holder is hit by a contact move, the barb sticks to the attacker instead (if it has no item).', effect: { kind: 'stickyBarb', fraction: 1 / 8 } , category: 'utility' },
-  { id: 'shell-bell', name: 'Shell Bell', description: 'After the holder deals damage with a move, it heals 1/4 of the damage dealt.', effect: { kind: 'shellBell', fraction: 1 / 4 } , category: 'recovery' },
+  { id: 'shell-bell', name: 'Shell Bell', description: 'After the holder deals damage with a move, it heals 1/8 of the damage dealt.', effect: { kind: 'shellBell', fraction: 1 / 8 } , category: 'recovery' },
   { id: 'big-root', name: 'Big Root', description: 'Drain moves (Giga Drain, Drain Punch, ...) heal the holder 1.3x more.', effect: { kind: 'drainAmp', multiplier: 1.3 } , category: 'recovery' },
 
   // ---- choice items

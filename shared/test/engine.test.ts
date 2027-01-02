@@ -509,6 +509,37 @@ describe('held items', () => {
     expect(active(state, 1).item).toBeNull();
     expect(active(state, 1).revealed.item).toBe(true);
   });
+  it('shell bell heals exactly 1/8 of the damage dealt (damage 80 → heal 10)', () => {
+    const s = start('singles', team([{ species: 'boulder', moves: ms, item: 'shellbell' }]), team([{ species: 'sloth', moves: ms }]));
+    const me = active(s, 0);
+    // Lv50 tackle (BP 40, no STAB, roll forced to 100): floor(floor(22·40·880/197)/50)+2 = 80 —
+    // a damage value where the 1/8 quotient is exact (80/8 = 10; the old 1/4 value would heal 20).
+    me.stats.atk = 880;
+    active(s, 1).stats.def = 197;
+    me.hp = me.maxHp - 50; // leave room so the heal is not capped by max HP
+    const { events } = turn(s, [M(0)], [M(0)]);
+    const dmg = of(events, 'damage').find((e) => e.source === 'move' && e.target.side === 1)!.amount;
+    const heal = of(events, 'heal').find((e) => e.source === 'item')!;
+    expect(dmg).toBe(80);
+    expect(heal.amount).toBe(Math.floor(dmg / 8)); // the heal derives from the item's fraction
+    expect(heal.amount).toBe(10);
+    expect(me.revealed.item).toBe(true);
+  });
+  it('shell bell floors the heal (damage 81 → heal 10, not 11)', () => {
+    const s = start('singles', team([{ species: 'boulder', moves: ms, item: 'shellbell' }]), team([{ species: 'sloth', moves: ms }]));
+    const me = active(s, 0);
+    // Same setup with def 196: floor(floor(22·40·880/196)/50)+2 = 81 — not divisible by 8, so the
+    // floor matters (81/8 = 10.125 → heal 10; 1/4 would heal 20).
+    me.stats.atk = 880;
+    active(s, 1).stats.def = 196;
+    me.hp = me.maxHp - 50;
+    const { events } = turn(s, [M(0)], [M(0)]);
+    const dmg = of(events, 'damage').find((e) => e.source === 'move' && e.target.side === 1)!.amount;
+    const heal = of(events, 'heal').find((e) => e.source === 'item')!;
+    expect(dmg).toBe(81);
+    expect(heal.amount).toBe(Math.floor(dmg / 8));
+    expect(heal.amount).toBe(10);
+  });
 });
 
 describe('status conditions', () => {
