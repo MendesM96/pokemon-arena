@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type { WebSocket } from 'ws';
 import {
-  Bot, buildBotTeam, COOP_AI_LEVEL, COOP_BOT_LEVEL, DEX, dexFor, extractCarry, getChallenge, isAiLevel, isGauntletDifficulty, isRoomMode, NO_RULES, parseRules, randomSeed, RECONNECT_SECONDS, runBudget, useCarryItem, validateTeam,
+  AI_LEVEL_LABELS, Bot, buildBotTeam, COOP_AI_LEVEL, COOP_BOT_LEVEL, DEX, dexFor, extractCarry, getChallenge, isAiLevel, isGauntletDifficulty, isRoomMode, NO_RULES, parseRules, randomSeed, RECONNECT_SECONDS, runBudget, useCarryItem, validateTeam,
   type AiLevel, type BotLevel, type ClientMessage, type CoopEntryView, type Format, type GauntletDifficulty, type GauntletView, type OnlineUser, type RoomMode, type RoomView, type ServerMessage, type SideId, type ShopItemId, type TeamRules, type TeamSet,
 } from '@arena/shared';
 import { verifyToken } from './auth';
@@ -996,7 +996,7 @@ export class Hub {
       const fallback = new Bot(dex, seed ^ 0x9e3779b9, botLevel);
       const aiLevel: AiLevel = COOP_AI_LEVEL[run.difficulty];
       const alive = await probeBrain('qwen');
-      const name = `${opp.name} · ${BRAIN_LABELS.qwen}${alive ? '' : ' (offline tactics)'}`;
+      const name = `${opp.name} · ${AI_LEVEL_LABELS[aiLevel]} · ${BRAIN_LABELS.qwen}${alive ? '' : ' (offline tactics)'}`;
       them.username = name;
       const llm = createLlmOpponent({
         brain: 'qwen', dex, side: botSide, level: botLevel, aiLevel, memory, fallback,
