@@ -1,9 +1,10 @@
 // End-to-end proof for the lobby Challenges band with regional navigation.
 // Proves: the 'Battle invites' panel for incoming PvP, the 'Elite challenges' band with region
 // tabs (default Kanto = 3 cards), every card showing its full ladder with a trainer portrait per
-// opponent, region navigation across all nine regions (one challenge set each; Galar/Paldea run
-// 9-battle ladders), the gauntlet run screen for a non-5 ladder, and no horizontal overflow at
-// Pixel 7 width. Screenshots land in e2e/shots-challenges/.
+// opponent, region navigation across every band (one challenge set each; Galar/Paldea run
+// 9-battle ladders, the Arena band holds the co-op doubles gauntlet), the gauntlet run screen
+// for a non-5 ladder, and no horizontal overflow at Pixel 7 width. Screenshots land in
+// e2e/shots-challenges/.
 // Usage: node e2e/challenge-cards.mjs [baseUrl] [outDir]
 import { chromium, devices } from 'playwright';
 import fs from 'node:fs';
@@ -71,9 +72,14 @@ const bandState = (page) => page.evaluate(() => ({
   })),
 }));
 
-const LADDERS = { johto: { cards: 2, ladders: [5, 8] }, hoenn: { cards: 2, ladders: [5, 9] }, sinnoh: { cards: 2, ladders: [5, 8] },
-  unova: { cards: 1, ladders: [5] }, kalos: { cards: 1, ladders: [5] }, alola: { cards: 1, ladders: [5] },
-  galar: { cards: 1, ladders: [9] }, paldea: { cards: 1, ladders: [9] } };
+// Every band's card count and ladder lengths, read from the challenge data (the lobby renders
+// one band per region id present in CHALLENGES, plus the Arena band of the co-op doubles
+// gauntlet). Kanto keeps its dedicated block below (default region, badge checks).
+const LADDERS = { kanto: { cards: 3, ladders: [5, 5, 5] }, johto: { cards: 2, ladders: [5, 8] }, hoenn: { cards: 2, ladders: [5, 9] },
+  sinnoh: { cards: 2, ladders: [5, 8] }, unova: { cards: 1, ladders: [5] }, kalos: { cards: 1, ladders: [5] },
+  alola: { cards: 1, ladders: [5] }, galar: { cards: 1, ladders: [9] }, paldea: { cards: 1, ladders: [9] },
+  arena: { cards: 1, ladders: [3] } };
+const REGION_NAMES = { kanto: 'Kanto', johto: 'Johto', hoenn: 'Hoenn', sinnoh: 'Sinnoh', unova: 'Unova', kalos: 'Kalos', alola: 'Alola', galar: 'Galar', paldea: 'Paldea', arena: 'Arena' };
 
 const browser = await chromium.launch();
 
@@ -95,10 +101,11 @@ log('battle invites panel shown for player A');
 // --- default region: Kanto, 3 cards x 5-opponent ladders with portraits and a champion last
 let state = await bandState(pageA);
 log('kanto band:', JSON.stringify(state, null, 1));
-if (state.tabs.length !== 9) throw new Error(`expected 9 region tabs, got ${state.tabs.length}`);
+// One tab per band in the challenge data (Kanto … Paldea + the Arena band).
+if (state.tabs.length !== Object.keys(LADDERS).length) throw new Error(`expected ${Object.keys(LADDERS).length} region tabs, got ${state.tabs.length}`);
 if (!state.tabs[0].on || state.tabs[0].id !== 'cregion-kanto') throw new Error(`kango tab not default: ${state.tabs[0].id}`);
-if (state.label !== 'Kanto · 3 challenges') throw new Error(`bad region label: ${state.label}`);
-if (state.cards.length !== 3) throw new Error(`expected 3 kanto cards, got ${state.cards.length}`);
+if (state.label !== `${REGION_NAMES.kanto} · ${LADDERS.kanto.cards} challenges`) throw new Error(`bad region label: ${state.label}`);
+if (state.cards.length !== LADDERS.kanto.cards) throw new Error(`expected ${LADDERS.kanto.cards} kanto cards, got ${state.cards.length}`);
 for (const c of state.cards) {
   if (c.badge !== '5 battles') throw new Error(`card "${c.title}": expected 5 battles, got ${c.badge}`);
   // feat/challenge-completions: every card carries three completion medals (E/M/H), unlit for a fresh user.
@@ -119,6 +126,7 @@ await shot(pageA, '01-lobby-desktop-challenges-kanto');
 
 // --- region navigation: each tab shows exactly its region's challenges (canon ladder lengths)
 for (const [region, want] of Object.entries(LADDERS)) {
+  if (region === 'kanto') continue; // already asserted as the default band above
   await pageA.click(`#cregion-${region}`);
   state = await bandState(pageA);
   if (state.cards.length !== want.cards) throw new Error(`${region}: expected ${want.cards} cards, got ${state.cards.length}`);
@@ -154,7 +162,7 @@ for (const region of Object.keys(LADDERS)) {
   state = await bandState(pageP);
   if (state.cards.length !== LADDERS[region].cards) throw new Error(`phone ${region}: ${state.cards.length} cards`);
 }
-log('all 8 regions reachable on the phone');
+log('all regions reachable on the phone');
 await pageP.click('#cregion-kanto');
 await shot(pageP, '03-lobby-phone-challenges-kanto');
 await pageP.click('#cregion-galar');
