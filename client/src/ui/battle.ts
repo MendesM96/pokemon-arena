@@ -516,16 +516,22 @@ export class BattleController {
     }
     sfx.click();
     const md = FULL_DEX.moves[m.id];
-    const options = [...foes.map((f) => ({ slot: f.slot as number | 'ally', c: f.c!, label: f.slot === 0 ? 'Left' : 'Right' }))];
-    if (allyC) options.push({ slot: 'ally', c: allyC, label: 'Your ally' });
+    const button = (target: number | 'ally', c: (typeof foes)[number]['c'], label: string) => h('button', {
+      class: 'benchbtn targetbtn', id: `target-${target}`,
+      onclick: () => this.pick(slotIdx, { type: 'move', move, target }),
+    }, spriteImg(c!.species, 'front', 'sprite', c!.gender),
+    h('span', null, h('b', null, c!.name), h('br'), h('span', { class: 'small' }, `${label} · ${Math.round((100 * c!.hp) / c!.maxHp)}% HP`)));
+    const group = (side: 'foes' | 'ally', title: string, buttons: HTMLElement[]) =>
+      h('div', { class: `tgt-group tgt-${side}`, role: 'group', 'aria-label': title },
+        h('div', { class: 'tgt-title' }, title),
+        h('div', { class: 'benchgrid' }, buttons));
     mount(this.controls,
       h('div', { class: 'prompt' }, h('span', { id: 'prompt' }, `${md.name}: choose a target`), h('span', { class: 'row' },
         h('button', { class: 'ghost small', onclick: () => this.paintControls() }, 'Back'), this.timer)),
-      h('div', { class: 'benchgrid' }, options.map((o) => h('button', {
-        class: 'benchbtn targetbtn', id: `target-${o.slot}`,
-        onclick: () => this.pick(slotIdx, { type: 'move', move, target: o.slot }),
-      }, spriteImg(o.c.species, 'front', 'sprite', o.c.gender),
-      h('span', null, h('b', null, o.c.name), h('br'), h('span', { class: 'small' }, `${o.label} · ${Math.round((100 * o.c.hp) / o.c.maxHp)}% HP`))))));
+      // Opponents always on top, the partner always at the bottom — on every screen width.
+      h('div', { class: 'tgt-pick' },
+        foes.length ? group('foes', 'Opponents', foes.map((f) => button(f.slot, f.c, f.slot === 0 ? 'Left' : 'Right'))) : null,
+        allyC ? group('ally', 'Your ally', [button('ally', allyC, 'Partner')]) : null));
   }
 
   private pick(slotIdx: number, choice: SlotChoice) {

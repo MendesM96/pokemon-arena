@@ -287,6 +287,11 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
 .benchgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .benchbtn { background: var(--panel2); color: var(--text); display: flex; align-items: center; gap: 6px; text-align: left; padding: 6px; }
 .benchbtn .sprite { width: 40px; height: 40px; }
+/* Doubles target prompt: two boxed sides, tinted like the battle HUD stripes (foes red, own side blue). */
+.tgt-pick { display: flex; flex-direction: column; gap: 14px; }
+.tgt-pick .tgt-group { --side: var(--bad); border: 2px solid var(--side); border-radius: var(--radius); background: color-mix(in srgb, var(--side) 10%, transparent); padding: 8px; }
+.tgt-pick .tgt-ally { --side: #4aa8ff; }
+.tgt-pick .tgt-title { color: var(--side); font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 6px; }
 .log { max-height: 160px; overflow: auto; font-size: 13px; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px; }
 .log div.turn { color: var(--accent); margin-top: 4px; }
 
