@@ -33,7 +33,7 @@ const move = (m: Omit<MoveData, 'priority' | 'target' | 'accuracy' | 'custom'>):
   accuracy: 100, priority: 0, target: 'opponent', custom: true, ...m,
 });
 const debtText = (kind: 'short' | 'long') =>
-  `CUSTOM: borrows power. The user pays ${Math.round(DEBT_FRACTION[kind] * 100)}% of the damage dealt at the end of ${kind === 'short' ? 'the next turn' : 'the second turn after'}. A knockout on a later turn cancels the debt; switching out collects it at once. No debt move can be used while one is owed.`;
+  `CUSTOM: borrows power. The user pays ${Math.round(DEBT_FRACTION[kind] * 100)}% of the damage dealt at the end of ${kind === 'short' ? 'the next turn' : 'the second turn after'}. The debt is paid even after a knockout; switching out collects it at once. No debt move can be used while one is owed.`;
 
 export const ARCANA_MOVES: Record<string, MoveData> = Object.fromEntries([
   move({ id: 'borrowed-flame', name: 'Borrowed Flame', type: 'Fire', category: 'special', power: 135, pp: 5, debt: 'short', description: debtText('short') }),

@@ -1,4 +1,4 @@
-import { calcStats, DEX as BASE_DEX, FULL_DEX as DEX, filterMoveIds, GENERATIONS, MEGAS, MOVES_PER_CREATURE, NATURE_LIST, TEAM_SIZE, TYPES, genderFormeSpecies, hasGender, impliedGender, itemRejection, natureLabel, natureShort, speciesClass, speciesStatBoost, underdogBoost, underdogChangeSummary, underdogMultLabel, underdogStats, validateTeam, type MoveCategory, type MoveData, type MoveSort, type MoveTarget, type SavedTeam, type StatName, type TeamMemberSet, type TeamRules, type TypeName } from '@arena/shared';
+import { CUSTOM_REGION, CUSTOM_REGION_SPECIES, calcStats, DEX as BASE_DEX, FULL_DEX as DEX, filterMoveIds, GENERATIONS, MEGAS, MOVES_PER_CREATURE, NATURE_LIST, TEAM_SIZE, TYPES, genderFormeSpecies, hasGender, impliedGender, itemRejection, natureLabel, natureShort, speciesClass, speciesStatBoost, underdogBoost, underdogChangeSummary, underdogMultLabel, underdogStats, validateTeam, type MoveCategory, type MoveData, type MoveSort, type MoveTarget, type SavedTeam, type StatName, type TeamMemberSet, type TeamRules, type TypeName } from '@arena/shared';
 import { ARCANA_ABILITIES, WEATHER_ABILITIES } from '@arena/shared';
 import { ABILITIES as BASE_ABILITIES } from '@arena/shared';
 
@@ -117,7 +117,7 @@ export function renderEditor(app: App, existing?: SavedTeam) {
   if (active < 0) active = 0;
   let search = '';
   let typeFilter: TypeName | '' = '';
-  /** '' = all regions; otherwise a GENERATIONS id. */
+  /** '' = all regions; otherwise a GENERATIONS id or CUSTOM_REGION's. */
   let region = '';
   /** '' = all item tabs; otherwise an item category. */
   let itemTab: '' | 'berries' | 'choice' | 'offense' | 'defense' | 'recovery' | 'utility' | 'mega' | 'custom' = '';
@@ -359,17 +359,19 @@ export function renderEditor(app: App, existing?: SavedTeam) {
   const speciesPicker = (m: TeamMemberSet) => {
     const grid = h('div', { class: 'picker', id: 'species-grid' });
     const regionsEl = h('div', { class: 'regions' });
-    const paintRegions = () => mount(regionsEl, [{ id: '', name: 'All' }, ...GENERATIONS].map((g) =>
+    const paintRegions = () => mount(regionsEl, [{ id: '', name: 'All' }, ...GENERATIONS, ...(app.custom ? [CUSTOM_REGION] : [])].map((g) =>
       h('button', { class: `region${region === g.id ? ' on' : ''}`, id: `region-${g.id || 'all'}`, onclick: () => { region = g.id; paintRegions(); paintGrid(); } }, g.name)));
     const paintGrid = () => {
       const used = usedSpecies(active);
       const q = search.toLowerCase();
       const gen = GENERATIONS.find((g) => g.id === region);
+      const ownOnly = app.custom && region === CUSTOM_REGION.id;
       const list = Object.values((app.custom ? DEX : BASE_DEX).species)
         .map((s, i) => ({ s, i }))
         .filter(({ s, i }) => (!q || s.name.toLowerCase().includes(q))
           && (!typeFilter || s.types.includes(typeFilter))
-          && (!gen || (i >= gen.first && i <= gen.last)))
+          && (!gen || (i >= gen.first && i <= gen.last))
+          && (!ownOnly || CUSTOM_REGION_SPECIES.includes(s.id)))
         .map(({ s }) => s);
       mount(grid, list.length ? list.map((s) => h('button', {
         class: `pick${m.species === s.id ? ' on' : ''}`, id: `pick-${s.id}`, disabled: used.has(s.id),

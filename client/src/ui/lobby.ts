@@ -1,4 +1,4 @@
-import { AI_LEVEL_LABELS, CHALLENGES, DEX, GAUNTLET_DIFFICULTIES, GAUNTLET_DIFFICULTY_LIST, GENERATIONS, ROMAN_GENERATIONS, describeRules, validateTeam, type AiLevel, type Format, type GauntletDifficulty, type SavedTeam, type TeamRules } from '@arena/shared';
+import { AI_LEVEL_LABELS, CHALLENGES, CUSTOM_REGION, DEX, GAUNTLET_DIFFICULTIES, GAUNTLET_DIFFICULTY_LIST, GENERATIONS, ROMAN_GENERATIONS, describeRules, validateTeam, type AiLevel, type Format, type GauntletDifficulty, type SavedTeam, type TeamRules } from '@arena/shared';
 import { api } from '../net/api';
 import { memberChip, trainerImg } from '../sprites';
 import type { App } from './app';
@@ -57,15 +57,19 @@ export function renderLobby(app: App) {
     };
     // Regions (generations) that may be used. `app.rules.regions` lists the allowed ones; empty/missing = all.
     const regionChips = () => {
-      const allowed = app.rules.regions ?? [];
+      // The Custom region only exists while custom mechanics are on.
+      const regions = app.rules.customMechanics ? [...GENERATIONS, CUSTOM_REGION] : GENERATIONS;
+      const allowed = (app.rules.regions ?? []).filter((id) => regions.some((g) => g.id === id));
       const set = (list: string[]) => {
-        const all = list.length === GENERATIONS.length;
+        // Custom alone cannot fill a team: keep at least one generation.
+        if (list.length && !GENERATIONS.some((g) => list.includes(g.id))) return;
+        const all = list.length === regions.length;
         app.setRules({ ...app.rules, regions: all || !list.length ? undefined : list });
         refresh();
       };
       const toggle = (id: string) => set(allowed.length
         ? (allowed.includes(id) ? allowed.filter((x) => x !== id) : [...allowed, id])
-        : GENERATIONS.filter((g) => g.id !== id).map((g) => g.id)); // everything on -> all but this one
+        : regions.filter((g) => g.id !== id).map((g) => g.id)); // everything on -> all but this one
       const chip = (id: string, label: string, on: boolean, title: string) => h('button', {
         class: `region${on ? ' on' : ''}`, id, title, disabled: locked,
         onclick: () => (id === 'ruleregion-all' ? set([]) : toggle(id.slice('ruleregion-'.length))),
@@ -73,7 +77,9 @@ export function renderLobby(app: App) {
       return h('div', { class: 'regions' },
         chip('ruleregion-all', 'All', !allowed.length, 'Every region allowed'),
         GENERATIONS.map((g, i) => chip(`ruleregion-${g.id}`, g.name, !allowed.length || allowed.includes(g.id),
-          `Gen ${ROMAN_GENERATIONS[i]} · #${g.first + 1}–${g.last + 1}`)));
+          `Gen ${ROMAN_GENERATIONS[i]} · #${g.first + 1}–${g.last + 1}`)),
+        app.rules.customMechanics ? chip('ruleregion-custom', CUSTOM_REGION.name, !allowed.length || allowed.includes(CUSTOM_REGION.id),
+          'This game\'s own creatures (needs at least one other region)') : null);
     };
     return h('div', { class: 'rules' },
       h('div', { class: 'muted small' }, locked ? 'Rules for this battle (cancel to change):' : 'Rules for the battle you start:'),

@@ -177,7 +177,9 @@ export class BattleController {
     this.sentTurn = null;
     this.enqueue(async () => {
       const scene = await this.ensureScene();
-      await scene.play(p.events, p.view);
+      // The battle id rides along: if the shared scene has moved to another battle by the time
+      // this play runs (destroy mid-animation, a fast rematch), its events must not repaint it.
+      await scene.play(p.events, p.view, this.id);
     });
     this.paintTraces(p.events);
   }

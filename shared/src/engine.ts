@@ -1860,8 +1860,7 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
       if (!attacker.fainted) {
         ctx.ev.push({ t: 'move', pos, uid: user.uid, move: move.id, name: move.name, targets: [src] });
         const hpBefore = attacker.hp;
-        if (hurt(ctx, attacker, src, Math.max(1, Math.floor(received * (move.damageRule === 'metalBurst' ? 1.5 : 2))), 'counter')) cancelDebt(ctx, user, pos, attacker);
-        else if (attacker.ability === 'kintsugi') kintsugi(ctx, attacker, src, hpBefore, move.category);
+        if (!hurt(ctx, attacker, src, Math.max(1, Math.floor(received * (move.damageRule === 'metalBurst' ? 1.5 : 2))), 'counter') && attacker.ability === 'kintsugi') kintsugi(ctx, attacker, src, hpBefore, move.category);
       } else ctx.ev.push({ t: 'fail', pos, reason: 'no target' });
     } else ctx.ev.push({ t: 'fail', pos, reason: 'no target' });
     return;
@@ -2376,7 +2375,6 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
       }
       if (checkFaint(ctx, target, tpos)) {
         onKnockedOut(ctx, target, tpos, user, pos, move);
-        cancelDebt(ctx, user, pos, target);
         // Moxie / Chilling Neigh: +1 Attack or Speed per knockout. Beast Boost: +1 highest offensive stat.
         // Soul-Heart: +1 Sp. Attack. Grim Neigh: +1 Speed.
         if (!user.fainted && (user.ability === 'moxie' || user.ability === 'beast-boost' || user.ability === 'chilling-neigh' || user.ability === 'soul-heart' || user.ability === 'grim-neigh' || user.ability === 'eelevate')) {
@@ -2649,7 +2647,7 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
   }
   if (move.debt && totalDamage > 0) {
     const amount = Math.max(1, Math.floor(totalDamage * DEBT_FRACTION[move.debt]));
-    user.debt = { amount, turn: ctx.s.turn, dueTurn: ctx.s.turn + DEBT_DELAY[move.debt] };
+    user.debt = { amount, dueTurn: ctx.s.turn + DEBT_DELAY[move.debt] };
     info(ctx, pos, `{p} took on a debt of ${amount} HP, due at the end of turn ${user.debt.dueTurn}.`);
   }
   if (damaging && totalDamage > 0) {
@@ -3001,13 +2999,6 @@ function payDueDebts(ctx: Ctx) {
     collectDebt(ctx, c, pos);
     if (ctx.ended) return;
   }
-}
-
-/** A knockout of a foe on a turn after the debt was taken on cancels it. */
-function cancelDebt(ctx: Ctx, user: BattleCreature, pos: Pos, victim: BattleCreature) {
-  if (!user.debt || user.fainted || user.uid[0] === victim.uid[0] || ctx.s.turn <= user.debt.turn) return;
-  delete user.debt;
-  info(ctx, pos, "{p}'s debt was cancelled!");
 }
 
 function imprintFrom(ctx: Ctx, pos: Pos, user: BattleCreature, target: BattleCreature, move: MoveData) {
@@ -4618,10 +4609,7 @@ function endOfTurnConditions(ctx: Ctx) {
       if (eff > 0) {
         const hpBefore = target.hp;
         const tpos = { side: f.side, slot: f.slot };
-        if (hurt(ctx, target, tpos, Math.min(target.hp, r.damage), 'futureSight', true, r.trace)) {
-          const apos = ctx.posOf(attacker);
-          if (apos) cancelDebt(ctx, attacker, apos, target);
-        } else if (target.ability === 'kintsugi') kintsugi(ctx, target, tpos, hpBefore, mv.category);
+        if (!hurt(ctx, target, tpos, Math.min(target.hp, r.damage), 'futureSight', true, r.trace) && target.ability === 'kintsugi') kintsugi(ctx, target, tpos, hpBefore, mv.category);
       }
       else ctx.ev.push({ t: 'immune', target: { side: f.side, slot: f.slot } });
       if (ctx.ended) return;
@@ -4819,10 +4807,7 @@ function lingeringHit(ctx: Ctx, attacker: BattleCreature, tpos: Pos, move: MoveD
   const hpBefore = target.hp;
   target.hp -= dmg;
   ctx.ev.push({ t: 'damage', target: tpos, amount: dmg, hp: target.hp, maxHp: target.maxHp, source, effectiveness: eff });
-  if (checkFaint(ctx, target, tpos)) {
-    const apos = ctx.posOf(attacker);
-    if (apos) cancelDebt(ctx, attacker, apos, target);
-  } else {
+  if (!checkFaint(ctx, target, tpos)) {
     if (target.ability === 'kintsugi') kintsugi(ctx, target, tpos, hpBefore, move.category);
     pinchCheck(ctx, target, tpos);
   }

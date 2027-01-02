@@ -493,8 +493,8 @@ export interface BattleCreature {
    *  holder's first entry (battle start counts as an entry → 0 while no ally has fainted). */
   overlordStacks?: number;
   // ---- Arcana (custom) state: absent unless the content is in play ----
-  /** HP owed for a debt move, paid at the end of turn `dueTurn`. `turn` = the turn it was taken. */
-  debt?: { amount: number; turn: number; dueTurn: number };
+  /** HP owed for a debt move, paid at the end of turn `dueTurn`. */
+  debt?: { amount: number; dueTurn: number };
   /** Current type per imprint move id (cleared on switching out). */
   imprint?: Record<string, TypeName>;
   kintsugiUsed?: boolean;

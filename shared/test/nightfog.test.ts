@@ -45,6 +45,18 @@ describe('Night and Fog', () => {
     expect(hit(ghost(), 'fog')).toBeGreaterThan(hit(ghost(), null));
   });
 
+  it('strengthens by 1.5x and weakens by 0.5x; Fog weakens no type', () => {
+    const cases = [
+      ['umbreon', 'crunch', 'snorlax', 'deepnight', 1.5], ['sylveon', 'moonblast', 'snorlax', 'deepnight', 0.5],
+      ['gengar', 'shadow-ball', 'cresselia', 'fog', 1.5], ['arcanine', 'flamethrower', 'snorlax', 'fog', 1],
+    ] as const;
+    for (const [attacker, move, defender, w, factor] of cases) {
+      const battle = () => start(m(attacker, [move]), m(defender, ['splash']));
+      const ratio = hit(battle(), w) / hit(battle(), null);
+      expect(Math.abs(ratio - factor), `${move} in ${w}: ${ratio}`).toBeLessThan(0.05);
+    }
+  });
+
   it('Night Stalker speeds up only at night', () => {
     const s = start(m('weavile', ['protect'], 'night-stalker'), m('snorlax', ['rest']));
     const base = effectiveSpeed(lead(s, 0), dex, null);

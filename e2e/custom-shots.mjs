@@ -93,7 +93,7 @@ await page.click('#itemtab-custom');
 await page.click('#item-underdog-charm');
 await page.waitForTimeout(300);
 const statbox = await page.evaluate(() => document.querySelector('.statbox')?.textContent.replace(/\s+/g, ' '));
-check('statbox shows the CUSTOM boost chips (×1.5)', (statbox ?? '').includes('CUSTOM') && (statbox ?? '').includes('×1.5'), statbox ?? '');
+check('statbox shows the CUSTOM boost chips (×1.8)', (statbox ?? '').includes('CUSTOM') && (statbox ?? '').includes('×1.8'), statbox ?? '');
 check('statbox has the Total row (sum of all stat points, base total alongside)', (statbox ?? '').includes('Total') && (statbox ?? '').includes('base'), statbox ?? '');
 // An edge item on the same Rattata: +10 base Speed and ×1.35 Sp. Atk (BST 253 < 350 tier).
 await page.click('#sec-chip-item');
@@ -103,7 +103,7 @@ await page.waitForTimeout(150);
 await page.click('#item-underdog-surge');
 await page.waitForTimeout(300);
 const surgeBox = await page.evaluate(() => document.querySelector('.statbox')?.textContent.replace(/\s+/g, ' '));
-check('edge item preview: Surge shows the ×1.5 and base +10 chips', (surgeBox ?? '').includes('×1.5') && (surgeBox ?? '').includes('base +10') && (surgeBox ?? '').includes('+12'), surgeBox ?? '');
+check('edge item preview: Surge shows the ×1.8 and base +10 chips', (surgeBox ?? '').includes('×1.8') && (surgeBox ?? '').includes('base +10') && (surgeBox ?? '').includes('+20'), surgeBox ?? '');
 await page.locator('.idcard').screenshot({ path: `${out}/2b-surge-preview.png` });
 await page.click('#sec-chip-item');
 await page.click('#itemtab-custom');
@@ -161,7 +161,7 @@ await page.waitForSelector('#battle-canvas canvas');
 await page.waitForTimeout(2500);
 let logText = await page.evaluate(() => document.querySelector('#battle-log')?.textContent ?? '');
 check('checkbox ON: the CUSTOM announcement is in the battle log', /CUSTOM: Rattata's Underdog Charm/.test(logText), logText.slice(0, 400));
-check('announcement names the raised stats ×1.5', /raises its (Speed and Attack|Attack and Speed) \(×1\.5\)/.test(logText), logText.slice(0, 400));
+check('announcement names the raised stats ×1.8', /raises its (Speed and Attack|Attack and Speed) \(×1\.8\)/.test(logText), logText.slice(0, 400));
 await page.evaluate(() => document.querySelector('details summary')?.click()); // open the log for the shot
 await page.waitForTimeout(300);
 await page.screenshot({ path: `${out}/4-battle-announcement-on.png`, fullPage: true });

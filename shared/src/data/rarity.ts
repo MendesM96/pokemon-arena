@@ -5,7 +5,7 @@
 // mythicals, following the Gen-1 split (the birds are legendary, Mew/Mewtwo mythical).
 // Everything else (including the Ultra Beasts, which the CSV does not flag) is "common".
 // Region (generation) restrictions live in ./regions.
-import { describeRegions, sanitizeRegions } from './regions';
+import { CUSTOM_REGION, GENERATIONS, describeRegions, sanitizeRegions } from './regions';
 
 export const LEGENDARY_IDS: readonly string[] = [
   // Kanto
@@ -87,7 +87,11 @@ export function parseRules(input: unknown, fallback: TeamRules = NO_RULES): Team
   if (!input || typeof input !== 'object') return { ...fallback, ...(fallback.regions ? { regions: [...fallback.regions] } : {}) };
   const r = input as Record<string, unknown>;
   const out: TeamRules = { blockLegendary: r.blockLegendary === true, blockMythical: r.blockMythical === true, customMechanics: r.customMechanics === true };
-  const regions = sanitizeRegions(r.regions);
+  let regions = sanitizeRegions(r.regions);
+  if (regions && !out.customMechanics) {
+    regions = regions.filter((id) => id !== CUSTOM_REGION.id);
+    if (regions.length === GENERATIONS.length) regions = undefined;
+  }
   if (regions) out.regions = regions;
   return out;
 }
@@ -102,7 +106,9 @@ export function describeRules(r: TeamRules): string {
     : r.blockLegendary ? 'No legendary'
     : r.blockMythical ? 'No mythical'
     : null;
-  const regions = describeRegions(r.regions);
+  // Every generation but not the Custom region: only worth saying while custom creatures exist.
+  const noCustom = r.customMechanics && r.regions?.length === GENERATIONS.length && !r.regions.includes(CUSTOM_REGION.id);
+  const regions = noCustom ? 'no Custom' : describeRegions(r.regions);
   const custom = r.customMechanics ? 'Custom mechanics' : null;
   const parts = [classes, regions, custom].filter(Boolean) as string[];
   if (parts.length) return parts.join(' · ');
