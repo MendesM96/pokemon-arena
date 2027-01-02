@@ -165,3 +165,68 @@ describe('legacy sessions are untouched by seats', () => {
     expect(s.state.turn).toBe(2);
   });
 });
+
+describe('a duo seat whose own squad is exhausted', () => {
+  /** Side 1 is a duo with squad-scoped seats (left owns team 0/2/4, right owns 1/3/5), the
+   *  rooms' and co-op gauntlet's layout. `faint` marks side-1 creatures out before the turn. */
+  function squadSession(faint: number[]) {
+    const sent: { userId: string; msg: ServerMessage }[] = [];
+    const s = new BattleSession({
+      id: 'room2', format: 'doubles', seed: 42,
+      players: [
+        { userId: 'u0', username: 'solo', team: randomTeam(DEX, 1) },
+        { userId: 'u1', username: 'duo', team: randomTeam(DEX, 2) },
+      ],
+      seats: [
+        [{ userId: 'u0', username: 'solo', slots: [0, 1] }],
+        [
+          { userId: 'u1', username: 'left', slots: [0], squad: [0, 2, 4] },
+          { userId: 'u2', username: 'right', slots: [1], squad: [1, 3, 5] },
+        ],
+      ],
+      send: (userId, msg) => sent.push({ userId, msg }),
+    });
+    s.start();
+    for (const i of faint) Object.assign(s.state.sides[1].team[i], { hp: 0, fainted: true });
+    const updates = (userId: string) => sent
+      .filter((x) => x.userId === userId && x.msg.t === 'battleUpdate')
+      .map((x) => x.msg as unknown as BattlePayload);
+    const playTurn = () => {
+      const full0 = autoChoice(s.state, DEX, 0);
+      const full1 = autoChoice(s.state, DEX, 1);
+      expect(s.choose('u0', 1, full0)).toBeNull();
+      // With both actives already out, the duo has nothing to choose until the replacement.
+      if (s.state.phase !== 'choose') return;
+      // A fainted active is not asked for a move, so its slot goes out as a pass.
+      expect(s.choose('u1', 1, [full1[0], { type: 'pass' }])).toBeNull();
+      expect(s.choose('u2', 1, [{ type: 'pass' }, full1[1]])).toBeNull();
+    };
+    return { s, updates, playTurn };
+  }
+
+  it('the partner reserve fills the slot at once: no waiting on a seat with nothing legal to pick', () => {
+    const { s, updates, playTurn } = squadSession([0, 2, 4]);
+    playTurn();
+    // No timer advanced: the replacement already happened.
+    expect(s.state.phase).toBe('choose');
+    expect([3, 5]).toContain(s.state.sides[1].active[0]);
+    // Clients see the faint turn first (replace pending, nothing for the exhausted seat to do),
+    // then the switch-in.
+    const phases = updates('u0').map((p) => p.view.phase);
+    expect(phases.slice(-2)).toEqual(['replace', 'choose']);
+    const pending = updates('u1').find((p) => p.view.phase === 'replace')!;
+    expect(pending.request.wait).toBe(true);
+    expect(pending.request.slots[0].needed).toBe(false);
+  });
+
+  it('when both slots need a body, the partner still picks their own and the other is filled', () => {
+    const { s, updates, playTurn } = squadSession([0, 1, 2, 4]);
+    playTurn();
+    expect(s.state.phase).toBe('replace');
+    expect(updates('u2').at(-1)!.request.switchTargets).toEqual([3, 5]);
+    // The partner takes what would have been the default for the exhausted slot.
+    expect(s.choose('u2', s.state.turn, [{ type: 'pass' }, { type: 'switch', to: 3 }])).toBeNull();
+    expect(s.state.phase).toBe('choose');
+    expect(s.state.sides[1].active).toEqual([5, 3]);
+  });
+});

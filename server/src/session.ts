@@ -180,6 +180,7 @@ export class BattleSession {
     this.log('start', [null, null], events);
     this.beginDecision();
     for (const side of [0, 1] as SideId[]) this.sendSide(side, 'battle', events);
+    this.maybeResolve();
   }
 
   // ------------------------------------------------------------------ input
@@ -220,7 +221,9 @@ export class BattleSession {
     // slots filled by legal defaults. Cross-seat conflicts (both seats switching to the same
     // creature) are re-checked on the merged choice at resolve time.
     const mineChoices = choice as SlotChoice[];
-    if (mine.size === req.slots.length) {
+    const filled = this.exhaustedSlots(side, req);
+    const open = (i: number) => !mine.has(i) || filled.has(i);
+    if (mine.size === req.slots.length && !filled.size) {
       const err = validateChoice(this.state, this.dex, side, mineChoices);
       if (err) return err;
     } else {
@@ -230,9 +233,9 @@ export class BattleSession {
       const auto = autoChoice(this.state, this.dex, side);
       const claimed = new Set<number>(mineChoices.flatMap((c) => (c.type === 'switch' ? [c.to] : [])));
       let skipped = false;
-      const probe = req.slots.map((_, i) => (mine.has(i) ? mineChoices[i] : structuredClone(auto[i])));
+      const probe = req.slots.map((_, i) => (open(i) ? structuredClone(auto[i]) : mineChoices[i]));
       for (let i = 0; i < probe.length; i++) {
-        if (mine.has(i)) continue;
+        if (!open(i)) continue;
         const c = probe[i];
         if (c.type !== 'switch' || !claimed.has(c.to)) continue;
         const alt = req.switchTargets.find((t) => !claimed.has(t));
@@ -246,7 +249,7 @@ export class BattleSession {
       }
     }
     for (let i = 0; i < req.slots.length; i++) {
-      if (!mine.has(i)) continue;
+      if (open(i)) continue;
       const c = structuredClone((choice as SlotChoice[])[i]);
       if (req.slots[i].needed) this.pendingSlots[side].set(i, c);
     }
@@ -327,6 +330,7 @@ export class BattleSession {
         });
         continue;
       }
+      if (this.sideReady(side)) continue; // only slots the server fills itself
       if (this.opts.bot?.side === side) {
         this.scheduleBot(side);
         continue;
@@ -334,15 +338,28 @@ export class BattleSession {
       if (this.connected[side]) this.startTurnTimer(side, this.turnMs);
       else this.remaining[side] = this.turnMs;
     }
-    // If neither side has anything to choose (both creatures rampaging, for example), the turn
-    // resolves immediately instead of waiting for input that will never come.
-    if (!this.finished && this.sideReady(0) && this.sideReady(1)) this.maybeResolve();
   }
 
-  /** True when every slot that needs a choice on this side already has one stored. */
+  /** True when every slot that needs a human (or bot) choice on this side already has one. */
   private sideReady(side: SideId): boolean {
     const req = getRequest(this.state, this.dex, side);
-    return req.slots.every((slot, i) => !slot.needed || this.pendingSlots[side].has(i));
+    const filled = this.exhaustedSlots(side, req);
+    return req.slots.every((slot, i) => !slot.needed || filled.has(i) || this.pendingSlots[side].has(i));
+  }
+
+  /** The seat that picks for an active slot. */
+  private seatFor(side: SideId, slot: number): SessionSeat | undefined {
+    return this.seats[side].find((s) => !s.slots || s.slots.includes(slot));
+  }
+
+  /** Forced switches nobody can answer: the slot's seat has no healthy creature of its own
+   *  left, but the side (the partner) does. The server fills these itself — the seat keeps
+   *  playing the slot with the partner's reserve. */
+  private exhaustedSlots(side: SideId, req = this.sideRequest(side)): Set<number> {
+    return new Set(req.slots.flatMap((slot, i) => {
+      const squad = slot.forceSwitch ? this.seatFor(side, i)?.squad : undefined;
+      return squad && !req.switchTargets.some((t) => squad.includes(t)) ? [i] : [];
+    }));
   }
 
   private scheduleBot(side: SideId) {
@@ -402,10 +419,11 @@ export class BattleSession {
    *  Auto-fills are squad-constrained per seat: a duo seat's switch defaults stay in its own half. */
   private storeSideChoice(side: SideId, choice: SideChoice, fill = false) {
     const req = this.sideRequest(side);
+    const filled = this.exhaustedSlots(side, req);
     req.slots.forEach((slot, i) => {
-      if (!slot.needed) return;
+      if (!slot.needed || filled.has(i)) return;
       if (fill && this.pendingSlots[side].has(i)) return;
-      const seat = this.seats[side].find((s) => (s.slots ?? req.slots.map((_, j) => j)).includes(i));
+      const seat = this.seatFor(side, i);
       let c = choice[i];
       if (seat?.squad && c.type === 'switch' && !seat.squad.includes(c.to)) {
         const used = this.usedSwitchTargets(side, i);
@@ -428,6 +446,13 @@ export class BattleSession {
   private mergedChoice(side: SideId): SideChoice {
     const merged = autoChoice(this.state, this.dex, side);
     for (const [slot, choice] of this.pendingSlots[side]) merged[slot] = choice;
+    // Server-filled slots take a reserve the partner did not claim.
+    const req = this.sideRequest(side);
+    for (const slot of this.exhaustedSlots(side, req)) {
+      const used = this.usedSwitchTargets(side, slot);
+      const to = req.switchTargets.find((t) => !used.includes(t));
+      if (to !== undefined) merged[slot] = { type: 'switch', to };
+    }
     return merged;
   }
 
@@ -474,6 +499,9 @@ export class BattleSession {
     }
     this.beginDecision();
     this.broadcastUpdate(r.events);
+    // Nothing to ask anyone (both creatures rampaging, or only server-filled slots): resolve
+    // now, after this turn's update is out so clients receive the turns in order.
+    this.maybeResolve();
     return true;
   }
 
@@ -520,11 +548,15 @@ export class BattleSession {
     return out.map((e) => ('trace' in e ? stripTrace(e) : e));
   }
 
-  /** The side's request as this user may act on it: their squad's switch targets only. */
-  private displayRequest(req: ReturnType<BattleSession['sideRequest']>, seat: SessionSeat) {
+  /** The side's request as this user may act on it: their squad's switch targets only, and
+   *  nothing asked for the slots the server fills itself. */
+  private displayRequest(side: SideId, seat: SessionSeat) {
+    const req = this.sideRequest(side);
     if (!seat.squad) return req;
     const own = new Set(seat.squad);
-    return { ...req, switchTargets: req.switchTargets.filter((t) => own.has(t)) };
+    const filled = this.exhaustedSlots(side, req);
+    const slots = req.slots.map((s, i) => (filled.has(i) ? { ...s, needed: false, forceSwitch: false } : s));
+    return { ...req, slots, wait: !slots.some((s) => s.needed), switchTargets: req.switchTargets.filter((t) => own.has(t)) };
   }
 
   private sideRequest(side: SideId) {
@@ -536,7 +568,7 @@ export class BattleSession {
     if (!seated) throw new Error(`user ${userId} is not in battle ${this.id}`);
     const { side, seat } = seated;
     const foe = side === 0 ? 1 : 0;
-    const req = this.displayRequest(this.sideRequest(side), seat);
+    const req = this.displayRequest(side, seat);
     return {
       battleId: this.id,
       format: this.format,
