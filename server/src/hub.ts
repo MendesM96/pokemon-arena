@@ -1,18 +1,18 @@
 import crypto from 'node:crypto';
 import type { WebSocket } from 'ws';
 import {
-  Bot, buildBotTeam, DEX, dexFor, extractCarry, getChallenge, isAiLevel, isGauntletDifficulty, isRoomMode, NO_RULES, parseRules, randomSeed, runBudget, useCarryItem, validateTeam,
-  type AiLevel, type BotLevel, type ClientMessage, type Format, type OnlineUser, type RoomMode, type RoomView, type ServerMessage, type SideId, type ShopItemId, type TeamRules, type TeamSet,
+  Bot, buildBotTeam, COOP_AI_LEVEL, COOP_BOT_LEVEL, DEX, dexFor, extractCarry, getChallenge, isAiLevel, isGauntletDifficulty, isRoomMode, NO_RULES, parseRules, randomSeed, RECONNECT_SECONDS, runBudget, useCarryItem, validateTeam,
+  type AiLevel, type BotLevel, type ClientMessage, type CoopEntryView, type Format, type GauntletDifficulty, type GauntletView, type OnlineUser, type RoomMode, type RoomView, type ServerMessage, type SideId, type ShopItemId, type TeamRules, type TeamSet,
 } from '@arena/shared';
 import { verifyToken } from './auth';
 import { Matchmaker } from './matchmaking';
 import { BattleSession, type SessionPlayer, type SessionResult, type SessionSeat, type SessionBot, type SessionOptions } from './session';
-import { createLlmOpponent, opponentName, probeBrain, type BrainId } from './llm';
+import { BRAIN_LABELS, createLlmOpponent, opponentName, probeBrain, type BrainId } from './llm';
 import { PushSender } from './push';
 import { buildCounterTeam, matchupReport } from './counterpick';
 import { BattleMemory, type KnowledgeBase } from './knowledge';
 import {
-  battleSeed, isChallengeId, isReorderOrder, newRun, opponentOf, reorderRun, restoreRun, shopViewOf, viewOf,
+  battleSeed, coopBattleTeamOf, coopCarryBack, isChallengeId, isReorderOrder, newRun, opponentOf, reorderRun, restoreRun, shopViewOf, viewOf,
   type GauntletRun,
 } from './gauntlet';
 import { validateCart } from './shop';
@@ -29,6 +29,21 @@ interface Conn {
 interface RoomSeat {
   userId: string;
   username: string;
+}
+/**
+ * One open co-op gauntlet entry waiting for its players (the co-op doubles challenges).
+ * Seat order = join order; each user brings their own 3-creature squad (a solo run seats
+ * one user with all 6 and starts at once, so it never lingers in this map).
+ */
+interface CoopEntry {
+  id: string;
+  challengeId: string;
+  difficulty: GauntletDifficulty;
+  users: string[];
+  /** Validated squad per seated user (never broadcast). */
+  teams: Map<string, TeamSet>;
+  owner: string;
+  createdAt: number;
 }
 /** One team-battle room waiting for its players. A side's capacity (1 solo / 2 duo) fixes
  *  what each seated user brings: 6 creatures on a solo side, 3 per user on a duo side. */
@@ -73,7 +88,12 @@ export class Hub {
   private readyTeams = new Map<string, TeamSet>(); // validated team for queue / outgoing challenge
   private rooms = new Map<string, BattleRoom>(); // open team-battle rooms
   private userRoom = new Map<string, string>(); // userId -> room they created or joined
-  private gauntlets = new Map<string, GauntletRun>(); // userId -> in-progress gauntlet run
+  private coopEntries = new Map<string, CoopEntry>(); // open co-op gauntlet entries (lobby phase)
+  private userCoop = new Map<string, string>(); // userId -> co-op entry they are seated in (lobby phase)
+  private gauntlets = new Map<string, GauntletRun>(); // userId -> in-progress gauntlet run (a co-op run under every participant's key)
+  /** Disconnect grace timers of co-op runs: a partner (or the solo player) who drops between
+   *  battles pauses the run; if nobody returns within the reconnect window it is forfeited. */
+  private coopGrace = new WeakMap<GauntletRun, NodeJS.Timeout>();
   private heartbeat: NodeJS.Timeout;
   private pendingWrites = new Set<Promise<unknown>>();
 
@@ -173,6 +193,21 @@ export class Hub {
     }));
   }
 
+  /** Open co-op gauntlet entries, broadcast to every connected player (like the rooms). */
+  private coopEntryViews(): CoopEntryView[] {
+    return [...this.coopEntries.values()].sort((a, b) => a.createdAt - b.createdAt).map((e) => ({
+      id: e.id, challengeId: e.challengeId, difficulty: e.difficulty,
+      owner: this.names.get(e.owner) ?? '?',
+      users: e.users.map((u) => this.names.get(u) ?? '?'),
+      capacity: 2,
+    }));
+  }
+
+  private broadcastCoopEntries() {
+    const msg: ServerMessage = { t: 'coopEntries', entries: this.coopEntryViews() };
+    for (const c of this.conns.values()) this.send(c, msg);
+  }
+
   private broadcastRooms() {
     const msg: ServerMessage = { t: 'rooms', rooms: this.openRoomViews() };
     for (const c of this.conns.values()) this.send(c, msg);
@@ -200,8 +235,19 @@ export class Hub {
     this.conns.delete(userId);
     this.readyTeams.delete(userId);
     // Leaving between battles abandons the gauntlet (documented caveat). During a battle the
-    // session's own disconnect-forfeit flow finishes the run instead.
-    if (!this.gauntlets.get(userId)?.battleId) this.endGauntlet(userId, 'forfeit');
+    // session's own disconnect-forfeit flow finishes the run instead. A co-op run is more
+    // forgiving: the disconnect pauses the run (its remaining players can keep shopping) and
+    // the run is only forfeited when nobody returns within the reconnect window.
+    const run = this.gauntlets.get(userId);
+    if (run) {
+      if (run.coop) {
+        this.clearCoopForfeit(run);
+        if (!run.battleId) this.scheduleCoopForfeit(run);
+      } else if (!run.battleId) {
+        this.endGauntlet(userId, 'forfeit');
+      }
+    }
+    this.leaveCoopEntry(userId, 'offline');
     this.leaveRoom(userId, 'offline');
     for (const c of this.mm.removeUser(userId)) {
       const other = c.from === userId ? c.to : c.from;
@@ -224,6 +270,7 @@ export class Hub {
         if (!isFormat(msg.format)) return this.err(conn, 'Unknown format');
         if (this.userBattle.has(userId)) return this.err(conn, 'You are already in a battle');
         if (this.userRoom.has(userId)) return this.err(conn, 'Leave your team-battle room first');
+        if (this.userCoop.has(userId)) return this.err(conn, 'Leave your co-op entry first');
         // Starting any other battle forfeits an in-progress gauntlet (documented rule).
         this.endGauntlet(userId, 'forfeit');
         const rules = parseRules(msg.rules, this.opts.rules ?? NO_RULES);
@@ -245,6 +292,7 @@ export class Hub {
         if (!isFormat(msg.format)) return this.err(conn, 'Unknown format');
         if (this.userBattle.has(userId)) return this.err(conn, 'You are already in a battle');
         if (this.userRoom.has(userId)) return this.err(conn, 'Leave your team-battle room first');
+        if (this.userCoop.has(userId)) return this.err(conn, 'Leave your co-op entry first');
         // Starting any other battle forfeits an in-progress gauntlet (documented rule).
         this.endGauntlet(userId, 'forfeit');
         const rules = parseRules(msg.rules, this.opts.rules ?? NO_RULES);
@@ -271,6 +319,7 @@ export class Hub {
         if (!isFormat(msg.format)) return this.err(conn, 'Unknown format');
         if (this.userBattle.has(userId)) return this.err(conn, 'You are already in a battle');
         if (this.userRoom.has(userId)) return this.err(conn, 'Leave your team-battle room first');
+        if (this.userCoop.has(userId)) return this.err(conn, 'Leave your co-op entry first');
         // Starting any other battle forfeits an in-progress gauntlet (documented rule).
         this.endGauntlet(userId, 'forfeit');
         const target = this.findOnline(msg.to);
@@ -327,6 +376,7 @@ export class Hub {
         if (!isRoomMode(msg.mode)) return this.err(conn, 'Unknown room mode');
         if (this.userBattle.has(userId)) return this.err(conn, 'You are already in a battle');
         if (this.userRoom.has(userId)) return this.err(conn, 'You already have a room');
+        if (this.userCoop.has(userId)) return this.err(conn, 'Leave your co-op entry first');
         if (this.mm.queuedFormat(userId) || this.mm.outgoing(userId)) return this.err(conn, 'Cancel your search or challenge first');
         // Starting any other battle forfeits an in-progress gauntlet (documented rule).
         this.endGauntlet(userId, 'forfeit');
@@ -352,6 +402,7 @@ export class Hub {
         if (!room) return this.err(conn, 'That room is no longer open');
         if (this.userBattle.has(userId)) return this.err(conn, 'You are already in a battle');
         if (this.userRoom.has(userId)) return this.err(conn, 'You are already in a room');
+        if (this.userCoop.has(userId)) return this.err(conn, 'Leave your co-op entry first');
         if (this.mm.queuedFormat(userId) || this.mm.outgoing(userId)) return this.err(conn, 'Cancel your search or challenge first');
         const side: SideId = msg.side === 1 ? 1 : 0;
         if (room.sides[side].length >= this.sideCapacity(room, side)) return this.err(conn, 'That side is full');
@@ -389,9 +440,16 @@ export class Hub {
       }
       case 'challengeStart': {
         if (!isChallengeId(msg.challengeId)) return this.err(conn, 'Unknown challenge');
+        // Co-op doubles challenges are entered through a co-op entry (createCoop/joinCoop):
+        // two users can each bring their own squad there. A direct start would silently turn
+        // a co-op ladder into a solo one — point the player at the entry flow instead.
+        if (getChallenge(msg.challengeId)!.coop) {
+          return this.err(conn, 'That challenge is a co-op run — open a co-op entry in the lobby (or run it solo from there)');
+        }
         if (!isGauntletDifficulty(msg.difficulty)) return this.err(conn, 'Unknown difficulty');
         if (this.userBattle.has(userId)) return this.err(conn, 'You are already in a battle');
         if (this.userRoom.has(userId)) return this.err(conn, 'Leave your team-battle room first');
+        if (this.userCoop.has(userId)) return this.err(conn, 'Leave your co-op entry first');
         const team = await this.loadTeam(userId, msg.teamId, NO_RULES);
         if (typeof team === 'string') return this.err(conn, team);
         // The prep shop's cart (Medium/Hard) is stocked for battle 1 right away: validate it
@@ -420,7 +478,63 @@ export class Hub {
         if (!run) return this.err(conn, 'You have no gauntlet running');
         if (this.userBattle.has(userId)) return this.err(conn, 'You are already in a battle');
         if (run.battleId) return this.err(conn, 'A gauntlet battle is already running');
-        this.startGauntletBattle(run);
+        await this.startGauntletBattle(run);
+        return;
+      }
+      // ------------------------------------------------ co-op gauntlet entries
+      // The co-op doubles challenges are entered through a shareable entry (the rooms' join
+      // flow, minus sides: both humans fight on ONE side against the ladder). Duo entries
+      // wait for a second user; a solo run seats all 6 and starts at once.
+      case 'createCoop': {
+        const ch = isChallengeId(msg.challengeId) ? getChallenge(msg.challengeId)! : null;
+        if (!ch?.coop) return this.err(conn, 'That challenge has no co-op mode');
+        if (!isGauntletDifficulty(msg.difficulty)) return this.err(conn, 'Unknown difficulty');
+        if (this.userBattle.has(userId)) return this.err(conn, 'You are already in a battle');
+        if (this.userRoom.has(userId)) return this.err(conn, 'Leave your team-battle room first');
+        if (this.userCoop.has(userId)) return this.err(conn, 'You already have a co-op entry open');
+        if (this.mm.queuedFormat(userId) || this.mm.outgoing(userId)) return this.err(conn, 'Cancel your search or challenge first');
+        const mode = msg.mode === 'solo' ? 'solo' : 'duo';
+        // Squads validate under the challenge's own rules: its battles force custom mechanics
+        // on, so a squad may carry custom content (and must otherwise be legal).
+        const team = await this.loadTeam(userId, msg.teamId, { ...NO_RULES, customMechanics: true }, mode === 'solo' ? 6 : 3);
+        if (typeof team === 'string') return this.err(conn, team);
+        // One active gauntlet per user: starting a new entry replaces an old run.
+        this.endGauntlet(userId, 'replaced');
+        const entry: CoopEntry = {
+          id: crypto.randomUUID(), challengeId: msg.challengeId, difficulty: msg.difficulty,
+          users: [userId], teams: new Map([[userId, team]]),
+          owner: userId, createdAt: Date.now(),
+        };
+        if (mode === 'solo') return this.startCoopRun(entry);
+        this.coopEntries.set(entry.id, entry);
+        this.userCoop.set(userId, entry.id);
+        this.send(conn, { t: 'coopEntries', entries: this.coopEntryViews() });
+        this.broadcastCoopEntries();
+        return;
+      }
+      case 'joinCoop': {
+        const entry = typeof msg.entryId === 'string' ? this.coopEntries.get(msg.entryId) : undefined;
+        if (!entry) return this.err(conn, 'That co-op entry is no longer open');
+        if (this.userBattle.has(userId)) return this.err(conn, 'You are already in a battle');
+        if (this.userRoom.has(userId)) return this.err(conn, 'Leave your team-battle room first');
+        if (this.userCoop.has(userId)) return this.err(conn, 'Leave your co-op entry first');
+        if (this.mm.queuedFormat(userId) || this.mm.outgoing(userId)) return this.err(conn, 'Cancel your search or challenge first');
+        if (entry.users.includes(userId)) return this.err(conn, 'You are already in that entry');
+        if (entry.users.length >= 2) return this.err(conn, 'That entry is full');
+        // The joiner brings their own 3-creature squad, validated like the creator's.
+        const team = await this.loadTeam(userId, msg.teamId, { ...NO_RULES, customMechanics: true }, 3);
+        if (typeof team === 'string') return this.err(conn, team);
+        // Joining any other battle forfeits an in-progress gauntlet (documented rule).
+        this.endGauntlet(userId, 'replaced');
+        entry.users.push(userId);
+        entry.teams.set(userId, team);
+        this.userCoop.set(userId, entry.id);
+        // Ready-up: every seat full — the run starts at once, no further confirmation.
+        this.startCoopRun(entry);
+        return;
+      }
+      case 'leaveCoop': {
+        this.leaveCoopEntry(userId, 'cancelled');
         return;
       }
       case 'challengeCheckout': {
@@ -444,6 +558,9 @@ export class Hub {
         // Reordering is a between-battles action: while the run's battle session is live (choose
         // phase included) the team order is frozen — the battle already read the old order.
         if (run.battleId || this.userBattle.has(userId)) return this.err(conn, 'You cannot reorder during a battle');
+        // A co-op DUO run's order is the seat composition itself (seat-major 3+3 interleave);
+        // permuting it would scramble the squad/slot ownership, so only solo runs reorder.
+        if (run.coop && run.coop.length > 1) return this.err(conn, 'Reordering is disabled in a co-op duo run — each partner\'s squad order is fixed');
         if (!isReorderOrder(msg.order, run.team.members.length)) return this.err(conn, 'That is not a valid team order');
         // Members and their carried state permute atomically (see reorderRun), then the
         // updated run screen is pushed back so the client shows the new arrangement.
@@ -508,9 +625,13 @@ export class Hub {
     this.send(conn, { t: 'authed', username: user.username });
     // Resume a live battle, if any.
     this.battleOf(user.id)?.reconnect(user.id);
-    // A gauntlet run survives a reconnect between battles: re-push its state.
+    // A gauntlet run survives a reconnect between battles: re-push its state. A co-op run's
+    // disconnect grace timer is cancelled by the participant's return.
     const run = this.gauntlets.get(user.id);
-    if (run) this.pushGauntletState(run);
+    if (run) {
+      if (run.coop) this.clearCoopForfeit(run);
+      this.pushGauntletState(run);
+    }
     for (const c of this.mm.incoming(user.id)) {
       this.send(conn, { t: 'challengeReceived', from: this.names.get(c.from) ?? '?', format: c.format, rules: c.rules });
     }
@@ -572,6 +693,93 @@ export class Hub {
       this.rooms.set(room.id, room);
     }
     this.broadcastRooms();
+  }
+
+  // ---------------------------------------------------------------- co-op gauntlet entries
+
+  /** Removes the user's seat from an OPEN co-op entry (lobby phase; a started run is not an
+   *  open entry). The owner leaving (or dropping) closes it for everyone — the rooms' rule. */
+  private leaveCoopEntry(userId: string, reason: 'cancelled' | 'offline') {
+    const entryId = this.userCoop.get(userId);
+    if (!entryId) return;
+    const entry = this.coopEntries.get(entryId);
+    this.userCoop.delete(userId);
+    if (!entry) return;
+    const i = entry.users.indexOf(userId);
+    if (i >= 0) entry.users.splice(i, 1);
+    entry.teams.delete(userId);
+    const empty = entry.users.length === 0;
+    this.coopEntries.delete(entry.id);
+    if (empty) return this.broadcastCoopEntries();
+    if (reason !== 'cancelled' || entry.owner === userId) {
+      // The owner leaving (or dropping) closes the entry for everyone else.
+      for (const u of entry.users) this.userCoop.delete(u);
+      this.coopEntries.delete(entry.id);
+      for (const u of entry.users) this.sendUser(u, { t: 'coopClosed', entryId: entry.id, reason });
+    } else {
+      this.coopEntries.set(entry.id, entry);
+    }
+    this.broadcastCoopEntries();
+  }
+
+  /** Starts the co-op run of a full entry (or a solo one): the two squads merge in seat-major
+   *  order (the startRoomBattle interleave — member k is each seat's LEAD for the slot layout),
+   *  the run object is stored under EVERY participant's key so both share one run, and the run
+   *  screen is pushed to both. */
+  private startCoopRun(entry: CoopEntry) {
+    this.coopEntries.delete(entry.id);
+    const users = entry.users;
+    const solo = users.length === 1;
+    const squads = users.map((u) => entry.teams.get(u)!.members);
+    // Duo squads merge INTERLEAVED (seat0 m0, seat1 m0, seat0 m1, ...): the engine opens a
+    // doubles battle with the first healthy members of the team, so member k must be each
+    // seat's LEAD for the slot layout (seat k controls slot k) to hold (startRoomBattle's rule).
+    const members = solo ? squads[0] : [0, 1, 2].flatMap((i) => squads.map((sq) => sq[i]));
+    const teamName = users.map((u) => this.names.get(u)!).join(' & ');
+    const run = newRun(users[0], entry.challengeId, entry.difficulty, { name: solo ? entry.teams.get(users[0])!.name : teamName, members }, randomSeed());
+    run.coop = users;
+    run.seats = solo
+      ? [{ userId: users[0], username: this.names.get(users[0])!, slots: [0, 1] }]
+      : users.map((u, k) => ({ userId: u, username: this.names.get(u)!, slots: [k], squad: [k, k + 2, k + 4] }));
+    for (const u of users) {
+      this.gauntlets.set(u, run);
+      this.userCoop.delete(u);
+      // Leaving any lobby state behind: queues and pending challenges die with the start.
+      this.readyTeams.delete(u);
+      for (const c of this.mm.removeUser(u)) {
+        const other = c.from === u ? c.to : c.from;
+        this.sendUser(other, { t: 'challengeClosed', with: this.names.get(u) ?? '?', reason: 'busy' });
+      }
+    }
+    for (const u of users) this.sendUser(u, { t: 'coopClosed', entryId: entry.id, reason: 'started' });
+    this.broadcastCoopEntries();
+    this.pushGauntletState(run);
+  }
+
+  /** A co-op participant dropped between battles: pause the run — the remaining player can
+   *  keep shopping — but if nobody returns within the reconnect window, the whole run is
+   *  forfeited (the rooms' disconnect rule, applied to the shared run). */
+  private scheduleCoopForfeit(run: GauntletRun) {
+    if (!run.coop) return;
+    this.clearCoopForfeit(run);
+    const ms = this.opts.session?.reconnectMs ?? RECONNECT_SECONDS * 1000;
+    const t = setTimeout(() => {
+      this.coopGrace.delete(run);
+      // Forfeit only when a participant is still away (a returning player clears this timer
+      // in auth); everyone being gone counts too — nobody can act on the run anymore.
+      const coop = run.coop;
+      if (coop && this.gauntlets.get(run.userId) === run && coop.some((u) => !this.conns.has(u))) {
+        this.endGauntlet(run.userId, 'forfeit');
+      }
+    }, ms);
+    t.unref();
+    this.coopGrace.set(run, t);
+  }
+
+  private clearCoopForfeit(run: GauntletRun) {
+    const t = this.coopGrace.get(run);
+    if (t) clearTimeout(t);
+    this.coopGrace.delete(run);
   }
 
   /** Starts the battle of a full room: each solo side plays its user's 6 creatures on both
@@ -747,34 +955,106 @@ export class Hub {
     this.broadcastOnline();
   }
 
-  /** Offline gauntlet battle: the player's locked team (with carry-over) against a fixed challenge roster. */
-  private startGauntletBattle(run: GauntletRun) {
+  /** Offline gauntlet battle: the player's locked team (with carry-over) against a fixed
+   *  challenge roster. A co-op run's battles are DOUBLES with both humans seated on one side
+   *  (the rooms' two-users-one-side choice routing), force custom mechanics ON, and the final
+   *  boss is played by the qwen LLM brain at the difficulty's AI level (heuristic fallback). */
+  private async startGauntletBattle(run: GauntletRun) {
+    const ch = getChallenge(run.challengeId)!;
     const opp = opponentOf(run);
     const seed = battleSeed(run);
     const playerSide = (seed & 1) as 0 | 1;
-    const me = { userId: run.userId, username: this.names.get(run.userId)!, team: run.team };
+    const botSide: SideId = playerSide === 0 ? 1 : 0;
+    // Custom mechanics are forced ON for co-op runs (the challenge's teams are built from
+    // that content); every singles gauntlet stays byte-identical with NO_RULES.
+    const rules: TeamRules = run.coop ? { ...NO_RULES, customMechanics: true } : NO_RULES;
+    const dex = dexFor(DEX, rules);
+    // Difficulty rule: the ladder's heuristic members follow hub.ts's bot mapping
+    // (rookie → normal, trainer/rival → hard); the final boss is prompted at the mapped
+    // AI level. Co-op only — the singles gauntlets keep each opponent's authored botLevel.
+    const botLevel: BotLevel = run.coop ? COOP_BOT_LEVEL[run.difficulty] : opp.botLevel;
+    const isBoss = !!run.coop && run.index === ch.opponents.length - 1;
+    // The co-op player team is a healthy-first permutation of the run team so each seat's
+    // own first healthy creature opens its slot even after battle-worn losses.
+    const battle = run.coop ? coopBattleTeamOf(run) : null;
+    const team = battle ? battle.team : run.team;
+    const carry = battle ? battle.carry : run.carry;
+    const sideName = run.coop ? run.coop.map((u) => this.names.get(u)!).join(' & ') : this.names.get(run.userId)!;
+    const me = { userId: run.userId, username: sideName, team };
     const them = { userId: BOT_USER_ID, username: opp.name, team: opp.team };
-    const bot = new Bot(DEX, seed ^ 0x5bf03635, opp.botLevel);
     const id = crypto.randomUUID();
+    // Claim the battle slot BEFORE the (slow) brain probe: a second start while the probe
+    // runs (the other partner clicking Start too) must not double-start the battle.
     run.battleId = id;
+    const memory = isBoss && this.opts.knowledge ? new BattleMemory(this.opts.knowledge, botSide) : undefined;
+    let botOpt: SessionBot;
+    if (isBoss) {
+      // Final boss = the qwen brain, wired exactly like the AI challenge (startBotBattle):
+      // redacted fair views only, choices re-validated, heuristic Bot as the per-decision
+      // fallback when the endpoint is down, times out, or answers illegally. The battle
+      // seed and the authored boss team stay deterministic; the LLM choices do not.
+      const fallback = new Bot(dex, seed ^ 0x9e3779b9, botLevel);
+      const aiLevel: AiLevel = COOP_AI_LEVEL[run.difficulty];
+      const alive = await probeBrain('qwen');
+      const name = `${opp.name} · ${BRAIN_LABELS.qwen}${alive ? '' : ' (offline tactics)'}`;
+      them.username = name;
+      const llm = createLlmOpponent({
+        brain: 'qwen', dex, side: botSide, level: botLevel, aiLevel, memory, fallback,
+        onDecision: ({ brain: b, ms, choiceId, fallback: fb, error }) =>
+          console.log(`[llm] ${new Date().toISOString()} battle=${id} brain=${b} ms=${ms} choice=${choiceId} fallback=${fb}${error ? ` error="${error}"` : ''}`),
+      });
+      botOpt = {
+        side: botSide,
+        act: (state) => fallback.choose(state, botSide), // unused while actAsync is set
+        actAsync: (state) => llm.actAsync(state),
+        thinkMs: 0, // the LLM is the thinking time; show the cue immediately
+        onThinking: (thinking) => {
+          for (const u of run.coop ?? [run.userId]) {
+            this.sendUser(u, { t: 'opponentThinking', battleId: id, thinking });
+          }
+        },
+      };
+      console.log(`[ai] ${new Date().toISOString()} gauntlet-boss battle=${id} level=${aiLevel} brain=qwen alive=${alive} seed=${seed}`);
+    } else {
+      const bot = new Bot(dex, seed ^ 0x5bf03635, botLevel);
+      botOpt = { side: botSide, act: (state) => bot.choose(state, botSide), thinkMs: 150 };
+    }
+    run.battleId = id;
+    if (battle) run.battlePerm = battle.perm;
+    // The human side's seats carry the co-op routing (slot ownership + squads); the bot side
+    // keeps one implicit seat. `mine`/`owners` on the wire only matter for the human side.
+    const seats = battle
+      ? (playerSide === 0
+          ? [battle.seats, [{ userId: BOT_USER_ID, username: them.username }]]
+          : [[{ userId: BOT_USER_ID, username: them.username }], battle.seats])
+      : undefined;
     const session = new BattleSession({
       id,
       format: run.format,
-      rules: NO_RULES,
+      rules,
       seed,
       players: playerSide === 0 ? [me, them] : [them, me],
-      initial: playerSide === 0 ? [run.carry, undefined] : [undefined, run.carry],
+      initial: playerSide === 0 ? [carry, undefined] : [undefined, carry],
       items: { side: playerSide, entries: run.inventory },
-      bot: { side: playerSide === 0 ? 1 : 0, act: (state) => bot.choose(state, playerSide === 0 ? 1 : 0), thinkMs: 150 },
+      seats: seats as [SessionSeat[], SessionSeat[]] | undefined,
+      bot: botOpt,
       send: (uid, msg) => this.sendUser(uid, msg),
       onLog: (rows) => this.write(this.opts.store.appendTurns(rows)),
-      onEnd: (r) => this.onGauntletBattleEnd(run, session, r),
+      // The AI's memory judges each decision as soon as its turn resolves — not at the next
+      // decision — so a forfeit or an ending turn can never drop the last applied lesson.
+      onTurnEnd: memory ? (state) => memory.observe(state) : undefined,
+      onEnd: (r) => {
+        if (memory) this.write(memory.finish(session.state, r.winner, r.reason));
+        this.onGauntletBattleEnd(run, session, r);
+      },
       ...this.opts.session,
     });
     this.battles.set(id, session);
-    this.userBattle.set(run.userId, id);
+    for (const u of run.coop ?? [run.userId]) {
+      this.userBattle.set(u, id);
+      if (!this.conns.has(u)) session.disconnect(u);
+    }
     session.start();
-    if (!this.conns.has(run.userId)) session.disconnect(run.userId);
     this.broadcastOnline();
   }
 
@@ -789,7 +1069,11 @@ export class Hub {
     this.onBattleEnd(r); // gauntlet battles log as normal matches too
     if (!won) return this.endGauntlet(run.userId, 'defeat');
     run.battlesWon++;
-    run.carry = extractCarry(session.state, side);
+    // The battle team was a permutation of the run team (co-op): map the extracted carry
+    // back onto the run team's indices before storing it.
+    const perm = run.battlePerm;
+    run.battlePerm = undefined;
+    run.carry = coopCarryBack(extractCarry(session.state, side), perm);
     run.index++;
     if (run.index >= getChallenge(run.challengeId)!.opponents.length) return this.endGauntlet(run.userId, 'victory');
     restoreRun(run);
@@ -798,23 +1082,46 @@ export class Hub {
 
   /** Ends (and removes) the user's gauntlet, telling them how it ended. A victory records the
    *  completion (user + challenge + difficulty) in the store — the anti-cheat point: it is written
-   *  server-side from the run's own state only, never from a client claim. */
+   *  server-side from the run's own state only, never from a client claim. A co-op run ends for
+   *  BOTH participants (it is one shared run) and each of them gets the completion recorded. */
   private endGauntlet(userId: string, reason: 'victory' | 'defeat' | 'forfeit' | 'replaced') {
     const run = this.gauntlets.get(userId);
     if (!run) return;
-    this.gauntlets.delete(userId);
+    const users = run.coop ?? [run.userId];
+    for (const [uid, r] of this.gauntlets) if (r === run) this.gauntlets.delete(uid);
+    this.clearCoopForfeit(run);
     if (reason === 'victory') {
-      this.write(this.opts.store.saveCompletion({
-        userId, challengeId: run.challengeId, difficulty: run.difficulty, completedAt: Date.now(),
-      }));
+      for (const u of users) {
+        this.write(this.opts.store.saveCompletion({
+          userId: u, challengeId: run.challengeId, difficulty: run.difficulty, completedAt: Date.now(),
+        }));
+      }
     }
     // A replaced run does not announce itself: the new run's challengeState takes over.
-    if (reason !== 'replaced') this.sendUser(userId, { t: 'challengeOver', gauntlet: viewOf(run), won: reason === 'victory', reason });
+    if (reason !== 'replaced') {
+      for (const u of users) this.sendUser(u, { t: 'challengeOver', gauntlet: this.gauntletView(run), won: reason === 'victory', reason });
+    }
   }
 
   /** Pushes the run screen state, including the between-battles shop with the run's budget. */
   private pushGauntletState(run: GauntletRun) {
-    this.sendUser(run.userId, { t: 'challengeState', gauntlet: viewOf(run, shopViewOf(run)) });
+    const view = this.gauntletView(run);
+    for (const u of run.coop ?? [run.userId]) {
+      this.sendUser(u, { t: 'challengeState', gauntlet: view });
+    }
+  }
+
+  /** The run view with the co-op participant info attached (who shares the side and how the
+   *  six slots split). */
+  private gauntletView(run: GauntletRun): GauntletView {
+    const view = viewOf(run, shopViewOf(run));
+    if (run.coop) {
+      view.coop = {
+        users: run.coop.map((u) => this.names.get(u) ?? '?'),
+        solo: run.coop.length === 1,
+      };
+    }
+    return view;
   }
 
   private onBattleEnd(r: SessionResult) {
