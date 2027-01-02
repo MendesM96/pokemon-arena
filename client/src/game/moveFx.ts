@@ -393,6 +393,38 @@ function fly(c: Kit) {
   }
 }
 
+/** A great tail of water whips round through the target and throws up spray. */
+function aquaTail(c: Kit) {
+  veil(c, 0x06306a, 0.25, 0, 620);
+  for (const t of c.targets) {
+    const dir = t.x >= c.from.x ? 1 : -1;
+    const pivot = { x: t.x, y: t.y - 6 };
+    // Beads of water along an arc, each a little later than the one ahead: a tapering tail.
+    const beads = c.n(18);
+    for (let i = 0; i < beads; i++) {
+      const u = i / beads;
+      const size = (1 - u * 0.65) * 1.45 * c.k;
+      const parts = [
+        c.img(pivot.x, pivot.y, 'p-soft', 0x1660c8).setScale(0.62 * size),
+        c.img(pivot.x, pivot.y, 'p-dot', i % 3 ? 0x4ac0ff : 0xe0f6ff).setScale(2 * size),
+      ];
+      const path = { a: -2.7 };
+      const place = () => {
+        for (const o of parts) o.setPosition(pivot.x + dir * Math.cos(path.a) * 105 * c.k, pivot.y + Math.sin(path.a) * 70 * c.k);
+      };
+      place();
+      for (const o of parts) o.setAlpha(0);
+      c.later(u * 150, () => parts.forEach((o) => o.setAlpha(1)));
+      c.tw(path, { at: u * 150, ms: 300, a: 0.9, ease: 'Sine.easeInOut', onUpdate: place });
+      for (const o of parts) c.tw(o, { at: u * 150 + 430, ms: 220, alpha: 0, scale: 0.1 });
+    }
+    glow(c, t, 0xbfeaff, 0.5, 2.2 * c.k, 190, 260);
+    spray(c, t, 'p-dot', [0xffffff, 0xbfeaff, 0x4aa8ff], 24, 150 * c.k, 210, 480, 1.5, 80);
+    ring(c, feet(t), 0xbfeaff, 0.6, 4.6 * c.k, 230, 420, 0.32);
+    c.later(210, () => shake(c, 160, 0.007 * c.k));
+  }
+}
+
 /** Move id → bespoke routine. Anything absent uses the generic per-type effects. */
 const MOVE_FX: Record<string, (c: Kit) => void> = {
   earthquake,
@@ -407,6 +439,7 @@ const MOVE_FX: Record<string, (c: Kit) => void> = {
   'fire-blast': fireBlast,
   flamethrower,
   'body-slam': bodySlam,
+  'aqua-tail': aquaTail,
 };
 
 /** Moves whose user stays on its platform (it hops and stomps) instead of lunging at the target. */

@@ -29,7 +29,7 @@ const FRAMES = [60, 200, 380, 560];
 // A's creatures: [species, moves]. B's only use their first move (a heal), so A keeps attacking.
 const ATTACKERS = [
   ['mew', ['fire-blast', 'psychic', 'thunderbolt', 'shadow-ball']],
-  ['dragonite', ['earthquake', 'fly', 'outrage', 'roost']],
+  ['dragonite', ['earthquake', 'fly', 'outrage', 'aqua-tail']],
   ['tyranitar', ['surf', 'ice-beam', 'crunch', 'flamethrower']],
   ['snorlax', ['body-slam', 'hydro-pump', 'rest', 'protect']],
   ['blissey', ['soft-boiled', 'protect', 'rest', 'seismic-toss']],
@@ -48,11 +48,12 @@ const PLAN = [
   ['mew', 'fire-blast'], ['mew', 'psychic'], ['mew', 'thunderbolt'], ['mew', 'shadow-ball'],
   ['tyranitar', 'surf'], ['tyranitar', 'ice-beam'], ['tyranitar', 'crunch'], ['tyranitar', 'flamethrower'],
   ['snorlax', 'body-slam'], ['snorlax', 'hydro-pump'],
-  ['dragonite', 'earthquake'], ['dragonite', 'fly'], ['dragonite', 'outrage'],
+  ['dragonite', 'earthquake'], ['dragonite', 'aqua-tail'], ['dragonite', 'fly'], ['dragonite', 'outrage'],
 ];
 const GENERIC = new Set(['hydro-pump']);
 
-const browser = await chromium.launch();
+// Software GL: frames do not depend on the host's GPU driver.
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 
 async function mkPage(kind, speed) {
   const ctx = await browser.newContext(kind === 'phone'
@@ -130,7 +131,16 @@ async function strip(pg, prefix) {
   for (let i = 0; i < FRAMES.length; i++) {
     await pg.clock.runFor(FRAMES[i] - t);
     t = FRAMES[i];
-    await pg.screenshot({ path: `${out}/${prefix}-f${i + 1}.png` });
+    // The page clock is paused, so a retry shoots the same frame (a loaded host can refuse one).
+    for (let tries = 1; ; tries++) {
+      try {
+        await pg.screenshot({ path: `${out}/${prefix}-f${i + 1}.png` });
+        break;
+      } catch (e) {
+        if (tries === 3) throw e;
+        await new Promise((r) => setTimeout(r, 500));
+      }
+    }
   }
 }
 
