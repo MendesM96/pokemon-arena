@@ -101,7 +101,7 @@ describe('Pressure — extra PP per targeted use (synthetic dex)', () => {
     );
     const charge = step(s, [M(0)], [M(0)]);
     expect(pp(charge.state, 0)).toBe(8); // 10 − 2
-    const release = step(charge.state, [M(0)], [M(0)]);
+    const release = step(charge.state, [P], [M(0)]);
     expect(pp(release.state, 0)).toBe(8); // the release spends nothing further
 
     const plain = singles(

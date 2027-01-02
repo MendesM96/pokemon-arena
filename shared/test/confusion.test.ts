@@ -122,9 +122,9 @@ describe('confusion audit probes', () => {
     const st = confusedFoe();
     const me = act(st, 1);
     me.confusedTurns = 2;
-    me.charging = 'solar-beam';
+    me.charging = 'beam';
     const expected = expectedSelfHit(st);
-    const r = turn(st, [M(1)], [M(0)], { ...fixed, forceConfuse: true });
+    const r = turn(st, [M(1)], [{ type: 'pass' }], { ...fixed, forceConfuse: true });
     const d = of(r.events, 'damage').find((e) => e.source === 'confusion' && e.target.side === 1);
     expect(d).toBeDefined();
     expect(d!.amount).toBe(expected);
@@ -144,7 +144,7 @@ describe('confusion audit probes', () => {
     const expected = expectedSelfHit(st);
     // A rampaging slot is auto-resolved by the engine (it repeats the rampage move without
     // being asked): the side passes, and the confusion tick still runs in the act flow.
-    const r = turn(st, [M(1)], [P], { ...fixed, forceConfuse: true });
+    const r = turn(st, [M(1)], [{ type: 'pass' }], { ...fixed, forceConfuse: true });
     const d = of(r.events, 'damage').find((e) => e.source === 'confusion' && e.target.side === 1);
     expect(d).toBeDefined();
     expect(d!.amount).toBe(expected);

@@ -330,10 +330,17 @@ export class BattleController {
     const turnKey = `${req.turn}:${req.phase}`;
     if (req.wait || p.chosen || this.sentTurn === turnKey) {
       const partner = req.slots.some((s, i) => s.needed && !this.owns(i));
-      const text = this.oppThinking ? 'Opponent is thinking…'
+      // Slots locked into a charge or recharge turn get no menu: say why nothing is being asked.
+      const locked = req.slots.flatMap((s, i) => {
+        if (!this.owns(i) || (!s.charging && !s.recharging)) return [];
+        const name = p.view.sides[p.you].team.find((x) => x.teamIndex === s.teamIndex)?.name ?? 'Your creature';
+        return [s.charging ? `${name} is unleashing ${s.charging}.` : `${name} must recharge.`];
+      }).join(' ');
+      const status = this.oppThinking ? 'Opponent is thinking…'
         : req.wait ? 'Waiting for your opponent...'
         : partner ? (p.chosen ? 'Choice sent — waiting for your partner & the other side...' : 'Waiting for your partner to choose...')
         : 'Choice sent. Waiting for your opponent...';
+      const text = locked ? `${locked} ${status}` : status;
       mount(this.controls, h('div', { class: 'prompt muted', id: 'waiting' }, h('span', null, text), this.timer));
       return;
     }
@@ -452,25 +459,20 @@ export class BattleController {
       : null;
     const switchBtn = h('button', {
       class: 'ghost', id: 'btn-switch',
-      // A creature in a charge stage (Fly up high, Solar Beam gathering, ...) cannot leave the
-      // field until the move completes — the same lock the server's choice validator enforces.
-      disabled: !bench.length || slot.trapped || !!slot.charging,
-      title: slot.trapped ? 'This creature is trapped and cannot switch out'
-        : slot.charging ? `${slot.charging} is charging — it cannot switch out until the move completes` : '',
+      disabled: !bench.length || slot.trapped,
+      title: slot.trapped ? 'This creature is trapped and cannot switch out' : '',
       onclick: () => {
         showBench = !showBench;
         if (showBench) { this.showItems = false; this.itemFor = null; }
         mount(itemHost, null);
         mount(benchHost, showBench ? benchGrid('Switch to:') : null);
       },
-    }, slot.trapped ? 'Trapped!' : slot.charging ? 'Charging!' : `Switch (${bench.length})`);
+    }, slot.trapped ? 'Trapped!' : `Switch (${bench.length})`);
     const itemsBtn = h('button', {
       class: 'ghost', id: 'btn-items',
-      // Blocked when nothing is stocked (consumables come from the run's between-battle mart) and
-      // while the creature is in a charge stage: it takes no other action until the move completes.
-      disabled: !this.items.length || slot.forceSwitch || !!slot.charging,
-      title: !this.items.length ? 'No consumables stocked — the shop opens between battles'
-        : slot.charging ? `${slot.charging} is charging — it cannot act until the move completes` : 'Use a stocked consumable (it takes this turn)',
+      // Blocked when nothing is stocked (consumables come from the run's between-battle mart).
+      disabled: !this.items.length || slot.forceSwitch,
+      title: !this.items.length ? 'No consumables stocked — the shop opens between battles' : 'Use a stocked consumable (it takes this turn)',
       onclick: () => {
         this.showItems = !this.showItems;
         if (this.showItems) { this.itemFor = null; this.itemTarget = null; }

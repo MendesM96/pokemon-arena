@@ -35,7 +35,7 @@ describe('Legends Z-A formes: new abilities', () => {
     const mega = turn(s, [{ type: 'move', move: 0, mega: true }], [M(0)]);
     expect(active(mega.state, 0).types).toEqual(['Water', 'Dragon']);
     // vs Fairy: Normal damage lands, Dragon damage is immune
-    const r2 = turn(mega.state, [M(0)], [M(0)]);
+    const r2 = turn(mega.state, [M(0)], [{ type: 'pass' }]);
     expect(of(r2.events, 'immune').some((e) => e.target.side === 1)).toBe(true);
     const s2 = battle('singles', withItem(fill(set('feraligatr', '', [tackle, firstDamaging('feraligatr'), firstDamaging('feraligatr'), firstDamaging('feraligatr')])), 'feraligatrite'), foe);
     const r3 = turn(s2, [M(0)], [M(0)]);

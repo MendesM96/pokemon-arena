@@ -29,7 +29,7 @@ describe('view exposes the charging move (display only)', () => {
     // The opponent's view of the same field shows it too (public information).
     expect(mine(viewFor(r1.state, 1)).charging).toEqual({ move: 'solar-beam' });
     expect(theirs(v1).charging).toBeNull();
-    const r2 = applyTurn(r1.state, DEX, [M(0), M(0)]);
+    const r2 = applyTurn(r1.state, DEX, [[{ type: 'pass' }], M(0)]);
     expect(viewFor(r2.state, 0).sides[0].team[0].charging).toBeNull();
   });
 

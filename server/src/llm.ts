@@ -93,7 +93,7 @@ export function legalTurn(state: BattleState, dex: Dex, side: SideId): LegalTurn
         out.push({ id: `Mm${m.index}`, label: `Mega Evolve + ${bits.join(' · ')}`, choice: { type: 'move', move: m.index, mega: true } });
       }
     }
-    if (!slot.trapped && !slot.charging) {
+    if (!slot.trapped) {
       for (const to of req.switchTargets) {
         const c = state.sides[side].team[to];
         out.push({ id: `s${to}`, label: `switch to ${c.name} (${c.species}, ${Math.round((c.hp / c.maxHp) * 100)}% HP)`, choice: { type: 'switch', to } });

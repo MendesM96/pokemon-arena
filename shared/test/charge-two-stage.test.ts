@@ -9,11 +9,12 @@
 // when the attacker's move resolves (the semi-invulnerable turn is observable).
 import { describe, expect, it } from 'vitest';
 import { DEX } from '../src/data';
-import { applyTurn, createBattle, getRequest, validateChoice, type EngineOptions } from '../src/engine';
+import { applyTurn, autoChoice, createBattle, getRequest, validateChoice, type EngineOptions } from '../src/engine';
 import type { BattleEvent, BattleState, SideChoice, SideId, SlotChoice, TeamSet } from '../src/types';
 
 const fixed: EngineOptions = { forceCrit: false, forceRoll: 100, forceHit: true };
 const M = (move: number, target?: number): SlotChoice => ({ type: 'move', move, target });
+const P: SlotChoice = { type: 'pass' };
 const S = (to: number): SlotChoice => ({ type: 'switch', to });
 const I = (item: string, target: number): SlotChoice => ({ type: 'item', item, target });
 const of = <T extends BattleEvent['t']>(events: BattleEvent[], t: T) => events.filter((e) => e.t === t) as Extract<BattleEvent, { t: T }>[];
@@ -66,7 +67,7 @@ describe('semi-invulnerable charge turns (real dex moves)', () => {
     expect(of(r1.events, 'immune').every((e) => e.reason === 'dodge')).toBe(true);
     // the charge persists into the release turn, which then fires normally
     expect(active(r1.state, 0).charging).toBe(chargeMove);
-    const r2 = turn(r1.state, [M(0)], [M(0)]);
+    const r2 = turn(r1.state, [P], [M(0)]);
     expect(active(r2.state, 0).charging).toBeNull();
     expect(of(r2.events, 'move').some((e) => e.pos.side === 0 && e.move === chargeMove)).toBe(true);
   });
@@ -124,7 +125,7 @@ describe('semi-invulnerable charge turns (real dex moves)', () => {
     const r1 = turn(s, [M(0)], [M(0)]);
     expect(of(r1.events, 'charge').map((e) => e.move)).toContain('phantom-force');
     // Turn 2: Poliwag strikes while the target is still in the semi-invulnerable stage.
-    const r2 = turn(r1.state, [M(0)], [M(1)]);
+    const r2 = turn(r1.state, [P], [M(1)]);
     expect(of(r2.events, 'damage').some((e) => e.source === 'move' && e.target.side === 0)).toBe(true);
   });
 
@@ -153,7 +154,7 @@ describe('charge-stage switch lock (real dex)', () => {
     // Item use is locked too: the stored move only releases through a move action.
     expect(validateChoice(r2.state, DEX, 0, [I('ether', 1)])).toMatch(/charge stage/);
     // After release, switching is legal again.
-    const r3 = turn(r2.state, [M(0)], [M(0)]);
+    const r3 = turn(r2.state, [P], [M(0)]);
     expect(getRequest(r3.state, DEX, 0).slots[0]!.charging).toBeNull();
     expect(validateChoice(r3.state, DEX, 0, [S(1)])).toBeNull();
   });
@@ -164,11 +165,11 @@ describe('charge-stage switch lock (real dex)', () => {
     const s = start(t0, t1);
     const r1 = turn(s, [M(0)], [M(0)]);
     expect(active(r1.state, 0).choiceLock).toBe('phantom-force');
-    // Only the charged move is selectable on the release turn; the engine releases it regardless
-    // of what was picked, and the choice lock persists (until a switch resets it).
+    // The release turn asks for nothing: the engine releases the charged move by itself, and the
+    // choice lock persists (until a switch resets it).
     const usable = getRequest(r1.state, DEX, 0).slots[0]!.moves.filter((m) => !m.disabled).map((m) => m.id);
     expect(usable).toEqual(['phantom-force']);
-    const r2 = turn(r1.state, [M(0)], [M(0)]);
+    const r2 = turn(r1.state, [P], [M(0)]);
     expect(of(r2.events, 'move').some((e) => e.pos.side === 0 && e.move === 'phantom-force')).toBe(true);
   });
 });
@@ -179,14 +180,14 @@ describe('release-turn protections (real dex)', () => {
     const t1 = team6('gengar', ['psychic', 'protect', 'tackle', 'rest']);
     const s = start(t0, t1);
     const r1 = turn(s, [M(0)], [M(2)]); // charge turn vs a Psychic
-    const r2 = turn(r1.state, [M(0)], [M(1)]); // release vs Protect
+    const r2 = turn(r1.state, [P], [M(1)]); // release vs Protect
     expect(of(r2.events, 'damage').some((e) => e.source === 'move' && e.target.side === 1)).toBe(true);
     expect(of(r2.events, 'protected')).toHaveLength(0);
     // Solar Beam keeps the normal rule: the Protect blocks the strike.
     const q0 = team6('trevenant', ['solar-beam', 'tackle', 'protect', 'rest']);
     const q1 = team6('gengar', ['psychic', 'protect', 'tackle', 'rest']);
     const q1s = start(q0, q1);
-    const q2 = turn(turn(q1s, [M(0)], [M(2)]).state, [M(0)], [M(1)]);
+    const q2 = turn(turn(q1s, [M(0)], [M(2)]).state, [P], [M(1)]);
     expect(of(q2.events, 'damage').some((e) => e.source === 'move' && e.target.side === 1)).toBe(false);
     expect(of(q2.events, 'protected')).toHaveLength(1);
   });
@@ -196,7 +197,7 @@ describe('release-turn protections (real dex)', () => {
     const t1 = team6('snorlax', ['body-slam', 'protect', 'tackle', 'rest']);
     const s = start(t0, t1);
     const r1 = turn(s, [M(0)], [M(2)]); // charge turn (body-slam is immune vs Ghost anyway)
-    const r2 = turn(r1.state, [M(0)], [M(1)]); // release vs Protect
+    const r2 = turn(r1.state, [P], [M(1)]); // release vs Protect
     expect(of(r2.events, 'damage').some((e) => e.source === 'move')).toBe(false);
     expect(of(r2.events, 'protected')).toHaveLength(1);
   });
@@ -215,15 +216,49 @@ describe('release-turn protections (real dex)', () => {
       paralyzed = true;
       expect(active(r1.state, 0).status).toBe('paralysis');
       // Full paralysis on the release turn (forced): the move never comes out.
-      const r2 = turn(r1.state, [M(0)], [M(0)], { ...fixed, forceStatusAct: false });
+      const r2 = turn(r1.state, [P], [M(0)], { ...fixed, forceStatusAct: false });
       expect(of(r2.events, 'cant').some((e) => e.pos.side === 0 && e.reason === 'paralysis')).toBe(true);
       expect(of(r2.events, 'move').some((e) => e.pos.side === 0 && e.move === 'fly')).toBe(false);
       expect(active(r2.state, 0).charging).toBeNull();
       // ... while a non-stopped release still fires normally through the paralysis.
-      const r3 = turn(r1.state, [M(0)], [M(0)], { ...fixed, forceStatusAct: true });
+      const r3 = turn(r1.state, [P], [M(0)], { ...fixed, forceStatusAct: true });
       expect(of(r3.events, 'move').some((e) => e.pos.side === 0 && e.move === 'fly')).toBe(true);
       expect(active(r3.state, 0).charging).toBeNull();
     }
     expect(paralyzed).toBe(true);
+  });
+});
+
+describe('second turn takes no choice (real dex)', () => {
+  it('the charging slot needs nothing: no move, switch or item is accepted', () => {
+    const t0 = team6('trevenant', ['solar-beam', 'tackle', 'protect', 'rest']);
+    const t1 = team6('gengar', ['psychic', 'tackle', 'protect', 'rest']);
+    const r1 = turn(start(t0, t1), [M(0)], [M(0)]);
+    const req = getRequest(r1.state, DEX, 0);
+    expect(req.wait).toBe(true);
+    expect(req.slots[0]!.needed).toBe(false);
+    for (const c of [M(0), M(1), S(1), I('ether', 1)]) expect(validateChoice(r1.state, DEX, 0, [c])).toMatch(/must pass/);
+    expect(validateChoice(r1.state, DEX, 0, [P])).toBeNull();
+    // Once released, the player is asked again.
+    const r2 = turn(r1.state, [P], [M(0)]);
+    expect(getRequest(r2.state, DEX, 0).slots[0]!.needed).toBe(true);
+  });
+
+  it('the release goes out even when the charge spent the last PP', () => {
+    const s = start(team6('trevenant', ['solar-beam', 'tackle', 'protect', 'rest']), team6('gengar', ['psychic', 'tackle', 'protect', 'rest']));
+    for (const m of active(s, 0).moves) m.pp = m.id === 'solar-beam' ? 1 : 0;
+    const r2 = turn(turn(s, [M(0)], [M(2)]).state, [P], [M(2)]);
+    expect(of(r2.events, 'move').filter((e) => e.pos.side === 0).map((e) => e.move)).toEqual(['solar-beam']);
+  });
+
+  it('doubles: the release keeps the target picked on the charge turn', () => {
+    const t0 = team6('trevenant', ['solar-beam', 'tackle', 'protect', 'rest']);
+    const t1 = team6('gengar', ['protect', 'rest', 'psychic', 'tackle']);
+    const s = createBattle(DEX, 'doubles', [t0, t1], ['A', 'B'], 7).state;
+    const r1 = turn(s, [M(0, 1), autoChoice(s, DEX, 0)[1]!], [M(1), M(1)]);
+    expect(active(r1.state, 0).charging).toBe('solar-beam');
+    const r2 = turn(r1.state, autoChoice(r1.state, DEX, 0), autoChoice(r1.state, DEX, 1));
+    const release = of(r2.events, 'move').find((e) => e.move === 'solar-beam')!;
+    expect(release.targets).toEqual([{ side: 1, slot: 1 }]);
   });
 });

@@ -822,7 +822,7 @@ describe('own-tempo, truant and trap abilities', () => {
     const s = battle('singles', fill(set('slaking', 'truant')), fill(set('snorlax', 'immunity', ['protect', 'protect', 'protect', 'protect'])));
     const r1 = turn(s, [M(0)], [M(0)]);
     expect(of(r1.events, 'cant').some((e) => e.reason === 'truant')).toBe(false); // first turn acts
-    const r2 = turn(r1.state, [M(0)], [M(0)]);
+    const r2 = turn(r1.state, [{ type: 'pass' }], [M(0)]);
     expect(of(r2.events, 'cant').some((e) => e.reason === 'truant')).toBe(true);
   });
 

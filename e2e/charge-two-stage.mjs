@@ -1,7 +1,7 @@
 // Live proof of the two-stage (charge / semi-invulnerable) move implementation:
 // (a) a Trevenant charging Phantom Force dodges the foe's Giga Drain ("It dodged the attack!"),
 // (b) the foe's Protect fails against the Phantom Force strike (protection bypass on release),
-// (c) while charging, the switch picker is disabled on desktop AND phone ("Charging!"),
+// (c) the release turn offers no move, switch or item menu on desktop AND phone: it plays itself,
 // (d) a Fly charge takes the foe's Gust for DOUBLE power; a Dig charge still takes Earthquake.
 // Deterministic because both sides are scripted humans (a challenge battle, not a random bot).
 // Screenshots land in e2e/shots-chargetwo/.
@@ -123,6 +123,15 @@ const nextTurn = async (marker) => {
   log(`-- turn ready: ${marker}`);
 };
 
+/** On the release turn the charging player gets no menu, only a note that the move goes out by itself. */
+const checkNoMenu = async (pg, kind, move) => {
+  const note = pg.locator('#waiting', { hasText: `is unleashing ${move}.` });
+  await note.waitFor({ timeout: 30000 }).catch(() => {});
+  check(`(c) ${kind}: note says the move releases on its own`, await note.isVisible(), await pg.locator('#waiting').textContent().catch(() => 'no waiting line'));
+  const controls = await pg.locator('#btn-switch, #btn-items, .movebtn').count();
+  check(`(c) ${kind}: no move, switch or item control offered`, controls === 0, `${controls} controls`);
+};
+
 /** A challenges B and both end up in the battle view. */
 const startBattle = async (tag) => {
   await A.waitForSelector(`#challenge-${nameB}:not([disabled])`, { timeout: 30000 }).catch(async (e) => {
@@ -164,22 +173,14 @@ await A.waitForSelector('#move-phantom-force:not([disabled])', { timeout: 30000 
 await A.click('#move-phantom-force');
 await B.waitForSelector('#move-sunny-day:not([disabled])', { timeout: 30000 });
 await B.click('#move-sunny-day');
-await nextTurn('after T1: Trevenant is release-pending (Phantom Force charging)');
 
-// (c) The charge-stage switch lock on the DESKTOP side (A is the charging player).
-const swA = A.locator('#btn-switch');
-check('(c) desktop: switch button disabled while charging', await swA.isDisabled());
-check('(c) desktop: switch label reads "Charging!"', (await swA.textContent()).includes('Charging'), (await swA.textContent()));
-const titleA = await swA.getAttribute('title');
-check('(c) desktop: hint names the charging move', /Phantom Force/.test(titleA ?? ''), titleA ?? '');
-const itemsA = A.locator('#btn-items');
-check('(c) desktop: items button disabled while charging', await itemsA.isDisabled());
-await A.screenshot({ path: `${out}/01-desktop-switch-locked.png` });
+// (c) The release turn on the DESKTOP side (A is the charging player): no menu at all.
+await checkNoMenu(A, 'desktop', 'Phantom Force');
+await A.screenshot({ path: `${out}/01-desktop-release-no-menu.png` });
 
 // (a) T2: the foe's Giga Drain on the release-pending Trevenant — it must dodge.
 clearEvents(A);
-await B.click('#move-giga-drain');
-await A.click('#move-phantom-force'); // the release pick: the engine releases the stored move
+await B.click('#move-giga-drain'); // B's pick alone resolves the turn; the stored move releases
 await A.waitForTimeout(2500);
 const dodges = evs(A, (e) => e.t === 'immune' && e.reason === 'dodge');
 dumpEvents(A, 'T2');
@@ -194,10 +195,10 @@ await nextTurn('after T2');
 clearEvents(A);
 await A.click('#move-phantom-force'); // charge again
 await B.click('#move-sunny-day');
-await nextTurn('after T3: release-pending again');
+await B.locator('#move-protect:not([disabled])').waitFor({ timeout: 30000 });
+await checkNoMenu(A, 'desktop (T4)', 'Phantom Force');
 clearEvents(A);
-await B.click('#move-protect');
-await A.click('#move-phantom-force'); // release vs Protect
+await B.click('#move-protect'); // release vs Protect
 await A.waitForTimeout(2500);
 const protectedEvents = evs(A, (e) => e.t === 'protected');
 const dmgAfterProtect = evs(A, (e) => e.t === 'damage' && e.source === 'move');
@@ -233,9 +234,9 @@ for (let attempt = 1; attempt <= 3 && !ratioOk; attempt++) {
   const gustOnCharge = evs(A, (e) => e.t === 'damage' && e.source === 'move');
   check(`(d) gust CONNECTED with the charging (airborne) Clefable (attempt ${attempt})`, gustOnCharge.length === 1, JSON.stringify(evs(A, (e) => e.t === 'immune' || e.t === 'damage')));
   await A.screenshot({ path: `${out}/05-gust-hits-fly-charge.png` });
+  await checkNoMenu(A, 'desktop (Bounce)', 'Bounce');
   clearEvents(A);
-  await A.click('#move-bounce'); // T3: the stored Bounce releases; the plain gust lands afterwards.
-  await B.click('#move-gust');
+  await B.click('#move-gust'); // T3: the stored Bounce releases by itself; the plain gust lands afterwards.
   await A.waitForTimeout(2500);
   const plainGust = evs(A, (e) => e.t === 'damage' && e.source === 'move').at(-1);
   check(`(d) plain gust landed (attempt ${attempt})`, !!plainGust, JSON.stringify(evs(A, (e) => e.t === 'damage')));
@@ -258,10 +259,10 @@ await A.waitForSelector('#move-dig:not([disabled])', { timeout: 30000 });
 await A.click('#move-dig'); // T1: Trevenant burrows; Garchomp is sent in.
 await B.click('#btn-switch');
 await B.click('#switch-garchomp');
-await nextTurn('T2 ready: Garchomp in, Trevenant release-pending underground');
+await B.locator('#move-earthquake:not([disabled])').waitFor({ timeout: 30000 });
+await checkNoMenu(A, 'desktop (Dig)', 'Dig');
 clearEvents(A);
-await B.click('#move-earthquake'); // the ground exception connects with the buried target
-await A.click('#move-dig'); // then the stored Dig releases
+await B.click('#move-earthquake'); // the ground exception connects with the buried target, then Dig releases
 await A.waitForTimeout(2500);
 const quakeHits = evs(A, (e) => e.t === 'damage' && e.source === 'move');
 check('(d) Earthquake hit the underground Dig charge, then the Dig released: exactly two move damages', quakeHits.length === 2, JSON.stringify(evs(A, (e) => e.t === 'immune' || e.t === 'damage')));
@@ -270,7 +271,7 @@ await A.screenshot({ path: `${out}/06-earthquake-hits-dig-charge.png` });
 await forfeit();
 
 // ---------------------------------------------------------------------------
-// Battle 4 — the PHONE switch picker: B (touch, Pixel 7) charges Clefable's Bounce.
+// Battle 4 — the PHONE release turn: B (touch, Pixel 7) charges Clefable's Bounce.
 await startBattle('phone lock');
 await A.waitForSelector('#move-protect:not([disabled])', { timeout: 30000 });
 clearEvents(A);
@@ -280,16 +281,9 @@ await B.click('#switch-clefable');
 await nextTurn('T2 ready: Clefable in');
 await B.click('#move-bounce'); // T2: Clefable charges Bounce
 await A.click('#move-protect');
-await nextTurn('T3 ready: Clefable release-pending');
-// (c) The charge-stage lock on the PHONE layout.
-const swP = B.locator('#btn-switch');
-check('(c) phone: switch button disabled while charging', await swP.isDisabled());
-check('(c) phone: switch label reads "Charging!"', (await swP.textContent()).includes('Charging'), (await swP.textContent()));
-const titleP = await swP.getAttribute('title');
-check('(c) phone: hint names the charging move', /Bounce/.test(titleP ?? ''), titleP ?? '');
-const itemsP = B.locator('#btn-items');
-check('(c) phone: items button disabled while charging', await itemsP.isDisabled());
-await B.screenshot({ path: `${out}/02-phone-switch-locked.png` });
+// (c) The release turn on the PHONE layout.
+await checkNoMenu(B, 'phone', 'Bounce');
+await B.screenshot({ path: `${out}/02-phone-release-no-menu.png` });
 await forfeit();
 
 if (errors.length) {

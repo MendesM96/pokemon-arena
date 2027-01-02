@@ -566,7 +566,7 @@ export class Bot {
                 const finishes = plan.some(([slot_, hp]) => hp >= (foes.find((f) => f.pos.slot === slot_)?.c.hp ?? Infinity));
                 // A turn spent recharging or charging is only worth it for a knockout.
                 if (move.recharge && !finishes) score *= 0.65;
-                if (move.charge && me.charging !== sm.id && !(move.sunSkip && weather === 'heatwave')) score *= 0.55;
+                if (move.charge && !(move.sunSkip && weather === 'heatwave')) score *= 0.55;
                 if (move.recoil && move.recoil >= 1) score -= myHp * 0.9; // it costs the user its life
                 if (move.special === 'focus-punch' && threat > 0.15) score *= 0.4;
                 if (move.suckerPunch) score *= 0.85;
@@ -682,7 +682,7 @@ export class Bot {
       }
 
       // ---- switching (hard only): leave a bad matchup for a clearly better creature
-      const canSwitch = bench().length > 0 && !slot.trapped && !slot.charging;
+      const canSwitch = bench().length > 0 && !slot.trapped;
       if (this.smart && canSwitch && foes.length && !slot.struggle) {
         const lastTurn = this.lastSwitch.get(me.teamIndex) ?? -9;
         const recently = state.turn - lastTurn < 3;

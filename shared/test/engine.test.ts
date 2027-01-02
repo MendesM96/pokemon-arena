@@ -218,7 +218,7 @@ describe('charge and recharge moves', () => {
     expect(of(r1.events, 'damage')).toHaveLength(0);
     expect(active(r1.state, 0).charging).toBe('beam');
     expect(active(r1.state, 0).moves[0].pp).toBe(9);
-    const r2 = turn(r1.state, [M(0)], [M(2)]);
+    const r2 = turn(r1.state, [P], [M(2)]);
     expect(of(r2.events, 'damage').find((e) => e.source === 'move')).toBeTruthy();
     expect(active(r2.state, 0).charging).toBeNull();
     expect(active(r2.state, 0).moves[0].pp).toBe(9); // release costs no extra PP
@@ -238,7 +238,7 @@ describe('charge and recharge moves', () => {
     const r1 = turn(s, [M(0)], [M(2)]);
     expect(of(r1.events, 'damage').find((e) => e.source === 'move')).toBeTruthy();
     expect(active(r1.state, 0).recharge).toBe(true);
-    const r2 = turn(r1.state, [M(1)], [M(2)]);
+    const r2 = turn(r1.state, [P], [M(2)]);
     expect(of(r2.events, 'cant').map((e) => e.reason)).toContain('recharge');
     expect(of(r2.events, 'damage').filter((e) => e.source === 'move')).toHaveLength(0);
     expect(active(r2.state, 0).recharge).toBe(false);
@@ -246,7 +246,7 @@ describe('charge and recharge moves', () => {
     const r3 = turn(r2.state, [M(0)], [M(2)]);
     expect(of(r3.events, 'damage').find((e) => e.source === 'move')).toBeTruthy();
   });
-  it('a charge stage locks switching out; the release and recharge turns behave as before', () => {
+  it('the release and recharge turns take no choice, not even a switch', () => {
     const ms = ['beam', 'gigablast', 'guard', 'rest'];
     const s = start('singles', team([{ species: 'blazer', moves: ms }, { species: 'sloth', moves: ['tackle', 'guard', 'rest', 'jab'] }]), team(['steelix']));
     const mon = (st: BattleState) => st.sides[0].team[0]; // the blazer
@@ -255,19 +255,19 @@ describe('charge and recharge moves', () => {
     expect(mon(r1.state).charging).toBe('beam');
     expect(validateChoice(r1.state, dex, 0, [S(1)])).toMatch(/charge stage/);
     // the release turn: the stored move fires normally and clears the stage
-    const r2 = turn(r1.state, [M(1)], [M(2)]);
+    const r2 = turn(r1.state, [P], [M(2)]);
     expect(mon(r2.state).charging).toBeNull();
     // switching out is allowed again once the charge stage is over
     const r3 = turn(r2.state, [S(1)], [M(2)]);
     const r4 = turn(r3.state, [S(0)], [M(2)]);
-    // fire Hyper Beam, then switch out and back in during the recharge turn
+    // fire Hyper Beam: the recharge turn takes no choice at all, not even a switch
     const r5 = turn(r4.state, [M(1)], [M(2)]);
     expect(mon(r5.state).recharge).toBe(true);
     expect(mon(r5.state).moves[1]!.pp).toBe(9);
-    const r6 = turn(r5.state, [S(1)], [M(2)]);
+    expect(validateChoice(r5.state, dex, 0, [S(1)])).toMatch(/recharging/);
+    const r6 = turn(r5.state, [P], [M(2)]);
     expect(mon(r6.state).recharge).toBe(false);
-    const r7 = turn(r6.state, [S(0)], [M(2)]);
-    const r8 = turn(r7.state, [M(1)], [M(2)]);
+    const r8 = turn(r6.state, [M(1)], [M(2)]);
     expect(of(r8.events, 'cant').map((e) => e.reason)).not.toContain('recharge');
     expect(of(r8.events, 'damage').find((e) => e.source === 'move')).toBeTruthy();
     expect(mon(r8.state).moves[1]!.pp).toBe(8);

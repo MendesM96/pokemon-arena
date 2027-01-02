@@ -199,15 +199,10 @@ async function battle(kind, plan, tag, team = ATTACKERS) {
       active = species;
     }
     await A.waitForSelector(`#move-${move}:not([disabled])`, { timeout: 60000 });
-    // Turn one of a charge move only charges: the strike is the second click.
-    if (move === 'fly' || move === 'solar-beam') {
-      await A.click(`#move-${move}`);
-      await A.waitForSelector(`#move-${move}`, { state: 'detached', timeout: 60000 }).catch(() => {});
-      await A.waitForSelector(`#move-${move}:not([disabled])`, { timeout: 60000 });
-    }
     const generic = GENERIC.has(move) || before;
     // Start watching before the click: on a loaded host a late watcher can miss the whole effect.
     const frozen = freezeAt(A, before ? null : generic ? 'fx:projectile' : `movefx:${move}`).then(() => null, (e) => e);
+    // A charge move's click only charges: the strike follows by itself, so the watcher catches it.
     await A.click(`#move-${move}`);
     const missed = await frozen;
     if (missed) {

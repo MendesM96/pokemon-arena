@@ -504,11 +504,14 @@ export interface SlotRequest {
   forceSwitch: boolean;
   /** The creature is held in place and cannot be switched out this turn. */
   trapped: boolean;
-  /** The creature is in a charge stage (two-turn move charging or release-pending): it cannot
-   *  switch out or use items until the move completes (official: Bulbapedia "Fly" — "Once Fly is
-   *  selected, the user will be unable to switch out unless Fly is disrupted or fully executed").
-   *  The value is the charging move's name for the UI hint; null = not charging. */
+  /** The creature is in a charge stage (two-turn move charging or release-pending): the move is
+   *  released automatically, so the slot needs no choice and cannot switch out or use items
+   *  (official: Bulbapedia "Fly" — "Once Fly is selected, the user will be unable to switch out
+   *  unless Fly is disrupted or fully executed"). The value is the charging move's name for the UI
+   *  hint; null = not charging. */
   charging: string | null;
+  /** The creature spends this turn recharging (Hyper Beam): the slot needs no choice. */
+  recharging: boolean;
   moves: { index: number; id: string; name: string; pp: number; maxPp: number; disabled: boolean; target: MoveData['target']; type: string; category: string; power: number }[];
   struggle: boolean;
   /** Mega Evolution control state for this slot's creature (own side only; never reveals the opponent's item). */
@@ -533,9 +536,9 @@ export function getRequest(state: BattleState, dex: Dex, side: SideId): SideRequ
     let needed = false;
     let forceSwitch = false;
     if (state.phase === 'choose') {
-      // A rampaging creature is not asked for a choice: it repeats its rampage move automatically
-      // (officially the player is not given an option to select a move while rampaging).
-      needed = !!c && !c.fainted && !isRampaging(c, dex);
+      // A locked creature is not asked for a choice: it releases its charged move, recharges or
+      // repeats its rampage move automatically (officially the player is given no menu on these turns).
+      needed = !!c && !c.fainted && !isTurnLocked(c, dex);
     }
     if (state.phase === 'replace') {
       forceSwitch = state.needsReplace[side].includes(slot);
@@ -548,6 +551,7 @@ export function getRequest(state: BattleState, dex: Dex, side: SideId): SideRequ
       forceSwitch,
       trapped: !!c && state.phase === 'choose' && isTrapped(state, c, { side, slot }),
       charging: c && state.phase === 'choose' && c.charging ? (dex.moves[c.charging]?.name ?? c.charging) : null,
+      recharging: !!c && state.phase === 'choose' && c.recharge,
       moves: c
         ? c.moves.map((m, i) => {
             const md = dex.moves[m.id];
@@ -581,8 +585,10 @@ export function validateChoice(state: BattleState, dex: Dex, side: SideId, choic
     const ch = choice[i] as SlotChoice;
     if (!ch || typeof ch !== 'object' || typeof (ch as { type?: unknown }).type !== 'string') return `Slot ${i}: invalid choice`;
     if (!slot.needed) {
-      if (ch.type !== 'pass') return `Slot ${i}: must pass`;
-      continue;
+      if (ch.type === 'pass') continue;
+      if (slot.charging) return `Slot ${i}: must pass — that creature is in a charge stage (${slot.charging})`;
+      if (slot.recharging) return `Slot ${i}: must pass — that creature is recharging`;
+      return `Slot ${i}: must pass`;
     }
     if (ch.type === 'pass') {
       // Passing a forced switch is only allowed when nobody is left to send in (handled by needsReplace).
@@ -591,10 +597,6 @@ export function validateChoice(state: BattleState, dex: Dex, side: SideId, choic
     if (ch.type === 'switch') {
       if (!Number.isInteger(ch.to) || !req.switchTargets.includes(ch.to)) return `Slot ${i}: cannot switch to that creature`;
       if (slot.trapped) return `Slot ${i}: that creature is trapped and cannot switch out`;
-      // A creature in a charge stage cannot leave the field until its move completes (official rule,
-      // Bulbapedia "Fly" / "Solar Beam": "unable to switch out unless [the move] is disrupted or
-      // fully executed" — the release-pending turn included).
-      if (slot.charging) return `Slot ${i}: that creature is in a charge stage (${slot.charging}) and cannot switch out`;
       if (usedSwitch.has(ch.to)) return `Slot ${i}: that creature is already switching in`;
       usedSwitch.add(ch.to);
       continue;
@@ -627,9 +629,6 @@ export function validateChoice(state: BattleState, dex: Dex, side: SideId, choic
     if (ch.type === 'item') {
       if (state.phase !== 'choose') return `Slot ${i}: items can only be used while choosing`;
       if (slot.forceSwitch) return `Slot ${i}: you must switch`;
-      // A charging creature takes no other action: without this, an item use on the release turn
-      // would leave the charge pending forever (the stored move only releases through a move action).
-      if (slot.charging) return `Slot ${i}: that creature is in a charge stage (${slot.charging}) and cannot act`;
       if (!isShopItemId(ch.item)) return `Slot ${i}: unknown item`;
       const item = SHOP_CATALOG[ch.item];
       const squad = state.sides[side].team;
@@ -840,21 +839,24 @@ function resolveTurn(ctx: Ctx, choices: [SideChoice, SideChoice]) {
     }
   }
 
+  // Locked creatures were not asked for a choice (their slot arrives as a pass): fill in the move they
+  // are committed to, so turn order and foe-reading moves (Sucker Punch, Me First) see it.
+  choices = choices.map((sideChoice, side) => sideChoice.map((ch, slot) => {
+    const c = ctx.creature({ side: side as SideId, slot });
+    return (c && lockedChoice(c, ctx.dex)) || ch;
+  })) as [SideChoice, SideChoice];
+
   const actions: Action[] = [];
   for (const side of [0, 1] as SideId[]) {
     choices[side].forEach((ch, slot) => {
       const pos = { side, slot };
       const c = ctx.creature(pos);
       if (!c) return;
-      // A rampaging creature repeats its rampage move without being asked: its slot gets no choice
-      // request, so whatever choice still arrives (a pass, or a stale pick) is overridden. Bide is not
-      // affected — it is not a rampage move, and its player keeps choosing.
-      if (isRampaging(c, ctx.dex)) {
-        const idx = c.moves.findIndex((m) => m.id === c.rampageMoveId);
-        if (idx >= 0) {
-          actions.push({ kind: 'move', pos, uid: c.uid, choice: { type: 'move', move: idx }, priority: 0, speed: 0, tie: 0 });
-          return;
-        }
+      // A recharging creature does nothing, but still takes its place in the queue so runMove can
+      // announce it (its side choice stays a pass: it is not readying any move).
+      if (c.recharge) {
+        actions.push({ kind: 'move', pos, uid: c.uid, choice: { type: 'move', move: 0 }, priority: 0, speed: 0, tie: 0 });
+        return;
       }
       if (ch.type === 'pass') return;
       actions.push({ kind: ch.type === 'switch' ? 'switch' : ch.type === 'item' ? 'item' : 'move', pos, uid: c.uid, choice: ch, priority: 0, speed: 0, tie: 0 });
@@ -914,7 +916,7 @@ function resolveTurn(ctx: Ctx, choices: [SideChoice, SideChoice]) {
     // Triage: healing moves gain +3 priority (the heal field or the heal flag).
     if (c.ability === 'triage' && (sel.heal || hasFlag(sel, 'heal'))) a.priority += 3;
     // Custap Berry: while the holder is at 1/4 max HP or less, its move gains priority once.
-    if (ctx.item(c)?.effect.kind === 'custapBerry' && c.hp * 4 <= c.maxHp) {
+    if (!c.recharge && ctx.item(c)?.effect.kind === 'custapBerry' && c.hp * 4 <= c.maxHp) {
       a.priority += 1;
       consumeItem(ctx, c, a.pos, 'custap');
     }
@@ -1047,7 +1049,26 @@ function disruptRampage(ctx: Ctx, user: BattleCreature, pos: Pos): void {
   }
 }
 
+/** True while the creature is committed to this turn's action and its player gets no choice: releasing
+ * a charged move, recharging, or rampaging. Bide is not one of these — its player keeps choosing. */
+function isTurnLocked(c: BattleCreature, dex: Dex): boolean {
+  return !!c.charging || c.recharge || isRampaging(c, dex);
+}
+
+/** The choice a locked creature makes by itself, or null when it is free (or only recharging). */
+function lockedChoice(c: BattleCreature, dex: Dex): SlotChoice | null {
+  // The release runs from `charging` itself, so the slot index only matters for bookkeeping; a
+  // charged move keeps the target picked on the charge turn.
+  if (c.charging) return { type: 'move', move: Math.max(0, c.moves.findIndex((m) => m.id === c.charging)), target: c.chargeTarget };
+  if (!isRampaging(c, dex)) return null;
+  const move = c.moves.findIndex((m) => m.id === c.rampageMoveId);
+  return move < 0 ? null : { type: 'move', move };
+}
+
 function selectedMove(ctx: Ctx, c: BattleCreature, choice: SlotChoice): MoveData {
+  // Recharging has no priority of its own; a charged move releases even with no PP left anywhere.
+  if (c.recharge) return STRUGGLE;
+  if (c.charging) return ctx.dex.moves[c.charging]!;
   if (choice.type !== 'move' || mustStruggle(c, ctx.dex, ctx.s)) return STRUGGLE;
   return ctx.dex.moves[c.moves[choice.move].id];
 }
@@ -1628,7 +1649,8 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
     const idx = user.moves.findIndex((m) => m.id === user.encoreMoveId && m.pp > 0);
     if (idx >= 0) choice = { ...choice, move: idx };
   }
-  let struggling = mustStruggle(user, ctx.dex, ctx.s);
+  // A stored charge releases even if its PP was the last one: Struggle never replaces it.
+  let struggling = !user.charging && mustStruggle(user, ctx.dex, ctx.s);
   // Leppa Berry: when the holder would Struggle, the first empty move gains PP instead.
   if (struggling) {
     const uItem = ctx.item(user);
@@ -1645,7 +1667,6 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
   let release = false; // releasing a stored charge: PP was already spent on the charge turn
   if (struggling) {
     move = STRUGGLE;
-    user.charging = null;
   } else if (user.charging) {
     move = ctx.dex.moves[user.charging]!;
     user.charging = null;
@@ -1712,6 +1733,7 @@ function runMove(ctx: Ctx, pos: Pos, user: BattleCreature, choice: Extract<SlotC
       const targets = resolveTargets(ctx, pos, move, choice);
       ctx.ev.push({ t: 'move', pos, uid: user.uid, move: move.id, name: move.name, targets: targets ?? [] });
       user.charging = move.id;
+      user.chargeTarget = choice.target;
       ctx.ev.push({ t: 'charge', pos, move: move.id, name: move.name });
       return;
     }

@@ -481,6 +481,8 @@ export interface BattleCreature {
   protectedThisTurn: boolean;
   /** Set while a charge move (Solar Beam, Fly, ...) is charging: the move id to release. */
   charging: string | null;
+  /** The target picked on the charge turn, used when the move releases (doubles). */
+  chargeTarget?: number | 'ally';
   /** True on the turn after Hyper Beam: the creature cannot act. */
   recharge: boolean;
   fainted: boolean;
