@@ -603,7 +603,9 @@ export class BattleScene extends Scene {
     const strong = next?.t === 'damage' && next.source === 'move' && ((next.effectiveness ?? 1) > 1 || !!next.crit);
     const play = () => playMoveFx(this, e.move, { from: this.center(s), targets: foes.map((t) => this.center(t)), speed: this.speed, strong });
     if (!md || md.category === 'status' || !foes.length) {
-      aura(this, this.center(s), this.moveType, this.speed);
+      // Protect's shield only goes up when it works (the engine follows it with a 'protect' event).
+      if (bespoke && e.move === 'protect' && next?.t === 'protect') playMoveFx(this, e.move, { from: this.center(s), targets: [this.center(s)], speed: this.speed, strong: false });
+      else aura(this, this.center(s), this.moveType, this.speed);
       await this.tween({ targets: s.sprite, y: s.home.y - 22, yoyo: true, ease: 'Quad.easeOut' }, 170);
     } else if (md.category === 'physical' && STOMPS.has(e.move)) {
       // A hop and a stomp in place of the lunge, over the same two beats.
