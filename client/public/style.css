@@ -502,6 +502,21 @@ label { display: block; margin: 8px 0 4px; color: var(--muted); font-size: 13px;
 #open-rooms .roomcard { gap: 8px; }
 #slot-owners { margin: 2px 0 6px; }
 
+/* Co-op doubles runs: the lobby's entry panel (two separated squad picker panels — mine and
+   the partner's) and the run screen's duo side (the same two-panel split, one per user).
+   Phone-first: panels stack at 412px, buttons and tap rows stay 44px. */
+.coopentry { background: var(--panel2); border: 1px solid var(--accent); border-radius: var(--radius); padding: 10px; margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.coopgrids { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 10px; margin-top: 8px; }
+.coopsquad { background: var(--panel2); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; min-width: 0; }
+.coopsquad.coopown { border-color: var(--accent); }
+.coopsquad.cooppartner { border-style: dashed; }
+.coopsquad b { display: block; margin-bottom: 4px; overflow-wrap: anywhere; }
+.coopsquad p { margin: 0 0 6px; }
+.gteamwrap { min-width: 0; }
+.gbadge.gformat, .gbadge.gcoop, .gbadge.gcustom { color: var(--accent); border-color: var(--accent); }
+.gbadge.gqwen { color: #ffb84d; border-color: #ffb84d; }
+.badge.gqwen { color: #ffb84d; border-color: #ffb84d; }
+
 /* Mechanics Guide (topbar ☰ → Guide): a reference screen with a left tab sidebar and a
    content panel. Phone-first: below 560px the sidebar becomes a horizontal chip row and
    the type matrix scrolls sideways inside its own panel. */

@@ -3,11 +3,10 @@
 // client/src/sprites.ts (?v=<hash>).
 //
 // Source / attribution:
-// - All portrait ids listed in the first block of the hash map: downloaded from the Pokémon
-//   Showdown fan trainer sprite set (https://play.pokemonshowdown.com/sprites/trainers/, art
-//   variants matching each roster's source game — see tools/fetch-trainers.ts SHOWDOWN_IDS;
-//   artist credits at https://play.pokemonshowdown.com/sprites/trainers/?filter=credited).
-//   Private, non-commercial use only.
+// - lorelei, bruno, agatha, lance, blue, brock, misty, surge, erika, giovanni: downloaded from the
+//   Pokémon Showdown fan trainer sprite set (https://play.pokemonshowdown.com/sprites/trainers/,
+//   Gen 3 / FRLG-style variants; artist credits at
+//   https://play.pokemonshowdown.com/sprites/trainers/?filter=credited). Private, non-commercial use only.
 // - pyra, fern, mira, rex, nova (the Type Masters): original emblems drawn in code by
 //   tools/fetch-trainers.ts (coloured sigil on a dark disc), no external art.
 export const TRAINER_HASHES: Record<string, string> = {
@@ -28,6 +27,9 @@ export const TRAINER_HASHES: Record<string, string> = {
   "candice": "a6a6e52d19",
   "chuck": "aab9546296",
   "clair": "c34fcff881",
+  "coop-apex-anthea": "6664d2c605",
+  "coop-nightkeeper": "01ad97d192",
+  "coop-vanguard": "75e4e15df6",
   "crasherwake": "4f1c9107e4",
   "cynthia": "717578631b",
   "diantha": "ca8ba22e6f",

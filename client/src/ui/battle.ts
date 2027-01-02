@@ -123,7 +123,13 @@ export class BattleController {
     if (!this.scene) {
       this.scene = await battleScene(game);
       this.scene.speed = animSpeed();
-      if (location.search.includes('debug')) (window as unknown as { __arenaScene?: BattleScene }).__arenaScene = this.scene; // test hook
+      if (location.search.includes('debug')) {
+        (window as unknown as { __arenaScene?: BattleScene }).__arenaScene = this.scene; // test hook
+        // e2e debug hook: the probe's in-page battle driver ranks moves with the same
+        // engine math the tests use (calcDamage/calcStats); gameplay code never reads it.
+        (window as unknown as { __arenaShared?: typeof import('@arena/shared') }).__arenaShared
+          = await import('@arena/shared');
+      }
       this.scene.onLog = (line, isTurn) => {
         this.log.appendChild(h('div', { class: isTurn ? 'turn' : '' }, line));
         this.log.scrollTop = this.log.scrollHeight;

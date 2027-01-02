@@ -28,6 +28,10 @@ export const GENERATIONS: Generation[] = [
 export const CUSTOM_REGION: Generation = { id: 'custom', name: 'Custom', first: -1, last: -1 };
 /** Its members (every custom species; listed here to keep this module free of import cycles). */
 export const CUSTOM_REGION_SPECIES: readonly string[] = ['bellwarden', 'silkmarten', 'parrotide', 'oathound', 'moltara'];
+/** The lobby band of the co-op doubles gauntlet. Not a region creatures belong to (no dex
+ *  range, never selectable in the battle rules — sanitizeRegions does not whitelist it); it
+ *  only groups the challenge cards, like the generations do for the canon gauntlets. */
+export const ARENA_BAND: Generation = { id: 'arena', name: 'Arena', first: -1, last: -1 };
 
 /** CREATURE_LIST index (national dex number - 1) by species id. */
 export const SPECIES_INDEX: Record<string, number> = {};
