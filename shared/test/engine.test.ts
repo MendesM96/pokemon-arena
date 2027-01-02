@@ -524,6 +524,9 @@ describe('held items', () => {
     expect(heal.amount).toBe(Math.floor(dmg / 8)); // the heal derives from the item's fraction
     expect(heal.amount).toBe(10);
     expect(active(state, 0).revealed.item).toBe(true);
+    // Same event pair as Leftovers: the 'item' event names the item in the battle log.
+    expect(of(events, 'item')).toHaveLength(1);
+    expect(of(events, 'item')[0].effect).toBe('heal');
   });
   it('shell bell floors the heal (damage 81 → heal 10, not 11)', () => {
     const s = start('singles', team([{ species: 'boulder', moves: ms, item: 'shellbell' }]), team([{ species: 'sloth', moves: ms }]));
