@@ -1,7 +1,8 @@
 // Frame strips for the bespoke per-move battle animations (client/src/game/moveFx.ts).
 // Two scripted humans play a challenge battle: A fires every mapped move, B only heals.
+// A second battle covers the other moves with a second team.
 // For each move the page clock is paused the moment its effect container appears, then stepped,
-// so the 4 frames sit at fixed points of the animation at speed x1. Hydro Pump is NOT mapped:
+// so the 4 frames sit at fixed points of the animation at speed x1. Hyper Voice is NOT mapped:
 // it proves the fallback (generic projectile container, no `movefx:` container).
 // Usage (dev stack: server 2637 memory + Vite 5244):
 //   node e2e/move-animations.mjs [baseUrl] [outDir]
@@ -31,7 +32,7 @@ const ATTACKERS = [
   ['mew', ['fire-blast', 'psychic', 'thunderbolt', 'shadow-ball']],
   ['dragonite', ['earthquake', 'fly', 'outrage', 'aqua-tail']],
   ['tyranitar', ['surf', 'ice-beam', 'crunch', 'flamethrower']],
-  ['snorlax', ['body-slam', 'hydro-pump', 'rest', 'protect']],
+  ['snorlax', ['body-slam', 'hyper-voice', 'rest', 'protect']],
   ['blissey', ['soft-boiled', 'protect', 'rest', 'seismic-toss']],
   ['milotic', ['recover', 'protect', 'rest', 'surf']],
 ];
@@ -47,10 +48,25 @@ const WALLS = [
 const PLAN = [
   ['mew', 'fire-blast'], ['mew', 'psychic'], ['mew', 'thunderbolt'], ['mew', 'shadow-ball'],
   ['tyranitar', 'surf'], ['tyranitar', 'ice-beam'], ['tyranitar', 'crunch'], ['tyranitar', 'flamethrower'],
-  ['snorlax', 'body-slam'], ['snorlax', 'hydro-pump'],
+  ['snorlax', 'body-slam'], ['snorlax', 'hyper-voice'],
   ['dragonite', 'earthquake'], ['dragonite', 'aqua-tail'], ['dragonite', 'fly'], ['dragonite', 'outrage'],
 ];
-const GENERIC = new Set(['hydro-pump']);
+const GENERIC = new Set(['hyper-voice']);
+
+const ATTACKERS_2 = [
+  ['mew', ['energy-ball', 'thunder', 'zap-cannon', 'protect']],
+  ['charizard', ['heat-wave', 'solar-beam', 'aerial-ace', 'dragon-claw']],
+  ['crawdaunt', ['crabhammer', 'rock-slide', 'protect', 'swords-dance']],
+  ['blastoise', ['hydro-pump', 'protect', 'rest', 'surf']],
+  ['blissey', ['soft-boiled', 'protect', 'rest', 'seismic-toss']],
+  ['milotic', ['recover', 'protect', 'rest', 'surf']],
+];
+const PLAN_2 = [
+  ['mew', 'protect'], ['mew', 'energy-ball'], ['mew', 'thunder'], ['mew', 'zap-cannon'],
+  ['charizard', 'heat-wave'], ['charizard', 'solar-beam'], ['charizard', 'aerial-ace'], ['charizard', 'dragon-claw'],
+  ['crawdaunt', 'crabhammer'], ['crawdaunt', 'rock-slide'],
+  ['blastoise', 'hydro-pump'],
+];
 
 // Software GL: frames do not depend on the host's GPU driver.
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -145,14 +161,14 @@ async function strip(pg, prefix) {
 }
 
 /** One full battle; `plan` is the list of [species, move] A plays, capturing each. */
-async function battle(kind, plan, tag) {
+async function battle(kind, plan, tag, team = ATTACKERS) {
   const A = await mkPage(kind, 1);
   const B = await mkPage('desktop', 8);
   const nameA = `fx${tag}a_${stamp}`;
   const nameB = `fx${tag}b_${stamp}`;
   await register(A, nameA);
   await register(B, nameB);
-  await buildTeam(A, ATTACKERS, 'Casters');
+  await buildTeam(A, team, 'Casters');
   await buildTeam(B, WALLS, 'Walls');
   await A.waitForSelector(`#challenge-${nameB}:not([disabled])`);
   await A.click(`#challenge-${nameB}`);
@@ -174,7 +190,7 @@ async function battle(kind, plan, tag) {
     }
   })();
 
-  let active = 'mew';
+  let active = team[0][0];
   for (const [species, move] of plan) {
     if (species !== active) {
       await A.waitForSelector('#btn-switch:not([disabled])', { timeout: 60000 });
@@ -183,19 +199,23 @@ async function battle(kind, plan, tag) {
       active = species;
     }
     await A.waitForSelector(`#move-${move}:not([disabled])`, { timeout: 60000 });
-    await A.click(`#move-${move}`);
-    if (move === 'fly') { // turn one only charges: the strike is the second click
-      await A.waitForSelector('#move-fly:not([disabled])', { timeout: 60000 });
-      await A.click('#move-fly');
+    // Turn one of a charge move only charges: the strike is the second click.
+    if (move === 'fly' || move === 'solar-beam') {
+      await A.click(`#move-${move}`);
+      await A.waitForSelector(`#move-${move}`, { state: 'detached', timeout: 60000 }).catch(() => {});
+      await A.waitForSelector(`#move-${move}:not([disabled])`, { timeout: 60000 });
     }
-    await A.locator('#battle-canvas').scrollIntoViewIfNeeded();
     const generic = GENERIC.has(move) || before;
-    await freezeAt(A, before ? null : generic ? 'fx:projectile' : `movefx:${move}`).catch(async (e) => {
-      await A.screenshot({ path: '/tmp/ma/fail-A.png' });
-      await B.screenshot({ path: '/tmp/ma/fail-B.png' });
+    // Start watching before the click: on a loaded host a late watcher can miss the whole effect.
+    const frozen = freezeAt(A, before ? null : generic ? 'fx:projectile' : `movefx:${move}`).then(() => null, (e) => e);
+    await A.click(`#move-${move}`);
+    const missed = await frozen;
+    if (missed) {
+      await A.screenshot({ path: `${out}/debug-${move}-A.png` });
+      await B.screenshot({ path: `${out}/debug-${move}-B.png` });
       console.log((await A.locator('#battle-log').textContent()).slice(-600));
-      throw e;
-    });
+      throw missed;
+    }
     const names = await effectNames(A);
     if (!before && !generic) log(`${move}: ${await A.evaluate((n) => window.__arenaScene.children.getByName(n).list.length, `movefx:${move}`)} display objects (${kind})`);
     if (!before) {
@@ -223,7 +243,9 @@ if (before) {
   await battle('phone', PLAN.slice(0, 1), 'p');
 } else {
   await battle('desktop', PLAN, 'd');
+  await battle('desktop', PLAN_2, 'e', ATTACKERS_2);
   await battle('phone', [['mew', 'fire-blast'], ['tyranitar', 'surf'], ['dragonite', 'earthquake']], 'p');
+  await battle('phone', [['mew', 'protect'], ['mew', 'thunder'], ['charizard', 'heat-wave']], 'q', ATTACKERS_2);
 }
 
 check('no page errors', errors.length === 0, errors.join(' | '));
