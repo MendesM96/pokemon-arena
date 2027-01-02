@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { FULL_DEX, GAUNTLET_DIFFICULTY_LIST, NO_RULES, isAdmin, validateTeam, type GauntletDifficulty, type PublicConfig, type SavedTeam, type TeamRules } from '@arena/shared';
 import { RateLimiter, signToken, verifyToken } from './auth';
+import type { Redeployer } from './redeploy';
 import type { DamageTraceLogEntry } from './session';
 import type { Store, TeamRecord } from './store/types';
 import type { UserService } from './users';
@@ -23,6 +24,8 @@ export interface ApiDeps {
   adminTraces?: (battleId: string) => DamageTraceLogEntry[] | null;
   /** VAPID public key handed to browsers for battle-notification subscriptions (null = push off). */
   vapidPublicKey?: string | null;
+  /** Admin self-service redeploy (null = not available on this server). */
+  redeploy?: Redeployer | null;
 }
 
 type AuthedRequest = Request & { userId?: string };
@@ -145,6 +148,31 @@ export function createApi(deps: ApiDeps) {
     const traces = deps.adminTraces?.(String(req.params.battleId));
     if (!traces) return res.status(404).json({ error: 'Battle not found' });
     res.json({ battleId: req.params.battleId, traces });
+  }));
+
+  /** Same gate as the damage trace: 403 for everyone but ADMIN_USERS. */
+  const requireAdmin = (req: AuthedRequest, res: Response, next: NextFunction) => {
+    store.getUser(req.userId!).then((user) => {
+      if (!user || !isAdmin(user.username)) return void res.status(403).json({ error: 'Forbidden' });
+      next();
+    }).catch(next);
+  };
+
+  const unavailable = { error: 'Redeploy is not available on this server' };
+
+  /** Admin-only: the last (or running) redeploy and the end of its log. */
+  router.get('/admin/redeploy', requireAuth, requireAdmin, wrap(async (_req, res) => {
+    if (!deps.redeploy) return res.status(503).json(unavailable);
+    res.json({ status: await deps.redeploy.status(), log: deps.redeploy.logTail() });
+  }));
+
+  /** Admin-only: starts the fixed redeploy procedure. The request body is never read. */
+  router.post('/admin/redeploy', requireAuth, requireAdmin, wrap(async (_req, res) => {
+    if (!deps.redeploy) return res.status(503).json(unavailable);
+    const r = await deps.redeploy.trigger();
+    if (!r.ok) return res.status(r.code).json({ error: r.error });
+    console.log(`[redeploy] ${r.status.id} started`);
+    res.status(202).json({ status: r.status });
   }));
 
   /** Which gauntlet challenges the user completed, and at which difficulty:

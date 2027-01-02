@@ -20,6 +20,17 @@ export const session = {
   },
 };
 
+export interface RedeployStatus {
+  id: string;
+  state: 'running' | 'success' | 'failed';
+  step: string;
+  message: string;
+  from: string;
+  to: string;
+  startedAt: number;
+  finishedAt: number | null;
+}
+
 export class ApiError extends Error {
   constructor(message: string, public status: number, public details: string[] = []) {
     super(message);
@@ -54,6 +65,10 @@ export const api = {
   completions: () => call<ChallengeCompletions>('GET', '/challenges-completed'),
   /** Admin only: the server's damage-trace log for a live battle (403 for everyone else). */
   adminDamage: (battleId: string) => call<{ battleId: string; traces: { turn: number; trace: DamageTrace }[] }>('GET', `/admin/damage/${battleId}`),
+  health: () => call<{ ok: true }>('GET', '/health'),
+  /** Admin only (403 for everyone else). */
+  redeployStatus: () => call<{ status: RedeployStatus | null; log: string }>('GET', '/admin/redeploy'),
+  redeploy: () => call<{ status: RedeployStatus }>('POST', '/admin/redeploy'),
   vapidPublicKey: () => call<{ publicKey: string | null }>('GET', '/push/vapid-public-key'),
   pushSubscribe: (sub: unknown) => call<{ ok: true }>('POST', '/push/subscribe', sub),
   pushUnsubscribe: (sub: unknown) => call<void>('DELETE', '/push/unsubscribe', sub),

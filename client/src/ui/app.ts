@@ -1,4 +1,4 @@
-import { NO_RULES, isAiLevel, parseRules, type AiLevel, type ChallengeCompletions, type CoopEntryView, type Format, type GauntletDifficulty, type GauntletView, type OnlineUser, type RoomView, type SavedTeam, type ServerMessage, type ShopCartEntry, type ShopInventoryEntry, type TeamRules } from '@arena/shared';
+import { NO_RULES, isAiLevel, parseRules, type AiLevel, type ChallengeCompletions, type CoopEntryView, type Format, type GauntletDifficulty, type GauntletView, type OnlineUser, type RoomView, type SavedTeam, type ServerMessage, type ShopCartEntry, type ShopInventoryEntry, type TeamRules, isAdmin } from '@arena/shared';
 import { api, ApiError, session } from '../net/api';
 import { Socket } from '../net/socket';
 import { installUiSounds, isMuted, setMuted, sfx } from '../sound';
@@ -11,6 +11,7 @@ import { initInstallButton } from '../pwa';
 import { renderLobby } from './lobby';
 import { renderLogin } from './login';
 import { openSettings } from './settings';
+import { openRedeploy } from './redeploy';
 import { renderTeams } from './teams';
 
 export type Screen = 'login' | 'lobby' | 'teams' | 'editor' | 'battle' | 'gauntlet' | 'prep' | 'guide';
@@ -136,6 +137,11 @@ export class App {
       sfx.click();
       openSettings(this);
     });
+    // Redeploy entry: shown to admins only (enter/logout). Cosmetic — the server gates it.
+    document.getElementById('menu-redeploy')!.addEventListener('click', () => {
+      sfx.click();
+      openRedeploy();
+    });
     // Install chip (topbar, only when the browser offers the install prompt): shows the
     // native Android/desktop install dialog and hides itself once installed.
     initInstallButton(document.getElementById('install')!);
@@ -159,6 +165,7 @@ export class App {
     }
     document.getElementById('user')!.textContent = this.username ?? '';
     document.getElementById('logout')!.hidden = false;
+    document.getElementById('menu-redeploy')!.hidden = !isAdmin(this.username);
     // Saved choice wins; otherwise the server's default.
     let defaults: TeamRules = NO_RULES;
     try {
@@ -228,6 +235,7 @@ export class App {
     this.completions = {};
     document.getElementById('user')!.textContent = '';
     document.getElementById('logout')!.hidden = true;
+    document.getElementById('menu-redeploy')!.hidden = true;
     document.getElementById('conn')!.className = '';
     this.show('login');
   }

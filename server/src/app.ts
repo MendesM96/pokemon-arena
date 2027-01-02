@@ -1,3 +1,4 @@
+import type { Redeployer } from './redeploy';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -18,6 +19,8 @@ export interface AppOptions {
   rules?: TeamRules;
   /** VAPID public key served from /api/push/vapid-public-key (null/omitted = push off). */
   vapidPublicKey?: string | null;
+  /** Admin self-service redeploy (null/absent = unavailable). */
+  redeploy?: Redeployer | null;
 }
 
 /** Builds the HTTP server: /api (REST), /ws (WebSocket) and the built client. */
@@ -38,6 +41,7 @@ export function createAppServer(opts: AppOptions) {
       const session = hub.battleById(battleId);
       return session ? session.damageTraces() : null;
     },
+    redeploy: opts.redeploy,
     vapidPublicKey: opts.vapidPublicKey ?? opts.hub?.push?.publicKey ?? null,
   }));
 
