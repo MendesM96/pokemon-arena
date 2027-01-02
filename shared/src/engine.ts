@@ -2682,6 +2682,9 @@ function executeMove(ctx: Ctx, pos: Pos, user: BattleCreature, move: MoveData, c
       if (amount > 0) {
         user.hp += amount;
         user.revealed.item = true;
+        // Same event pair as Leftovers/Black Sludge: the 'item' line names the item in the battle
+        // log, the silent 'heal' event moves the HP bar (and floats the amount in the scene).
+        ctx.ev.push({ t: 'item', pos, item: bell.id, name: bell.name, effect: 'heal' });
         ctx.ev.push({ t: 'heal', target: pos, amount, hp: user.hp, maxHp: user.maxHp, source: 'item' });
       }
     }

@@ -88,6 +88,7 @@ export const dex: Dex = {
     core: { id: 'core', name: 'Core', description: '', effect: { kind: 'powerRecoil', multiplier: 1.3, recoil: 0.1 } },
     pin: { id: 'pin', name: 'Pin', description: '', effect: { kind: 'focusSurvive' } },
     seed: { id: 'seed', name: 'Seed', description: '', effect: { kind: 'pinchHeal', fraction: 0.25 } },
+    shellbell: { id: 'shellbell', name: 'ShellBell', description: '', effect: { kind: 'shellBell', fraction: 1 / 8 } },
     coal: { id: 'coal', name: 'Coal', description: '', effect: { kind: 'typeBoost', type: 'Fire', multiplier: 1.2 } },
   },
 };

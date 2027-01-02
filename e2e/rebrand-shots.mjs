@@ -127,9 +127,9 @@ async function still(file, a, b, ready) {
   await canvas(A, file);
   await setSpeed(4);
 }
-// A projectile is the only container parked on the effects layer (depth 8).
+// Flamethrower has its own effect (moveFx.ts): wait until its stream has had time to stretch out.
 await still('09-attack-special', { move: 'flamethrower' }, { move: 'calm-mind' }, () =>
-  window.__arenaScene.children.list.some((o) => o.depth === 8 && o.type === 'Container' && o.x > 520));
+  window.__arenaScene.children.getByName('movefx:flamethrower')?.list.some((o) => o.x > 520));
 await settle();
 // A lunge: the attacker (depth 5) is well on its way to the target.
 await still('10-attack-physical', { move: 'body-slam' }, { move: 'calm-mind' }, () =>

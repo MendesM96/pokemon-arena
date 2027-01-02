@@ -190,6 +190,10 @@ describe('item data', () => {
     expect(ITEMS['life-orb']!.effect).toEqual({ kind: 'powerRecoil', multiplier: 1.3, recoil: 0.1 });
     expect(ITEMS['focus-sash']!.effect).toEqual({ kind: 'focusSurvive' });
     expect(ITEMS['sitrus-berry']!.effect).toEqual({ kind: 'pinchHeal', fraction: 0.25 });
+    // Shell Bell heals 1/8 of the damage dealt (canon value, not the old 1/4).
+    expect(ITEMS['shell-bell']!.effect).toEqual({ kind: 'shellBell', fraction: 1 / 8 });
+    expect(ITEMS['shell-bell']!.description).toContain('1/8');
+    expect(ITEMS['shell-bell']!.description).not.toContain('1/4');
     expect(ITEMS['assault-vest']!.effect).toEqual({ kind: 'assaultVest' });
   });
   it('groups every item into an editor category', () => {

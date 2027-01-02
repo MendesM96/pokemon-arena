@@ -7,8 +7,8 @@ import { backdropKey, BAND_Y, HORIZON, platformKey, TERRAIN_COLOR, terrainKey, W
 export const DEPTH = { backdrop: 0, terrain: 1, platform: 2, weather: 3, shadow: 4, sprite: 5, fx: 8, hud: 9, band: 10, chip: 12, popup: 30, banner: 40 };
 
 /** Phones get fewer particles. */
-const DENSITY = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 0.65 : 1;
-const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const DENSITY = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 0.65 : 1;
+export const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 type Emitter = Types.GameObjects.Particles.ParticleEmitterConfig;
 
