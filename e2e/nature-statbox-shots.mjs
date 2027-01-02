@@ -161,11 +161,12 @@ const normalFlow = async (page) => {
 await normalFlow(await register(`nbox_${stamp}_d`, { viewport: { width: 1280, height: 900 } }));
 
 // ---- CUSTOM preview case (underdog item held, custom content toggle on, never a mega) ----
-// Rattata 30/56/35/25/35/72 (BST 253, NFE → ×1.5) holding the Underdog Charm: the line
+// Rattata 30/56/35/25/35/72 (BST 253, NFE → ×1.8) holding the Underdog Charm: the line
 // final (Raticate) guides the targeting to Speed and Attack. Lv50 neutral atk 76 / spa 45 /
-// spe 92; the boost lifts the base stats first (atk 84, spe 108 → spe capped at 120):
+// spe 92; the boost lifts the base stats first (atk 100, spe 129 → both capped at 120):
 // shown = nature + boost on top. Adamant: Attack row = "Adamant +7" (nature isolating its
-// own ±10%) + "CUSTOM +31" (boost isolating its own share, 114−83); Speed row = "CUSTOM
+// own ±10%) + "CUSTOM +37" (boost isolating its own share, 120−83 — the raw 132 hits the
+// 120 cap, so the nature's share is absorbed by the cap); Speed row = "CUSTOM
 // +28" (capped 120 − 92) with no nature chip; Sp. Atk row = "Adamant −5".
 const customFlow = async (page) => {
   const customOn = await page.evaluate(() => localStorage.getItem('arena.custom')) !== '0';
@@ -182,10 +183,10 @@ const customFlow = async (page) => {
   await page.waitForTimeout(200);
   await page.click('#item-underdog-charm');
   await page.waitForTimeout(300);
-  // No nature: only the CUSTOM chips (boost alone): atk 104−76 = +28, spe 120−92 = +28.
+  // No nature: only the CUSTOM chips (boost alone): atk 120−76 = +44, spe 120−92 = +28.
   const atkRow0 = await statRow(page, 'Attack');
   const speRow0 = await statRow(page, 'Speed');
-  check('custom+none: CUSTOM chip on Attack (×1.5, +28)', (atkRow0 ?? '').includes('CUSTOM +28') && (atkRow0 ?? '').includes('×1.5'), atkRow0);
+  check('custom+none: CUSTOM chip on Attack (×1.8, +44)', (atkRow0 ?? '').includes('CUSTOM +44') && (atkRow0 ?? '').includes('×1.8'), atkRow0);
   check('custom+none: CUSTOM chip on Speed (capped +28)', (speRow0 ?? '').includes('CUSTOM +28'), speRow0);
   check('custom+none: no nature chip', (await natureChips(page)).length === 0, JSON.stringify(await natureChips(page)));
   // Adamant: BOTH chips on the boosted stat, each isolating its own contribution.
@@ -195,7 +196,7 @@ const customFlow = async (page) => {
   const speRow = await statRow(page, 'Speed');
   const spaRow = await statRow(page, 'Sp. Atk');
   check('custom+adamant: nature chip isolates the ±10% on Attack (Ada +7)', (atkRow ?? '').includes('Adamant +7'), atkRow);
-  check('custom+adamant: CUSTOM chip isolates the boost on Attack (114−83 = +31)', (atkRow ?? '').includes('CUSTOM +31'), atkRow);
+  check('custom+adamant: CUSTOM chip isolates the boost on Attack (120−83 = +37, cap absorbs the nature)', (atkRow ?? '').includes('CUSTOM +37'), atkRow);
   check('custom+adamant: Speed keeps its CUSTOM chip, no nature chip (capped)', (speRow ?? '').includes('CUSTOM +28') && !(speRow ?? '').includes('Adamant'), speRow);
   check('custom+adamant: nature chip on Sp. Atk (Ada −5)', (spaRow ?? '').includes('Adamant -5'), spaRow);
   check('custom+adamant: no Mega chip in the custom preview', (await page.locator('.statbox .mega').count()) === 0, '');

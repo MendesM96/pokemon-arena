@@ -539,7 +539,6 @@ export class Bot {
                 if (move.special === 'dream-eater' && this.smart && f.c.status !== 'sleep') v = 0;
                 if (eff > 0 && frac >= 1 - already - 0.02) {
                   v += style.ko; // a knockout
-                  if (me.debt && state.turn > me.debt.turn) v += 0.4; // Arcana: and it cancels the debt
                   if (move.priority > 0 || !foeFaster(f)) v += 0.35; // and it lands before the foe acts
                   // About to be knocked out by a faster foe: only priority gets the last word.
                   if (this.smart && move.priority > 0 && threat >= 1 && foeFaster(f)) v += 0.4;
